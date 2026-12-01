@@ -39,8 +39,8 @@ func TestLoadOverrides(t *testing.T) {
 
 func TestLoadRejectsInvalidValues(t *testing.T) {
 	tests := []struct {
-		name string
-		key  string
+		name  string
+		key   string
 		value string
 	}{
 		{"environment", "CIP_ENV", "staging"},
