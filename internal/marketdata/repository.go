@@ -12,7 +12,7 @@ import (
 
 // Repository persists canonical market identities and provider-scoped market observations.
 type Repository struct {
-	pool *pgxpool.Pool
+	pool	*pgxpool.Pool
 }
 
 func NewRepository(pool *pgxpool.Pool) (*Repository, error) {
@@ -23,59 +23,59 @@ func NewRepository(pool *pgxpool.Pool) (*Repository, error) {
 }
 
 type Asset struct {
-	ID      string
-	Kind    string
-	Name    string
-	Symbol  string
-	ChainID string
-	ContractAddress string
-	Decimals *int16
+	ID	string
+	Kind	string
+	Name	string
+	Symbol	string
+	ChainID	string
+	ContractAddress	string
+	Decimals	*int16
 }
 
 type Venue struct {
-	ID string
-	Code string
-	Name string
+	ID	string
+	Code	string
+	Name	string
 }
 
 type Instrument struct {
-	ID          string
-	VenueID     string
-	BaseAssetID string
-	QuoteAssetID string
-	MarketType  string
-	VenueSymbol string
-	Status      string
-	PriceTick   string
-	QuantityStep string
+	ID	string
+	VenueID	string
+	BaseAssetID	string
+	QuoteAssetID	string
+	MarketType	string
+	VenueSymbol	string
+	Status	string
+	PriceTick	string
+	QuantityStep	string
 }
 
 type Candle struct {
-	ID              string
-	InstrumentID    string
-	ProviderID      string
-	Timeframe       string
-	IntervalSeconds int64
-	OpenTime        time.Time
-	CloseTime       time.Time
-	Open            string
-	High            string
-	Low             string
-	Close           string
-	Volume          string
-	QuoteVolume     *string
-	TradeCount      *int64
-	IsFinal         bool
-	QualityStatus   string
-	SourcePayloadHash []byte
+	ID	string
+	InstrumentID	string
+	ProviderID	string
+	Timeframe	string
+	IntervalSeconds	int64
+	OpenTime	time.Time
+	CloseTime	time.Time
+	Open	string
+	High	string
+	Low	string
+	Close	string
+	Volume	string
+	QuoteVolume	*string
+	TradeCount	*int64
+	IsFinal	bool
+	QualityStatus	string
+	SourcePayloadHash	[]byte
 }
 
 type SyncCursor struct {
-	ProviderID   string
-	InstrumentID string
-	Timeframe    string
-	NextCursor   *string
-	LastOpenTime *time.Time
+	ProviderID	string
+	InstrumentID	string
+	Timeframe	string
+	NextCursor	*string
+	LastOpenTime	*time.Time
 }
 
 // CreateAsset inserts a canonical asset. Tickers are intentionally not unique.
