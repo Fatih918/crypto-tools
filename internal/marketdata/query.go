@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,7 +29,7 @@ type CandleQuery struct {
 
 // Validate checks bounded query parameters before they reach PostgreSQL.
 func (q CandleQuery) Validate() error {
-	if q.ProviderID == "" || q.InstrumentID == "" || q.Timeframe == "" {
+	if strings.TrimSpace(q.ProviderID) == "" || strings.TrimSpace(q.InstrumentID) == "" || strings.TrimSpace(q.Timeframe) == "" {
 		return errors.New("candle query provider, instrument, and timeframe are required")
 	}
 	if q.From.IsZero() || q.To.IsZero() || !q.To.After(q.From) {
@@ -166,26 +167,11 @@ func (r *Repository) FindMissingCandleOpenTimes(
 	intervalSeconds int64,
 	from, to time.Time,
 ) ([]time.Time, error) {
-	if providerID == "" || instrumentID == "" || timeframe == "" {
-		return nil, errors.New("gap scan provider, instrument, and timeframe are required")
-	}
-	if intervalSeconds < 1 || intervalSeconds > int64((time.Duration(1<<63-1))/time.Second) {
-		return nil, errors.New("gap scan interval is outside the supported duration range")
-	}
-	if from.IsZero() || to.IsZero() || !to.After(from) {
-		return nil, errors.New("gap scan requires a valid half-open time range")
+	if err := validateGapScan(providerID, instrumentID, timeframe, intervalSeconds, from, to); err != nil {
+		return nil, err
 	}
 	from = from.UTC()
 	to = to.UTC()
-	span := to.Sub(from)
-	interval := time.Duration(intervalSeconds) * time.Second
-	if from.Unix()%intervalSeconds != 0 || span%interval != 0 {
-		return nil, errors.New("gap scan range must align to UTC epoch interval boundaries")
-	}
-	expected := int64(span / interval)
-	if expected > MaxGapScanIntervals {
-		return nil, fmt.Errorf("gap scan exceeds maximum of %d intervals", MaxGapScanIntervals)
-	}
 
 	rows, err := r.pool.Query(ctx, `
 		SELECT expected.open_time
@@ -221,4 +207,26 @@ func (r *Repository) FindMissingCandleOpenTimes(
 		return nil, fmt.Errorf("iterate missing candle timestamps: %w", err)
 	}
 	return missing, nil
+}
+
+func validateGapScan(providerID, instrumentID, timeframe string, intervalSeconds int64, from, to time.Time) error {
+	if strings.TrimSpace(providerID) == "" || strings.TrimSpace(instrumentID) == "" || strings.TrimSpace(timeframe) == "" {
+		return errors.New("gap scan provider, instrument, and timeframe are required")
+	}
+	if intervalSeconds < 1 || intervalSeconds > int64((time.Duration(1<<63-1))/time.Second) {
+		return errors.New("gap scan interval is outside the supported duration range")
+	}
+	if from.IsZero() || to.IsZero() || !to.After(from) {
+		return errors.New("gap scan requires a valid half-open time range")
+	}
+	from = from.UTC()
+	span := to.UTC().Sub(from)
+	interval := time.Duration(intervalSeconds) * time.Second
+	if from.Unix()%intervalSeconds != 0 || span%interval != 0 {
+		return errors.New("gap scan range must align to UTC epoch interval boundaries")
+	}
+	if int64(span/interval) > MaxGapScanIntervals {
+		return fmt.Errorf("gap scan exceeds maximum of %d intervals", MaxGapScanIntervals)
+	}
+	return nil
 }
