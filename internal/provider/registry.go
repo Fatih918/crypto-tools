@@ -8,9 +8,9 @@ import (
 )
 
 type Registry struct {
-	mu        sync.RWMutex
-	adapters  map[string]Adapter
-	closed    bool
+	mu       sync.RWMutex
+	adapters map[string]Adapter
+	closed   bool
 }
 
 func NewRegistry() *Registry {
