@@ -44,9 +44,15 @@ type HTTPClient struct {
 	providerID string
 	client     *http.Client
 	policy     RetryPolicy
+	limiter    RequestLimiter
 }
 
 func NewHTTPClient(providerID string, client *http.Client, policy RetryPolicy) (*HTTPClient, error) {
+	return NewHTTPClientWithLimiter(providerID, client, policy, nil)
+}
+
+// NewHTTPClientWithLimiter creates a provider HTTP client with an optional request limiter.
+func NewHTTPClientWithLimiter(providerID string, client *http.Client, policy RetryPolicy, limiter RequestLimiter) (*HTTPClient, error) {
 	if strings.TrimSpace(providerID) == "" {
 		return nil, errors.New("provider id is required")
 	}
@@ -60,7 +66,7 @@ func NewHTTPClient(providerID string, client *http.Client, policy RetryPolicy) (
 	if clientCopy.Timeout <= 0 {
 		clientCopy.Timeout = 10 * time.Second
 	}
-	return &HTTPClient{providerID: providerID, client: &clientCopy, policy: policy}, nil
+	return &HTTPClient{providerID: providerID, client: &clientCopy, policy: policy, limiter: limiter}, nil
 }
 
 // Do returns non-2xx responses together with a typed ProviderError. The caller
@@ -76,6 +82,11 @@ func (c *HTTPClient) Do(req *http.Request) (*http.Response, error) {
 	}
 
 	for attempt := 1; attempt <= attempts; attempt++ {
+		if c.limiter != nil {
+			if err := c.limiter.Wait(req.Context()); err != nil {
+				return nil, c.requestError(err, false)
+			}
+		}
 		response, err := c.client.Do(req.Clone(req.Context()))
 		if err != nil {
 			if req.Context().Err() != nil {
