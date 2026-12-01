@@ -13,17 +13,17 @@ type Capability string
 const (
 	CapabilityAssetDiscovery     Capability = "asset.discovery"
 	CapabilityInstrumentDiscovery Capability = "instrument.discovery"
-	CapabilityHistoricalCandles  Capability = "market.candles.history"
-	CapabilityLatestSnapshot     Capability = "market.snapshot.latest"
-	CapabilityOrderBook           Capability = "market.orderbook"
-	CapabilityTokenMetadata       Capability = "asset.token_metadata"
+	CapabilityHistoricalCandles   Capability = "market.candles.history"
+	CapabilityLatestSnapshot      Capability = "market.snapshot.latest"
+	CapabilityOrderBook            Capability = "market.orderbook"
+	CapabilityTokenMetadata        Capability = "asset.token_metadata"
 )
 
 var (
 	ErrUnsupportedCapability = errors.New("provider capability is unsupported")
-	ErrRegistryClosed         = errors.New("provider registry is closed")
-	ErrProviderNotFound       = errors.New("provider not found")
-	ErrDuplicateProvider      = errors.New("provider already registered")
+	ErrRegistryClosed        = errors.New("provider registry is closed")
+	ErrProviderNotFound      = errors.New("provider not found")
+	ErrDuplicateProvider     = errors.New("provider already registered")
 )
 
 var providerIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,62}$`)
@@ -78,13 +78,13 @@ type Adapter interface {
 type ProviderErrorCode string
 
 const (
-	ErrorCodeRateLimited ProviderErrorCode = "rate_limited"
-	ErrorCodeUnavailable ProviderErrorCode = "unavailable"
-	ErrorCodeTimeout     ProviderErrorCode = "timeout"
-	ErrorCodeInvalidData ProviderErrorCode = "invalid_data"
+	ErrorCodeRateLimited  ProviderErrorCode = "rate_limited"
+	ErrorCodeUnavailable  ProviderErrorCode = "unavailable"
+	ErrorCodeTimeout      ProviderErrorCode = "timeout"
+	ErrorCodeInvalidData  ProviderErrorCode = "invalid_data"
 	ErrorCodeUnauthorized ProviderErrorCode = "unauthorized"
-	ErrorCodeNotFound    ProviderErrorCode = "not_found"
-	ErrorCodeUnknown     ProviderErrorCode = "unknown"
+	ErrorCodeNotFound     ProviderErrorCode = "not_found"
+	ErrorCodeUnknown      ProviderErrorCode = "unknown"
 )
 
 type ProviderError struct {
