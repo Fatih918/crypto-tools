@@ -10,20 +10,29 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 1 {
-		t.Fatalf("got %d migrations, want 1", len(migrations))
+	if len(migrations) != 2 {
+		t.Fatalf("got %d migrations, want 2", len(migrations))
 	}
-	got := migrations[0]
-	if got.version != 1 || got.name != "create_platform_schema" {
-		t.Fatalf("unexpected migration metadata: version=%d name=%q", got.version, got.name)
+
+	want := []struct {
+		version  int64
+		name     string
+		filename string
+	}{
+		{version: 1, name: "create_platform_schema", filename: "000001_create_platform_schema.up.sql"},
+		{version: 2, name: "create_market_data_schema", filename: "000002_create_market_data_schema.up.sql"},
 	}
-	if got.filename != "000001_create_platform_schema.up.sql" {
-		t.Fatalf("unexpected filename: %q", got.filename)
-	}
-	if got.checksum != sha256.Sum256(got.contents) {
-		t.Fatal("migration checksum does not match embedded contents")
-	}
-	if len(got.contents) == 0 {
-		t.Fatal("migration SQL must not be empty")
+	for i, expected := range want {
+		got := migrations[i]
+		if got.version != expected.version || got.name != expected.name || got.filename != expected.filename {
+			t.Errorf("migration %d metadata = (%d, %q, %q), want (%d, %q, %q)",
+				i, got.version, got.name, got.filename, expected.version, expected.name, expected.filename)
+		}
+		if got.checksum != sha256.Sum256(got.contents) {
+			t.Errorf("migration %d checksum does not match embedded contents", i)
+		}
+		if len(got.contents) == 0 {
+			t.Errorf("migration %d SQL must not be empty", i)
+		}
 	}
 }
