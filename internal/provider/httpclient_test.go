@@ -140,8 +140,19 @@ func TestHTTPClientRejectsInvalidConfiguration(t *testing.T) {
 	if _, err := NewHTTPClient("test-provider", nil, RetryPolicy{MaxAttempts: 6}); err == nil {
 		t.Fatal("expected excessive retry attempts to fail")
 	}
-	if _, err := NewHTTPClient("test-provider", &http.Client{}, DefaultRetryPolicy()); err == nil {
-		t.Fatal("expected client without timeout to fail")
+}
+
+func TestHTTPClientAppliesDefaultTimeoutWithoutMutatingClient(t *testing.T) {
+	original := &http.Client{}
+	client, err := NewHTTPClient("test-provider", original, DefaultRetryPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.client.Timeout != 10*time.Second {
+		t.Fatalf("timeout = %v, want 10s", client.client.Timeout)
+	}
+	if original.Timeout != 0 {
+		t.Fatalf("original client timeout mutated to %v", original.Timeout)
 	}
 }
 
@@ -158,5 +169,8 @@ func TestParseRetryAfter(t *testing.T) {
 	}
 	if got := parseRetryAfter("-1", now); got != 0 {
 		t.Fatalf("negative Retry-After = %v", got)
+	}
+	if got := parseRetryAfter("9999999999999999999", now); got <= 0 {
+		t.Fatalf("oversized Retry-After = %v", got)
 	}
 }
