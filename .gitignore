@@ -1,0 +1,17 @@
+# Go
+/bin/
+/dist/
+*.test
+coverage.out
+coverage.html
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
