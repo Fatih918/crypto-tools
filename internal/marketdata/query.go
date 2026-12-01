@@ -149,7 +149,7 @@ func (r *Repository) GetCoverage(ctx context.Context, providerID, instrumentID, 
 	).Scan(&coverage.ProviderID, &coverage.InstrumentID, &coverage.Timeframe,
 		&firstOpen, &lastOpen, &coverage.CandleCount, &coverage.UpdatedAt)
 	if err != nil {
-		if isNoRows(err) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get market data coverage: %w", err)
@@ -177,8 +177,8 @@ func (r *Repository) FindMissingCandleOpenTimes(
 		SELECT expected.open_time
 		FROM generate_series(
 			$4::timestamptz,
-			$5::timestamptz - make_interval(secs => $6),
-			make_interval(secs => $6)
+			$5::timestamptz - make_interval(secs => $6::double precision),
+			make_interval(secs => $6::double precision)
 		) AS expected(open_time)
 		WHERE NOT EXISTS (
 			SELECT 1 FROM cip.market_candles AS candle
