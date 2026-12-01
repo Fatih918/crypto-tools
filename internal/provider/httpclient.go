@@ -206,7 +206,13 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 	if value == "" {
 		return 0
 	}
-	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
+	if isRetryAfterDeltaSeconds(value) {
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			// A syntactically valid delta-seconds value may exceed int64.
+			// Saturate here; callers apply the configured retry-delay bound.
+			return time.Duration(1<<63 - 1)
+		}
 		if seconds <= 0 {
 			return 0
 		}
@@ -221,6 +227,18 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 		return 0
 	}
 	return when.Sub(now)
+}
+
+func isRetryAfterDeltaSeconds(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func waitForRetry(ctx context.Context, delay time.Duration) error {
