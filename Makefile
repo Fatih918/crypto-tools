@@ -1,4 +1,4 @@
-.PHONY: test test-race vet run fmt
+.PHONY: test test-race vet run migrate fmt
 
 test:
 	go test ./...
@@ -11,6 +11,9 @@ vet:
 
 run:
 	go run ./apps/api
+
+migrate:
+	go run ./apps/migrate
 
 fmt:
 	gofmt -w apps internal
