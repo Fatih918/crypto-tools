@@ -16,9 +16,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          # GitHub's synthetic PR merge ref can be temporarily unavailable.
-          # Test the exact PR head commit so checkout does not depend on it.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Check out the PR source branch; use the triggering ref for push events.
+          # A commit SHA here is interpreted as a branch name by checkout's fetch refspec.
+          ref: ${{ github.head_ref || github.ref_name }}
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
