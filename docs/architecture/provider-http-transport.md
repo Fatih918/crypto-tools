@@ -34,7 +34,9 @@ The transport retries network failures and HTTP 408, 429, 500, 502, 503, and 504
 
 Non-2xx responses are returned with a typed `ProviderError`. When a response is returned, the caller remains responsible for closing its body. Intermediate retry responses are drained up to 32 KiB and closed before the next attempt. The transport does not log request headers, credentials, or response bodies.
 
-This transport is not a per-provider rate limiter. Concurrency-aware rate limiting, pagination, metrics, and provider fixtures remain separate M4 increments.
+A provider may attach a `provider.RequestLimiter` through `NewHTTPClientWithLimiter`. The built-in token bucket is owned by one provider adapter, starts with a bounded burst, refills at a configured interval, and waits in a context-aware manner. The same limiter is consulted before every outbound attempt, including retries. Configure a separate limiter instance for each provider; do not share one instance across providers with different quotas.
+
+Pagination, metrics, and provider fixtures remain separate M4 increments.
 
 ## Errors and retry policy
 

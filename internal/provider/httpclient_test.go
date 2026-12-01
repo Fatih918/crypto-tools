@@ -21,6 +21,97 @@ func testHTTPClient(t *testing.T, server *httptest.Server, policy RetryPolicy) *
 	return client
 }
 
+type countingLimiter struct {
+	calls atomic.Int32
+}
+
+func (l *countingLimiter) Wait(context.Context) error {
+	l.calls.Add(1)
+	return nil
+}
+
+func TestHTTPClientUsesLimiterForEveryAttempt(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	limiter := &countingLimiter{}
+	client, err := NewHTTPClientWithLimiter("test-provider", server.Client(), RetryPolicy{
+		MaxAttempts: 2,
+	}, limiter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Do() error = %v", err)
+	}
+	_ = response.Body.Close()
+	if got := limiter.calls.Load(); got != 2 {
+		t.Fatalf("limiter calls = %d, want 2", got)
+	}
+}
+
+func TestRateLimiterAllowsInitialBurstAndThenWaits(t *testing.T) {
+	limiter, err := NewRateLimiter("test-provider", 30*time.Millisecond, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := limiter.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := limiter.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if err := limiter.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed < 20*time.Millisecond {
+		t.Fatalf("third token returned too early after %s", elapsed)
+	}
+}
+
+func TestRateLimiterHonorsContextCancellation(t *testing.T) {
+	limiter, err := NewRateLimiter("test-provider", time.Second, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := limiter.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := limiter.Wait(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Wait() error = %v, want context deadline exceeded", err)
+	}
+}
+
+func TestNewRateLimiterRejectsInvalidConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		providerID string
+		interval   time.Duration
+		burst      int
+	}{
+		{"", time.Second, 1},
+		{"provider", 0, 1},
+		{"provider", time.Second, 0},
+		{"provider", time.Second, maxRateLimitBurst + 1},
+	} {
+		if _, err := NewRateLimiter(tc.providerID, tc.interval, tc.burst); err == nil {
+			t.Fatalf("NewRateLimiter(%q, %s, %d) expected error", tc.providerID, tc.interval, tc.burst)
+		}
+	}
+}
+
 func TestHTTPClientRetriesTemporaryStatus(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
