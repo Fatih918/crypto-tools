@@ -26,7 +26,7 @@ The registry rejects invalid descriptors and duplicate IDs, returns descriptors 
 
 ## Errors and retry policy
 
-Provider errors use stable codes and retain the underlying cause. The `Retryable` flag is a provider adapter's classification hint, not an instruction to retry indefinitely. `RetryAfter` is optional and must be bounded by the orchestration layer. Rate limiting, retry/backoff, pagination, metrics, and provider fixtures are subsequent M4 increments; they are not implied by this contract package.
+Provider errors use stable codes and retain the underlying cause. The `Retryable` flag is a provider adapter's classification hint, not an instruction to retry indefinitely. `RetryAfter` is optional and must be bounded by the orchestration layer. Rate limiting and retry/backoff are implemented by the shared provider HTTP transport. Pagination uses provider-neutral `PageRequest` and generic `Page[T]` contracts: the initial cursor is empty, cursors remain opaque to callers, and adapters translate provider-specific page tokens internally. Page limits are bounded (1–1000), and continuation metadata must be consistent (`HasMore` requires a next cursor; a final page must not expose one). The abstraction does not fetch pages automatically or retain all results; orchestration controls traversal and resource limits. Metrics and provider fixtures remain subsequent M4 increments.
 
 ## Security
 
