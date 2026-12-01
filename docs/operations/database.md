@@ -4,17 +4,17 @@ PostgreSQL is the platform's primary durable relational store. Go services acces
 
 ## Local configuration
 
-Set \`CIP_DATABASE_URL\` in the local environment:
+Set `CIP_DATABASE_URL` in the local environment:
 
     postgres://cip:change-me@127.0.0.1:5432/crypto_intelligence?sslmode=disable
 
-The URL is optional only while running API routes that do not depend on persisted data. Once configured, PostgreSQL must be reachable during startup. Do not commit real credentials. Production deployments must use managed secrets and TLS (\`sslmode=verify-full\` with an explicitly configured trusted CA).
+The URL is optional only while running API routes that do not depend on persisted data. Once configured, PostgreSQL must be reachable during startup. Do not commit real credentials. Production deployments must use managed secrets and TLS (`sslmode=verify-full` with an explicitly configured trusted CA).
 
 Pool settings:
 
-- \`CIP_DATABASE_MAX_CONNS\`: maximum connections (default 10).
-- \`CIP_DATABASE_MIN_CONNS\`: minimum connections (default 1; must not exceed maximum).
-- \`CIP_DATABASE_HEALTH_TIMEOUT\`: bounded startup ping timeout (default 3s).
+- `CIP_DATABASE_MAX_CONNS`: maximum connections (default 10).
+- `CIP_DATABASE_MIN_CONNS`: minimum connections (default 1; must not exceed maximum).
+- `CIP_DATABASE_HEALTH_TIMEOUT`: bounded startup ping timeout (default 3s).
 
 ## Connection lifecycle
 
@@ -28,13 +28,15 @@ Pool settings:
 
 ## Readiness and liveness
 
-- \`/healthz\` reports process liveness and does not depend on PostgreSQL.
-- \`/readyz\` performs a bounded database ping when a database URL is configured and returns HTTP 503 on failure.
+- `/healthz` reports process liveness and does not depend on PostgreSQL.
+- `/readyz` performs a bounded database ping when a database URL is configured and returns HTTP 503 on failure.
 - If no database URL is configured, readiness currently covers only the process because no database-backed routes are enabled yet.
 
 ## Migrations
 
-Schema changes are versioned, reviewed SQL files. Apply migrations as a separate deployment step before rolling out code that depends on the new schema. Do not run DDL automatically from API startup. Every migration must have a forward and rollback plan, and destructive changes require a staged expand/migrate/contract rollout.
+Configure `CIP_DATABASE_URL` and run `make migrate` as a separate deployment step before rolling out code that depends on a new schema. The command applies embedded, versioned SQL migrations under a PostgreSQL advisory lock. Each migration and its SHA-256 ledger record commit atomically. The API never runs DDL automatically at startup.
+
+Applied migrations are immutable. Add a new version for every schema change. Down files are manual rollback instructions; destructive operations require a verified backup and explicit approval.
 
 ## Operational checks
 
