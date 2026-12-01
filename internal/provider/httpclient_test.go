@@ -21,7 +21,6 @@ func testHTTPClient(t *testing.T, server *httptest.Server, policy RetryPolicy) *
 	return client
 }
 
-
 type countingLimiter struct {
 	calls atomic.Int32
 }
