@@ -47,7 +47,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 type healthResponse struct {
-	Status string \`json:"status"\`
+	Status string `json:"status"`
 }
 
 func healthHandler(w http.ResponseWriter, _ *http.Request) {
