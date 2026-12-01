@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"crypto-tools/internal/provider"
+	"github.com/Fatih918/crypto-tools/internal/provider"
 )
 
 // Verify checks the provider-neutral adapter contract against an expected descriptor.
