@@ -17,7 +17,7 @@ func TestOpenRejectsInvalidURL(t *testing.T) {
 func TestOpenRejectsInvalidPoolBounds(t *testing.T) {
 	t.Parallel()
 	_, err := Open(context.Background(), PoolConfig{
-		URL: "postgres://user:pass@localhost:5432/cip",
+		URL:      "postgres://user:pass@localhost:5432/cip",
 		MaxConns: 2,
 		MinConns: 3,
 	})
