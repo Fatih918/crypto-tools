@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -31,7 +32,7 @@ type RateLimiter struct {
 
 // NewRateLimiter creates a per-provider token bucket. The bucket starts full.
 func NewRateLimiter(providerID string, interval time.Duration, burst int) (*RateLimiter, error) {
-	if providerID == "" {
+	if strings.TrimSpace(providerID) == "" {
 		return nil, errors.New("provider id is required")
 	}
 	if interval < minRateLimitInterval {
@@ -55,6 +56,9 @@ func (l *RateLimiter) Wait(ctx context.Context) error {
 		return errors.New("rate limit context is required")
 	}
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		now := time.Now()
 		l.mu.Lock()
 		elapsed := now.Sub(l.lastRefill)
@@ -80,7 +84,10 @@ func (l *RateLimiter) Wait(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			if !timer.Stop() {
-				<-timer.C
+				select {
+				case <-timer.C:
+				default:
+				}
 			}
 			return ctx.Err()
 		case <-timer.C:
