@@ -48,8 +48,8 @@ func Load() (Config, error) {
 	}
 	if raw := os.Getenv("CIP_DATABASE_MIN_CONNS"); raw != "" {
 		value, err := strconv.ParseInt(raw, 10, 32)
-		if err != nil || value < 0 {
-			return Config{}, fmt.Errorf("CIP_DATABASE_MIN_CONNS must be a non-negative integer")
+		if err != nil || value < 1 {
+			return Config{}, fmt.Errorf("CIP_DATABASE_MIN_CONNS must be a positive integer")
 		}
 		cfg.DatabaseMinConns = int32(value)
 	}
