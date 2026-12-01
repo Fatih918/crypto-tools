@@ -12,10 +12,19 @@ type Server struct {
 	httpServer *http.Server
 }
 
-func New(addr string, logger *slog.Logger) *Server {
+type ReadinessCheck func(context.Context) error
+
+func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler)
-	mux.HandleFunc("GET /readyz", readyHandler)
+
+	var check ReadinessCheck
+	if len(checks) > 0 {
+		check = checks[0]
+	}
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		readyHandler(w, r, check)
+	})
 
 	handler := requestID(mux)
 	handler = accessLog(logger, handler)
@@ -38,16 +47,22 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 type healthResponse struct {
-	Status string `json:"status"`
+	Status string \`json:"status"\`
 }
 
 func healthHandler(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
 }
 
-// Readiness currently reports process readiness only. Dependency checks are added
-// when database and provider adapters are introduced.
-func readyHandler(w http.ResponseWriter, _ *http.Request) {
+func readyHandler(w http.ResponseWriter, r *http.Request, check ReadinessCheck) {
+	if check != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+		defer cancel()
+		if err := check(ctx); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "not_ready"})
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, healthResponse{Status: "ready"})
 }
 
