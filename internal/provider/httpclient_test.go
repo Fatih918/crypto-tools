@@ -227,7 +227,7 @@ func TestParseRetryAfter(t *testing.T) {
 	if got := parseRetryAfter("-1", now); got != 0 {
 		t.Fatalf("negative Retry-After = %v", got)
 	}
-	if got := parseRetryAfter("9999999999999999999", now); got <= 0 {
-		t.Fatalf("oversized Retry-After = %v", got)
+	if got := parseRetryAfter("9999999999999999999", now); got != time.Duration(1<<63-1) {
+		t.Fatalf("oversized Retry-After = %v, want saturated maximum duration", got)
 	}
 }
