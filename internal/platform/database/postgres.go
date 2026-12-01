@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	defaultMaxConns int32 = 10
-	defaultMinConns int32 = 1
-	defaultHealthTimeout = 3 * time.Second
+	defaultMaxConns      int32 = 10
+	defaultMinConns      int32 = 1
+	defaultHealthTimeout       = 3 * time.Second
 )
 
 type PoolConfig struct {
