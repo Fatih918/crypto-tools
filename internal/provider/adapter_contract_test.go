@@ -11,9 +11,10 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
-	"crypto-tools/internal/provider"
-	"crypto-tools/internal/provider/contracttest"
+	"github.com/Fatih918/crypto-tools/internal/provider"
+	"github.com/Fatih918/crypto-tools/internal/provider/contracttest"
 )
 
 //go:embed testdata/fixtures/health.json
