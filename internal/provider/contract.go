@@ -11,12 +11,12 @@ import (
 type Capability string
 
 const (
-	CapabilityAssetDiscovery     Capability = "asset.discovery"
+	CapabilityAssetDiscovery      Capability = "asset.discovery"
 	CapabilityInstrumentDiscovery Capability = "instrument.discovery"
 	CapabilityHistoricalCandles   Capability = "market.candles.history"
 	CapabilityLatestSnapshot      Capability = "market.snapshot.latest"
-	CapabilityOrderBook            Capability = "market.orderbook"
-	CapabilityTokenMetadata        Capability = "asset.token_metadata"
+	CapabilityOrderBook           Capability = "market.orderbook"
+	CapabilityTokenMetadata       Capability = "asset.token_metadata"
 )
 
 var (
