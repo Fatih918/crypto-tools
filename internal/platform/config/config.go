@@ -47,8 +47,9 @@ func Load() (Config, error) {
 }
 
 func env(key, fallback string) string {
-	if value, ok := os.LookupEnv(key); ok {
-		return value
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
 	}
-	return fallback
+	return value
 }
