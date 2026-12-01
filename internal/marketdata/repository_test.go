@@ -14,8 +14,8 @@ func TestValidateCandle(t *testing.T) {
 		QualityStatus: "valid",
 	}
 	tests := []struct {
-		name string
-		edit func(*Candle)
+		name    string
+		edit    func(*Candle)
 		wantErr bool
 	}{
 		{name: "valid", edit: func(*Candle) {}},
@@ -40,14 +40,14 @@ func TestValidateCandle(t *testing.T) {
 
 func TestValidateAsset(t *testing.T) {
 	tests := []struct {
-		name string
-		asset Asset
+		name    string
+		asset   Asset
 		wantErr bool
 	}{
-		{name: "valid token", asset: Asset{ID:"asset", Kind:"token", Name:"Example", Symbol:"EX", ChainID:"chain", ContractAddress:"0xabc"}},
-		{name: "missing identity", asset: Asset{Kind:"token", Name:"Example", Symbol:"EX"}, wantErr:true},
-		{name: "unknown kind", asset: Asset{ID:"asset", Kind:"coin", Name:"Example", Symbol:"EX"}, wantErr:true},
-		{name: "partial contract identity", asset: Asset{ID:"asset", Kind:"token", Name:"Example", Symbol:"EX", ChainID:"chain"}, wantErr:true},
+		{name: "valid token", asset: Asset{ID: "asset", Kind: "token", Name: "Example", Symbol: "EX", ChainID: "chain", ContractAddress: "0xabc"}},
+		{name: "missing identity", asset: Asset{Kind: "token", Name: "Example", Symbol: "EX"}, wantErr: true},
+		{name: "unknown kind", asset: Asset{ID: "asset", Kind: "coin", Name: "Example", Symbol: "EX"}, wantErr: true},
+		{name: "partial contract identity", asset: Asset{ID: "asset", Kind: "token", Name: "Example", Symbol: "EX", ChainID: "chain"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
