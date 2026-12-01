@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -120,7 +122,7 @@ func (r *Repository) GetSyncCursor(ctx context.Context, providerID, instrumentID
 		providerID, instrumentID, timeframe,
 	).Scan(&cursor.ProviderID, &cursor.InstrumentID, &cursor.Timeframe, &nextCursor, &lastOpenTime)
 	if err != nil {
-		if isNoRows(err) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get market data sync cursor: %w", err)
@@ -167,8 +169,8 @@ func (r *Repository) FindMissingCandleOpenTimes(
 	if providerID == "" || instrumentID == "" || timeframe == "" {
 		return nil, errors.New("gap scan provider, instrument, and timeframe are required")
 	}
-	if intervalSeconds < 1 {
-		return nil, errors.New("gap scan interval must be positive")
+	if intervalSeconds < 1 || intervalSeconds > int64((time.Duration(1<<63-1))/time.Second) {
+		return nil, errors.New("gap scan interval is outside the supported duration range")
 	}
 	if from.IsZero() || to.IsZero() || !to.After(from) {
 		return nil, errors.New("gap scan requires a valid half-open time range")
