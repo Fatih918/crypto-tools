@@ -179,6 +179,10 @@ func (c *HTTPClient) statusError(response *http.Response) *ProviderError {
 		code = ErrorCodeTimeout
 	case http.StatusTooManyRequests:
 		code = ErrorCodeRateLimited
+	case http.StatusUnauthorized, http.StatusForbidden:
+		code = ErrorCodeUnauthorized
+	case http.StatusNotFound:
+		code = ErrorCodeNotFound
 	default:
 		if response.StatusCode >= http.StatusInternalServerError {
 			code = ErrorCodeUnavailable
