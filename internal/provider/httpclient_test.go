@@ -133,6 +133,32 @@ func TestHTTPClientHonorsContextDuringBackoff(t *testing.T) {
 	}
 }
 
+func TestHTTPClientBoundsRetryAfter(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "rate limited", http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+
+	client := testHTTPClient(t, server, RetryPolicy{
+		MaxAttempts: 3,
+		BaseDelay:   0,
+		MaxDelay:    100 * time.Millisecond,
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, nil)
+	_, err := client.Do(req)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Do() error = %v, want context deadline exceeded", err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls = %d, want 1", calls.Load())
+	}
+}
+
 func TestHTTPClientRejectsInvalidConfiguration(t *testing.T) {
 	if _, err := NewHTTPClient("", nil, DefaultRetryPolicy()); err == nil {
 		t.Fatal("expected empty provider ID to fail")
