@@ -74,7 +74,8 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{"log level", "CIP_LOG_LEVEL", "verbose"},
 		{"database URL", "CIP_DATABASE_URL", "http://localhost/database"},
 		{"database max connections", "CIP_DATABASE_MAX_CONNS", "0"},
-		{"database min connections", "CIP_DATABASE_MIN_CONNS", "-1"},
+		{"database min connections zero", "CIP_DATABASE_MIN_CONNS", "0"},
+		{"database min connections negative", "CIP_DATABASE_MIN_CONNS", "-1"},
 		{"database health timeout", "CIP_DATABASE_HEALTH_TIMEOUT", "0s"},
 	}
 	for _, tt := range tests {
