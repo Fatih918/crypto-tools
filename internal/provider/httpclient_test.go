@@ -73,6 +73,37 @@ func TestHTTPClientReturnsTypedErrorAndFinalResponse(t *testing.T) {
 	}
 }
 
+func TestHTTPClientMapsProviderStatusErrors(t *testing.T) {
+	tests := []struct {
+		status int
+		code   ProviderErrorCode
+	}{
+		{status: http.StatusUnauthorized, code: ErrorCodeUnauthorized},
+		{status: http.StatusForbidden, code: ErrorCodeUnauthorized},
+		{status: http.StatusNotFound, code: ErrorCodeNotFound},
+		{status: http.StatusTooManyRequests, code: ErrorCodeRateLimited},
+	}
+	for _, tt := range tests {
+		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+			}))
+			defer server.Close()
+			client := testHTTPClient(t, server, RetryPolicy{MaxAttempts: 1})
+			req, _ := http.NewRequest(http.MethodGet, server.URL, nil)
+			response, err := client.Do(req)
+			if response == nil {
+				t.Fatal("expected HTTP response")
+			}
+			defer response.Body.Close()
+			var providerErr *ProviderError
+			if !errors.As(err, &providerErr) || providerErr.Code != tt.code {
+				t.Fatalf("Do() error = %v, want code %q", err, tt.code)
+			}
+		})
+	}
+}
+
 func TestHTTPClientDoesNotRetryClientErrors(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
