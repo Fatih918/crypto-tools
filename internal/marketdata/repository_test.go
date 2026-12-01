@@ -14,8 +14,8 @@ func TestValidateCandle(t *testing.T) {
 		QualityStatus: "valid",
 	}
 	tests := []struct {
-		name	string
-		edit	func(*Candle)
+		name string
+		edit func(*Candle)
 		wantErr bool
 	}{
 		{name: "valid", edit: func(*Candle) {}},
@@ -40,8 +40,8 @@ func TestValidateCandle(t *testing.T) {
 
 func TestValidateAsset(t *testing.T) {
 	tests := []struct {
-		name	string
-		asset	Asset
+		name  string
+		asset Asset
 		wantErr bool
 	}{
 		{name: "valid token", asset: Asset{ID: "asset", Kind: "token", Name: "Example", Symbol: "EX", ChainID: "chain", ContractAddress: "0xabc"}},
