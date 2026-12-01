@@ -1,0 +1,43 @@
+# Market data foundation
+
+## Identity boundaries
+
+An asset is a canonical economic identity. An instrument is a venue-specific tradable market built from a base and quote asset. A venue is the marketplace; a provider is the data/API source. These identities are deliberately separate.
+
+- Asset symbols are labels, not primary identities.
+- Token identity uses a chain identifier plus a chain-normalized contract address. The ingestion adapter is responsible for chain-specific address normalization before persistence; this schema does not lowercase addresses because some chains use case-sensitive encodings.
+- Assets without on-chain contracts are linked through explicit provider mappings and must not be deduplicated by ticker alone.
+- Instrument identity is venue + market type + venue symbol. Provider instrument IDs are maintained separately as mappings.
+- Provider mappings are unique within a provider namespace, not globally.
+
+## Candle storage
+
+cip.market_candles stores provider observations. The uniqueness key is instrument + provider + timeframe + open timestamp, allowing multiple providers to report the same candle without silently overwriting one another.
+
+Prices and quantities use PostgreSQL NUMERIC(38,18) at persistence boundaries. Raw values must not be rounded through binary floating point before storage. The Python computation layer may convert to numeric arrays only under an explicit precision policy.
+
+The database enforces:
+- non-negative OHLCV and optional quote volume/trade count
+- high/low consistency with open and close
+- positive interval duration and close time after open time
+- close time no later than the declared interval end
+- a single observation per provider/instrument/timeframe/open-time key
+- a SHA-256-sized source payload hash when supplied
+
+is_final is independent from quality_status. A candle can be structurally valid but still provisional. Provisional candles must not be used as closed historical bars by downstream research unless the caller explicitly requests them. A quality status of rejected preserves the observation for audit but excludes it from trusted datasets.
+
+## Incremental ingestion
+
+market_data_sync_cursors stores opaque provider continuation tokens and the last successfully committed candle open time per provider/instrument/timeframe. Cursor advancement must happen in the same database transaction as the corresponding candle upserts; otherwise a crash can skip data.
+
+Candle upserts must be idempotent on the declared uniqueness key. Reprocessing the same provider observation must not create duplicate rows. A provider correction may update that provider's observation, but must not overwrite another provider's observation. Finality must be monotonic: once a candle is final, a later provisional response must not downgrade it.
+
+## Coverage metadata
+
+market_data_coverage records the observed first/last candle and count per provider/instrument/timeframe. It is a coverage summary, not proof of gap-free data. Gap detection must compare expected interval boundaries against actual timestamps and report missing intervals separately.
+
+Coverage updates and candle writes should be committed atomically. candle_count represents stored observations for that provider/instrument/timeframe, not distinct canonical candles across all providers.
+
+## Non-goals for this schema increment
+
+This migration does not implement provider-specific ingestion adapters, cursor orchestration, gap repair, retention, or data quality scoring. Those are application behaviors to be introduced with repository contracts and ingestion services.

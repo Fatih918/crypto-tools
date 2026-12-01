@@ -53,8 +53,8 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger: %v", err)
 	}
-	if ledgerCount != 1 {
-		t.Fatalf("migration ledger contains %d rows, want exactly 1", ledgerCount)
+	if ledgerCount != 2 {
+		t.Fatalf("migration ledger contains %d rows, want exactly 2", ledgerCount)
 	}
 
 	var schemaExists bool
@@ -72,7 +72,7 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger after rerun: %v", err)
 	}
-	if ledgerCount != 1 {
-		t.Fatalf("migration ledger contains %d rows after rerun, want exactly 1", ledgerCount)
+	if ledgerCount != 2 {
+		t.Fatalf("migration ledger contains %d rows after rerun, want exactly 2", ledgerCount)
 	}
 }
