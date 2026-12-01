@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -10,7 +11,9 @@ import (
 	"syscall"
 
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -38,7 +41,31 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
-	server := httpserver.New(cfg.HTTPAddr, logger)
+	var pool *pgxpool.Pool
+	if cfg.DatabaseURL != "" {
+		pool, err = database.Open(context.Background(), database.PoolConfig{
+			URL:           cfg.DatabaseURL,
+			MaxConns:      cfg.DatabaseMaxConns,
+			MinConns:      cfg.DatabaseMinConns,
+			HealthTimeout: cfg.DatabaseHealthTimeout,
+		})
+		if err != nil {
+			return fmt.Errorf("initialize database: %w", err)
+		}
+		defer pool.Close()
+		logger.Info("database connection established",
+			"max_connections", cfg.DatabaseMaxConns,
+			"min_connections", cfg.DatabaseMinConns,
+		)
+	} else {
+		logger.Warn("database is not configured; running without database dependency")
+	}
+
+	var check httpserver.ReadinessCheck
+	if pool != nil {
+		check = pool.Ping
+	}
+	server := httpserver.New(cfg.HTTPAddr, logger, check)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)

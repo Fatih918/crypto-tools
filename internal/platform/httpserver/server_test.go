@@ -1,6 +1,8 @@
 package httpserver
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -9,8 +11,8 @@ import (
 	"testing"
 )
 
-func testHandler() http.Handler {
-	return New("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil))).httpServer.Handler
+func testHandler(checks ...ReadinessCheck) http.Handler {
+	return New("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), checks...).httpServer.Handler
 }
 
 func TestHealthEndpoints(t *testing.T) {
@@ -30,6 +32,20 @@ func TestHealthEndpoints(t *testing.T) {
 				t.Fatal("missing X-Request-ID")
 			}
 		})
+	}
+}
+
+func TestReadinessFailsWhenDependencyFails(t *testing.T) {
+	handler := testHandler(func(_ context.Context) error {
+		return errors.New("database unavailable")
+	})
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+	if !strings.Contains(rec.Body.String(), "not_ready") {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
 	}
 }
 
