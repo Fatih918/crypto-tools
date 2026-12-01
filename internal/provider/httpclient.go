@@ -54,12 +54,13 @@ func NewHTTPClient(providerID string, client *http.Client, policy RetryPolicy) (
 		return nil, fmt.Errorf("validate retry policy: %w", err)
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = &http.Client{}
 	}
-	if client.Timeout <= 0 {
-		return nil, errors.New("provider HTTP client must have a positive timeout")
+	clientCopy := *client
+	if clientCopy.Timeout <= 0 {
+		clientCopy.Timeout = 10 * time.Second
 	}
-	return &HTTPClient{providerID: providerID, client: client, policy: policy}, nil
+	return &HTTPClient{providerID: providerID, client: &clientCopy, policy: policy}, nil
 }
 
 // Do returns non-2xx responses together with a typed ProviderError. The caller
@@ -204,6 +205,10 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
 		if seconds <= 0 {
 			return 0
+		}
+		maxSeconds := int64((1<<63 - 1) / int64(time.Second))
+		if seconds > maxSeconds {
+			return time.Duration(1<<63 - 1)
 		}
 		return time.Duration(seconds) * time.Second
 	}
