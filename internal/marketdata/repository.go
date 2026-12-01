@@ -168,6 +168,10 @@ func (r *Repository) StoreCandleBatch(ctx context.Context, candles []Candle, cur
 	defer tx.Rollback(ctx)
 
 	for _, candle := range candles {
+		qualityStatus := candle.QualityStatus
+		if qualityStatus == "" {
+			qualityStatus = "valid"
+		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO cip.market_candles (
 				id, instrument_id, provider_id, timeframe, interval_seconds,
@@ -191,7 +195,7 @@ func (r *Repository) StoreCandleBatch(ctx context.Context, candles []Candle, cur
 			candle.ID, candle.InstrumentID, candle.ProviderID, candle.Timeframe, candle.IntervalSeconds,
 			candle.OpenTime.UTC(), candle.CloseTime.UTC(), candle.Open, candle.High, candle.Low,
 			candle.Close, candle.Volume, candle.QuoteVolume, candle.TradeCount, candle.IsFinal,
-			candle.QualityStatus, nullableHash(candle.SourcePayloadHash))
+			qualityStatus, nullableHash(candle.SourcePayloadHash))
 		if err != nil {
 			return fmt.Errorf("upsert candle at %s: %w", candle.OpenTime.Format(time.RFC3339), err)
 		}
