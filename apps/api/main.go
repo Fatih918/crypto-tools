@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
@@ -68,7 +67,3 @@ func run() error {
 	}
 	return nil
 }
-
-// Keep time imported here as a compile-time reminder that server timeouts are
-// explicit at the application boundary; request-level policies live in httpserver.
-var _ = time.Second
