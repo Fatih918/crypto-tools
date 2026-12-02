@@ -7,18 +7,18 @@ import (
 )
 
 const (
-	testJobID = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
+	testJobID         = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
 	testCorrelationID = "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
 )
 
 func TestEncodeJobNormalizesTimestampAndValidatesContract(t *testing.T) {
 	job := JobEnvelope{
 		SchemaVersion: JobSchemaVersion,
-		JobID: testJobID,
-		JobType: "marketdata.normalize",
-		CreatedAt: time.Date(2026, 12, 2, 12, 0, 0, 0, time.FixedZone("UTC+2", 2*60*60)),
+		JobID:         testJobID,
+		JobType:       "marketdata.normalize",
+		CreatedAt:     time.Date(2026, 12, 2, 12, 0, 0, 0, time.FixedZone("UTC+2", 2*60*60)),
 		CorrelationID: testCorrelationID,
-		Payload: map[string]any{"limit": 100},
+		Payload:       map[string]any{"limit": 100},
 	}
 	encoded, err := EncodeJob(job)
 	if err != nil {
@@ -34,8 +34,14 @@ func TestEncodeJobNormalizesTimestampAndValidatesContract(t *testing.T) {
 }
 
 func TestEncodeJobRejectsInvalidEnvelope(t *testing.T) {
-	job := JobEnvelope{SchemaVersion: JobSchemaVersion, JobID: "bad", JobType: "Bad Type",
-		CreatedAt: time.Now(), CorrelationID: testCorrelationID, Payload: map[string]any{}}
+	job := JobEnvelope{
+		SchemaVersion:  JobSchemaVersion,
+		JobID:          "bad",
+		JobType:        "Bad Type",
+		CreatedAt:      time.Now(),
+		CorrelationID:  testCorrelationID,
+		Payload:        map[string]any{},
+	}
 	if _, err := EncodeJob(job); err == nil {
 		t.Fatal("expected invalid envelope error")
 	}
