@@ -175,10 +175,10 @@ func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest)
 			nextLastOpen = cloneTime(pageLastOpen)
 		}
 		nextState := SyncCursor{
-			ProviderID: descriptor.ID,
+			ProviderID:   descriptor.ID,
 			InstrumentID: request.InstrumentID,
-			Timeframe: request.Timeframe,
-			NextCursor: nextCursor,
+			Timeframe:    request.Timeframe,
+			NextCursor:   nextCursor,
 			LastOpenTime: nextLastOpen,
 		}
 
