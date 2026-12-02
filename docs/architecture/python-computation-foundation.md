@@ -4,7 +4,7 @@
 
 Go remains the control plane: HTTP/API, provider integrations, PostgreSQL persistence, job ownership, scheduling, leases, retries, cancellation, and durable result storage. Python workers are isolated execution processes for CPU/memory-bounded quantitative computation.
 
-Python must not own provider credentials, database migrations, or direct writes to core platform tables. The worker receives a versioned job envelope and returns a versioned result envelope through the future worker transport contract.
+Python must not own provider credentials, database migrations, or direct writes to core platform tables. The worker receives a versioned job envelope and returns a versioned result envelope through the worker process protocol.
 
 ## Runtime baseline
 
@@ -21,8 +21,12 @@ The initial package supports Python 3.12–3.14 and uses only the standard libra
 - Failed results carry a stable error code, human-readable message, and retryability classification.
 - Every result references the originating job and the worker version.
 
-The contract is transport-neutral. The next increment will define durable job persistence, claim/lease semantics, heartbeats, and cancellation before choosing the polling implementation.
+## Process transport
 
-## Non-goals in this increment
+The initial local transport is newline-delimited JSON over subprocess stdin/stdout. Each input line is one job envelope and each output line is one result envelope. Stdout is protocol-only; diagnostics are sent to stderr. Frames are bounded to 8 MiB by default. The Go protocol package validates outgoing job envelopes and verifies result schema, lifecycle timestamps, and job identity.
 
-No worker loop, database connection, queue polling, numerical engine, provider access, or computation-specific third-party dependency is introduced.
+The worker dispatches to handlers registered by job type. This increment does not register quantitative algorithms.
+
+## Ownership and non-goals
+
+Go owns process supervision, queue polling, leases, heartbeats, cancellation, retries, and persistence. Python does not connect to PostgreSQL and does not poll the queue. This increment defines the transport and worker execution boundary only; a managed worker pool, heartbeat integration, graceful cancellation protocol, and restart/failure-injection coverage remain subsequent work.
