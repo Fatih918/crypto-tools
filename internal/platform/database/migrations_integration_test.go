@@ -26,11 +26,6 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	defer pool.Close()
 
 	// The CI service database is disposable and dedicated to this test.
-	if _, err := pool.Exec(ctx, "DROP SCHEMA IF EXISTS cip CASCADE"); err != nil {
-		t.Fatalf("reset integration schema: %v", err)
-	}
-
-	// Concurrent runners must serialize through the advisory lock.
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		t.Fatalf("acquire integration test lock connection: %v", err)
@@ -45,6 +40,12 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 		_, _ = conn.Exec(unlockCtx, "SELECT pg_advisory_unlock($1)", int64(0x43495054455354))
 		conn.Release()
 	}()
+
+	if _, err := pool.Exec(ctx, "DROP SCHEMA IF EXISTS cip CASCADE"); err != nil {
+		t.Fatalf("reset integration schema: %v", err)
+	}
+
+	// Concurrent runners must serialize through the advisory lock.
 
 	const runners = 2
 	var wg sync.WaitGroup
