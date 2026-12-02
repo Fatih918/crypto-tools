@@ -136,13 +136,17 @@ func (e *Executor) Execute(ctx context.Context, job workerprotocol.JobEnvelope) 
 	}
 
 	output, readErr := io.ReadAll(io.LimitReader(stdout, int64(e.config.MaxFrameBytes)+1))
-	waitErr := command.Wait()
 	if readErr != nil {
+		_ = command.Process.Kill()
+		_ = command.Wait()
 		return workerprotocol.JobResult{}, fmt.Errorf("read worker result: %w", readErr)
 	}
 	if len(output) > e.config.MaxFrameBytes {
+		_ = command.Process.Kill()
+		_ = command.Wait()
 		return workerprotocol.JobResult{}, fmt.Errorf("worker result frame exceeds %d bytes", e.config.MaxFrameBytes)
 	}
+	waitErr := command.Wait()
 	if waitErr != nil {
 		exitCode := -1
 		var exitError *exec.ExitError
