@@ -12,14 +12,14 @@ import (
 )
 
 const (
-	JobSchemaVersion    = "cip.job.v1"
-	ResultSchemaVersion = "cip.result.v1"
+	JobSchemaVersion	= "cip.job.v1"
+	ResultSchemaVersion	= "cip.result.v1"
 )
 
 var (
-	ErrInvalidEnvelope = errors.New("invalid worker envelope")
-	uuidPattern        = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	jobTypePattern     = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
+	ErrInvalidEnvelope	= errors.New("invalid worker envelope")
+	uuidPattern		= regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	jobTypePattern		= regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
 )
 
 type JobEnvelope struct {
