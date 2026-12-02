@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/provider"
@@ -52,8 +53,9 @@ type IngestionResult struct {
 }
 
 type IngestionService struct {
-	source CandlePageSource
-	store  IngestionStore
+	source     CandlePageSource
+	store      IngestionStore
+	descriptor provider.Descriptor
 }
 
 func NewIngestionService(source CandlePageSource, store IngestionStore) (*IngestionService, error) {
@@ -70,19 +72,20 @@ func NewIngestionService(source CandlePageSource, store IngestionStore) (*Ingest
 	if !hasHistoricalCandleCapability(descriptor.Capabilities) {
 		return nil, provider.UnsupportedCapability(descriptor.ID, provider.CapabilityHistoricalCandles)
 	}
-	return &IngestionService{source: source, store: store}, nil
+	descriptor.Capabilities = append([]provider.Capability(nil), descriptor.Capabilities...)
+	return &IngestionService{source: source, store: store, descriptor: descriptor}, nil
 }
 
 // Ingest fetches and commits at most MaxPages pages. Each page's observations and
 // continuation cursor are committed together, so a failed later page can safely resume.
 func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest) (IngestionResult, error) {
-	descriptor := s.source.Descriptor()
+	descriptor := s.descriptor
 	result := IngestionResult{
 		ProviderID: descriptor.ID,
 		InstrumentID: request.InstrumentID,
 		Timeframe: request.Timeframe,
 	}
-	if request.InstrumentID == "" || request.Timeframe == "" {
+	if strings.TrimSpace(request.InstrumentID) == "" || strings.TrimSpace(request.Timeframe) == "" {
 		return result, errors.New("ingestion instrument and timeframe are required")
 	}
 	pageSize := request.PageSize
