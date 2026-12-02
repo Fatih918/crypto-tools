@@ -35,12 +35,12 @@ func TestEncodeJobNormalizesTimestampAndValidatesContract(t *testing.T) {
 
 func TestEncodeJobRejectsInvalidEnvelope(t *testing.T) {
 	job := JobEnvelope{
-		SchemaVersion:  JobSchemaVersion,
-		JobID:          "bad",
-		JobType:        "Bad Type",
-		CreatedAt:      time.Now(),
-		CorrelationID:  testCorrelationID,
-		Payload:        map[string]any{},
+		SchemaVersion: JobSchemaVersion,
+		JobID:         "bad",
+		JobType:       "Bad Type",
+		CreatedAt:     time.Now(),
+		CorrelationID: testCorrelationID,
+		Payload:       map[string]any{},
 	}
 	if _, err := EncodeJob(job); err == nil {
 		t.Fatal("expected invalid envelope error")
