@@ -43,12 +43,13 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 - Historical data coverage metadata.
 
 ### M6 — Python computation foundation
-- Python package and pinned dependencies.
-- Versioned job/result contracts.
+- Python package and pinned runtime/build baseline.
+- Versioned job/result contracts shared across Go and Python.
 - Durable PostgreSQL job records, idempotent enqueue, priority and availability scheduling.
 - Atomic claim with SKIP LOCKED, bounded worker leases, heartbeat, and stale-worker rejection.
 - Retry classification, cooperative cancellation, and idempotent result persistence.
-- PostgreSQL lifecycle integration tests; Python worker polling/process supervision remains a subsequent M6 increment.
+- Bounded JSONL subprocess protocol, typed worker errors, stdout/stderr separation, and Go-side result validation.
+- Managed process supervision, heartbeat/cancellation integration, and restart/failure-injection tests remain outstanding.
 
 ### M7 — Reliability and observability
 - Structured logs and correlation IDs.
