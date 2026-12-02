@@ -23,29 +23,29 @@ var (
 )
 
 type JobEnvelope struct {
-	SchemaVersion string         `json:"schema_version"`
-	JobID         string         `json:"job_id"`
-	JobType       string         `json:"job_type"`
-	CreatedAt     time.Time      `json:"created_at"`
-	CorrelationID string         `json:"correlation_id"`
-	Payload       map[string]any `json:"payload"`
+	SchemaVersion string		`json:"schema_version"`
+	JobID         string		`json:"job_id"`
+	JobType       string		`json:"job_type"`
+	CreatedAt     time.Time		`json:"created_at"`
+	CorrelationID string		`json:"correlation_id"`
+	Payload       map[string]any	`json:"payload"`
 }
 
 type ResultError struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	Retryable bool   `json:"retryable"`
+	Code      string	`json:"code"`
+	Message   string	`json:"message"`
+	Retryable bool		`json:"retryable"`
 }
 
 type JobResult struct {
-	SchemaVersion string         `json:"schema_version"`
-	JobID         string         `json:"job_id"`
-	Status        string         `json:"status"`
-	StartedAt     time.Time      `json:"started_at"`
-	CompletedAt   time.Time      `json:"completed_at"`
-	WorkerVersion string         `json:"worker_version"`
-	Output        map[string]any `json:"output,omitempty"`
-	Error         *ResultError   `json:"error,omitempty"`
+	SchemaVersion string		`json:"schema_version"`
+	JobID         string		`json:"job_id"`
+	Status        string		`json:"status"`
+	StartedAt     time.Time		`json:"started_at"`
+	CompletedAt   time.Time		`json:"completed_at"`
+	WorkerVersion string		`json:"worker_version"`
+	Output        map[string]any	`json:"output,omitempty"`
+	Error         *ResultError	`json:"error,omitempty"`
 }
 
 func (job JobEnvelope) Validate() error {
