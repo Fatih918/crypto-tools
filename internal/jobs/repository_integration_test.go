@@ -14,17 +14,27 @@ const integrationLockID int64 = 0x43495054455354
 
 func integrationRepository(t *testing.T) (*Repository, context.Context) {
 	t.Helper()
+
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
-	if databaseURL == "" { t.Skip("CIP_TEST_DATABASE_URL is not set") }
+	if databaseURL == "" {
+		t.Skip("CIP_TEST_DATABASE_URL is not set")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
-	pool, err := database.Open(ctx, database.PoolConfig{URL: databaseURL, MaxConns: 5, MinConns: 0, HealthTimeout: 5*time.Second})
-	if err != nil { t.Fatalf("open integration database: %v", err) }
+
+	pool, err := database.Open(ctx, database.PoolConfig{
+		URL: databaseURL, MaxConns: 5, MinConns: 0, HealthTimeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("open integration database: %v", err)
+	}
 	t.Cleanup(pool.Close)
 
 	// Serialize schema-resetting integration tests across Go packages.
 	conn, err := pool.Acquire(ctx)
-	if err != nil { t.Fatalf("acquire integration lock connection: %v", err) }
+	if err != nil {
+		t.Fatalf("acquire integration lock connection: %v", err)
+	}
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", integrationLockID); err != nil {
 		conn.Release()
 		t.Fatalf("acquire integration test lock: %v", err)
@@ -35,9 +45,14 @@ func integrationRepository(t *testing.T) (*Repository, context.Context) {
 		_, _ = conn.Exec(unlockCtx, "SELECT pg_advisory_unlock($1)", integrationLockID)
 		conn.Release()
 	})
-	if err := database.ApplyMigrations(ctx, pool); err != nil { t.Fatalf("apply migrations: %v", err) }
+
+	if err := database.ApplyMigrations(ctx, pool); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
 	repository, err := NewRepository(pool)
-	if err != nil { t.Fatalf("create jobs repository: %v", err) }
+	if err != nil {
+		t.Fatalf("create jobs repository: %v", err)
+	}
 	return repository, ctx
 }
 
@@ -50,39 +65,58 @@ func TestJobLifecyclePostgresIntegration(t *testing.T) {
 		Payload: map[string]any{"value": 7}, CorrelationID: correlationID,
 		IdempotencyKey: "lifecycle-test", MaxAttempts: 3,
 	})
-	if err != nil { t.Fatalf("enqueue job: %v", err) }
+	if err != nil {
+		t.Fatalf("enqueue job: %v", err)
+	}
 	duplicate, err := repository.Enqueue(ctx, EnqueueRequest{
 		JobType: "test.lifecycle", SchemaVersion: "cip.job.v1",
 		Payload: map[string]any{"value": 7}, CorrelationID: correlationID,
 		IdempotencyKey: "lifecycle-test", MaxAttempts: 3,
 	})
-	if err != nil { t.Fatalf("enqueue idempotent duplicate: %v", err) }
-	if duplicate.ID != queued.ID { t.Fatalf("idempotent enqueue returned %s, want %s", duplicate.ID, queued.ID) }
+	if err != nil {
+		t.Fatalf("enqueue idempotent duplicate: %v", err)
+	}
+	if duplicate.ID != queued.ID {
+		t.Fatalf("idempotent enqueue returned %s, want %s", duplicate.ID, queued.ID)
+	}
 
-	first, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-a", LeaseDuration: 30*time.Second})
-	if err != nil { t.Fatalf("claim job: %v", err) }
+	first, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-a", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim job: %v", err)
+	}
 	if first.ID != queued.ID || first.Attempts != 1 || first.Status != "running" {
 		t.Fatalf("unexpected claimed job: %+v", first)
 	}
 	cancelRequested, err := repository.Heartbeat(ctx, first.ID, "worker-a", 30*time.Second)
-	if err != nil || cancelRequested { t.Fatalf("heartbeat = (%v, %v), want (false, nil)", cancelRequested, err) }
+	if err != nil || cancelRequested {
+		t.Fatalf("heartbeat = (%v, %v), want (false, nil)", cancelRequested, err)
+	}
 
 	if err := repository.Fail(ctx, first.ID, "worker-a", JobError{
 		Code: "TEMPORARY", Message: "temporary provider outage", Retryable: true,
-	}, 0); err != nil { t.Fatalf("schedule retry: %v", err) }
+	}, 0); err != nil {
+		t.Fatalf("schedule retry: %v", err)
+	}
 
-	second, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-b", LeaseDuration: 30*time.Second})
-	if err != nil { t.Fatalf("claim retry: %v", err) }
-	if second.ID != first.ID || second.Attempts != 2 { t.Fatalf("retry claim = %+v", second) }
-	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{"computed": true}); err != nil {
+	second, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-b", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim retry: %v", err)
+	}
+	if second.ID != first.ID || second.Attempts != 2 {
+		t.Fatalf("retry claim = %+v", second)
+	}
+	result := map[string]any{"computed": true}
+	if err := repository.Complete(ctx, second.ID, "worker-b", result); err != nil {
 		t.Fatalf("complete job: %v", err)
 	}
 	completed, err := repository.Get(ctx, queued.ID)
-	if err != nil { t.Fatalf("get completed job: %v", err) }
+	if err != nil {
+		t.Fatalf("get completed job: %v", err)
+	}
 	if completed.Status != "succeeded" || completed.Result["computed"] != true || completed.Attempts != 2 {
 		t.Fatalf("unexpected completed job: %+v", completed)
 	}
-	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{"computed": true}); err != nil {
+	if err := repository.Complete(ctx, second.ID, "worker-b", result); err != nil {
 		t.Fatalf("idempotent duplicate completion: %v", err)
 	}
 	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{}); !errors.Is(err, ErrResultConflict) {
@@ -98,26 +132,45 @@ func TestJobLeaseRecoveryAndCancellationPostgresIntegration(t *testing.T) {
 		JobType: "test.lease-recovery", SchemaVersion: "cip.job.v1",
 		Payload: map[string]any{}, CorrelationID: correlationID, MaxAttempts: 2,
 	})
-	if err != nil { t.Fatalf("enqueue recovery job: %v", err) }
+	if err != nil {
+		t.Fatalf("enqueue recovery job: %v", err)
+	}
 	first, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-expired", LeaseDuration: time.Second})
-	if err != nil { t.Fatalf("first claim: %v", err) }
+	if err != nil {
+		t.Fatalf("first claim: %v", err)
+	}
+
 	// Move the lease into the past deterministically instead of sleeping.
-	_, err = repository.pool.Exec(ctx, "UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", job.ID)
-	if err != nil { t.Fatalf("expire lease: %v", err) }
-	second, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-recovery", LeaseDuration: 30*time.Second})
-	if err != nil { t.Fatalf("reclaim expired job: %v", err) }
-	if second.ID != first.ID || second.Attempts != 2 { t.Fatalf("reclaimed job = %+v", second) }
+	_, err = repository.pool.Exec(ctx,
+		"UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", job.ID)
+	if err != nil {
+		t.Fatalf("expire lease: %v", err)
+	}
+	second, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-recovery", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("reclaim expired job: %v", err)
+	}
+	if second.ID != first.ID || second.Attempts != 2 {
+		t.Fatalf("reclaimed job = %+v", second)
+	}
 	if _, err := repository.Heartbeat(ctx, first.ID, "worker-expired", 30*time.Second); !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("stale worker heartbeat error = %v, want ErrLeaseLost", err)
 	}
-	if err := repository.Cancel(ctx, second.ID); err != nil { t.Fatalf("request cancellation: %v", err) }
+
+	if err := repository.Cancel(ctx, second.ID); err != nil {
+		t.Fatalf("request cancellation: %v", err)
+	}
 	requested, err := repository.Heartbeat(ctx, second.ID, "worker-recovery", 30*time.Second)
-	if err != nil || !requested { t.Fatalf("cancellation heartbeat = (%v, %v), want (true, nil)", requested, err) }
+	if err != nil || !requested {
+		t.Fatalf("cancellation heartbeat = (%v, %v), want (true, nil)", requested, err)
+	}
 	if err := repository.AcknowledgeCancellation(ctx, second.ID, "worker-recovery"); err != nil {
 		t.Fatalf("acknowledge cancellation: %v", err)
 	}
 	cancelled, err := repository.Get(ctx, second.ID)
-	if err != nil { t.Fatalf("get cancelled job: %v", err) }
+	if err != nil {
+		t.Fatalf("get cancelled job: %v", err)
+	}
 	if cancelled.Status != "cancelled" || cancelled.CompletedAt == nil {
 		t.Fatalf("unexpected cancelled job: %+v", cancelled)
 	}
@@ -129,12 +182,20 @@ func TestQueuedJobCancellationPostgresIntegration(t *testing.T) {
 		JobType: "test.queued-cancel", SchemaVersion: "cip.job.v1",
 		Payload: map[string]any{}, CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
 	})
-	if err != nil { t.Fatalf("enqueue job: %v", err) }
-	if err := repository.Cancel(ctx, job.ID); err != nil { t.Fatalf("cancel queued job: %v", err) }
+	if err != nil {
+		t.Fatalf("enqueue job: %v", err)
+	}
+	if err := repository.Cancel(ctx, job.ID); err != nil {
+		t.Fatalf("cancel queued job: %v", err)
+	}
 	cancelled, err := repository.Get(ctx, job.ID)
-	if err != nil { t.Fatalf("get cancelled job: %v", err) }
-	if cancelled.Status != "cancelled" { t.Fatalf("status = %q, want cancelled", cancelled.Status) }
-	if _, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker", LeaseDuration: 30*time.Second}); !errors.Is(err, ErrNotFound) {
+	if err != nil {
+		t.Fatalf("get cancelled job: %v", err)
+	}
+	if cancelled.Status != "cancelled" {
+		t.Fatalf("status = %q, want cancelled", cancelled.Status)
+	}
+	if _, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker", LeaseDuration: 30 * time.Second}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("claim after cancellation error = %v, want ErrNotFound", err)
 	}
 }
