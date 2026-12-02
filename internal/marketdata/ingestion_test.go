@@ -95,7 +95,7 @@ func validTestCandle(open time.Time) Candle {
 		OpenTime:        open,
 		CloseTime:       open.Add(time.Minute),
 		Open:            "100", High: "102", Low: "99", Close: "101", Volume: "10",
-		IsFinal:         true, QualityStatus: "valid",
+		IsFinal: true, QualityStatus: "valid",
 	}
 }
 
