@@ -296,7 +296,6 @@ func nullableHash(hash []byte) []byte {
 	return hash
 }
 
- 
 // StoreSyncCursor persists provider progress for an empty terminal page. Candle pages
 // with observations must use StoreCandleBatch so rows and cursor remain atomic.
 func (r *Repository) StoreSyncCursor(ctx context.Context, cursor SyncCursor) error {
