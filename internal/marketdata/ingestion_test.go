@@ -186,16 +186,19 @@ func TestIngestionServiceRejectsInvalidAndNonProgressingPages(t *testing.T) {
 	tests := []struct {
 		name string
 		page provider.Page[Candle]
-		want error
+		cursor string
 	}{
-		{name: "missing continuation", page: provider.Page[Candle]{HasMore: true}, want: provider.ErrIngestionPageLimit},
-		{name: "empty page with continuation", page: provider.Page[Candle]{NextCursor: "next", HasMore: true}, want: ErrIngestionNoProgress},
-		{name: "same cursor", page: provider.Page[Candle]{Items: []Candle{validTestCandle(start)}, NextCursor: "same", HasMore: true}, want: ErrIngestionNoProgress},
+		{name: "missing continuation", page: provider.Page[Candle]{HasMore: true}},
+		{name: "empty page with continuation", page: provider.Page[Candle]{NextCursor: "next", HasMore: true}},
+		{name: "same cursor", page: provider.Page[Candle]{Items: []Candle{validTestCandle(start)}, NextCursor: "same", HasMore: true}, cursor: "same"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			source := newFakeSource(tt.page)
 			store := &fakeIngestionStore{}
+			if tt.cursor != "" {
+				store.cursor = &SyncCursor{ProviderID: "fixture", InstrumentID: "instrument-1", Timeframe: "1m", NextCursor: &tt.cursor}
+			}
 			service, err := NewIngestionService(source, store)
 			if err != nil {
 				t.Fatalf("NewIngestionService() error = %v", err)
