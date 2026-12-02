@@ -12,40 +12,40 @@ import (
 )
 
 const (
-	JobSchemaVersion	= "cip.job.v1"
-	ResultSchemaVersion	= "cip.result.v1"
+	JobSchemaVersion    = "cip.job.v1"
+	ResultSchemaVersion = "cip.result.v1"
 )
 
 var (
-	ErrInvalidEnvelope	= errors.New("invalid worker envelope")
-	uuidPattern		= regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	jobTypePattern		= regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
+	ErrInvalidEnvelope = errors.New("invalid worker envelope")
+	uuidPattern        = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	jobTypePattern     = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
 )
 
 type JobEnvelope struct {
-	SchemaVersion string		`json:"schema_version"`
-	JobID         string		`json:"job_id"`
-	JobType       string		`json:"job_type"`
-	CreatedAt     time.Time		`json:"created_at"`
-	CorrelationID string		`json:"correlation_id"`
-	Payload       map[string]any	`json:"payload"`
+	SchemaVersion string         `json:"schema_version"`
+	JobID         string         `json:"job_id"`
+	JobType       string         `json:"job_type"`
+	CreatedAt     time.Time      `json:"created_at"`
+	CorrelationID string         `json:"correlation_id"`
+	Payload       map[string]any `json:"payload"`
 }
 
 type ResultError struct {
-	Code      string	`json:"code"`
-	Message   string	`json:"message"`
-	Retryable bool		`json:"retryable"`
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	Retryable bool   `json:"retryable"`
 }
 
 type JobResult struct {
-	SchemaVersion string		`json:"schema_version"`
-	JobID         string		`json:"job_id"`
-	Status        string		`json:"status"`
-	StartedAt     time.Time		`json:"started_at"`
-	CompletedAt   time.Time		`json:"completed_at"`
-	WorkerVersion string		`json:"worker_version"`
-	Output        map[string]any	`json:"output,omitempty"`
-	Error         *ResultError	`json:"error,omitempty"`
+	SchemaVersion string         `json:"schema_version"`
+	JobID         string         `json:"job_id"`
+	Status        string         `json:"status"`
+	StartedAt     time.Time      `json:"started_at"`
+	CompletedAt   time.Time      `json:"completed_at"`
+	WorkerVersion string         `json:"worker_version"`
+	Output        map[string]any `json:"output,omitempty"`
+	Error         *ResultError   `json:"error,omitempty"`
 }
 
 func (job JobEnvelope) Validate() error {
