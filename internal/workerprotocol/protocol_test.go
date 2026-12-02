@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	testJobID         = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
-	testCorrelationID = "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
+	testJobID		= "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
+	testCorrelationID	= "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
 )
 
 func TestEncodeJobNormalizesTimestampAndValidatesContract(t *testing.T) {
