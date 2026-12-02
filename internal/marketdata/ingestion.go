@@ -43,6 +43,7 @@ type IngestionRequest struct {
 }
 
 type IngestionResult struct {
+	Quality       QualityReport
 	ProviderID    string
 	InstrumentID  string
 	Timeframe     string
@@ -145,6 +146,12 @@ func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest)
 				return result, ErrIngestionNoProgress
 			}
 			seenCursors[page.NextCursor] = struct{}{}
+		}
+
+		quality := ValidateCandleBatch(page.Items)
+		result.Quality.merge(quality, result.PagesFetched+1)
+		if quality.HasErrors() {
+			return result, fmt.Errorf("market candle page %d failed quality validation", result.PagesFetched+1)
 		}
 
 		var pageLastOpen *time.Time

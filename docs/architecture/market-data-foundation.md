@@ -61,3 +61,11 @@ An ingestion request is scoped to one provider (from the source descriptor), ins
 Page size is bounded by the provider pagination contract. A run processes at most 100 pages by default (maximum 1,000); reaching the page limit returns an explicit continuation error while preserving the last committed cursor. Empty pages that claim more data, repeated continuation tokens, malformed page metadata, and out-of-scope candles are rejected. A terminal empty page may clear a stale continuation cursor without modifying candle rows.
 
 The orchestrator does not add another retry loop: transient transport retry and rate limiting remain the responsibility of the shared provider HTTP client. It does not schedule background jobs, choose providers, or merge observations across providers.
+
+## Candle quality validation
+
+The ingestion boundary runs deterministic structural quality checks before persisting each page. Decimal OHLCV values are parsed and compared without binary floating-point conversion; OHLC relationships, non-negative quantities, interval-aligned open timestamps, and strictly increasing candle timestamps are checked.
+
+Missing fixed intervals are reported as warnings and counted, not fabricated or automatically rejected. A gap can represent absent provider history or a period without observations; repair policy belongs to a later coverage/reconciliation workflow. Existing provider quality labels are preserved: suspect observations remain suspect and rejected observations remain auditable. Structural errors stop the current page before its candle rows or cursor are committed.
+
+This validator intentionally does not invent statistical anomaly thresholds or claim cross-provider consensus. Those checks require explicit baselines, venue semantics, and provider comparison policies.

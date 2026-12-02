@@ -256,3 +256,52 @@ func TestIngestionServiceEnforcesPageBounds(t *testing.T) {
 		t.Fatal("Ingest() error = nil, want page-size validation error")
 	}
 }
+
+func TestIngestionServiceRejectsStructurallyInvalidCandleBeforeCommit(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	candle := validTestCandle(start)
+	candle.High = "98"
+	source := newFakeSource(provider.Page[Candle]{Items: []Candle{candle}})
+	store := &fakeIngestionStore{}
+	service, err := NewIngestionService(source, store)
+	if err != nil {
+		t.Fatalf("NewIngestionService() error = %v", err)
+	}
+	result, err := service.Ingest(context.Background(), IngestionRequest{
+		InstrumentID: "instrument-1", Timeframe: "1m",
+	})
+	if err == nil {
+		t.Fatal("Ingest() error = nil, want quality validation error")
+	}
+	if len(store.batches) != 0 || len(store.cursorWrites) != 0 {
+		t.Fatalf("invalid candle page was committed: batches=%d cursor writes=%d", len(store.batches), len(store.cursorWrites))
+	}
+	if result.Quality.RejectedCandles != 1 || !result.Quality.HasErrors() {
+		t.Fatalf("quality report did not preserve rejection details: %+v", result.Quality)
+	}
+}
+
+func TestIngestionServiceReturnsQualityWarningsForGaps(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	source := newFakeSource(provider.Page[Candle]{Items: []Candle{
+		validTestCandle(start),
+		validTestCandle(start.Add(3 * time.Minute)),
+	}})
+	store := &fakeIngestionStore{}
+	service, err := NewIngestionService(source, store)
+	if err != nil {
+		t.Fatalf("NewIngestionService() error = %v", err)
+	}
+	result, err := service.Ingest(context.Background(), IngestionRequest{
+		InstrumentID: "instrument-1", Timeframe: "1m",
+	})
+	if err != nil {
+		t.Fatalf("Ingest() error = %v, want gap warning only", err)
+	}
+	if result.Quality.MissingIntervals != 2 || result.Quality.SuspectCandles != 1 {
+		t.Fatalf("unexpected quality report: %+v", result.Quality)
+	}
+	if len(store.batches) != 1 {
+		t.Fatalf("gap warning should not block persistence, batches=%d", len(store.batches))
+	}
+}
