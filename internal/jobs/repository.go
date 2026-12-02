@@ -126,8 +126,9 @@ func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, erro
 
 	_, err = tx.Exec(ctx, `
 		UPDATE cip.compute_jobs
-		SET status='failed', lease_owner=NULL, lease_expires_at=NULL,
-			error=jsonb_build_object('code','LEASE_EXPIRED','message','worker lease expired after maximum attempts','retryable',false),
+		SET status=CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' ELSE 'failed' END,
+			lease_owner=NULL, lease_expires_at=NULL,
+			error=CASE WHEN cancel_requested_at IS NOT NULL THEN NULL ELSE jsonb_build_object('code','LEASE_EXPIRED','message','worker lease expired after maximum attempts','retryable',false) END,
 			completed_at=NOW(), updated_at=NOW()
 		WHERE status='running' AND lease_expires_at <= NOW() AND attempts >= max_attempts`)
 	if err != nil { return Job{}, fmt.Errorf("expire exhausted jobs: %w", err) }
