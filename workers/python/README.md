@@ -19,7 +19,19 @@ This package establishes the language boundary between the Go control plane and 
 - Failed results require a typed error code/message and an explicit retryable flag.
 - Results include the originating job ID and worker version.
 
-The Go control plane remains responsible for job ownership, persistence, scheduling, leases, retries, cancellation, and result idempotency. This package does not connect to PostgreSQL or poll jobs.
+## Process protocol
+
+The worker reads one JSON object per line from stdin and writes one result JSON object per line to stdout. Standard output is reserved for protocol messages; diagnostics go to stderr. Input lines are bounded to 8 MiB by default. The process handles sequential jobs until EOF.
+
+Install the package and run `cip-compute-worker`, or run it from source:
+
+```sh
+PYTHONPATH=src python -m cip_compute.worker
+```
+
+The executable has no built-in computation handlers. The embedding application registers handlers by job type; unknown job types receive a typed, non-retryable failure result.
+
+The Go control plane remains responsible for process lifecycle, job ownership, persistence, scheduling, leases, retries, cancellation, and result idempotency. Python does not connect to PostgreSQL or poll jobs directly.
 
 ## Local verification
 

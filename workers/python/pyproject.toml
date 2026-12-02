@@ -9,6 +9,9 @@ description = "Python computation worker contracts for Crypto Intelligence Platf
 requires-python = ">=3.12,<3.15"
 dependencies = []
 
+[project.scripts]
+cip-compute-worker = "cip_compute.worker:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
