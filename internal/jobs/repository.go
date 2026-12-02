@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +19,7 @@ var (
 	ErrNotFound = errors.New("job not found")
 	ErrLeaseLost = errors.New("job lease is no longer owned by worker")
 	ErrInvalidRequest = errors.New("invalid job request")
+	ErrResultConflict = errors.New("job already completed with a different result")
 )
 
 type Repository struct { pool *pgxpool.Pool }
@@ -178,7 +180,16 @@ func (r *Repository) Complete(ctx context.Context, jobID, workerID string, resul
 		WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at > NOW()
 			AND cancel_requested_at IS NULL`, jobID, workerID, encoded)
 	if err != nil { return fmt.Errorf("complete job: %w", err) }
-	if tag.RowsAffected() == 0 { return ErrLeaseLost }
+	if tag.RowsAffected() == 0 {
+		existing, getErr := r.Get(ctx, jobID)
+		if getErr != nil { return ErrLeaseLost }
+		if existing.Status == "succeeded" {
+			previous, marshalErr := json.Marshal(existing.Result)
+			if marshalErr == nil && bytes.Equal(previous, encoded) { return nil }
+			return ErrResultConflict
+		}
+		return ErrLeaseLost
+	}
 	return nil
 }
 
