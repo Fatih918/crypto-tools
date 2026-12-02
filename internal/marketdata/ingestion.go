@@ -17,7 +17,7 @@ const (
 )
 
 var (
-	ErrIngestionPageLimit = errors.New("market data ingestion page limit reached")
+	ErrIngestionPageLimit  = errors.New("market data ingestion page limit reached")
 	ErrIngestionNoProgress = errors.New("market data provider pagination made no progress")
 )
 
@@ -43,13 +43,13 @@ type IngestionRequest struct {
 }
 
 type IngestionResult struct {
-	ProviderID   string
-	InstrumentID string
-	Timeframe    string
-	PagesFetched int
+	ProviderID    string
+	InstrumentID  string
+	Timeframe     string
+	PagesFetched  int
 	CandlesStored int
-	LastOpenTime *time.Time
-	HasMore      bool
+	LastOpenTime  *time.Time
+	HasMore       bool
 }
 
 type IngestionService struct {
@@ -81,9 +81,9 @@ func NewIngestionService(source CandlePageSource, store IngestionStore) (*Ingest
 func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest) (IngestionResult, error) {
 	descriptor := s.descriptor
 	result := IngestionResult{
-		ProviderID: descriptor.ID,
+		ProviderID:   descriptor.ID,
 		InstrumentID: request.InstrumentID,
-		Timeframe: request.Timeframe,
+		Timeframe:    request.Timeframe,
 	}
 	if strings.TrimSpace(request.InstrumentID) == "" || strings.TrimSpace(request.Timeframe) == "" {
 		return result, errors.New("ingestion instrument and timeframe are required")
@@ -108,15 +108,16 @@ func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest)
 		return result, fmt.Errorf("load ingestion cursor: %w", err)
 	}
 	cursor := SyncCursor{
-		ProviderID: descriptor.ID,
+		ProviderID:   descriptor.ID,
 		InstrumentID: request.InstrumentID,
-		Timeframe: request.Timeframe,
+		Timeframe:    request.Timeframe,
 	}
 	if persisted != nil {
 		cursor.NextCursor = cloneString(persisted.NextCursor)
 		cursor.LastOpenTime = cloneTime(persisted.LastOpenTime)
 	}
 
+	seenCursors := map[string]struct{}{requestCursorValue(cursor.NextCursor): {}}
 	for result.PagesFetched < maxPages {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -133,11 +134,17 @@ func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest)
 		if err := page.Validate(); err != nil {
 			return result, fmt.Errorf("validate market candle page %d: %w", result.PagesFetched+1, err)
 		}
+		if len(page.Items) > pageSize {
+			return result, fmt.Errorf("provider returned %d candles for page limit %d", len(page.Items), pageSize)
+		}
 		if page.HasMore && len(page.Items) == 0 {
 			return result, ErrIngestionNoProgress
 		}
-		if page.HasMore && page.NextCursor == requestCursor {
-			return result, ErrIngestionNoProgress
+		if page.HasMore {
+			if _, seen := seenCursors[page.NextCursor]; seen {
+				return result, ErrIngestionNoProgress
+			}
+			seenCursors[page.NextCursor] = struct{}{}
 		}
 
 		var pageLastOpen *time.Time
@@ -199,6 +206,13 @@ func (s *IngestionService) Ingest(ctx context.Context, request IngestionRequest)
 		return result, ErrIngestionPageLimit
 	}
 	return result, nil
+}
+
+func requestCursorValue(cursor *string) string {
+	if cursor == nil {
+		return ""
+	}
+	return *cursor
 }
 
 func hasHistoricalCandleCapability(capabilities []provider.Capability) bool {
