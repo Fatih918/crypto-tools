@@ -41,3 +41,12 @@ Coverage updates and candle writes should be committed atomically. candle_count 
 ## Non-goals for this schema increment
 
 This migration does not implement provider-specific ingestion adapters, cursor orchestration, gap repair, retention, or data quality scoring. Those are application behaviors to be introduced with repository contracts and ingestion services.
+
+
+## Read and coverage queries
+
+Repository reads are provider-scoped: a query must identify one provider, instrument, and timeframe. Candle ranges use a half-open interval `[from, to)`, return ascending open timestamps, and are bounded to 1,000 rows (500 by default). Rejected observations are excluded; provisional observations are included unless the caller requests final candles only.
+
+Sync cursor and coverage lookups return no record when that provider/instrument/timeframe has not been ingested yet. Coverage remains an aggregate summary and must not be interpreted as proof that every interval exists.
+
+Fixed-interval gap scans use UTC epoch-aligned boundaries and a half-open range. They return missing open timestamps, including timestamps whose only stored observation is rejected. Each scan is capped at 10,000 expected intervals to prevent unbounded database work. Calendar intervals such as months are not supported by this fixed-seconds gap scanner.
