@@ -184,8 +184,8 @@ func TestIngestionServiceKeepsCommittedProgressWhenLaterFetchFails(t *testing.T)
 func TestIngestionServiceRejectsInvalidAndNonProgressingPages(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	tests := []struct {
-		name string
-		page provider.Page[Candle]
+		name   string
+		page   provider.Page[Candle]
 		cursor string
 	}{
 		{name: "missing continuation", page: provider.Page[Candle]{HasMore: true}},
