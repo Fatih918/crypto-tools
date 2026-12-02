@@ -87,13 +87,13 @@ func newFakeSource(pages ...provider.Page[Candle]) *fakeCandleSource {
 
 func validTestCandle(open time.Time) Candle {
 	return Candle{
-		ID: "candle-" + open.Format("150405"),
-		InstrumentID: "instrument-1",
-		ProviderID: "fixture",
-		Timeframe: "1m",
+		ID:              "candle-" + open.Format("150405"),
+		InstrumentID:    "instrument-1",
+		ProviderID:      "fixture",
+		Timeframe:       "1m",
 		IntervalSeconds: 60,
-		OpenTime: open,
-		CloseTime: open.Add(time.Minute),
+		OpenTime:        open,
+		CloseTime:       open.Add(time.Minute),
 		Open: "100", High: "102", Low: "99", Close: "101", Volume: "10",
 		IsFinal: true, QualityStatus: "valid",
 	}
