@@ -66,3 +66,12 @@ jobs:
         run: go test -race ./...
       - name: Run vet
         run: go vet ./...
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run Python contract tests
+        working-directory: workers/python
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
