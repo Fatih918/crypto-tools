@@ -18,8 +18,8 @@ const (
 
 var (
 	ErrInvalidEnvelope = errors.New("invalid worker envelope")
-	uuidPattern       = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	jobTypePattern    = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
+	uuidPattern        = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	jobTypePattern     = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
 )
 
 type JobEnvelope struct {
