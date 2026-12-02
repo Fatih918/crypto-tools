@@ -26,11 +26,27 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	defer pool.Close()
 
 	// The CI service database is disposable and dedicated to this test.
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire integration test lock connection: %v", err)
+	}
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", int64(0x43495054455354)); err != nil {
+		conn.Release()
+		t.Fatalf("acquire integration test lock: %v", err)
+	}
+	defer func() {
+		unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer unlockCancel()
+		_, _ = conn.Exec(unlockCtx, "SELECT pg_advisory_unlock($1)", int64(0x43495054455354))
+		conn.Release()
+	}()
+
 	if _, err := pool.Exec(ctx, "DROP SCHEMA IF EXISTS cip CASCADE"); err != nil {
 		t.Fatalf("reset integration schema: %v", err)
 	}
 
 	// Concurrent runners must serialize through the advisory lock.
+
 	const runners = 2
 	var wg sync.WaitGroup
 	errs := make(chan error, runners)
@@ -53,8 +69,8 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger: %v", err)
 	}
-	if ledgerCount != 2 {
-		t.Fatalf("migration ledger contains %d rows, want exactly 2", ledgerCount)
+	if ledgerCount != 3 {
+		t.Fatalf("migration ledger contains %d rows, want exactly 3", ledgerCount)
 	}
 
 	var schemaExists bool
@@ -72,7 +88,7 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger after rerun: %v", err)
 	}
-	if ledgerCount != 2 {
-		t.Fatalf("migration ledger contains %d rows after rerun, want exactly 2", ledgerCount)
+	if ledgerCount != 3 {
+		t.Fatalf("migration ledger contains %d rows after rerun, want exactly 3", ledgerCount)
 	}
 }

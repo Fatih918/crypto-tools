@@ -45,9 +45,10 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 ### M6 — Python computation foundation
 - Python package and pinned dependencies.
 - Versioned job/result contracts.
-- Worker polling/lease/heartbeat lifecycle.
-- Retry, cancellation, timeout, and idempotent result persistence.
-- Go-to-worker integration tests.
+- Durable PostgreSQL job records, idempotent enqueue, priority and availability scheduling.
+- Atomic claim with SKIP LOCKED, bounded worker leases, heartbeat, and stale-worker rejection.
+- Retry classification, cooperative cancellation, and idempotent result persistence.
+- PostgreSQL lifecycle integration tests; Python worker polling/process supervision remains a subsequent M6 increment.
 
 ### M7 — Reliability and observability
 - Structured logs and correlation IDs.
