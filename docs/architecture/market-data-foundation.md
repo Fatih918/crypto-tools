@@ -50,3 +50,14 @@ Repository reads are provider-scoped: a query must identify one provider, instru
 Sync cursor and coverage lookups return no record when that provider/instrument/timeframe has not been ingested yet. Coverage remains an aggregate summary and must not be interpreted as proof that every interval exists.
 
 Fixed-interval gap scans use UTC epoch-aligned boundaries and a half-open range. They return missing open timestamps, including timestamps whose only stored observation is rejected. Each scan is capped at 10,000 expected intervals to prevent unbounded database work. Calendar intervals such as months are not supported by this fixed-seconds gap scanner.
+
+
+## Ingestion orchestration
+
+The market-data ingestion service depends on a capability-checked historical candle source and a persistence interface. Provider adapters normalize their vendor payloads into the canonical candle contract; provider-specific cursor tokens remain opaque to the service.
+
+An ingestion request is scoped to one provider (from the source descriptor), instrument, and timeframe. The service loads the persisted cursor, requests bounded pages, validates page metadata and candle identity/order, then commits each non-empty page through the transactional candle repository. Candle upserts and that page's continuation cursor are committed in one transaction. A later provider or storage failure leaves earlier committed pages resumable from their last cursor.
+
+Page size is bounded by the provider pagination contract. A run processes at most 100 pages by default (maximum 1,000); reaching the page limit returns an explicit continuation error while preserving the last committed cursor. Empty pages that claim more data, repeated continuation tokens, malformed page metadata, and out-of-scope candles are rejected. A terminal empty page may clear a stale continuation cursor without modifying candle rows.
+
+The orchestrator does not add another retry loop: transient transport retry and rate limiting remain the responsibility of the shared provider HTTP client. It does not schedule background jobs, choose providers, or merge observations across providers.
