@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -109,11 +108,3 @@ func TestExecuteReturnsProcessDiagnosticsOnFailure(t *testing.T) {
 	}
 }
 
-func TestExecuteReturnsProcessDiagnosticsHelper(t *testing.T) {
-	if os.Getenv("CIP_WORKERPROCESS_FAILURE_HELPER") == "1" {
-		_, _ = os.Stderr.WriteString("expected helper failure\n")
-		os.Exit(7)
-	}
-	// Keep this test executable available as a subprocess target.
-	_ = exec.ErrNotFound
-}
