@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	helperJobID = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
+	helperJobID         = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
 	helperCorrelationID = "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
 )
 
@@ -55,19 +55,19 @@ func TestExecuteUsesBoundedSubprocessAndValidatesJobBinding(t *testing.T) {
 
 	executor, err := New(Config{
 		PythonExecutable: os.Args[0],
-		Args: []string{"-test.run=TestExecuteUsesBoundedSubprocessAndValidatesJobBinding"},
-		Env: []string{"CIP_WORKERPROCESS_HELPER=1"},
+		Args:             []string{"-test.run=TestExecuteUsesBoundedSubprocessAndValidatesJobBinding"},
+		Env:              []string{"CIP_WORKERPROCESS_HELPER=1"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	job := workerprotocol.JobEnvelope{
 		SchemaVersion: workerprotocol.JobSchemaVersion,
-		JobID: helperJobID,
-		JobType: "test.echo",
-		CreatedAt: time.Now().UTC(),
+		JobID:         helperJobID,
+		JobType:       "test.echo",
+		CreatedAt:     time.Now().UTC(),
 		CorrelationID: helperCorrelationID,
-		Payload: map[string]any{},
+		Payload:       map[string]any{},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -82,21 +82,26 @@ func TestExecuteUsesBoundedSubprocessAndValidatesJobBinding(t *testing.T) {
 }
 
 func TestExecuteReturnsProcessDiagnosticsOnFailure(t *testing.T) {
+	if os.Getenv("CIP_WORKERPROCESS_FAILURE_HELPER") == "1" {
+		_, _ = os.Stderr.WriteString("expected helper failure\n")
+		os.Exit(7)
+	}
+
 	executor, err := New(Config{
 		PythonExecutable: os.Args[0],
-		Args: []string{"-test.run=TestExecuteReturnsProcessDiagnosticsOnFailure"},
-		Env: []string{"CIP_WORKERPROCESS_FAILURE_HELPER=1"},
+		Args:             []string{"-test.run=TestExecuteReturnsProcessDiagnosticsOnFailure"},
+		Env:              []string{"CIP_WORKERPROCESS_FAILURE_HELPER=1"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	job := workerprotocol.JobEnvelope{
 		SchemaVersion: workerprotocol.JobSchemaVersion,
-		JobID: helperJobID,
-		JobType: "test.failure",
-		CreatedAt: time.Now().UTC(),
+		JobID:         helperJobID,
+		JobType:       "test.failure",
+		CreatedAt:     time.Now().UTC(),
 		CorrelationID: helperCorrelationID,
-		Payload: map[string]any{},
+		Payload:       map[string]any{},
 	}
 	_, err = executor.Execute(context.Background(), job)
 	var processErr *ProcessError
@@ -107,4 +112,3 @@ func TestExecuteReturnsProcessDiagnosticsOnFailure(t *testing.T) {
 		t.Fatalf("unexpected process diagnostics: %#v", processErr)
 	}
 }
-
