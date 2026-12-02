@@ -73,6 +73,7 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	first := integrationCandle("40000000-0000-4000-8000-000000000001", instrumentID, start)
 	second := integrationCandle("40000000-0000-4000-8000-000000000002", instrumentID, start.Add(2*time.Minute))
+	second.IsFinal = false
 	nextCursor := "opaque-next-page"
 	lastOpen := second.OpenTime
 	cursor := marketdata.SyncCursor{
