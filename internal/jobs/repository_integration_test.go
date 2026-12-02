@@ -82,8 +82,11 @@ func TestJobLifecyclePostgresIntegration(t *testing.T) {
 	if completed.Status != "succeeded" || completed.Result["computed"] != true || completed.Attempts != 2 {
 		t.Fatalf("unexpected completed job: %+v", completed)
 	}
-	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{}); !errors.Is(err, ErrLeaseLost) {
-		t.Fatalf("duplicate completion error = %v, want ErrLeaseLost", err)
+	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{"computed": true}); err != nil {
+		t.Fatalf("idempotent duplicate completion: %v", err)
+	}
+	if err := repository.Complete(ctx, second.ID, "worker-b", map[string]any{}); !errors.Is(err, ErrResultConflict) {
+		t.Fatalf("conflicting duplicate completion error = %v, want ErrResultConflict", err)
 	}
 }
 
