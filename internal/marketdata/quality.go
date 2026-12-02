@@ -80,7 +80,7 @@ func ValidateCandleBatch(candles []Candle) QualityReport {
 					report.MissingIntervals += missing
 					issues = append(issues, QualityIssue{
 						Code: "missing_intervals", Severity: QualitySeverityWarning,
-						Message: fmt.Sprintf("detected %d missing candle intervals", missing),
+						Message:      fmt.Sprintf("detected %d missing candle intervals", missing),
 						MissingCount: missing,
 					})
 				}
