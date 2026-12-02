@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"time"
 )
@@ -17,7 +18,7 @@ const (
 
 var (
 	ErrInvalidEnvelope = errors.New("invalid worker envelope")
-	uuidPattern       = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	uuidPattern       = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	jobTypePattern    = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,127}$`)
 )
 
@@ -83,8 +84,8 @@ func DecodeResult(data []byte, expectedJobID string) (JobResult, error) {
 	if err := decoder.Decode(&result); err != nil {
 		return JobResult{}, fmt.Errorf("%w: decode result: %v", ErrInvalidEnvelope, err)
 	}
-	if err := decoder.Decode(new(any)); err == nil {
-		return JobResult{}, fmt.Errorf("%w: multiple JSON values", ErrInvalidEnvelope)
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return JobResult{}, fmt.Errorf("%w: trailing data after result", ErrInvalidEnvelope)
 	}
 	if result.SchemaVersion != ResultSchemaVersion {
 		return JobResult{}, fmt.Errorf("%w: unsupported result schema version %q", ErrInvalidEnvelope, result.SchemaVersion)
