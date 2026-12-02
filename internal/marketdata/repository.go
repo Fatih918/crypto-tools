@@ -295,3 +295,24 @@ func nullableHash(hash []byte) []byte {
 	}
 	return hash
 }
+
+ 
+// StoreSyncCursor persists provider progress for an empty terminal page. Candle pages
+// with observations must use StoreCandleBatch so rows and cursor remain atomic.
+func (r *Repository) StoreSyncCursor(ctx context.Context, cursor SyncCursor) error {
+	if err := validateCursor(cursor); err != nil {
+		return err
+	}
+	_, err := r.pool.Exec(ctx, `
+		INSERT INTO cip.market_data_sync_cursors
+			(provider_id, instrument_id, timeframe, next_cursor, last_open_time, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		ON CONFLICT (provider_id, instrument_id, timeframe)
+		DO UPDATE SET next_cursor = EXCLUDED.next_cursor,
+			last_open_time = EXCLUDED.last_open_time, updated_at = NOW()`,
+		cursor.ProviderID, cursor.InstrumentID, cursor.Timeframe, cursor.NextCursor, cursor.LastOpenTime)
+	if err != nil {
+		return fmt.Errorf("store market data sync cursor: %w", err)
+	}
+	return nil
+}
