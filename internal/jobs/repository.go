@@ -153,7 +153,7 @@ func (r *Repository) Heartbeat(ctx context.Context, jobID, workerID string, leas
 	var cancelRequested bool
 	err := r.pool.QueryRow(ctx, `
 		UPDATE cip.compute_jobs
-		SET heartbeat_at=NOW(), lease_expires_at=NOW()+$3::interval, updated_at=NOW()
+		SET heartbeat_at=NOW(), lease_expires_at=NOW()+($3 * INTERVAL '1 second'), updated_at=NOW()
 		WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at > NOW()
 		RETURNING cancel_requested_at IS NOT NULL`, jobID, workerID, leaseDuration.Seconds()).Scan(&cancelRequested)
 	if errors.Is(err, pgx.ErrNoRows) { return false, ErrLeaseLost }
@@ -189,7 +189,7 @@ func (r *Repository) Fail(ctx context.Context, jobID, workerID string, failure J
 			completed_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NULL ELSE NOW() END,
 			updated_at=NOW()
 		WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at > NOW()`,
-		jobID, workerID, failure.Retryable, retryDelay.String(), encoded)
+		jobID, workerID, failure.Retryable, retryDelay.Seconds(), encoded)
 	if err != nil { return fmt.Errorf("fail job: %w", err) }
 	if tag.RowsAffected() == 0 { return ErrLeaseLost }
 	return nil
