@@ -134,7 +134,7 @@ func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, erro
 		)
 		UPDATE cip.compute_jobs AS job
 		SET status='running', attempts=job.attempts+1, lease_owner=$1,
-			lease_expires_at=NOW()+$2::interval, heartbeat_at=NOW(),
+			lease_expires_at=NOW()+($2 * INTERVAL '1 second'), heartbeat_at=NOW(), error=NULL,
 			started_at=COALESCE(job.started_at,NOW()), updated_at=NOW()
 		FROM candidate WHERE job.id=candidate.id
 		RETURNING `+jobColumnsQualified,
@@ -155,7 +155,7 @@ func (r *Repository) Heartbeat(ctx context.Context, jobID, workerID string, leas
 		UPDATE cip.compute_jobs
 		SET heartbeat_at=NOW(), lease_expires_at=NOW()+$3::interval, updated_at=NOW()
 		WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at > NOW()
-		RETURNING cancel_requested_at IS NOT NULL`, jobID, workerID, leaseDuration.String()).Scan(&cancelRequested)
+		RETURNING cancel_requested_at IS NOT NULL`, jobID, workerID, leaseDuration.Seconds()).Scan(&cancelRequested)
 	if errors.Is(err, pgx.ErrNoRows) { return false, ErrLeaseLost }
 	if err != nil { return false, fmt.Errorf("heartbeat job: %w", err) }
 	return cancelRequested, nil
@@ -184,7 +184,7 @@ func (r *Repository) Fail(ctx context.Context, jobID, workerID string, failure J
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE cip.compute_jobs SET
 			status=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN 'queued' ELSE 'failed' END,
-			available_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NOW()+$4::interval ELSE available_at END,
+			available_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NOW()+($4 * INTERVAL '1 second') ELSE available_at END,
 			error=$5::jsonb, lease_owner=NULL, lease_expires_at=NULL,
 			completed_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NULL ELSE NOW() END,
 			updated_at=NOW()
