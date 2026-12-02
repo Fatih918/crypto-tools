@@ -107,6 +107,13 @@ func (r *Repository) Enqueue(ctx context.Context, request EnqueueRequest) (Job, 
 	return job, nil
 }
 
+func (r *Repository) Get(ctx context.Context, jobID string) (Job, error) {
+	job, err := scanJob(r.pool.QueryRow(ctx, `SELECT `+jobColumns+` FROM cip.compute_jobs WHERE id=$1`, jobID))
+	if errors.Is(err, pgx.ErrNoRows) { return Job{}, ErrNotFound }
+	if err != nil { return Job{}, fmt.Errorf("get job: %w", err) }
+	return job, nil
+}
+
 func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, error) {
 	if strings.TrimSpace(options.WorkerID) == "" || options.LeaseDuration < time.Second || options.LeaseDuration > 24*time.Hour {
 		return Job{}, fmt.Errorf("%w: worker ID and lease duration between 1s and 24h are required", ErrInvalidRequest)
@@ -130,7 +137,7 @@ func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, erro
 				OR (status='running' AND lease_expires_at <= NOW() AND attempts < max_attempts))
 				AND cancel_requested_at IS NULL
 			ORDER BY priority DESC, available_at, created_at
-			FOR UPDATE SKIP LOCKED LIMIT 1
+			LIMIT 1 FOR UPDATE SKIP LOCKED
 		)
 		UPDATE cip.compute_jobs AS job
 		SET status='running', attempts=job.attempts+1, lease_owner=$1,
