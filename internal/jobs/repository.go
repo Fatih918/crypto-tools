@@ -145,7 +145,7 @@ func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, erro
 			started_at=COALESCE(job.started_at,NOW()), updated_at=NOW()
 		FROM candidate WHERE job.id=candidate.id
 		RETURNING `+jobColumnsQualified,
-		options.WorkerID, options.LeaseDuration.String())
+		options.WorkerID, options.LeaseDuration.Seconds())
 	job, err := scanJob(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) { return Job{}, ErrNotFound }
@@ -190,7 +190,7 @@ func (r *Repository) Fail(ctx context.Context, jobID, workerID string, failure J
 	if err != nil { return fmt.Errorf("encode job error: %w", err) }
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE cip.compute_jobs SET
-			status=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN 'queued' ELSE 'failed' END,
+			status=CASE WHEN cancel_requested_at IS NOT NULL THEN 'cancelled' WHEN $3 AND attempts < max_attempts THEN 'queued' ELSE 'failed' END,
 			available_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NOW()+($4 * INTERVAL '1 second') ELSE available_at END,
 			error=$5::jsonb, lease_owner=NULL, lease_expires_at=NULL,
 			completed_at=CASE WHEN $3 AND attempts < max_attempts AND cancel_requested_at IS NULL THEN NULL ELSE NOW() END,
