@@ -366,6 +366,17 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 
 func TestComputeResultSizeBoundPostgresIntegration(t *testing.T) {
 	repository, ctx := integrationRepository(t)
+
+	// This test needs to claim the job it just enqueued. Remove pending
+	// leftovers from earlier integration tests so queue ordering is isolated.
+	if _, err := repository.pool.Exec(ctx, `
+		UPDATE cip.compute_jobs
+		SET status='cancelled', lease_owner=NULL, lease_expires_at=NULL,
+			completed_at=NOW(), updated_at=NOW()
+		WHERE status IN ('queued', 'running')`); err != nil {
+		t.Fatalf("clear pending jobs from prior integration tests: %v", err)
+	}
+
 	job, err := repository.Enqueue(ctx, EnqueueRequest{
 		JobType:       "test.oversized-result",
 		SchemaVersion: "cip.job.v1",
