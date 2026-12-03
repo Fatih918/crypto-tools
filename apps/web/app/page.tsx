@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const capabilities = [
   {
     index: "01",
@@ -23,10 +25,10 @@ export default function HomePage() {
   return (
     <main className="workspace">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="CIP home">
+        <Link className="brand" href="/" aria-label="CIP home">
           <span className="brand-mark">C</span>
           <span>CIP</span>
-        </a>
+        </Link>
         <div className="topbar-meta">
           <span className="status-dot" aria-hidden="true" />
           <span>Frontend foundation</span>
