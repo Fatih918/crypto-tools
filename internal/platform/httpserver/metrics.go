@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+const durationBucketCount = 11
+
 var durationBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
 
 type requestMetricKey struct {
@@ -20,7 +22,7 @@ type requestMetricKey struct {
 type requestMetricValue struct {
 	count   uint64
 	sum     float64
-	buckets [len(durationBuckets)]uint64
+	buckets [durationBucketCount]uint64
 }
 
 type httpMetrics struct {
