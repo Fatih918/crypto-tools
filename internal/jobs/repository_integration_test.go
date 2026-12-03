@@ -5,6 +5,9 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -385,5 +388,58 @@ func TestComputeResultSizeBoundPostgresIntegration(t *testing.T) {
 	}
 	if persisted.Status != "running" {
 		t.Fatalf("job status after rejected result = %q, want running", persisted.Status)
+	}
+}
+
+func TestConcurrentEnqueueRespectsQueueCapacityPostgresIntegration(t *testing.T) {
+	repository, ctx := integrationRepository(t)
+	var pending int64
+	if err := repository.pool.QueryRow(ctx,
+		"SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')",
+	).Scan(&pending); err != nil {
+		t.Fatalf("count existing pending jobs: %v", err)
+	}
+	const capacity = int64(3)
+	limited, err := NewRepositoryWithConfig(repository.pool, RepositoryConfig{MaxPendingJobs: pending + capacity})
+	if err != nil {
+		t.Fatalf("create limited repository: %v", err)
+	}
+
+	type enqueueResult struct {
+		err error
+	}
+	results := make(chan enqueueResult, 8)
+	var workers sync.WaitGroup
+	for i := 0; i < cap(results); i++ {
+		workers.Add(1)
+		go func(index int) {
+			defer workers.Done()
+			_, err := limited.Enqueue(ctx, EnqueueRequest{
+				JobType: "test.concurrent-capacity", SchemaVersion: "cip.job.v1",
+				Payload: map[string]any{"index": index},
+				CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+				IdempotencyKey: fmt.Sprintf("concurrent-capacity-%d", index),
+			})
+			results <- enqueueResult{err: err}
+		}(i)
+	}
+	workers.Wait()
+	close(results)
+
+	accepted := 0
+	rejected := 0
+	for result := range results {
+		switch {
+		case result.err == nil:
+			accepted++
+		case errors.Is(result.err, ErrQueueFull):
+			rejected++
+		default:
+			t.Fatalf("unexpected enqueue error: %v", result.err)
+		}
+	}
+	if accepted != int(capacity) || rejected != cap(results)-int(capacity) {
+		t.Fatalf("accepted=%d rejected=%d, want accepted=%d rejected=%d",
+			accepted, rejected, capacity, cap(results)-int(capacity))
 	}
 }
