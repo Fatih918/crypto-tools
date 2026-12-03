@@ -26,7 +26,7 @@ The desktop framework and packaging approach are deliberately deferred. Desktop 
 
 ## Current foundation
 
-M1–M6 foundations are implemented. M7 (reliability and observability) is in progress. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
+M1–M7 foundations are implemented. M8 (web frontend foundation) is the current milestone. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
 
 ## Important scope note
 
