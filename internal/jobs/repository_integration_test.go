@@ -200,13 +200,14 @@ func TestQueuedJobCancellationPostgresIntegration(t *testing.T) {
 	}
 }
 
-
 func TestExpiredLeaseFinalizesPendingCancellationPostgresIntegration(t *testing.T) {
 	repository, ctx := integrationRepository(t)
 	job, err := repository.Enqueue(ctx, EnqueueRequest{
-		JobType: "test.expired-cancel", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{}, CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
-		MaxAttempts: 3,
+		JobType:       "test.expired-cancel",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{},
+		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		MaxAttempts:   3,
 	})
 	if err != nil {
 		t.Fatalf("enqueue job: %v", err)
