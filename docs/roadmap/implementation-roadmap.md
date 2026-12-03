@@ -61,9 +61,14 @@ CIP is a **hybrid, web-first product**:
 
 ### M7 — Reliability and observability
 
-**Status: COMPLETE.** M7.1 delivers Prometheus HTTP metrics with bounded method/route/status labels and request-duration histograms. M7.2 delivers bounded worker queue-poll, claim, heartbeat, active-job, completion, and execution-duration metrics on a separate local listener. M7.3 adds serialized queue admission with a default 10,000-job pending cap and 1 MiB JSON payload/result limits. M7.4 verifies claim-time and heartbeat-time database failure behavior, worker termination, lease expiry, and restart recovery. M7.5 documents local startup, health/readiness semantics, worker/database failures, queue backpressure, metrics, and recovery in docs/runbooks/local-operations.md.
+**Progress:** M7.1–M7.5 are complete. The API and worker expose bounded-cardinality Prometheus metrics (`docs/architecture/http-telemetry.md`, `docs/architecture/worker-telemetry.md`); queue admission and payload/result sizes are bounded (`docs/architecture/durable-compute-job-queue.md`); automated tests cover database interruption, worker termination, lease expiry, and restart recovery; and local operational procedures are documented in `docs/operations/local-runbook.md`. M7 implementation and recovery changes are merged with successful CI.
+1. **Operational contracts:** define liveness/readiness semantics, dependency status, worker state visibility, and safe diagnostic output.
+2. **Telemetry baseline:** bounded-cardinality HTTP and worker metrics, request/job correlation, and documented metric names.
+3. **Reliability controls:** explicit resource/concurrency bounds, queue backpressure behavior, and bounded shutdown behavior.
+4. **Recovery verification:** failure-injection tests for database interruption, worker termination, lease expiry, and restart recovery.
+5. **Operations documentation (complete):** local startup/verification steps, health and metrics checks, worker configuration, queue saturation, interruption recovery, safe recovery boundaries, and current limitations are documented in `docs/operations/local-runbook.md`.
 
-**Exit verified:** operators can distinguish API process liveness from database readiness, inspect bounded-cardinality API/worker telemetry, and verify documented recovery behavior through automated tests. The worker does not yet expose dedicated health/readiness endpoints; this limitation is explicitly documented and is not represented as an implemented capability.
+**Exit:** operators can distinguish process health from dependency readiness, inspect bounded-cardinality service/worker telemetry, verify recovery behavior with automated tests, and follow documented local runbooks for common failures.
 
 ### M8 — Web frontend foundation
 
