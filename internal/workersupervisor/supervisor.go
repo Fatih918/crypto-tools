@@ -227,7 +227,13 @@ type executionResult struct {
 func (s *Supervisor) persistResult(ctx context.Context, jobID string, result workerprotocol.JobResult) error {
 	switch result.Status {
 	case "succeeded":
-		return s.repository.Complete(ctx, jobID, s.config.WorkerID, result.Output)
+		err := s.repository.Complete(ctx, jobID, s.config.WorkerID, result.Output)
+		if errors.Is(err, jobs.ErrResultTooLarge) {
+			return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+				Code: "RESULT_TOO_LARGE", Message: "worker result exceeded the persistence size limit", Retryable: false,
+			}, 0)
+		}
+		return err
 	case "failed":
 		if result.Error == nil {
 			return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
