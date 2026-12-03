@@ -1,0 +1,79 @@
+# Web frontend foundation
+
+## Purpose
+
+The web application is CIP's primary user-facing client. It consumes the existing Go API and durable job lifecycle; it must not reimplement domain logic, provider integrations, market-data persistence, or computation orchestration in the browser.
+
+## Architectural decisions
+
+- **Framework:** Next.js App Router with TypeScript strict mode.
+- **Rendering:** default to React Server Components for static/layout and server-renderable content. Use Client Components only for browser interaction, charts, and state that genuinely requires them.
+- **Runtime:** pin an actively supported Node.js LTS line in the frontend manifest and CI. Do not use Node.js Current/Alpha for the baseline.
+- **Package management:** use one repository-standard package manager and commit its lockfile. CI must install in frozen/locked mode.
+- **API ownership:** Go remains the only application backend. Browser code calls documented API routes; do not add Next.js route handlers as a second business API or proxy arbitrary requests.
+- **Contracts:** define wire types from the API contract source or validate them against Go contract fixtures. Do not manually invent endpoint paths or response envelopes.
+- **Configuration:** only public, non-secret browser configuration may use NEXT_PUBLIC_ variables. Server secrets must never be serialized into client bundles.
+- **Session/authentication:** keep an explicit authentication boundary. Until a real auth provider and threat model are selected, do not create a fake login, store credentials/tokens in localStorage, or claim the app is authenticated.
+- **Local-first connectivity:** API origin is configurable for local development. Do not hard-code localhost into reusable API modules.
+- **Observability:** send a request ID when one is not already supplied by the backend contract; surface the returned request ID in diagnostic error details without exposing secrets.
+- **Accessibility:** semantic HTML, keyboard navigation, visible focus, reduced-motion support, and useful status announcements are baseline requirements.
+- **Responsive behavior:** support narrow mobile, tablet, and desktop browser widths. Desktop packaging remains deferred to M18.
+
+## Frontend module boundaries
+
+Suggested ownership under apps/web:
+
+- app/: route segments, layouts, loading/error/not-found boundaries.
+- components/: reusable presentation components; avoid domain-specific data access here.
+- features/: user-facing vertical slices, each owning its UI and feature-level orchestration.
+- lib/api/: typed transport client, configuration, request IDs, timeout/abort, and normalized transport errors.
+- lib/contracts/: API wire types and runtime validators where required.
+- lib/session/: authentication/session adapter boundary; no ad hoc token persistence.
+- lib/config/: validated public runtime configuration.
+- tests/: unit, component, contract, and browser-level tests as they are introduced.
+
+Keep imports one-directional: routes compose features; features consume API/client and shared UI; shared UI does not import feature modules.
+
+## API client requirements
+
+The API client must:
+
+1. Resolve the API origin from validated configuration.
+2. Use explicit request/response types tied to backend contracts.
+3. Propagate a correlation/request identifier according to the Go API contract.
+4. Support AbortSignal and a bounded request timeout.
+5. Distinguish network failure, timeout/abort, non-success HTTP status, and invalid response payload.
+6. Preserve safe server error codes and request IDs; never expose raw internal errors or credentials.
+7. Avoid automatic retries for non-idempotent requests. Any retry policy must be endpoint-aware and bounded.
+8. Remain independent from React so it can be tested without rendering components.
+
+## UX state contract
+
+Every data-backed screen must distinguish:
+- initial loading;
+- successful data;
+- successful but empty result;
+- recoverable request failure with retry where safe;
+- backend unavailable/not ready;
+- invalid or unsupported response.
+
+Do not replace errors with empty arrays or fake market values. Any fixture/demo data must be clearly marked and excluded from production API state.
+
+## Security baseline
+
+- No secrets in NEXT_PUBLIC_ variables, source files, browser storage, logs, or error UI.
+- Do not trust client-side validation as a security boundary.
+- Do not render API content as raw HTML.
+- Apply same-origin/CORS policy deliberately at the Go API; do not weaken it to make local development convenient.
+- Treat all market/provider text as untrusted display data.
+- Authentication and authorization are enforced by the backend once selected and integrated; hiding a button is not authorization.
+
+## M8 delivery sequence and acceptance
+
+- **M8.1 Bootstrap:** reproducible install/build/lint/type-check, strict TypeScript, App Router shell, pinned Node LTS and lockfile.
+- **M8.2 API client:** contract-aligned transport tests for success, backend error, timeout, abort, network failure, and malformed response.
+- **M8.3 Shell and states:** responsive navigation and reusable loading/empty/error/not-ready boundaries with accessibility checks.
+- **M8.4 Session boundary:** documented local session behavior and a testable auth adapter seam; no fake authentication.
+- **M8.5 Charts:** one charting adapter with fixture-driven rendering, responsive behavior, and empty/invalid-data states.
+
+M8 is complete only when the frontend builds reproducibly, type/lint/test checks pass, can call the Go API through documented contracts, and exposes backend availability and request failures honestly. Desktop packaging is explicitly out of scope.
