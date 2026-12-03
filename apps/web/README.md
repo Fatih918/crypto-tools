@@ -14,7 +14,7 @@ Use the version in `.nvmrc` when managing Node with a version manager.
 From this directory:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -32,4 +32,4 @@ The current page is a frontend scaffold only. It does not connect to the Go API 
 
 ## Dependency policy
 
-Direct dependencies are pinned to exact versions. Commit the generated `package-lock.json` and use `npm ci` for reproducible installs before treating the frontend foundation as complete.
+Direct dependencies are pinned to exact versions and the committed `package-lock.json` is the dependency source of truth. Use `npm ci` for clean, reproducible installs in local development and CI.
