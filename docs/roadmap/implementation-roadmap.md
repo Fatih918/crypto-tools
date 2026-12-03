@@ -60,7 +60,6 @@ CIP is a **hybrid, web-first product**:
 - Go-managed queue polling, lease heartbeat, cooperative cancellation, retry/result persistence, and graceful-shutdown lease recovery are implemented as a reusable supervisor service. The standalone `apps/worker` executable wires PostgreSQL, the bounded Python executor, and supervisor with environment configuration and signal-driven shutdown. PostgreSQL integration tests verify abandoned-lease recovery after worker restart and reject stale-worker heartbeat, failure, and completion attempts; supervisor tests verify shutdown cancels execution without prematurely persisting job failure.
 
 ### M7 — Reliability and observability
-Deliver in small increments, without duplicating M2/M6 foundations:
 
 **Progress:** M7.1–M7.5 are complete. The API and worker expose bounded-cardinality Prometheus metrics (`docs/architecture/http-telemetry.md`, `docs/architecture/worker-telemetry.md`); queue admission and payload/result sizes are bounded (`docs/architecture/durable-compute-job-queue.md`); automated tests cover database interruption, worker termination, lease expiry, and restart recovery; and local operational procedures are documented in `docs/operations/local-runbook.md`. M7 implementation and recovery changes are merged with successful CI.
 1. **Operational contracts:** define liveness/readiness semantics, dependency status, worker state visibility, and safe diagnostic output.
@@ -72,12 +71,16 @@ Deliver in small increments, without duplicating M2/M6 foundations:
 **Exit:** operators can distinguish process health from dependency readiness, inspect bounded-cardinality service/worker telemetry, verify recovery behavior with automated tests, and follow documented local runbooks for common failures.
 
 ### M8 — Web frontend foundation
-- Next.js/TypeScript bootstrap as the primary client.
-- API client and typed contracts.
-- Application shell, navigation, error/loading states.
-- Authentication boundary and local session policy.
-- Charting integration baseline.
-- Responsive browser experience; no desktop packaging in this milestone.
+
+Deliver in small, independently verifiable increments:
+
+1. **M8.1 — Frontend architecture and bootstrap:** Next.js App Router, TypeScript strict mode, pinned runtime/package manager, reproducible build and lint/type-check commands.
+2. **M8.2 — API integration foundation:** typed API client, centralized base URL/configuration, request ID propagation, timeout/abort behavior, and normalized error handling. Contracts must match the Go API; no invented endpoints.
+3. **M8.3 — Application shell:** responsive navigation/layout, route boundaries, accessible loading/empty/error states, and backend readiness visibility.
+4. **M8.4 — Session/security boundary:** define local-session behavior and authentication integration seam without inventing an insecure home-grown authentication system.
+5. **M8.5 — Visualization baseline:** charting adapter and deterministic fixture-driven examples; no fabricated market data in production screens.
+
+No desktop packaging in this milestone. See docs/architecture/web-frontend-foundation.md.
 
 **Phase A exit:** local stack starts repeatably; API, database, ingestion contracts, and Python worker communicate; jobs recover after restart; web frontend can call the API; integration/contract tests and operational docs pass.
 
