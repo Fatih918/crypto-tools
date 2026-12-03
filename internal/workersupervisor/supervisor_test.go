@@ -231,8 +231,10 @@ type recordingObserver struct {
 }
 
 func (o *recordingObserver) ObservePoll(result string) { o.polls = append(o.polls, result) }
-func (o *recordingObserver) ObserveClaimed() { o.claimed++ }
-func (o *recordingObserver) ObserveHeartbeat(result string) { o.heartbeats = append(o.heartbeats, result) }
+func (o *recordingObserver) ObserveClaimed()           { o.claimed++ }
+func (o *recordingObserver) ObserveHeartbeat(result string) {
+	o.heartbeats = append(o.heartbeats, result)
+}
 func (o *recordingObserver) ObserveJobFinished(outcome string, _ time.Duration) {
 	o.outcomes = append(o.outcomes, outcome)
 }
