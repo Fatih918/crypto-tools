@@ -300,6 +300,9 @@ func (r *Repository) Complete(ctx context.Context, jobID, workerID string, resul
 	if err != nil {
 		return fmt.Errorf("%w: encode result: %v", ErrInvalidRequest, err)
 	}
+	if len(encoded) > MaxJobResultBytes {
+		return fmt.Errorf("%w: maximum is %d bytes", ErrResultTooLarge, MaxJobResultBytes)
+	}
 
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE cip.compute_jobs SET status='succeeded', result=$3::jsonb,
