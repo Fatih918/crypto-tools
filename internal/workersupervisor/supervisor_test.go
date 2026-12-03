@@ -221,7 +221,6 @@ func TestExecuteJobShutdownCancelsExecutorWithoutPersistingFailure(t *testing.T)
 	}
 }
 
-
 type recordingObserver struct {
 	active     int64
 	outcomes   []string
