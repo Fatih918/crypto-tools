@@ -168,7 +168,8 @@ func (r *Repository) Claim(ctx context.Context, options ClaimOptions) (Job, erro
 				jsonb_build_object('code','LEASE_EXPIRED','message','worker lease expired after maximum attempts','retryable',false)
 			END,
 			completed_at=NOW(), updated_at=NOW()
-		WHERE status='running' AND lease_expires_at <= NOW() AND attempts >= max_attempts`)
+		WHERE status='running' AND lease_expires_at <= NOW()
+			AND (attempts >= max_attempts OR cancel_requested_at IS NOT NULL)`)
 	if err != nil {
 		return Job{}, fmt.Errorf("expire exhausted jobs: %w", err)
 	}
