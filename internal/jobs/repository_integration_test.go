@@ -199,3 +199,41 @@ func TestQueuedJobCancellationPostgresIntegration(t *testing.T) {
 		t.Fatalf("claim after cancellation error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestExpiredLeaseFinalizesPendingCancellationPostgresIntegration(t *testing.T) {
+	repository, ctx := integrationRepository(t)
+	job, err := repository.Enqueue(ctx, EnqueueRequest{
+		JobType:       "test.expired-cancel",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{},
+		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		MaxAttempts:   3,
+	})
+	if err != nil {
+		t.Fatalf("enqueue job: %v", err)
+	}
+	claimed, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-cancel-lost", LeaseDuration: time.Second})
+	if err != nil {
+		t.Fatalf("claim job: %v", err)
+	}
+	if claimed.ID != job.ID {
+		t.Fatalf("claimed job ID = %s, want %s", claimed.ID, job.ID)
+	}
+	if err := repository.Cancel(ctx, job.ID); err != nil {
+		t.Fatalf("request cancellation: %v", err)
+	}
+	if _, err := repository.pool.Exec(ctx,
+		"UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", job.ID); err != nil {
+		t.Fatalf("expire cancelled job lease: %v", err)
+	}
+	if _, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-after-restart", LeaseDuration: 30 * time.Second}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("claim after expired cancellation = %v, want ErrNotFound", err)
+	}
+	finalized, err := repository.Get(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("get finalized job: %v", err)
+	}
+	if finalized.Status != "cancelled" || finalized.CompletedAt == nil || finalized.LeaseOwner != "" {
+		t.Fatalf("expired cancellation was not finalized: %+v", finalized)
+	}
+}
