@@ -2,6 +2,15 @@
 
 This roadmap is the controlled delivery baseline. Milestones are completed only when their exit criteria and tests pass; creating folders or placeholder interfaces alone does not count.
 
+## Product delivery direction
+
+CIP is a **hybrid, web-first product**:
+- The web application is the primary user experience and is delivered first.
+- A Windows desktop application (`.exe`) is a later distribution client, not a separate product backend.
+- Web and desktop must use the same Go API, domain services, job lifecycle, and Python computation contracts.
+- The initial operating model is local-first. Remote access and cloud extensions are optional deployment capabilities, not assumptions in core domain logic.
+- Desktop framework and packaging mechanics remain intentionally undecided until the web experience and core workflows are stable.
+
 ## Phase A — System foundation
 
 ### M1 — Architecture and repository foundation
@@ -51,20 +60,24 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 - Go-managed queue polling, lease heartbeat, cooperative cancellation, retry/result persistence, and graceful-shutdown lease recovery are implemented as a reusable supervisor service. The standalone `apps/worker` executable wires PostgreSQL, the bounded Python executor, and supervisor with environment configuration and signal-driven shutdown. PostgreSQL integration tests verify abandoned-lease recovery after worker restart and reject stale-worker heartbeat, failure, and completion attempts; supervisor tests verify shutdown cancels execution without prematurely persisting job failure.
 
 ### M7 — Reliability and observability
-- Structured logs and correlation IDs.
-- Metrics and operational health.
-- Recovery/reconciliation jobs.
-- Backpressure and concurrency limits.
-- Failure injection and restart tests.
+Deliver in small increments, without duplicating M2/M6 foundations:
+1. **Operational contracts:** define liveness/readiness semantics, dependency status, worker state visibility, and safe diagnostic output.
+2. **Telemetry baseline:** bounded-cardinality HTTP and worker metrics, request/job correlation, and documented metric names.
+3. **Reliability controls:** explicit resource/concurrency bounds, queue backpressure behavior, and bounded shutdown behavior.
+4. **Recovery verification:** failure-injection tests for database interruption, worker termination, lease expiry, and restart recovery.
+5. **Operations documentation:** local runbooks, health checks, failure modes, and recovery procedures.
 
-### M8 — Frontend foundation
-- Next.js/TypeScript bootstrap.
+**Exit:** operators can distinguish process health from dependency readiness, inspect bounded-cardinality service/worker telemetry, and verify documented recovery behavior with automated tests.
+
+### M8 — Web frontend foundation
+- Next.js/TypeScript bootstrap as the primary client.
 - API client and typed contracts.
 - Application shell, navigation, error/loading states.
 - Authentication boundary and local session policy.
 - Charting integration baseline.
+- Responsive browser experience; no desktop packaging in this milestone.
 
-**Phase A exit:** local stack starts repeatably; API, database, ingestion contracts, and Python worker communicate; jobs recover after restart; frontend can call the API; integration/contract tests and operational docs pass.
+**Phase A exit:** local stack starts repeatably; API, database, ingestion contracts, and Python worker communicate; jobs recover after restart; web frontend can call the API; integration/contract tests and operational docs pass.
 
 ## Phase B — Intelligence foundation
 
@@ -97,8 +110,12 @@ Virtual accounts, order/fill lifecycle, positions, portfolio accounting, and rec
 ### M17 — Analytics and visualization
 Market/pattern research dashboards, strategy comparisons, and report library.
 
-### M18 — Hybrid deployment
-Optional remote access, backup/sync, cloud workers, and local-first failure behavior.
+### M18 — Hybrid distribution and deployment
+- Deliver the optional Windows desktop client after web workflows are stable.
+- Reuse the same Go API and domain contracts; do not fork business logic.
+- Define local service lifecycle, configuration, data directory, upgrades, and backup behavior.
+- Support optional remote API/cloud workers without making them mandatory for local-first operation.
+- Validate desktop/web version compatibility and operational diagnostics.
 
 ### M19 — System hardening
 Security review, load/performance tests, recovery drills, retention policies, and release documentation.
@@ -107,4 +124,5 @@ Security review, load/performance tests, recovery drills, retention policies, an
 - M1 is documentation and repository policy, not implementation of all future modules.
 - Do not introduce microservices, Kafka, Kubernetes, or Redis without measured need.
 - Do not implement live trading before paper-trading and risk controls are validated.
+- Do not select a desktop framework or build a second backend before the desktop milestone.
 - Excel export is a required M13 capability and its contract is defined during M1.
