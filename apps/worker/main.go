@@ -14,8 +14,8 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
-	"github.com/Fatih918/crypto-tools/internal/workerprocess"
 	"github.com/Fatih918/crypto-tools/internal/workermetrics"
+	"github.com/Fatih918/crypto-tools/internal/workerprocess"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
 
