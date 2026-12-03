@@ -23,7 +23,7 @@ func TestRunStopsWhenDatabaseUnavailableDuringClaim(t *testing.T) {
 	databaseErr := errors.New("database unavailable")
 	repository := unavailableClaimRepository{
 		fakeRepository: &fakeRepository{},
-		err: databaseErr,
+		err:            databaseErr,
 	}
 	supervisor := testSupervisor(t, repository.fakeRepository, fakeExecutor{
 		execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
@@ -50,11 +50,11 @@ func TestHeartbeatDatabaseInterruptionStopsExecutorWithoutPersistingJobState(t *
 	}}
 	observer := &recordingObserver{}
 	supervisor, err := New(repository, executor, Config{
-		WorkerID: "worker-test",
-		LeaseDuration: 3 * time.Second,
+		WorkerID:          "worker-test",
+		LeaseDuration:     3 * time.Second,
 		HeartbeatInterval: 10 * time.Millisecond,
-		PollInterval: 10 * time.Millisecond,
-		Observer: observer,
+		PollInterval:      10 * time.Millisecond,
+		Observer:          observer,
 	})
 	if err != nil {
 		t.Fatal(err)
