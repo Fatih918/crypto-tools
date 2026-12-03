@@ -165,20 +165,8 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				}
 				return err
 			}
-			switch completed.result.Status {
-			case "succeeded":
-				outcome = "succeeded"
-			case "failed":
-				outcome = "failed"
-			case "cancelled":
-				outcome = "cancelled"
-			default:
-				outcome = "error"
-			}
-			err := s.persistResult(parent, job.ID, completed.result)
-			if err != nil {
-				outcome = "error"
-			}
+			jobOutcome, err := s.persistResult(parent, job.ID, completed.result)
+			outcome = jobOutcome
 			return err
 
 		case <-heartbeat.C:
@@ -224,27 +212,43 @@ type executionResult struct {
 	err    error
 }
 
-func (s *Supervisor) persistResult(ctx context.Context, jobID string, result workerprotocol.JobResult) error {
+func (s *Supervisor) persistResult(ctx context.Context, jobID string, result workerprotocol.JobResult) (string, error) {
+	persistFailure := func(failure jobs.JobError, retryDelay time.Duration) (string, error) {
+		if err := s.repository.Fail(ctx, jobID, s.config.WorkerID, failure, retryDelay); err != nil {
+			return "error", err
+		}
+		return "failed", nil
+	}
+
 	switch result.Status {
 	case "succeeded":
-		return s.repository.Complete(ctx, jobID, s.config.WorkerID, result.Output)
+		err := s.repository.Complete(ctx, jobID, s.config.WorkerID, result.Output)
+		if errors.Is(err, jobs.ErrResultTooLarge) {
+			return persistFailure(jobs.JobError{
+				Code: "RESULT_TOO_LARGE", Message: "worker result exceeded the persistence size limit", Retryable: false,
+			}, 0)
+		}
+		if err != nil {
+			return "error", err
+		}
+		return "succeeded", nil
 	case "failed":
 		if result.Error == nil {
-			return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+			return persistFailure(jobs.JobError{
 				Code: "INVALID_WORKER_RESULT", Message: "worker returned a failed result without an error", Retryable: false,
 			}, 0)
 		}
-		return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: result.Error.Code, Message: result.Error.Message, Retryable: result.Error.Retryable,
 		}, s.config.RetryDelay)
 	case "cancelled":
 		// Cancellation is only authoritative when the queue has a persisted request.
 		// Without one, classify it as an unexpected retryable worker termination.
-		return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: "UNREQUESTED_WORKER_CANCELLATION", Message: "worker cancelled without a queue cancellation request", Retryable: true,
 		}, s.config.RetryDelay)
 	default:
-		return s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: "INVALID_WORKER_RESULT", Message: "worker returned an unsupported result status", Retryable: false,
 		}, 0)
 	}

@@ -16,21 +16,43 @@ import (
 )
 
 var (
-	ErrNotFound       = errors.New("job not found")
-	ErrLeaseLost      = errors.New("job lease is no longer owned by worker")
-	ErrInvalidRequest = errors.New("invalid job request")
-	ErrResultConflict = errors.New("job already completed with a different result")
+	ErrNotFound        = errors.New("job not found")
+	ErrLeaseLost       = errors.New("job lease is no longer owned by worker")
+	ErrInvalidRequest  = errors.New("invalid job request")
+	ErrResultConflict  = errors.New("job already completed with a different result")
+	ErrQueueFull       = errors.New("compute job queue is at capacity")
+	ErrPayloadTooLarge = errors.New("compute job payload exceeds size limit")
+	ErrResultTooLarge  = errors.New("compute job result exceeds size limit")
+)
+
+const (
+	DefaultMaxPendingJobs = int64(10000)
+	MaxJobPayloadBytes    = 1 << 20
+	MaxJobResultBytes     = 1 << 20
+	queueAdmissionLockID  = int64(0x4349505155455545)
 )
 
 type Repository struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	maxPendingJobs int64
+}
+
+type RepositoryConfig struct {
+	MaxPendingJobs int64
 }
 
 func NewRepository(pool *pgxpool.Pool) (*Repository, error) {
+	return NewRepositoryWithConfig(pool, RepositoryConfig{MaxPendingJobs: DefaultMaxPendingJobs})
+}
+
+func NewRepositoryWithConfig(pool *pgxpool.Pool, config RepositoryConfig) (*Repository, error) {
 	if pool == nil {
 		return nil, errors.New("PostgreSQL pool is required")
 	}
-	return &Repository{pool: pool}, nil
+	if config.MaxPendingJobs <= 0 {
+		return nil, fmt.Errorf("%w: max pending jobs must be positive", ErrInvalidRequest)
+	}
+	return &Repository{pool: pool, maxPendingJobs: config.MaxPendingJobs}, nil
 }
 
 type EnqueueRequest struct {
@@ -100,6 +122,9 @@ func (r *Repository) Enqueue(ctx context.Context, request EnqueueRequest) (Job, 
 	if err != nil {
 		return Job{}, fmt.Errorf("%w: encode payload: %v", ErrInvalidRequest, err)
 	}
+	if len(payload) > MaxJobPayloadBytes {
+		return Job{}, fmt.Errorf("%w: maximum is %d bytes", ErrPayloadTooLarge, MaxJobPayloadBytes)
+	}
 	id, err := newUUID()
 	if err != nil {
 		return Job{}, fmt.Errorf("generate job ID: %w", err)
@@ -108,7 +133,46 @@ func (r *Repository) Enqueue(ctx context.Context, request EnqueueRequest) (Job, 
 		request.AvailableAt = time.Now().UTC()
 	}
 
-	row := r.pool.QueryRow(ctx, `
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return Job{}, fmt.Errorf("begin enqueue transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+
+	// Serialize admission checks so concurrent producers cannot exceed the
+	// configured pending-job limit.
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", queueAdmissionLockID); err != nil {
+		return Job{}, fmt.Errorf("lock queue admission: %w", err)
+	}
+
+	if request.IdempotencyKey != "" {
+		existing, lookupErr := scanJob(tx.QueryRow(ctx,
+			"SELECT "+jobColumns+" FROM cip.compute_jobs WHERE job_type=$1 AND idempotency_key=$2",
+			request.JobType, request.IdempotencyKey))
+		if lookupErr == nil {
+			if err := tx.Commit(ctx); err != nil {
+				return Job{}, fmt.Errorf("commit idempotent enqueue lookup: %w", err)
+			}
+			return existing, nil
+		}
+		if !errors.Is(lookupErr, pgx.ErrNoRows) {
+			return Job{}, fmt.Errorf("lookup idempotent job: %w", lookupErr)
+		}
+	}
+
+	var pending int64
+	if err := tx.QueryRow(ctx,
+		"SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')",
+	).Scan(&pending); err != nil {
+		return Job{}, fmt.Errorf("count pending compute jobs: %w", err)
+	}
+	if pending >= r.maxPendingJobs {
+		return Job{}, fmt.Errorf("%w: limit is %d pending jobs", ErrQueueFull, r.maxPendingJobs)
+	}
+
+	row := tx.QueryRow(ctx, `
 		INSERT INTO cip.compute_jobs
 			(id, job_type, schema_version, payload, correlation_id, idempotency_key, priority, max_attempts, available_at)
 		VALUES ($1, $2, $3, $4::jsonb, $5, NULLIF($6, ''), $7, $8, $9)
@@ -117,18 +181,16 @@ func (r *Repository) Enqueue(ctx context.Context, request EnqueueRequest) (Job, 
 		id, request.JobType, request.SchemaVersion, payload, request.CorrelationID,
 		request.IdempotencyKey, request.Priority, request.MaxAttempts, request.AvailableAt)
 	job, err := scanJob(row)
-	if err == nil {
-		return job, nil
+	if errors.Is(err, pgx.ErrNoRows) && request.IdempotencyKey != "" {
+		job, err = scanJob(tx.QueryRow(ctx,
+			"SELECT "+jobColumns+" FROM cip.compute_jobs WHERE job_type=$1 AND idempotency_key=$2",
+			request.JobType, request.IdempotencyKey))
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return Job{}, fmt.Errorf("insert job: %w", err)
-	}
-
-	job, err = scanJob(r.pool.QueryRow(ctx,
-		`SELECT `+jobColumns+` FROM cip.compute_jobs WHERE job_type=$1 AND idempotency_key=$2`,
-		request.JobType, request.IdempotencyKey))
 	if err != nil {
-		return Job{}, fmt.Errorf("load idempotent job: %w", err)
+		return Job{}, fmt.Errorf("insert compute job: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Job{}, fmt.Errorf("commit compute job enqueue: %w", err)
 	}
 	return job, nil
 }
@@ -237,6 +299,9 @@ func (r *Repository) Complete(ctx context.Context, jobID, workerID string, resul
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		return fmt.Errorf("%w: encode result: %v", ErrInvalidRequest, err)
+	}
+	if len(encoded) > MaxJobResultBytes {
+		return fmt.Errorf("%w: maximum is %d bytes", ErrResultTooLarge, MaxJobResultBytes)
 	}
 
 	tag, err := r.pool.Exec(ctx, `
