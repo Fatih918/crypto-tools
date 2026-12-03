@@ -16,7 +16,9 @@ type ReadinessCheck func(context.Context) error
 
 func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
+	metrics := newHTTPMetrics()
 	mux.HandleFunc("GET /healthz", healthHandler)
+	mux.HandleFunc("GET /metrics", metrics.serveHTTP)
 
 	var check ReadinessCheck
 	if len(checks) > 0 {
@@ -26,7 +28,8 @@ func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {
 		readyHandler(w, r, check)
 	})
 
-	handler := requestID(mux)
+	handler := metrics.middleware(mux)
+	handler = requestID(handler)
 	handler = accessLog(logger, handler)
 	handler = recoverPanic(logger, handler)
 
