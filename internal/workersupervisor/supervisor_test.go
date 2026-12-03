@@ -263,3 +263,18 @@ func TestExecuteJobReportsLifecycleToObserver(t *testing.T) {
 		t.Fatalf("unexpected observed outcomes: %#v", observer.outcomes)
 	}
 }
+
+func TestOversizedSuccessfulResultBecomesTerminalJobFailure(t *testing.T) {
+	repository := &fakeRepository{completeErr: jobs.ErrResultTooLarge}
+	supervisor := testSupervisor(t, repository, fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		return testResult("succeeded"), nil
+	}})
+
+	err := supervisor.persistResult(context.Background(), testJobID, testResult("succeeded"))
+	if err != nil {
+		t.Fatalf("persist oversized result classification: %v", err)
+	}
+	if repository.failure.Code != "RESULT_TOO_LARGE" || repository.failure.Retryable || repository.failureDelay != 0 {
+		t.Fatalf("unexpected oversized-result failure: %+v delay=%s", repository.failure, repository.failureDelay)
+	}
+}
