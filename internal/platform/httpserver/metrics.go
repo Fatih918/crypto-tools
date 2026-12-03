@@ -43,13 +43,13 @@ func (m *httpMetrics) middleware(next http.Handler) http.Handler {
 		recorder := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(recorder, r)
 
+		if recorder.status == 0 {
+			recorder.status = http.StatusOK
+		}
 		key := requestMetricKey{
 			method: metricMethod(r.Method),
 			route:  metricRoute(r.URL.Path),
 			status: metricStatus(recorder.status),
-		}
-		if recorder.status == 0 {
-			recorder.status = http.StatusOK
 		}
 		elapsed := time.Since(start).Seconds()
 
