@@ -270,9 +270,12 @@ func TestOversizedSuccessfulResultBecomesTerminalJobFailure(t *testing.T) {
 		return testResult("succeeded"), nil
 	}})
 
-	err := supervisor.persistResult(context.Background(), testJobID, testResult("succeeded"))
+	outcome, err := supervisor.persistResult(context.Background(), testJobID, testResult("succeeded"))
 	if err != nil {
 		t.Fatalf("persist oversized result classification: %v", err)
+	}
+	if outcome != "failed" {
+		t.Fatalf("oversized result outcome = %q, want failed", outcome)
 	}
 	if repository.failure.Code != "RESULT_TOO_LARGE" || repository.failure.Retryable || repository.failureDelay != 0 {
 		t.Fatalf("unexpected oversized-result failure: %+v delay=%s", repository.failure, repository.failureDelay)
