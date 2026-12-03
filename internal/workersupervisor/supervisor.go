@@ -165,20 +165,8 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				}
 				return err
 			}
-			switch completed.result.Status {
-			case "succeeded":
-				outcome = "succeeded"
-			case "failed":
-				outcome = "failed"
-			case "cancelled":
-				outcome = "cancelled"
-			default:
-				outcome = "error"
-			}
-			err := s.persistResult(parent, job.ID, completed.result)
-			if err != nil {
-				outcome = "error"
-			}
+			jobOutcome, err := s.persistResult(parent, job.ID, completed.result)
+			outcome = jobOutcome
 			return err
 
 		case <-heartbeat.C:
