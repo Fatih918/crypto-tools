@@ -12,42 +12,46 @@ import (
 )
 
 const (
-	testJobID = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
+	testJobID         = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
 	testCorrelationID = "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
 )
 
 type fakeRepository struct {
-	mu sync.Mutex
+	mu              sync.Mutex
 	heartbeatCancel bool
-	heartbeatErr error
-	completed map[string]any
-	failure jobs.JobError
-	failureDelay time.Duration
-	acknowledged bool
-	completeErr error
-	failErr error
+	heartbeatErr    error
+	completed       map[string]any
+	failure         jobs.JobError
+	failureDelay    time.Duration
+	acknowledged    bool
+	completeErr     error
+	failErr         error
 }
 
 func (r *fakeRepository) Claim(context.Context, jobs.ClaimOptions) (jobs.Job, error) {
 	return jobs.Job{}, jobs.ErrNotFound
 }
+
 func (r *fakeRepository) Heartbeat(context.Context, string, string, time.Duration) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.heartbeatCancel, r.heartbeatErr
 }
+
 func (r *fakeRepository) Complete(_ context.Context, _, _ string, result map[string]any) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.completed = result
 	return r.completeErr
 }
+
 func (r *fakeRepository) Fail(_ context.Context, _, _ string, failure jobs.JobError, delay time.Duration) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.failure, r.failureDelay = failure, delay
 	return r.failErr
 }
+
 func (r *fakeRepository) AcknowledgeCancellation(context.Context, string, string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -58,6 +62,7 @@ func (r *fakeRepository) AcknowledgeCancellation(context.Context, string, string
 type fakeExecutor struct {
 	execute func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error)
 }
+
 func (e fakeExecutor) Execute(ctx context.Context, job workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
 	return e.execute(ctx, job)
 }
@@ -68,18 +73,20 @@ func testJob() jobs.Job {
 		CreatedAt: time.Now().UTC(), CorrelationID: testCorrelationID, Payload: map[string]any{"n": 2},
 	}
 }
+
 func testSupervisor(t *testing.T, repository *fakeRepository, executor JobExecutor) *Supervisor {
 	t.Helper()
 	supervisor, err := New(repository, executor, Config{
-		WorkerID: "worker-test", LeaseDuration: 5*time.Second,
-		HeartbeatInterval: 100*time.Millisecond, PollInterval: 10*time.Millisecond,
-		RetryDelay: 2*time.Second,
+		WorkerID: "worker-test", LeaseDuration: 5 * time.Second,
+		HeartbeatInterval: 100 * time.Millisecond, PollInterval: 10 * time.Millisecond,
+		RetryDelay: 2 * time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return supervisor
 }
+
 func testResult(status string) workerprotocol.JobResult {
 	return workerprotocol.JobResult{
 		SchemaVersion: workerprotocol.ResultSchemaVersion, JobID: testJobID, Status: status,
@@ -146,8 +153,8 @@ func TestHeartbeatCancellationStopsExecutorAndAcknowledgesQueue(t *testing.T) {
 		return workerprotocol.JobResult{}, ctx.Err()
 	}}
 	supervisor, err := New(repository, executor, Config{
-		WorkerID: "worker-test", LeaseDuration: 3*time.Second,
-		HeartbeatInterval: 10*time.Millisecond, PollInterval: 10*time.Millisecond,
+		WorkerID: "worker-test", LeaseDuration: 3 * time.Second,
+		HeartbeatInterval: 10 * time.Millisecond, PollInterval: 10 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
