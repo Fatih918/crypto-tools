@@ -213,35 +213,42 @@ type executionResult struct {
 }
 
 func (s *Supervisor) persistResult(ctx context.Context, jobID string, result workerprotocol.JobResult) (string, error) {
+	persistFailure := func(failure jobs.JobError, retryDelay time.Duration) (string, error) {
+		if err := s.repository.Fail(ctx, jobID, s.config.WorkerID, failure, retryDelay); err != nil {
+			return "error", err
+		}
+		return "failed", nil
+	}
+
 	switch result.Status {
 	case "succeeded":
 		err := s.repository.Complete(ctx, jobID, s.config.WorkerID, result.Output)
 		if errors.Is(err, jobs.ErrResultTooLarge) {
-			if failErr := s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+			return persistFailure(jobs.JobError{
 				Code: "RESULT_TOO_LARGE", Message: "worker result exceeded the persistence size limit", Retryable: false,
-			}, 0); failErr != nil {
-				return "error", failErr
-			}
-			return "failed", nil
+			}, 0)
 		}
-		return "succeeded", err
+		if err != nil {
+			return "error", err
+		}
+		return "succeeded", nil
 	case "failed":
 		if result.Error == nil {
-			return "failed", s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+			return persistFailure(jobs.JobError{
 				Code: "INVALID_WORKER_RESULT", Message: "worker returned a failed result without an error", Retryable: false,
 			}, 0)
 		}
-		return "failed", s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: result.Error.Code, Message: result.Error.Message, Retryable: result.Error.Retryable,
 		}, s.config.RetryDelay)
 	case "cancelled":
 		// Cancellation is only authoritative when the queue has a persisted request.
 		// Without one, classify it as an unexpected retryable worker termination.
-		return "failed", s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: "UNREQUESTED_WORKER_CANCELLATION", Message: "worker cancelled without a queue cancellation request", Retryable: true,
 		}, s.config.RetryDelay)
 	default:
-		return "failed", s.repository.Fail(ctx, jobID, s.config.WorkerID, jobs.JobError{
+		return persistFailure(jobs.JobError{
 			Code: "INVALID_WORKER_RESULT", Message: "worker returned an unsupported result status", Retryable: false,
 		}, 0)
 	}
