@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/Fatih918/crypto-tools/internal/workermetrics"
 	"github.com/Fatih918/crypto-tools/internal/workerprocess"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
@@ -48,6 +51,7 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 	logger.Info("starting compute worker",
 		"worker_id", workerConfig.WorkerID,
+		"metrics_addr", workerConfig.MetricsAddr,
 		"python_executable", workerConfig.PythonExecutable,
 		"python_working_dir", workerConfig.WorkingDir,
 		"lease_duration", workerConfig.LeaseDuration,
@@ -79,22 +83,69 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize Python executor: %w", err)
 	}
+	metrics := workermetrics.New()
 	supervisor, err := workersupervisor.New(repository, executor, workersupervisor.Config{
 		WorkerID:          workerConfig.WorkerID,
 		LeaseDuration:     workerConfig.LeaseDuration,
 		HeartbeatInterval: workerConfig.HeartbeatInterval,
 		PollInterval:      workerConfig.PollInterval,
 		RetryDelay:        workerConfig.RetryDelay,
+		Observer:          metrics,
 	})
 	if err != nil {
 		return fmt.Errorf("initialize worker supervisor: %w", err)
 	}
 
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", metrics)
+	metricsServer := &http.Server{
+		Addr:              workerConfig.MetricsAddr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+	serverErr := make(chan error, 1)
+	go func() {
+		err := metricsServer.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+		}
+	}()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger.Info("compute worker is ready")
-	if err := supervisor.Run(ctx); err != nil {
-		return fmt.Errorf("run worker supervisor: %w", err)
+	logger.Info("compute worker is ready", "metrics_addr", workerConfig.MetricsAddr)
+	workerErr := make(chan error, 1)
+	go func() {
+		workerErr <- supervisor.Run(ctx)
+	}()
+
+	var runErr error
+	select {
+	case err := <-serverErr:
+		stop()
+		<-workerErr
+		runErr = fmt.Errorf("serve worker metrics: %w", err)
+	case err := <-workerErr:
+		stop()
+		if err != nil {
+			runErr = fmt.Errorf("run worker supervisor: %w", err)
+		}
+	case <-ctx.Done():
+		<-workerErr
+	}
+
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelShutdown()
+	if err := metricsServer.Shutdown(shutdownCtx); err != nil {
+		shutdownErr := fmt.Errorf("shutdown worker metrics server: %w", err)
+		if runErr != nil {
+			return errors.Join(runErr, shutdownErr)
+		}
+		return shutdownErr
+	}
+	if runErr != nil {
+		return runErr
 	}
 	logger.Info("compute worker stopped")
 	return nil

@@ -24,7 +24,7 @@ func TestLoadWorkerConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.WorkerID != "worker-test" || cfg.LeaseDuration != 30*time.Second ||
+	if cfg.WorkerID != "worker-test" || cfg.MetricsAddr != "127.0.0.1:9091" || cfg.LeaseDuration != 30*time.Second ||
 		cfg.HeartbeatInterval != 10*time.Second || cfg.PollInterval != time.Second ||
 		cfg.RetryDelay != 5*time.Second {
 		t.Fatalf("unexpected worker config: %+v", cfg)

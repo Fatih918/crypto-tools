@@ -11,6 +11,7 @@ import (
 
 type workerConfig struct {
 	WorkerID          string
+	MetricsAddr       string
 	PythonExecutable  string
 	WorkingDir        string
 	PythonSourceDir   string
@@ -46,7 +47,7 @@ func loadWorkerConfig() (workerConfig, error) {
 	}
 
 	cfg := workerConfig{
-		WorkerID: workerID, PythonExecutable: executable,
+		WorkerID: workerID, MetricsAddr: envValue("CIP_WORKER_METRICS_ADDR", "127.0.0.1:9091"), PythonExecutable: executable,
 		WorkingDir: absoluteWorkingDir, PythonSourceDir: pythonSourceDir,
 		LeaseDuration: 30 * time.Second, HeartbeatInterval: 10 * time.Second,
 		PollInterval: time.Second, RetryDelay: 5 * time.Second,

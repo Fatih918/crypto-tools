@@ -24,12 +24,21 @@ type JobExecutor interface {
 	Execute(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error)
 }
 
+type Observer interface {
+	ObservePoll(result string)
+	ObserveClaimed()
+	ObserveHeartbeat(result string)
+	ObserveJobFinished(outcome string, elapsed time.Duration)
+	AddActiveJobs(delta int64)
+}
+
 type Config struct {
 	WorkerID          string
 	LeaseDuration     time.Duration
 	HeartbeatInterval time.Duration
 	PollInterval      time.Duration
 	RetryDelay        time.Duration
+	Observer          Observer
 }
 
 type Supervisor struct {
@@ -72,16 +81,26 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			WorkerID: s.config.WorkerID, LeaseDuration: s.config.LeaseDuration,
 		})
 		if errors.Is(err, jobs.ErrNotFound) {
+			if s.config.Observer != nil {
+				s.config.Observer.ObservePoll("empty")
+			}
 			if !wait(ctx, s.config.PollInterval) {
 				return nil
 			}
 			continue
 		}
 		if err != nil {
+			if s.config.Observer != nil {
+				s.config.Observer.ObservePoll("error")
+			}
 			if ctx.Err() != nil {
 				return nil
 			}
 			return fmt.Errorf("claim compute job: %w", err)
+		}
+		if s.config.Observer != nil {
+			s.config.Observer.ObservePoll("claimed")
+			s.config.Observer.ObserveClaimed()
 		}
 		if err := s.executeJob(ctx, job); err != nil {
 			if ctx.Err() != nil {
@@ -92,7 +111,16 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	}
 }
 
-func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) error {
+func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr error) {
+	started := time.Now()
+	outcome := "error"
+	if s.config.Observer != nil {
+		s.config.Observer.AddActiveJobs(1)
+		defer func() {
+			s.config.Observer.AddActiveJobs(-1)
+			s.config.Observer.ObserveJobFinished(outcome, time.Since(started))
+		}()
+	}
 	envelope := workerprotocol.JobEnvelope{
 		SchemaVersion: workerprotocol.JobSchemaVersion,
 		JobID:         job.ID,
@@ -116,6 +144,7 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) error {
 	for {
 		select {
 		case <-parent.Done():
+			outcome = "shutdown"
 			cancelExecution()
 			// The lease intentionally remains active until expiry. This is safer
 			// than persisting a failure during an unclean shutdown.
@@ -123,28 +152,68 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) error {
 
 		case completed := <-resultCh:
 			if parent.Err() != nil {
+				outcome = "shutdown"
 				return nil
 			}
 			if completed.err != nil {
-				return s.repository.Fail(parent, job.ID, s.config.WorkerID, jobs.JobError{
+				outcome = "failed"
+				err := s.repository.Fail(parent, job.ID, s.config.WorkerID, jobs.JobError{
 					Code: "WORKER_PROCESS_FAILED", Message: "worker process failed", Retryable: true,
 				}, s.config.RetryDelay)
+				if err != nil {
+					outcome = "error"
+				}
+				return err
 			}
-			return s.persistResult(parent, job.ID, completed.result)
+			switch completed.result.Status {
+			case "succeeded":
+				outcome = "succeeded"
+			case "failed":
+				outcome = "failed"
+			case "cancelled":
+				outcome = "cancelled"
+			default:
+				outcome = "error"
+			}
+			err := s.persistResult(parent, job.ID, completed.result)
+			if err != nil {
+				outcome = "error"
+			}
+			return err
 
 		case <-heartbeat.C:
 			cancelRequested, err := s.repository.Heartbeat(parent, job.ID, s.config.WorkerID, s.config.LeaseDuration)
 			if err != nil {
+				if s.config.Observer != nil {
+					if errors.Is(err, jobs.ErrLeaseLost) {
+						s.config.Observer.ObserveHeartbeat("lease_lost")
+					} else {
+						s.config.Observer.ObserveHeartbeat("error")
+					}
+				}
 				cancelExecution()
 				if errors.Is(err, jobs.ErrLeaseLost) {
+					outcome = "lease_lost"
 					return nil
 				}
 				return fmt.Errorf("renew job lease: %w", err)
 			}
+			if s.config.Observer != nil {
+				if cancelRequested {
+					s.config.Observer.ObserveHeartbeat("cancellation_requested")
+				} else {
+					s.config.Observer.ObserveHeartbeat("renewed")
+				}
+			}
 			if cancelRequested {
+				outcome = "cancelled"
 				cancelExecution()
 				<-resultCh
-				return s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID)
+				if err := s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID); err != nil {
+					outcome = "error"
+					return err
+				}
+				return nil
 			}
 		}
 	}
