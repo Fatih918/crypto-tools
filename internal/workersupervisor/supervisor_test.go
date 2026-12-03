@@ -181,3 +181,42 @@ func TestNewRejectsHeartbeatIntervalThatCouldOutliveLease(t *testing.T) {
 		t.Fatal("expected invalid heartbeat/lease configuration")
 	}
 }
+
+func TestExecuteJobShutdownCancelsExecutorWithoutPersistingFailure(t *testing.T) {
+	repository := &fakeRepository{}
+	started := make(chan struct{})
+	executor := fakeExecutor{execute: func(ctx context.Context, _ workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		close(started)
+		<-ctx.Done()
+		return workerprotocol.JobResult{}, ctx.Err()
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- supervisor.executeJob(ctx, testJob())
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		cancel()
+		t.Fatal("executor did not start")
+	}
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("shutdown should leave the lease for expiry, got error: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("supervisor did not stop after shutdown")
+	}
+	if repository.completed != nil {
+		t.Fatalf("shutdown must not persist a result: %#v", repository.completed)
+	}
+	if repository.failure.Code != "" {
+		t.Fatalf("shutdown must not persist a failure: %+v", repository.failure)
+	}
+}

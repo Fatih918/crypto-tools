@@ -237,3 +237,71 @@ func TestExpiredLeaseFinalizesPendingCancellationPostgresIntegration(t *testing.
 		t.Fatalf("expired cancellation was not finalized: %+v", finalized)
 	}
 }
+
+func TestWorkerRestartRecoveryRejectsStaleWorkerPostgresIntegration(t *testing.T) {
+	repository, ctx := integrationRepository(t)
+	job, err := repository.Enqueue(ctx, EnqueueRequest{
+		JobType:       "test.worker-restart-recovery",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{"input": 1},
+		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		MaxAttempts:   3,
+	})
+	if err != nil {
+		t.Fatalf("enqueue job: %v", err)
+	}
+
+	// Model an abrupt worker exit: its lease is left untouched until it expires.
+	first, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-before-restart", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim before restart: %v", err)
+	}
+	if first.ID != job.ID {
+		t.Fatalf("first claimed job = %s, want %s", first.ID, job.ID)
+	}
+	if _, err := repository.pool.Exec(ctx,
+		"UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", job.ID); err != nil {
+		t.Fatalf("simulate abandoned worker lease: %v", err)
+	}
+
+	// A replacement process claims the same durable job after restart.
+	restarted, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-after-restart", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim after restart: %v", err)
+	}
+	if restarted.ID != first.ID || restarted.Attempts != first.Attempts+1 || restarted.LeaseOwner != "worker-after-restart" {
+		t.Fatalf("unexpected recovered job: %+v", restarted)
+	}
+
+	// The old process must not be able to heartbeat, fail, or commit stale output.
+	if _, err := repository.Heartbeat(ctx, job.ID, "worker-before-restart", 30*time.Second); !errors.Is(err, ErrLeaseLost) {
+		t.Fatalf("stale heartbeat error = %v, want ErrLeaseLost", err)
+	}
+	if err := repository.Fail(ctx, job.ID, "worker-before-restart", JobError{
+		Code: "STALE_WORKER", Message: "stale worker failure", Retryable: true,
+	}, 0); !errors.Is(err, ErrLeaseLost) {
+		t.Fatalf("stale failure error = %v, want ErrLeaseLost", err)
+	}
+	if err := repository.Complete(ctx, job.ID, "worker-before-restart", map[string]any{"result": "stale"}); !errors.Is(err, ErrLeaseLost) {
+		t.Fatalf("stale completion error = %v, want ErrLeaseLost", err)
+	}
+
+	active, err := repository.Get(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("get active recovered job: %v", err)
+	}
+	if active.Status != "running" || active.LeaseOwner != "worker-after-restart" || active.Attempts != 2 {
+		t.Fatalf("stale worker changed recovered job: %+v", active)
+	}
+
+	if err := repository.Complete(ctx, job.ID, "worker-after-restart", map[string]any{"result": "fresh"}); err != nil {
+		t.Fatalf("complete recovered job: %v", err)
+	}
+	completed, err := repository.Get(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("get completed recovered job: %v", err)
+	}
+	if completed.Status != "succeeded" || completed.Result["result"] != "fresh" {
+		t.Fatalf("unexpected recovered completion: %+v", completed)
+	}
+}
