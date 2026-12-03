@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,9 @@ func (m *httpMetrics) middleware(next http.Handler) http.Handler {
 			method: metricMethod(r.Method),
 			route:  metricRoute(r.URL.Path),
 			status: metricStatus(recorder.status),
+		}
+		if recorder.status == 0 {
+			recorder.status = http.StatusOK
 		}
 		elapsed := time.Since(start).Seconds()
 
@@ -113,7 +117,7 @@ func (m *httpMetrics) serveHTTP(w http.ResponseWriter, _ *http.Request) {
 }
 
 func formatBucket(value float64) string {
-	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%g", value), "0"), ".")
+	return strconv.FormatFloat(value, 'g', -1, 64)
 }
 
 func metricMethod(method string) string {
