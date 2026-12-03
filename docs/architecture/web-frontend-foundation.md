@@ -70,7 +70,7 @@ Do not replace errors with empty arrays or fake market values. Any fixture/demo 
 
 ## Current bootstrap baseline
 
-The M8.1 implementation starts in `apps/web` using Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, ESLint 9, and Node.js 26 LTS. The initial screen is a static scaffold and explicitly states that backend data is not connected. It contains no fabricated market prices, chart values, or trading signals. The dedicated Web CI workflow runs lint, TypeScript checking, and a production build. Until a committed npm lockfile is present, CI uses exact direct dependency pins with npm install; this is an interim bootstrap state, not the final reproducible-install acceptance condition.
+The M8.1 implementation starts in `apps/web` using Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, ESLint 9, and Node.js 26 LTS. The initial screen is a static scaffold and explicitly states that backend data is not connected. It contains no fabricated market prices, chart values, or trading signals. The existing Go CI workflow now also runs frontend lint, TypeScript checking, and a production build on pull requests and pushes to main. Until a committed npm lockfile is present, CI uses exact direct dependency pins with npm install; this is an interim bootstrap state, not the final reproducible-install acceptance condition.
 
 ## M8 delivery sequence and acceptance
 
