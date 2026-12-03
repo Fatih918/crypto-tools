@@ -241,10 +241,11 @@ func TestExpiredLeaseFinalizesPendingCancellationPostgresIntegration(t *testing.
 func TestWorkerRestartRecoveryRejectsStaleWorkerPostgresIntegration(t *testing.T) {
 	repository, ctx := integrationRepository(t)
 	job, err := repository.Enqueue(ctx, EnqueueRequest{
-		JobType: "test.worker-restart-recovery", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{"input": 1},
+		JobType:       "test.worker-restart-recovery",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{"input": 1},
 		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
-		MaxAttempts: 3,
+		MaxAttempts:   3,
 	})
 	if err != nil {
 		t.Fatalf("enqueue job: %v", err)
