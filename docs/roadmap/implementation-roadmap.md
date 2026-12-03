@@ -61,6 +61,8 @@ CIP is a **hybrid, web-first product**:
 
 ### M7 — Reliability and observability
 Deliver in small increments, without duplicating M2/M6 foundations:
+
+**Progress:** The first telemetry slice adds a Prometheus text-format HTTP metrics endpoint with fixed method/route/status labels and request-duration histogram. Raw paths and request identifiers are excluded from labels. See `docs/architecture/http-telemetry.md`. This is a partial M7 increment, not milestone completion.
 1. **Operational contracts:** define liveness/readiness semantics, dependency status, worker state visibility, and safe diagnostic output.
 2. **Telemetry baseline:** bounded-cardinality HTTP and worker metrics, request/job correlation, and documented metric names.
 3. **Reliability controls:** explicit resource/concurrency bounds, queue backpressure behavior, and bounded shutdown behavior.

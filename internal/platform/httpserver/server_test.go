@@ -67,3 +67,27 @@ func TestUnknownRouteIsNotFound(t *testing.T) {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
+
+func TestHTTPMetricsExposeBoundedLabels(t *testing.T) {
+	handler := testHandler()
+	for _, path := range []string{"/healthz", "/missing"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := rec.Body.String()
+	for _, expected := range []string{
+		`cip_http_requests_total{method="GET",route="health",status_class="2xx"} 1`,
+		`cip_http_requests_total{method="GET",route="other",status_class="4xx"} 1`,
+		"cip_http_request_duration_seconds_bucket",
+		`le="+Inf"`,
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("metrics output missing %q: %s", expected, body)
+		}
+	}
+	if strings.Contains(body, "/missing") {
+		t.Fatalf("metrics must not expose raw request paths: %s", body)
+	}
+}
