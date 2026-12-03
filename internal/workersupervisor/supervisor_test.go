@@ -1,0 +1,176 @@
+package workersupervisor
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/jobs"
+	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
+)
+
+const (
+	testJobID = "f8e5c6e4-9e36-4d8c-9e6d-8f5fbc7d1b10"
+	testCorrelationID = "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012"
+)
+
+type fakeRepository struct {
+	mu sync.Mutex
+	heartbeatCancel bool
+	heartbeatErr error
+	completed map[string]any
+	failure jobs.JobError
+	failureDelay time.Duration
+	acknowledged bool
+	completeErr error
+	failErr error
+}
+
+func (r *fakeRepository) Claim(context.Context, jobs.ClaimOptions) (jobs.Job, error) {
+	return jobs.Job{}, jobs.ErrNotFound
+}
+func (r *fakeRepository) Heartbeat(context.Context, string, string, time.Duration) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.heartbeatCancel, r.heartbeatErr
+}
+func (r *fakeRepository) Complete(_ context.Context, _, _ string, result map[string]any) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.completed = result
+	return r.completeErr
+}
+func (r *fakeRepository) Fail(_ context.Context, _, _ string, failure jobs.JobError, delay time.Duration) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.failure, r.failureDelay = failure, delay
+	return r.failErr
+}
+func (r *fakeRepository) AcknowledgeCancellation(context.Context, string, string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.acknowledged = true
+	return nil
+}
+
+type fakeExecutor struct {
+	execute func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error)
+}
+func (e fakeExecutor) Execute(ctx context.Context, job workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+	return e.execute(ctx, job)
+}
+
+func testJob() jobs.Job {
+	return jobs.Job{
+		ID: testJobID, JobType: "test.compute", SchemaVersion: workerprotocol.JobSchemaVersion,
+		CreatedAt: time.Now().UTC(), CorrelationID: testCorrelationID, Payload: map[string]any{"n": 2},
+	}
+}
+func testSupervisor(t *testing.T, repository *fakeRepository, executor JobExecutor) *Supervisor {
+	t.Helper()
+	supervisor, err := New(repository, executor, Config{
+		WorkerID: "worker-test", LeaseDuration: 5*time.Second,
+		HeartbeatInterval: 100*time.Millisecond, PollInterval: 10*time.Millisecond,
+		RetryDelay: 2*time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return supervisor
+}
+func testResult(status string) workerprotocol.JobResult {
+	return workerprotocol.JobResult{
+		SchemaVersion: workerprotocol.ResultSchemaVersion, JobID: testJobID, Status: status,
+		StartedAt: time.Now().UTC(), CompletedAt: time.Now().UTC().Add(time.Millisecond), WorkerVersion: "test",
+	}
+}
+
+func TestExecuteJobPersistsSuccessfulOutput(t *testing.T) {
+	repository := &fakeRepository{}
+	executor := fakeExecutor{execute: func(_ context.Context, envelope workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		if envelope.JobID != testJobID || envelope.JobType != "test.compute" || envelope.Payload["n"] != 2 {
+			t.Fatalf("unexpected dispatched envelope: %+v", envelope)
+		}
+		result := testResult("succeeded")
+		result.Output = map[string]any{"value": float64(4)}
+		return result, nil
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	if err := supervisor.executeJob(context.Background(), testJob()); err != nil {
+		t.Fatal(err)
+	}
+	if repository.completed["value"] != float64(4) {
+		t.Fatalf("unexpected persisted result: %#v", repository.completed)
+	}
+	if repository.failure.Code != "" {
+		t.Fatalf("unexpected failure persisted: %+v", repository.failure)
+	}
+}
+
+func TestExecuteJobPersistsTypedRetryableFailure(t *testing.T) {
+	repository := &fakeRepository{}
+	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		result := testResult("failed")
+		result.Error = &workerprotocol.ResultError{Code: "TEMPORARY", Message: "temporary failure", Retryable: true}
+		return result, nil
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	if err := supervisor.executeJob(context.Background(), testJob()); err != nil {
+		t.Fatal(err)
+	}
+	if repository.failure.Code != "TEMPORARY" || !repository.failure.Retryable || repository.failureDelay != 2*time.Second {
+		t.Fatalf("unexpected persisted failure: %+v delay=%s", repository.failure, repository.failureDelay)
+	}
+}
+
+func TestExecuteJobClassifiesProcessFailureAsRetryable(t *testing.T) {
+	repository := &fakeRepository{}
+	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		return workerprotocol.JobResult{}, errors.New("process exited")
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	if err := supervisor.executeJob(context.Background(), testJob()); err != nil {
+		t.Fatal(err)
+	}
+	if repository.failure.Code != "WORKER_PROCESS_FAILED" || !repository.failure.Retryable {
+		t.Fatalf("unexpected process failure classification: %+v", repository.failure)
+	}
+}
+
+func TestHeartbeatCancellationStopsExecutorAndAcknowledgesQueue(t *testing.T) {
+	repository := &fakeRepository{heartbeatCancel: true}
+	executor := fakeExecutor{execute: func(ctx context.Context, _ workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		<-ctx.Done()
+		return workerprotocol.JobResult{}, ctx.Err()
+	}}
+	supervisor, err := New(repository, executor, Config{
+		WorkerID: "worker-test", LeaseDuration: 3*time.Second,
+		HeartbeatInterval: 10*time.Millisecond, PollInterval: 10*time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := supervisor.executeJob(context.Background(), testJob()); err != nil {
+		t.Fatal(err)
+	}
+	if !repository.acknowledged {
+		t.Fatal("expected queue cancellation acknowledgement")
+	}
+	if repository.failure.Code != "" {
+		t.Fatalf("cancellation must not be persisted as failure: %+v", repository.failure)
+	}
+}
+
+func TestNewRejectsHeartbeatIntervalThatCouldOutliveLease(t *testing.T) {
+	_, err := New(&fakeRepository{}, fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		return workerprotocol.JobResult{}, nil
+	}}, Config{
+		WorkerID: "worker-test", LeaseDuration: time.Second,
+		HeartbeatInterval: time.Second, PollInterval: time.Second,
+	})
+	if err == nil {
+		t.Fatal("expected invalid heartbeat/lease configuration")
+	}
+}
