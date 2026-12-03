@@ -1,22 +1,32 @@
 # Crypto Intelligence Platform (CIP)
 
-A hybrid, local-first quantitative research platform for cryptocurrency market intelligence, asset risk assessment, technical analysis, pattern recognition, historical backtesting, strategy research, and paper trading.
+A hybrid, web-first, local-first quantitative research platform for cryptocurrency market intelligence, asset risk assessment, technical analysis, pattern recognition, historical backtesting, strategy research, and paper trading.
 
 ## Product direction
 
+- **Product distribution:** hybrid; web is the primary experience, with an optional Windows desktop client planned later.
+- **Deployment:** local-first by default, with optional remote/cloud extensions.
 - **Asset coverage:** all assets discoverable through configured data providers and supported networks.
-- **Deployment:** hybrid, with local-first operation and optional cloud extensions.
 - **Research scope:** market/asset intelligence and quantitative technical research.
-- **Backend:** Go modular monolith.
-- **Computation:** isolated Python workers.
-- **Frontend:** Next.js and TypeScript.
+- **Backend:** one Go modular monolith shared by web and desktop clients.
+- **Computation:** isolated Python workers managed by the Go backend.
+- **Frontend:** Next.js and TypeScript web application.
 - **Persistence:** PostgreSQL.
 - **Backtest reports:** downloadable Excel workbooks (`.xlsx`), in addition to machine-readable exports where useful.
 - **Execution:** paper trading before any live-trading integration.
 
-## Architecture status
+## Delivery strategy
 
-The repository is being initialized through the M1 architecture foundation. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/` as they are added.
+1. Complete backend reliability and observability foundations.
+2. Build the primary web application and core research workflows.
+3. Add the Windows desktop distribution client after the web experience is stable.
+4. Keep domain logic, API contracts, job processing, and computation shared across clients.
+
+The desktop framework and packaging approach are deliberately deferred. Desktop must not introduce a second backend or fork business logic.
+
+## Current foundation
+
+M1–M6 foundations are implemented. M7 (reliability and observability) is in progress. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
 
 ## Important scope note
 
