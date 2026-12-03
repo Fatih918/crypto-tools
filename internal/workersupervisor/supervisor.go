@@ -209,7 +209,11 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				outcome = "cancelled"
 				cancelExecution()
 				<-resultCh
-				return s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID)
+				if err := s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID); err != nil {
+					outcome = "error"
+					return err
+				}
+				return nil
 			}
 		}
 	}
