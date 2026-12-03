@@ -56,8 +56,10 @@ func run() error {
 	)
 
 	pool, err := database.Open(context.Background(), database.PoolConfig{
-		URL: platformConfig.DatabaseURL, MaxConns: platformConfig.DatabaseMaxConns,
-		MinConns: platformConfig.DatabaseMinConns, HealthTimeout: platformConfig.DatabaseHealthTimeout,
+		URL:           platformConfig.DatabaseURL,
+		MaxConns:      platformConfig.DatabaseMaxConns,
+		MinConns:      platformConfig.DatabaseMinConns,
+		HealthTimeout: platformConfig.DatabaseHealthTimeout,
 	})
 	if err != nil {
 		return fmt.Errorf("connect to database: %w", err)
@@ -70,17 +72,19 @@ func run() error {
 	}
 	executor, err := workerprocess.New(workerprocess.Config{
 		PythonExecutable: workerConfig.PythonExecutable,
-		Args: []string{"-m", "cip_compute.worker"},
-		WorkingDir: workerConfig.WorkingDir,
-		Env: []string{"PYTHONPATH=" + workerConfig.PythonSourceDir},
+		Args:             []string{"-m", "cip_compute.worker"},
+		WorkingDir:       workerConfig.WorkingDir,
+		Env:              []string{"PYTHONPATH=" + workerConfig.PythonSourceDir},
 	})
 	if err != nil {
 		return fmt.Errorf("initialize Python executor: %w", err)
 	}
 	supervisor, err := workersupervisor.New(repository, executor, workersupervisor.Config{
-		WorkerID: workerConfig.WorkerID, LeaseDuration: workerConfig.LeaseDuration,
-		HeartbeatInterval: workerConfig.HeartbeatInterval, PollInterval: workerConfig.PollInterval,
-		RetryDelay: workerConfig.RetryDelay,
+		WorkerID:          workerConfig.WorkerID,
+		LeaseDuration:     workerConfig.LeaseDuration,
+		HeartbeatInterval: workerConfig.HeartbeatInterval,
+		PollInterval:      workerConfig.PollInterval,
+		RetryDelay:        workerConfig.RetryDelay,
 	})
 	if err != nil {
 		return fmt.Errorf("initialize worker supervisor: %w", err)
