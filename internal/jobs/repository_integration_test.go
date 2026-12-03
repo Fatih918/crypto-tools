@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -303,5 +304,86 @@ func TestWorkerRestartRecoveryRejectsStaleWorkerPostgresIntegration(t *testing.T
 	}
 	if completed.Status != "succeeded" || completed.Result["result"] != "fresh" {
 		t.Fatalf("unexpected recovered completion: %+v", completed)
+	}
+}
+
+func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
+	repository, ctx := integrationRepository(t)
+
+	var pending int64
+	if err := repository.pool.QueryRow(ctx,
+		"SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')",
+	).Scan(&pending); err != nil {
+		t.Fatalf("count existing pending jobs: %v", err)
+	}
+	limited, err := NewRepositoryWithConfig(repository.pool, RepositoryConfig{MaxPendingJobs: pending + 1})
+	if err != nil {
+		t.Fatalf("create limited repository: %v", err)
+	}
+
+	request := EnqueueRequest{
+		JobType: "test.queue-capacity", SchemaVersion: "cip.job.v1",
+		Payload: map[string]any{"value": "accepted"},
+		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		IdempotencyKey: "queue-capacity-first",
+	}
+	first, err := limited.Enqueue(ctx, request)
+	if err != nil {
+		t.Fatalf("enqueue within capacity: %v", err)
+	}
+	if _, err := limited.Enqueue(ctx, EnqueueRequest{
+		JobType: "test.queue-capacity", SchemaVersion: "cip.job.v1",
+		Payload: map[string]any{}, CorrelationID: request.CorrelationID,
+		IdempotencyKey: "queue-capacity-second",
+	}); !errors.Is(err, ErrQueueFull) {
+		t.Fatalf("enqueue beyond capacity error = %v, want ErrQueueFull", err)
+	}
+
+	// Idempotent retries must still resolve to the original job while full.
+	duplicate, err := limited.Enqueue(ctx, request)
+	if err != nil {
+		t.Fatalf("idempotent enqueue while full: %v", err)
+	}
+	if duplicate.ID != first.ID {
+		t.Fatalf("idempotent enqueue returned %s, want %s", duplicate.ID, first.ID)
+	}
+
+	oversizedPayload := EnqueueRequest{
+		JobType: "test.oversized-payload", SchemaVersion: "cip.job.v1",
+		Payload: map[string]any{"data": strings.Repeat("x", MaxJobPayloadBytes)},
+		CorrelationID: request.CorrelationID,
+	}
+	if _, err := repository.Enqueue(ctx, oversizedPayload); !errors.Is(err, ErrPayloadTooLarge) {
+		t.Fatalf("oversized payload error = %v, want ErrPayloadTooLarge", err)
+	}
+}
+
+func TestComputeResultSizeBoundPostgresIntegration(t *testing.T) {
+	repository, ctx := integrationRepository(t)
+	job, err := repository.Enqueue(ctx, EnqueueRequest{
+		JobType: "test.oversized-result", SchemaVersion: "cip.job.v1",
+		Payload: map[string]any{}, CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+	})
+	if err != nil {
+		t.Fatalf("enqueue job: %v", err)
+	}
+	claimed, err := repository.Claim(ctx, ClaimOptions{WorkerID: "worker-result-bound", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim job: %v", err)
+	}
+	if claimed.ID != job.ID {
+		t.Fatalf("claimed job ID = %s, want %s", claimed.ID, job.ID)
+	}
+	err = repository.Complete(ctx, job.ID, "worker-result-bound",
+		map[string]any{"data": strings.Repeat("x", MaxJobResultBytes)})
+	if !errors.Is(err, ErrResultTooLarge) {
+		t.Fatalf("oversized result error = %v, want ErrResultTooLarge", err)
+	}
+	persisted, err := repository.Get(ctx, job.ID)
+	if err != nil {
+		t.Fatalf("get job after rejected result: %v", err)
+	}
+	if persisted.Status != "running" {
+		t.Fatalf("job status after rejected result = %q, want running", persisted.Status)
 	}
 }
