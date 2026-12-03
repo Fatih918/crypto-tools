@@ -324,9 +324,10 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 	}
 
 	request := EnqueueRequest{
-		JobType: "test.queue-capacity", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{"value": "accepted"},
-		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		JobType:        "test.queue-capacity",
+		SchemaVersion:  "cip.job.v1",
+		Payload:        map[string]any{"value": "accepted"},
+		CorrelationID:  "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
 		IdempotencyKey: "queue-capacity-first",
 	}
 	first, err := limited.Enqueue(ctx, request)
@@ -334,8 +335,10 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 		t.Fatalf("enqueue within capacity: %v", err)
 	}
 	if _, err := limited.Enqueue(ctx, EnqueueRequest{
-		JobType: "test.queue-capacity", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{}, CorrelationID: request.CorrelationID,
+		JobType:        "test.queue-capacity",
+		SchemaVersion:  "cip.job.v1",
+		Payload:        map[string]any{},
+		CorrelationID:  request.CorrelationID,
 		IdempotencyKey: "queue-capacity-second",
 	}); !errors.Is(err, ErrQueueFull) {
 		t.Fatalf("enqueue beyond capacity error = %v, want ErrQueueFull", err)
@@ -351,8 +354,9 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 	}
 
 	oversizedPayload := EnqueueRequest{
-		JobType: "test.oversized-payload", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{"data": strings.Repeat("x", MaxJobPayloadBytes)},
+		JobType:       "test.oversized-payload",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{"data": strings.Repeat("x", MaxJobPayloadBytes)},
 		CorrelationID: request.CorrelationID,
 	}
 	if _, err := repository.Enqueue(ctx, oversizedPayload); !errors.Is(err, ErrPayloadTooLarge) {
@@ -363,8 +367,10 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 func TestComputeResultSizeBoundPostgresIntegration(t *testing.T) {
 	repository, ctx := integrationRepository(t)
 	job, err := repository.Enqueue(ctx, EnqueueRequest{
-		JobType: "test.oversized-result", SchemaVersion: "cip.job.v1",
-		Payload: map[string]any{}, CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+		JobType:       "test.oversized-result",
+		SchemaVersion: "cip.job.v1",
+		Payload:       map[string]any{},
+		CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
 	})
 	if err != nil {
 		t.Fatalf("enqueue job: %v", err)
@@ -414,9 +420,10 @@ func TestConcurrentEnqueueRespectsQueueCapacityPostgresIntegration(t *testing.T)
 		go func(index int) {
 			defer workers.Done()
 			_, err := limited.Enqueue(ctx, EnqueueRequest{
-				JobType: "test.concurrent-capacity", SchemaVersion: "cip.job.v1",
-				Payload: map[string]any{"index": index},
-				CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
+				JobType:        "test.concurrent-capacity",
+				SchemaVersion:  "cip.job.v1",
+				Payload:        map[string]any{"index": index},
+				CorrelationID:  "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
 				IdempotencyKey: fmt.Sprintf("concurrent-capacity-%d", index),
 			})
 			results <- enqueueResult{err: err}
