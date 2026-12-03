@@ -223,11 +223,11 @@ func TestExecuteJobShutdownCancelsExecutorWithoutPersistingFailure(t *testing.T)
 
 
 type recordingObserver struct {
-	active int64
-	outcomes []string
+	active     int64
+	outcomes   []string
 	heartbeats []string
-	polls []string
-	claimed int
+	polls      []string
+	claimed    int
 }
 
 func (o *recordingObserver) ObservePoll(result string) { o.polls = append(o.polls, result) }
