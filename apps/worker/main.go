@@ -120,15 +120,16 @@ func run() error {
 		workerErr <- supervisor.Run(ctx)
 	}()
 
+	var runErr error
 	select {
 	case err := <-serverErr:
 		stop()
 		<-workerErr
-		return fmt.Errorf("serve worker metrics: %w", err)
+		runErr = fmt.Errorf("serve worker metrics: %w", err)
 	case err := <-workerErr:
 		stop()
 		if err != nil {
-			return fmt.Errorf("run worker supervisor: %w", err)
+			runErr = fmt.Errorf("run worker supervisor: %w", err)
 		}
 	case <-ctx.Done():
 		<-workerErr
@@ -137,7 +138,14 @@ func run() error {
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelShutdown()
 	if err := metricsServer.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown worker metrics server: %w", err)
+		shutdownErr := fmt.Errorf("shutdown worker metrics server: %w", err)
+		if runErr != nil {
+			return errors.Join(runErr, shutdownErr)
+		}
+		return shutdownErr
+	}
+	if runErr != nil {
+		return runErr
 	}
 	logger.Info("compute worker stopped")
 	return nil
