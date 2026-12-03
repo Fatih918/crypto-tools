@@ -6,10 +6,10 @@ The web application is CIP's primary user-facing client. It consumes the existin
 
 ## Architectural decisions
 
-- **Framework:** Next.js App Router with TypeScript strict mode.
+- **Framework:** Next.js 16.4.6 App Router with TypeScript strict mode. React and React DOM are pinned to 19.3.1.
 - **Rendering:** default to React Server Components for static/layout and server-renderable content. Use Client Components only for browser interaction, charts, and state that genuinely requires them.
-- **Runtime:** pin an actively supported Node.js LTS line in the frontend manifest and CI. Do not use Node.js Current/Alpha for the baseline.
-- **Package management:** use one repository-standard package manager and commit its lockfile. CI must install in frozen/locked mode.
+- **Runtime:** Node.js 26 LTS is pinned by `apps/web/.nvmrc`, package engine constraints, and CI. Do not use Node.js Alpha/Current for production baseline.
+- **Package management:** npm is the frontend package manager. Direct dependencies are exact-version pinned; `package-lock.json` must be committed before M8.1 is considered complete, and CI must then switch to `npm ci`.
 - **API ownership:** Go remains the only application backend. Browser code calls documented API routes; do not add Next.js route handlers as a second business API or proxy arbitrary requests.
 - **Contracts:** define wire types from the API contract source or validate them against Go contract fixtures. Do not manually invent endpoint paths or response envelopes.
 - **Configuration:** only public, non-secret browser configuration may use NEXT_PUBLIC_ variables. Server secrets must never be serialized into client bundles.
@@ -67,6 +67,10 @@ Do not replace errors with empty arrays or fake market values. Any fixture/demo 
 - Apply same-origin/CORS policy deliberately at the Go API; do not weaken it to make local development convenient.
 - Treat all market/provider text as untrusted display data.
 - Authentication and authorization are enforced by the backend once selected and integrated; hiding a button is not authorization.
+
+## Current bootstrap baseline
+
+The M8.1 implementation starts in `apps/web` using Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, ESLint 9, and Node.js 26 LTS. The initial screen is a static scaffold and explicitly states that backend data is not connected. It contains no fabricated market prices, chart values, or trading signals. The existing Go CI workflow now also runs frontend lint, TypeScript checking, and a production build on pull requests and pushes to main. Until a committed npm lockfile is present, CI uses exact direct dependency pins with npm install; this is an interim bootstrap state, not the final reproducible-install acceptance condition.
 
 ## M8 delivery sequence and acceptance
 
