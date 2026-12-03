@@ -76,7 +76,7 @@ jobs:
           node-version-file: apps/web/.nvmrc
       - name: Install frontend dependencies
         working-directory: apps/web
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Verify frontend lint
         working-directory: apps/web
         run: npm run lint
