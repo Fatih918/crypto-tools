@@ -220,3 +220,45 @@ func TestExecuteJobShutdownCancelsExecutorWithoutPersistingFailure(t *testing.T)
 		t.Fatalf("shutdown must not persist a failure: %+v", repository.failure)
 	}
 }
+
+
+type recordingObserver struct {
+	active int64
+	outcomes []string
+	heartbeats []string
+	polls []string
+	claimed int
+}
+
+func (o *recordingObserver) ObservePoll(result string) { o.polls = append(o.polls, result) }
+func (o *recordingObserver) ObserveClaimed() { o.claimed++ }
+func (o *recordingObserver) ObserveHeartbeat(result string) { o.heartbeats = append(o.heartbeats, result) }
+func (o *recordingObserver) ObserveJobFinished(outcome string, _ time.Duration) {
+	o.outcomes = append(o.outcomes, outcome)
+}
+func (o *recordingObserver) AddActiveJobs(delta int64) { o.active += delta }
+
+func TestExecuteJobReportsLifecycleToObserver(t *testing.T) {
+	repository := &fakeRepository{}
+	observer := &recordingObserver{}
+	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		return testResult("succeeded"), nil
+	}}
+	supervisor, err := New(repository, executor, Config{
+		WorkerID: "worker-test", LeaseDuration: 5 * time.Second,
+		HeartbeatInterval: 100 * time.Millisecond, PollInterval: 10 * time.Millisecond,
+		Observer: observer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := supervisor.executeJob(context.Background(), testJob()); err != nil {
+		t.Fatal(err)
+	}
+	if observer.active != 0 {
+		t.Fatalf("active job gauge should return to zero, got %d", observer.active)
+	}
+	if len(observer.outcomes) != 1 || observer.outcomes[0] != "succeeded" {
+		t.Fatalf("unexpected observed outcomes: %#v", observer.outcomes)
+	}
+}
