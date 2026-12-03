@@ -12,6 +12,7 @@ import (
 
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
+
 const integrationLockID int64 = 0x43495054455354
 
 func integrationRepository(t *testing.T) (*Repository, context.Context) {
