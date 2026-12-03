@@ -48,7 +48,7 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 - Durable PostgreSQL queue with leases, heartbeat, retry classification, cancellation, and idempotent result persistence.
 - Bounded JSONL subprocess protocol with Go-side result validation.
 - Bounded Go-managed Python subprocess execution with process diagnostics and context cancellation.
-- Go-managed queue polling, lease heartbeat, cooperative cancellation, retry/result persistence, and graceful-shutdown lease recovery are implemented as a reusable supervisor service. Standalone worker application wiring and restart/failure-injection integration coverage remain outstanding.
+- Go-managed queue polling, lease heartbeat, cooperative cancellation, retry/result persistence, and graceful-shutdown lease recovery are implemented as a reusable supervisor service. The standalone `apps/worker` executable now wires PostgreSQL, the bounded Python executor, and supervisor with environment configuration and signal-driven shutdown. Restart/failure-injection integration coverage remains outstanding.
 
 ### M7 — Reliability and observability
 - Structured logs and correlation IDs.
