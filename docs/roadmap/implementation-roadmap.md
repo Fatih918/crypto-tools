@@ -5,7 +5,7 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 ## Phase A — System foundation
 
 ### M1 — Architecture and repository foundation
-- Architecture decisions and domain boundaries.
+- Architecture decisions and repository policy.
 - Repository layout and dependency rules.
 - Hashing/data-integrity policy.
 - API, provider, and computation contract conventions.
@@ -45,11 +45,10 @@ This roadmap is the controlled delivery baseline. Milestones are completed only 
 ### M6 — Python computation foundation
 - Python package and pinned runtime/build baseline.
 - Versioned job/result contracts shared across Go and Python.
-- Durable PostgreSQL job records, idempotent enqueue, priority and availability scheduling.
-- Atomic claim with SKIP LOCKED, bounded worker leases, heartbeat, and stale-worker rejection.
-- Retry classification, cooperative cancellation, and idempotent result persistence.
-- Bounded JSONL subprocess protocol, typed worker errors, stdout/stderr separation, and Go-side result validation.
-- Managed process supervision, heartbeat/cancellation integration, and restart/failure-injection tests remain outstanding.
+- Durable PostgreSQL queue with leases, heartbeat, retry classification, cancellation, and idempotent result persistence.
+- Bounded JSONL subprocess protocol with Go-side result validation.
+- Bounded Go-managed Python subprocess execution with process diagnostics and context cancellation.
+- Queue polling, heartbeat/cancellation integration, retry persistence, and restart/failure-injection coverage remain outstanding.
 
 ### M7 — Reliability and observability
 - Structured logs and correlation IDs.
@@ -105,7 +104,6 @@ Optional remote access, backup/sync, cloud workers, and local-first failure beha
 Security review, load/performance tests, recovery drills, retention policies, and release documentation.
 
 ## Scope control
-
 - M1 is documentation and repository policy, not implementation of all future modules.
 - Do not introduce microservices, Kafka, Kubernetes, or Redis without measured need.
 - Do not implement live trading before paper-trading and risk controls are validated.
