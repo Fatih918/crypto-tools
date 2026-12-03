@@ -25,6 +25,14 @@ An expired lease can be reclaimed while attempts remain. Once the attempt limit 
 
 Heartbeats extend the lease and report whether cancellation was requested. Running cancellation is cooperative: the worker observes the request on heartbeat and acknowledges it. Queued jobs can be cancelled immediately.
 
+## Admission control and resource bounds
+
+Queue admission is serialized with a PostgreSQL transaction-scoped advisory lock. The repository counts queued and running jobs before accepting a new distinct job, and rejects admission with `ErrQueueFull` at the configured repository limit. The default limit is 10,000 pending jobs; deployments and tests can supply a lower limit through `NewRepositoryWithConfig`. Idempotent re-enqueue of an existing job is resolved before the capacity check, so a retry does not become a false backpressure failure.
+
+Job payloads and persisted results are each limited to 1 MiB after JSON encoding. Oversized payloads are rejected before database work; oversized results are rejected before changing job state. The Python subprocess protocol retains its separate 8 MiB frame bound, which includes protocol framing overhead.
+
+Queue capacity counts both queued and running jobs. Terminal jobs do not consume pending capacity. Producers should treat `ErrQueueFull` as a temporary backpressure signal and retry with bounded delay rather than immediately retrying in a tight loop.
+
 ## Retry and result semantics
 
 A worker failure is retried only when marked retryable and attempts remain. The retry delay controls `available_at`; no worker-side sleep is required. Non-retryable and exhausted failures become terminal.
