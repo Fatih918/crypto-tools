@@ -92,7 +92,6 @@ func TestHTTPMetricsExposeBoundedLabels(t *testing.T) {
 	}
 }
 
-
 func TestMarketScannerRouteIsRegistered(t *testing.T) {
 	scanner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)

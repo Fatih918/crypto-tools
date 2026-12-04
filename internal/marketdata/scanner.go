@@ -21,16 +21,16 @@ const (
 )
 
 type ScannerQuery struct {
-	Query           string
-	ChainID         string
-	AssetKind       string
-	VenueCode       string
-	MarketType      string
-	Status          string
-	ProviderID      string
-	Timeframe       string
-	Cursor          string
-	Limit           int
+	Query      string
+	ChainID    string
+	AssetKind  string
+	VenueCode  string
+	MarketType string
+	Status     string
+	ProviderID string
+	Timeframe  string
+	Cursor     string
+	Limit      int
 }
 
 func (q ScannerQuery) Validate() error {
@@ -73,24 +73,24 @@ func (q ScannerQuery) Validate() error {
 }
 
 type ScannerItem struct {
-	InstrumentID    string     `json:"instrument_id"`
-	VenueCode       string     `json:"venue_code"`
-	VenueName       string     `json:"venue_name"`
-	VenueSymbol     string     `json:"venue_symbol"`
-	MarketType      string     `json:"market_type"`
-	Status          string     `json:"status"`
-	BaseAssetID     string     `json:"base_asset_id"`
-	BaseName        string     `json:"base_name"`
-	BaseSymbol      string     `json:"base_symbol"`
-	BaseKind        string     `json:"base_kind"`
-	QuoteAssetID    string     `json:"quote_asset_id"`
-	QuoteName       string     `json:"quote_name"`
-	QuoteSymbol     string     `json:"quote_symbol"`
-	PriceTick       *string    `json:"price_tick,omitempty"`
-	QuantityStep    *string    `json:"quantity_step,omitempty"`
-	ProviderCount   int64      `json:"provider_count"`
-	CandleCount     int64      `json:"candle_count"`
-	LastMarketData  *time.Time `json:"last_market_data_at,omitempty"`
+	InstrumentID   string     `json:"instrument_id"`
+	VenueCode      string     `json:"venue_code"`
+	VenueName      string     `json:"venue_name"`
+	VenueSymbol    string     `json:"venue_symbol"`
+	MarketType     string     `json:"market_type"`
+	Status         string     `json:"status"`
+	BaseAssetID    string     `json:"base_asset_id"`
+	BaseName       string     `json:"base_name"`
+	BaseSymbol     string     `json:"base_symbol"`
+	BaseKind       string     `json:"base_kind"`
+	QuoteAssetID   string     `json:"quote_asset_id"`
+	QuoteName      string     `json:"quote_name"`
+	QuoteSymbol    string     `json:"quote_symbol"`
+	PriceTick      *string    `json:"price_tick,omitempty"`
+	QuantityStep   *string    `json:"quantity_step,omitempty"`
+	ProviderCount  int64      `json:"provider_count"`
+	CandleCount    int64      `json:"candle_count"`
+	LastMarketData *time.Time `json:"last_market_data_at,omitempty"`
 }
 
 type ScannerPage struct {
@@ -245,4 +245,3 @@ func writeScannerJSON(w http.ResponseWriter, status int, value any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
-
