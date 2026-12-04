@@ -12,6 +12,10 @@ import (
 
 const (
 	MaxAssetDiscoveryQueryLength = 256
+	MaxAssetDiscoveryCursorLength = 4096
+	MaxAssetExternalIDLength = 512
+	MaxAssetNameLength = 256
+	MaxAssetSymbolLength = 64
 )
 
 // AssetDiscoveryRequest is provider-neutral. Cursor is opaque and interpreted
@@ -29,6 +33,9 @@ func (r AssetDiscoveryRequest) Validate() error {
 	}
 	if !utf8.ValidString(r.Query) || utf8.RuneCountInString(r.Query) > MaxAssetDiscoveryQueryLength {
 		return fmt.Errorf("asset discovery query must be valid UTF-8 and at most %d characters", MaxAssetDiscoveryQueryLength)
+	}
+	if !utf8.ValidString(r.Cursor) || len(r.Cursor) > MaxAssetDiscoveryCursorLength {
+		return fmt.Errorf("asset discovery cursor must be valid UTF-8 and at most %d bytes", MaxAssetDiscoveryCursorLength)
 	}
 	if strings.TrimSpace(r.Query) != r.Query {
 		return errors.New("asset discovery query must not contain surrounding whitespace")
@@ -54,6 +61,12 @@ type AssetCandidate struct {
 func (c AssetCandidate) Validate() error {
 	if strings.TrimSpace(c.ExternalID) == "" || strings.TrimSpace(c.ExternalID) != c.ExternalID {
 		return errors.New("asset candidate external id is required and must be trimmed")
+	}
+	if utf8.RuneCountInString(c.Name) > MaxAssetNameLength || utf8.RuneCountInString(c.Symbol) > MaxAssetSymbolLength {
+		return errors.New("asset candidate name or symbol exceeds the allowed length")
+	}
+	if len(c.ExternalID) > MaxAssetExternalIDLength {
+		return fmt.Errorf("asset candidate external id exceeds %d bytes", MaxAssetExternalIDLength)
 	}
 	canonical := asset.Asset{
 		ID: "provider-candidate", Kind: string(c.Kind), Name: c.Name, Symbol: c.Symbol,
@@ -83,6 +96,9 @@ func ValidateAssetDiscoveryPage(request AssetDiscoveryRequest, page Page[AssetCa
 	}
 	if err := page.Validate(); err != nil {
 		return fmt.Errorf("invalid asset discovery page: %w", err)
+	}
+	if len(page.NextCursor) > MaxAssetDiscoveryCursorLength || !utf8.ValidString(page.NextCursor) {
+		return fmt.Errorf("asset discovery next cursor must be valid UTF-8 and at most %d bytes", MaxAssetDiscoveryCursorLength)
 	}
 	if len(page.Items) > request.Limit {
 		return fmt.Errorf("asset discovery page contains %d items; limit is %d", len(page.Items), request.Limit)
