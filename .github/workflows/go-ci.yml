@@ -83,6 +83,9 @@ jobs:
       - name: Verify frontend TypeScript
         working-directory: apps/web
         run: npm run typecheck
+      - name: Run frontend API client tests
+        working-directory: apps/web
+        run: npm test
       - name: Build frontend
         working-directory: apps/web
         run: npm run build
