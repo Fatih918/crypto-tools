@@ -16,7 +16,6 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/provider"
 	"github.com/Fatih918/crypto-tools/internal/provider/binance"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -65,11 +64,15 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize market data repository: %w", err)
 	}
+	limiter, err := ingestConfig.rateLimiter()
+	if err != nil {
+		return fmt.Errorf("initialize Binance rate limiter: %w", err)
+	}
 	httpClient, err := provider.NewHTTPClientWithLimiter(
 		binance.ProviderID,
 		&http.Client{Timeout: 15 * time.Second},
 		provider.DefaultRetryPolicy(),
-		ingestConfig.rateLimiter(),
+		limiter,
 	)
 	if err != nil {
 		return fmt.Errorf("initialize Binance HTTP client: %w", err)
@@ -129,4 +132,3 @@ func run() error {
 	return nil
 }
 
-var _ *pgxpool.Pool
