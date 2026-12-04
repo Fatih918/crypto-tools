@@ -14,7 +14,7 @@ type Server struct {
 
 type ReadinessCheck func(context.Context) error
 
-func New(addr string, logger *slog.Logger, scannerHandler http.Handler, checks ...ReadinessCheck) *Server {
+func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {\n\treturn newServer(addr, logger, nil, checks...)\n}\n\nfunc NewWithScanner(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler http.Handler) *Server {\n\treturn newServer(addr, logger, scannerHandler, check)\n}\n\nfunc newServer(addr string, logger *slog.Logger, scannerHandler http.Handler, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
 	metrics := newHTTPMetrics()
 	mux.HandleFunc("GET /healthz", healthHandler)
