@@ -29,6 +29,7 @@ func TestAssetDiscoveryRequestValidate(t *testing.T) {
 		{name: "query too long", edit: func(r *AssetDiscoveryRequest) { r.Query = string(make([]byte, MaxAssetDiscoveryQueryLength+1)) }, wantErr: true},
 		{name: "query surrounding whitespace", edit: func(r *AssetDiscoveryRequest) { r.Query = " btc " }, wantErr: true},
 		{name: "chain surrounding whitespace", edit: func(r *AssetDiscoveryRequest) { r.ChainID = " eip155:1" }, wantErr: true},
+		{name: "cursor too large", edit: func(r *AssetDiscoveryRequest) { r.Cursor = string(make([]byte, MaxAssetDiscoveryCursorLength+1)) }, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -50,10 +51,12 @@ func TestValidateAssetDiscoveryPage(t *testing.T) {
 	}{
 		{name: "valid page", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}},
 		{name: "invalid candidate", page: Page[AssetCandidate]{Items: []AssetCandidate{{ExternalID: "x"}}}, wantErr: true},
+		{name: "oversized external id", page: Page[AssetCandidate]{Items: []AssetCandidate{func() AssetCandidate { c := validAssetCandidate("x"); c.ExternalID = string(make([]byte, MaxAssetExternalIDLength+1)); return c }()}}, wantErr: true},
 		{name: "duplicate external ids", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("same"), validAssetCandidate("same")}}, wantErr: true},
 		{name: "too many results", page: Page[AssetCandidate]{Items: makeCandidates(request.Limit+1)}, wantErr: true},
 		{name: "missing next cursor", page: Page[AssetCandidate]{HasMore: true}, wantErr: true},
 		{name: "unexpected next cursor", page: Page[AssetCandidate]{NextCursor: "next"}, wantErr: true},
+		{name: "next cursor too large", page: Page[AssetCandidate]{HasMore: true, NextCursor: string(make([]byte, MaxAssetDiscoveryCursorLength+1))}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
