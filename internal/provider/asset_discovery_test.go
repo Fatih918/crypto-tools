@@ -20,8 +20,8 @@ func validAssetCandidate(externalID string) AssetCandidate {
 
 func TestAssetDiscoveryRequestValidate(t *testing.T) {
 	tests := []struct {
-		name string
-		edit func(*AssetDiscoveryRequest)
+		name    string
+		edit    func(*AssetDiscoveryRequest)
 		wantErr bool
 	}{
 		{name: "valid", edit: func(*AssetDiscoveryRequest) {}},
@@ -45,15 +45,15 @@ func TestAssetDiscoveryRequestValidate(t *testing.T) {
 func TestValidateAssetDiscoveryPage(t *testing.T) {
 	request := validAssetDiscoveryRequest()
 	tests := []struct {
-		name string
-		page Page[AssetCandidate]
+		name    string
+		page    Page[AssetCandidate]
 		wantErr bool
 	}{
 		{name: "valid page", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}},
 		{name: "invalid candidate", page: Page[AssetCandidate]{Items: []AssetCandidate{{ExternalID: "x"}}}, wantErr: true},
 		{name: "oversized external id", page: Page[AssetCandidate]{Items: []AssetCandidate{func() AssetCandidate { c := validAssetCandidate("x"); c.ExternalID = string(make([]byte, MaxAssetExternalIDLength+1)); return c }()}}, wantErr: true},
 		{name: "duplicate external ids", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("same"), validAssetCandidate("same")}}, wantErr: true},
-		{name: "too many results", page: Page[AssetCandidate]{Items: makeCandidates(request.Limit+1)}, wantErr: true},
+		{name: "too many results", page: Page[AssetCandidate]{Items: makeCandidates(request.Limit + 1)}, wantErr: true},
 		{name: "missing next cursor", page: Page[AssetCandidate]{HasMore: true}, wantErr: true},
 		{name: "unexpected next cursor", page: Page[AssetCandidate]{NextCursor: "next"}, wantErr: true},
 		{name: "next cursor too large", page: Page[AssetCandidate]{HasMore: true, NextCursor: string(make([]byte, MaxAssetDiscoveryCursorLength+1))}, wantErr: true},
@@ -91,7 +91,9 @@ type assetDiscoveryTestAdapter struct {
 }
 
 func (a *assetDiscoveryTestAdapter) Descriptor() Descriptor { return a.descriptor }
-func (a *assetDiscoveryTestAdapter) HealthCheck(context.Context) error { return nil }
+func (a *assetDiscoveryTestAdapter) HealthCheck(context.Context) error {
+	return nil
+}
 func (a *assetDiscoveryTestAdapter) Close() error { return nil }
 func (a *assetDiscoveryTestAdapter) DiscoverAssets(context.Context, AssetDiscoveryRequest) (Page[AssetCandidate], error) {
 	return Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}, nil
@@ -99,9 +101,9 @@ func (a *assetDiscoveryTestAdapter) DiscoverAssets(context.Context, AssetDiscove
 
 func TestValidateAssetDiscoveryAdapterRequiresAdvertisedCapability(t *testing.T) {
 	tests := []struct {
-		name string
+		name         string
 		capabilities []Capability
-		wantErr bool
+		wantErr      bool
 	}{
 		{name: "advertised", capabilities: []Capability{CapabilityAssetDiscovery}},
 		{name: "not advertised", capabilities: []Capability{CapabilityHistoricalCandles}, wantErr: true},
