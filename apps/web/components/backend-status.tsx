@@ -43,16 +43,17 @@ export function BackendStatusPanel() {
   const [lastChecked, setLastChecked] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
 
-  const refresh = useCallback(async () => {
+  const checkBackend = useCallback(async () => {
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
-    setStatus({ kind: "checking" });
+
     try {
       const [health, readiness] = await Promise.all([
         api.health(controller.signal),
         api.readiness(controller.signal),
       ]);
+      if (controller.signal.aborted) return;
       if (health.status !== "ok") {
         throw new ApiResponseError();
       }
@@ -74,10 +75,15 @@ export function BackendStatusPanel() {
     }
   }, []);
 
+  const refresh = useCallback(() => {
+    setStatus({ kind: "checking" });
+    void checkBackend();
+  }, [checkBackend]);
+
   useEffect(() => {
-    void refresh();
+    void checkBackend();
     return () => activeRequest.current?.abort();
-  }, [refresh]);
+  }, [checkBackend]);
 
   const isChecking = status.kind === "checking";
   const statusLabel =
