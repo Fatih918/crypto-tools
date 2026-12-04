@@ -74,9 +74,9 @@ CIP is a **hybrid, web-first product**:
 
 Deliver in small, independently verifiable increments:
 
-1. **M8.1 — Frontend architecture and bootstrap:** Next.js App Router, TypeScript strict mode, pinned runtime/package manager, reproducible build and lint/type-check commands.
-2. **M8.2 — API integration foundation:** typed API client, centralized base URL/configuration, request ID propagation, timeout/abort behavior, and normalized error handling. Contracts must match the Go API; no invented endpoints.
-3. **M8.3 — Application shell:** responsive navigation/layout, route boundaries, accessible loading/empty/error states, and backend readiness visibility.
+1. **M8.1 — Frontend architecture and bootstrap (complete):** Next.js App Router, TypeScript strict mode, pinned runtime/package manager, reproducible build and lint/type-check commands.
+2. **M8.2 — API integration foundation (complete):** typed API client for existing health/readiness routes, centralized same-origin API path, request ID propagation, timeout/abort behavior, normalized errors, and contract-aligned tests. No invented endpoints.
+3. **M8.3 — Application shell (in progress):** responsive navigation/layout, route boundaries, accessible loading/empty/error states, and live backend readiness visibility based on Go health/readiness contracts.
 4. **M8.4 — Session/security boundary:** define local-session behavior and authentication integration seam without inventing an insecure home-grown authentication system.
 5. **M8.5 — Visualization baseline:** charting adapter and deterministic fixture-driven examples; no fabricated market data in production screens.
 
