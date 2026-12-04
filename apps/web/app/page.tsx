@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { BackendStatusPanel } from "@/components/backend-status";
+import { LineChart } from "@/components/visualization/line-chart";
+import { visualizationPreviewFixture } from "@/features/visualization/fixtures";
 
 const capabilities = [
   {
@@ -70,6 +72,23 @@ export default function HomePage() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="visualization-section" aria-labelledby="visualization-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">CHARTING FOUNDATION</p>
+            <h2 id="visualization-title">Visualization preview</h2>
+          </div>
+          <span className="section-count">FIXTURE DATA</span>
+        </div>
+        <LineChart
+          title="Deterministic sample series"
+          description="A presentation-only fixture used to validate chart rendering and data states."
+          seriesLabel="Illustrative values"
+          sourceLabel="NOT MARKET DATA"
+          points={visualizationPreviewFixture}
+        />
       </section>
 
       <footer className="footer">

@@ -28,9 +28,9 @@ Suggested ownership under apps/web:
 - features/: user-facing vertical slices, each owning its UI and feature-level orchestration.
 - lib/api/: typed transport client, configuration, request IDs, timeout/abort, and normalized transport errors.
 - lib/contracts/: API wire types and runtime validators where required.
-- lib/session/: authentication/session adapter boundary; no ad hoc token persistence.
+- lib/session/: asynchronous authentication/session adapter contract; no ad hoc token persistence.
 - lib/config/: validated public runtime configuration.
-- lib/session/: asynchronous session adapter contract and provider integration seam.
+- lib/visualization/: pure chart data validation and coordinate mapping.
 - tests/: unit, component, contract, and browser-level tests as they are introduced.
 
 Keep imports one-directional: routes compose features; features consume API/client and shared UI; shared UI does not import feature modules.
@@ -58,7 +58,7 @@ Every data-backed screen must distinguish:
 - backend unavailable/not ready;
 - invalid or unsupported response.
 
-Do not replace errors with empty arrays or fake market values. Any fixture/demo data must be clearly marked and excluded from production API state.
+Do not replace errors with empty arrays or fake market values. Any fixture/demo data must be clearly marked and excluded from production API state. Chart adapters map validated input to presentation coordinates only; indicator calculations and market-data semantics remain in their owning backend/computation modules.
 
 ## Security baseline
 
@@ -79,6 +79,6 @@ The M8.1 implementation starts in `apps/web` using Next.js 16.4.6, React 19.3.1,
 - **M8.2 API client:** contract-aligned transport tests for success, backend error, timeout, abort, network failure, and malformed response.
 - **M8.3 Shell and states (complete):** responsive shell, route boundaries, accessible backend status and error states.
 - **M8.4 Session boundary (implementation in review):** explicit `not-configured` local state, testable adapter contract, and documented requirements for future authentication. No fake authentication or browser token storage.
-- **M8.5 Charts:** one charting adapter with fixture-driven rendering, responsive behavior, and empty/invalid-data states.
+- **M8.5 Charts (implementation in review):** a lightweight SVG line-chart adapter, pure finite-value/dimension validation, deterministic presentation fixture, responsive rendering, and explicit empty/invalid-data states. The fixture is visibly labeled as non-market data.
 
 M8 is complete only when the frontend builds reproducibly, type/lint/test checks pass, can call the Go API through documented contracts, and exposes backend availability and request failures honestly. Desktop packaging is explicitly out of scope.
