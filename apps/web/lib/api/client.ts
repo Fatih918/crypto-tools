@@ -34,12 +34,14 @@ export class ApiAbortedError extends Error {
 }
 
 export class ApiHttpError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly requestId: string | null,
-  ) {
+  public readonly status: number;
+  public readonly requestId: string | null;
+
+  constructor(status: number, requestId: string | null) {
     super(`The API returned HTTP ${status}`);
     this.name = "ApiHttpError";
+    this.status = status;
+    this.requestId = requestId;
   }
 }
 
