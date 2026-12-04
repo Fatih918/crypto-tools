@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackendStatusPanel } from "@/components/backend-status";
 
 const capabilities = [
   {
@@ -31,7 +32,7 @@ export default function HomePage() {
         </Link>
         <div className="topbar-meta">
           <span className="status-dot" aria-hidden="true" />
-          <span>Frontend foundation</span>
+          <span>Web · local-first</span>
         </div>
       </header>
 
@@ -46,10 +47,7 @@ export default function HomePage() {
           A focused workspace for market intelligence, technical research, and
           quantitative strategy validation.
         </p>
-        <div className="foundation-note" role="status">
-          <span className="note-indicator" aria-hidden="true" />
-          <span>Web application scaffold is running. Backend data is not connected yet.</span>
-        </div>
+        <BackendStatusPanel />
       </section>
 
       <section className="capabilities" aria-labelledby="capabilities-title">
