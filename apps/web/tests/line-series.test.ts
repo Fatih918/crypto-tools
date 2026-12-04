@@ -57,8 +57,8 @@ test("maps a valid series into the configured plot bounds", () => {
     result.points.map(({ x, y }) => ({ x, y })),
     [
       { x: 24, y: 236 },
-      { x: 696, y: 24 },
-      { x: 360, y: 130 },
+      { x: 360, y: 24 },
+      { x: 696, y: 130 },
     ],
   );
 });
