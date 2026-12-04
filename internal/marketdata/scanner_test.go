@@ -1,6 +1,11 @@
 package marketdata
 
-import (\n\t"net/http"\n\t"net/http/httptest"\n\t"strings"\n\t"testing"\n)
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
 
 func TestScannerQueryValidate(t *testing.T) {
 	tests := []struct {
@@ -39,11 +44,10 @@ func TestScannerCursorRoundTrip(t *testing.T) {
 	}
 }
 
-
 func TestScannerHandlerUnavailableWithoutDatabase(t *testing.T) {
 	handler := NewScannerHandler(nil)
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/api/v1/market/scanner", nil))
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/market/scanner", nil))
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
 	}
