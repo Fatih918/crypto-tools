@@ -95,7 +95,11 @@ Provider-driven asset discovery, identity resolution, coverage and freshness.
 4. **M9.4 — Instrument discovery (complete):** provider-neutral venue listing contract, bounded pagination, market/status enums, provider-scoped base/quote references, and exact-decimal trading increments. Persistence remains a separate transactional application workflow.
 5. **M9.5 — Market scanner API (complete):** bounded search, filters, keyset pagination, canonical asset metadata, and provider-scoped coverage/freshness.
 6. **M9.6 — First real provider adapter (complete):** Binance Spot public historical-candle adapter using the shared HTTP client and existing ingestion contract. This does not add account/trading access.
-7. **M9.7 — Bounded ingestion runner (in review):** explicit one-instrument/one-timeframe one-shot runner using the provider registry, shared HTTP client/rate limiter, existing ingestion service, and durable PostgreSQL cursor. No automatic scheduling or exchange catalog discovery.
+7. **M9.7 — Bounded ingestion runner (complete):** explicit one-instrument/one-timeframe one-shot runner using the provider registry, shared HTTP client/rate limiter, existing ingestion service, and durable PostgreSQL cursor. No automatic scheduling or exchange catalog discovery.
+
+**M9 local acceptance:** the Binance Spot `BTCUSDT` 1h ingestion runner was executed against local PostgreSQL. Two pages were fetched and 101 candles were stored; the coverage record reports the same count and time range. A repeated run preserved `total_rows = unique_candles = 101`, verifying local ingestion idempotency for this instrument/timeframe. This is a bounded smoke test, not evidence of complete historical coverage. A live Market Scanner API smoke test remains a separate verification item.
+
+**M9 exit:** provider discovery and identity contracts, scanner API, Binance historical-candle adapter, bounded runner, durable persistence, and local ingestion idempotency are implemented or verified. Scanner endpoint runtime verification is still pending before treating the full user-facing scanner workflow as accepted.
 
 ### M10 — Coin risk intelligence
 Explainable findings, contract checks, liquidity/tokenomics indicators, risk scoring with evidence and coverage limitations.
