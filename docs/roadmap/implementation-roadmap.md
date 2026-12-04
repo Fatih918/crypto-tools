@@ -93,7 +93,9 @@ Provider-driven asset discovery, identity resolution, coverage and freshness.
 2. **M9.2 — Provider asset discovery (complete):** provider-neutral discovery request/result contract, capability enforcement, bounded pagination, normalized candidate validation, and deterministic contract tests.
 3. **M9.3 — Identity resolution (complete):** deterministic contract/provider matching, duplicate candidate classification, explicit conflict/ambiguity/unresolved outcomes, and audit-ready read-only decision objects. No automatic asset merge or mapping mutation.
 4. **M9.4 — Instrument discovery (complete):** provider-neutral venue listing contract, bounded pagination, market/status enums, provider-scoped base/quote references, and exact-decimal trading increments. Persistence remains a separate transactional application workflow.
-5. **M9.5 — Market scanner API (complete):** bounded search, filters, keyset pagination, canonical asset metadata, and provider-scoped coverage/freshness.\n6. **M9.6 — First real provider adapter (in review):** Binance Spot public historical-candle adapter using the shared HTTP client and existing ingestion contract. This does not yet wire automatic discovery/scheduling or add account/trading access.
+5. **M9.5 — Market scanner API (complete):** bounded search, filters, keyset pagination, canonical asset metadata, and provider-scoped coverage/freshness.
+6. **M9.6 — First real provider adapter (complete):** Binance Spot public historical-candle adapter using the shared HTTP client and existing ingestion contract. This does not add account/trading access.
+7. **M9.7 — Bounded ingestion runner (in review):** explicit one-instrument/one-timeframe one-shot runner using the provider registry, shared HTTP client/rate limiter, existing ingestion service, and durable PostgreSQL cursor. No automatic scheduling or exchange catalog discovery.
 
 ### M10 — Coin risk intelligence
 Explainable findings, contract checks, liquidity/tokenomics indicators, risk scoring with evidence and coverage limitations.
