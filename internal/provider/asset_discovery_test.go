@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"testing"
 
 	"github.com/Fatih918/crypto-tools/internal/asset"
@@ -79,5 +80,54 @@ func TestAssetCandidateDoesNotNormalizeChainSpecificAddress(t *testing.T) {
 	}
 	if candidate.ContractAddress != "0xAbCd" {
 		t.Fatalf("contract address = %q, want preserved normalized value", candidate.ContractAddress)
+	}
+}
+
+type assetDiscoveryTestAdapter struct {
+	descriptor Descriptor
+}
+
+func (a *assetDiscoveryTestAdapter) Descriptor() Descriptor { return a.descriptor }
+func (a *assetDiscoveryTestAdapter) HealthCheck(context.Context) error { return nil }
+func (a *assetDiscoveryTestAdapter) Close() error { return nil }
+func (a *assetDiscoveryTestAdapter) DiscoverAssets(context.Context, AssetDiscoveryRequest) (Page[AssetCandidate], error) {
+	return Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}, nil
+}
+
+func TestValidateAssetDiscoveryAdapterRequiresAdvertisedCapability(t *testing.T) {
+	tests := []struct {
+		name string
+		capabilities []Capability
+		wantErr bool
+	}{
+		{name: "advertised", capabilities: []Capability{CapabilityAssetDiscovery}},
+		{name: "not advertised", capabilities: []Capability{CapabilityHistoricalCandles}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			adapter := &assetDiscoveryTestAdapter{descriptor: Descriptor{
+				ID: "test-provider", Name: "Test Provider", Version: "1.0.0",
+				Capabilities: tt.capabilities,
+			}}
+			err := ValidateAssetDiscoveryAdapter(adapter)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ValidateAssetDiscoveryAdapter() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestAssetDiscoveryAdapterReturnsBoundedNormalizedPage(t *testing.T) {
+	adapter := &assetDiscoveryTestAdapter{descriptor: Descriptor{
+		ID: "test-provider", Name: "Test Provider", Version: "1.0.0",
+		Capabilities: []Capability{CapabilityAssetDiscovery},
+	}}
+	request := validAssetDiscoveryRequest()
+	page, err := adapter.DiscoverAssets(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateAssetDiscoveryPage(request, page); err != nil {
+		t.Fatalf("ValidateAssetDiscoveryPage() error = %v", err)
 	}
 }
