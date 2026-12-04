@@ -51,7 +51,11 @@ func TestValidateAssetDiscoveryPage(t *testing.T) {
 	}{
 		{name: "valid page", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}},
 		{name: "invalid candidate", page: Page[AssetCandidate]{Items: []AssetCandidate{{ExternalID: "x"}}}, wantErr: true},
-		{name: "oversized external id", page: Page[AssetCandidate]{Items: []AssetCandidate{func() AssetCandidate { c := validAssetCandidate("x"); c.ExternalID = string(make([]byte, MaxAssetExternalIDLength+1)); return c }()}}, wantErr: true},
+		{name: "oversized external id", page: Page[AssetCandidate]{Items: []AssetCandidate{func() AssetCandidate {
+			c := validAssetCandidate("x")
+			c.ExternalID = string(make([]byte, MaxAssetExternalIDLength+1))
+			return c
+		}()}}, wantErr: true},
 		{name: "duplicate external ids", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("same"), validAssetCandidate("same")}}, wantErr: true},
 		{name: "too many results", page: Page[AssetCandidate]{Items: makeCandidates(request.Limit + 1)}, wantErr: true},
 		{name: "missing next cursor", page: Page[AssetCandidate]{HasMore: true}, wantErr: true},
