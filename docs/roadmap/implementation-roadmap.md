@@ -90,8 +90,8 @@ No desktop packaging in this milestone. See docs/architecture/web-frontend-found
 Provider-driven asset discovery, identity resolution, coverage and freshness.
 
 1. **M9.1 — Asset Catalog domain (complete):** canonical asset model and validation, contract-based identity primitive, provider-scoped identity for assets without contract addresses, and explicit separation from venue instruments.
-2. **M9.2 — Provider asset discovery (in review):** provider-neutral discovery request/result contract, capability enforcement, bounded pagination, normalized candidate validation, and deterministic contract tests.
-3. **M9.3 — Identity resolution:** safe matching, duplicate candidates, and auditable mapping decisions.
+2. **M9.2 — Provider asset discovery (complete):** provider-neutral discovery request/result contract, capability enforcement, bounded pagination, normalized candidate validation, and deterministic contract tests.
+3. **M9.3 — Identity resolution (in review):** deterministic contract/provider matching, duplicate candidate classification, explicit conflict/ambiguity/unresolved outcomes, and audit-ready read-only decision objects. No automatic asset merge or mapping mutation.
 4. **M9.4 — Instrument discovery:** venue listings, market type, trading status, and provider mappings.
 5. **M9.5 — Market scanner API:** bounded search, filters, pagination, coverage, and freshness.
 
