@@ -19,16 +19,16 @@ import (
 )
 
 const (
-	ProviderID = "binance_spot"
-	DefaultBaseURL = "https://data-api.binance.vision"
+	ProviderID       = "binance_spot"
+	DefaultBaseURL   = "https://data-api.binance.vision"
 	MaxResponseBytes = 8 << 20
 )
 
 type SpotAdapter struct {
-	client *provider.HTTPClient
+	client  *provider.HTTPClient
 	baseURL string
 	symbols map[string]string
-	now func() time.Time
+	now     func() time.Time
 }
 
 func NewSpotAdapter(client *provider.HTTPClient, baseURL string, instrumentSymbols map[string]string) (*SpotAdapter, error) {
@@ -92,8 +92,8 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	if err := request.Validate(); err != nil {
 		return provider.Page[marketdata.Candle]{}, err
 	}
-	if request.Limit > 1000 {
-		return provider.Page[marketdata.Candle]{}, errors.New("Binance kline limit must not exceed 1000")
+	if request.Limit >= 1000 {
+		return provider.Page[marketdata.Candle]{}, errors.New("Binance adapter requires a page limit below 1000 for safe pagination")
 	}
 	symbol, ok := a.symbols[instrumentID]
 	if !ok {
@@ -139,8 +139,12 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	if err := json.Unmarshal(body, &rows); err != nil {
 		return provider.Page[marketdata.Candle]{}, fmt.Errorf("decode Binance kline response: %w", err)
 	}
-	if len(rows) > request.Limit {
-		return provider.Page[marketdata.Candle]{}, fmt.Errorf("Binance returned %d klines for limit %d", len(rows), request.Limit)
+	if len(rows) > request.Limit+1 {
+		return provider.Page[marketdata.Candle]{}, fmt.Errorf("Binance returned %d klines for requested bound %d", len(rows), request.Limit+1)
+	}
+	hasMore := len(rows) > request.Limit
+	if hasMore {
+		rows = rows[:request.Limit]
 	}
 	candles := make([]marketdata.Candle, 0, len(rows))
 	var lastOpen int64
@@ -170,7 +174,10 @@ func (a *SpotAdapter) decodeKline(row []json.RawMessage, instrumentID, timeframe
 	var openMillis, closeMillis int64
 	var open, high, low, closePrice, volume, quoteVolume string
 	var tradeCount int64
-	fields := []struct { target any; index int }{
+	fields := []struct {
+		target any
+		index  int
+	}{
 		{&openMillis, 0}, {&open, 1}, {&high, 2}, {&low, 3},
 		{&closePrice, 4}, {&volume, 5}, {&closeMillis, 6},
 		{&quoteVolume, 7}, {&tradeCount, 8},
@@ -241,4 +248,3 @@ var _ interface {
 	Close() error
 	FetchCandles(context.Context, string, string, provider.PageRequest) (provider.Page[marketdata.Candle], error)
 } = (*SpotAdapter)(nil)
-
