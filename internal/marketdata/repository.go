@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Fatih918/crypto-tools/internal/asset"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -22,15 +23,7 @@ func NewRepository(pool *pgxpool.Pool) (*Repository, error) {
 	return &Repository{pool: pool}, nil
 }
 
-type Asset struct {
-	ID              string
-	Kind            string
-	Name            string
-	Symbol          string
-	ChainID         string
-	ContractAddress string
-	Decimals        *int16
-}
+type Asset = asset.Asset
 
 type Venue struct {
 	ID   string
@@ -264,22 +257,8 @@ func ValidateCandle(c Candle) error {
 	return nil
 }
 
-func validateAsset(asset Asset) error {
-	if strings.TrimSpace(asset.ID) == "" || strings.TrimSpace(asset.Name) == "" || strings.TrimSpace(asset.Symbol) == "" {
-		return errors.New("asset id, name, and symbol are required")
-	}
-	switch asset.Kind {
-	case "native", "token", "fiat", "other":
-	default:
-		return errors.New("asset kind must be native, token, fiat, or other")
-	}
-	if (asset.ChainID == "") != (asset.ContractAddress == "") {
-		return errors.New("chain id and contract address must be supplied together")
-	}
-	if asset.Decimals != nil && *asset.Decimals < 0 {
-		return errors.New("asset decimals must not be negative")
-	}
-	return nil
+func validateAsset(value Asset) error {
+	return value.Validate()
 }
 
 func validateCursor(cursor SyncCursor) error {
