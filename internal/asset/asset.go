@@ -68,7 +68,7 @@ type Identity struct {
 }
 
 func ContractIdentity(chainID, normalizedAddress string) (Identity, error) {
-	if strings.TrimSpace(chainID) == "" || strings.TrimSpace(normalizedAddress) == "" {
+	if strings.TrimSpace(chainID) == "" || strings.TrimSpace(normalizedAddress) == "" || chainID != strings.TrimSpace(chainID) || normalizedAddress != strings.TrimSpace(normalizedAddress) {
 		return Identity{}, errors.New("chain id and normalized contract address are required")
 	}
 	return Identity{
@@ -77,7 +77,7 @@ func ContractIdentity(chainID, normalizedAddress string) (Identity, error) {
 }
 
 func ProviderIdentity(providerID, externalID string) (Identity, error) {
-	if strings.TrimSpace(providerID) == "" || strings.TrimSpace(externalID) == "" {
+	if strings.TrimSpace(providerID) == "" || strings.TrimSpace(externalID) == "" || providerID != strings.TrimSpace(providerID) || externalID != strings.TrimSpace(externalID) {
 		return Identity{}, errors.New("provider id and external asset id are required")
 	}
 	return Identity{
