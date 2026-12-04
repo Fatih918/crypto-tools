@@ -1,6 +1,6 @@
 package marketdata
 
-import "testing"
+import (\n\t"net/http"\n\t"net/http/httptest"\n\t"strings"\n\t"testing"\n)
 
 func TestScannerQueryValidate(t *testing.T) {
 	tests := []struct {
@@ -36,5 +36,18 @@ func TestScannerCursorRoundTrip(t *testing.T) {
 	}
 	if got != id {
 		t.Fatalf("decoded cursor = %q, want %q", got, id)
+	}
+}
+
+
+func TestScannerHandlerUnavailableWithoutDatabase(t *testing.T) {
+	handler := NewScannerHandler(nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/api/v1/market/scanner", nil))
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	if !strings.Contains(recorder.Body.String(), "market_scanner_unavailable") {
+		t.Fatalf("unexpected response: %s", recorder.Body.String())
 	}
 }
