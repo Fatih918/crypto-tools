@@ -11,20 +11,20 @@ import (
 )
 
 const (
-	MaxAssetDiscoveryQueryLength = 256
+	MaxAssetDiscoveryQueryLength  = 256
 	MaxAssetDiscoveryCursorLength = 4096
-	MaxAssetExternalIDLength = 512
-	MaxAssetNameLength = 256
-	MaxAssetSymbolLength = 64
+	MaxAssetExternalIDLength      = 512
+	MaxAssetNameLength            = 256
+	MaxAssetSymbolLength          = 64
 )
 
 // AssetDiscoveryRequest is provider-neutral. Cursor is opaque and interpreted
 // only by the provider adapter.
 type AssetDiscoveryRequest struct {
-	Query  string
+	Query   string
 	ChainID string
-	Cursor string
-	Limit  int
+	Cursor  string
+	Limit   int
 }
 
 func (r AssetDiscoveryRequest) Validate() error {
@@ -69,8 +69,13 @@ func (c AssetCandidate) Validate() error {
 		return fmt.Errorf("asset candidate external id exceeds %d bytes", MaxAssetExternalIDLength)
 	}
 	canonical := asset.Asset{
-		ID: "provider-candidate", Kind: string(c.Kind), Name: c.Name, Symbol: c.Symbol,
-		ChainID: c.ChainID, ContractAddress: c.ContractAddress, Decimals: c.Decimals,
+		ID:              "provider-candidate",
+		Kind:            string(c.Kind),
+		Name:            c.Name,
+		Symbol:          c.Symbol,
+		ChainID:         c.ChainID,
+		ContractAddress: c.ContractAddress,
+		Decimals:        c.Decimals,
 	}
 	if err := canonical.Validate(); err != nil {
 		return fmt.Errorf("invalid asset candidate: %w", err)
@@ -115,7 +120,6 @@ func ValidateAssetDiscoveryPage(request AssetDiscoveryRequest, page Page[AssetCa
 	}
 	return nil
 }
-
 
 // ValidateAssetDiscoveryAdapter verifies that an adapter explicitly advertises
 // the capability required by its discovery interface.
