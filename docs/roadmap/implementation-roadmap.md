@@ -92,8 +92,8 @@ Provider-driven asset discovery, identity resolution, coverage and freshness.
 1. **M9.1 — Asset Catalog domain (complete):** canonical asset model and validation, contract-based identity primitive, provider-scoped identity for assets without contract addresses, and explicit separation from venue instruments.
 2. **M9.2 — Provider asset discovery (complete):** provider-neutral discovery request/result contract, capability enforcement, bounded pagination, normalized candidate validation, and deterministic contract tests.
 3. **M9.3 — Identity resolution (complete):** deterministic contract/provider matching, duplicate candidate classification, explicit conflict/ambiguity/unresolved outcomes, and audit-ready read-only decision objects. No automatic asset merge or mapping mutation.
-4. **M9.4 — Instrument discovery (in review):** provider-neutral venue listing contract, bounded pagination, market/status enums, provider-scoped base/quote references, and exact-decimal trading increments. Persistence remains a separate transactional application workflow.
-5. **M9.5 — Market scanner API:** bounded search, filters, pagination, coverage, and freshness.
+4. **M9.4 — Instrument discovery (complete):** provider-neutral venue listing contract, bounded pagination, market/status enums, provider-scoped base/quote references, and exact-decimal trading increments. Persistence remains a separate transactional application workflow.
+5. **M9.5 — Market scanner API (in review):** bounded search, filters, pagination, coverage, and freshness.
 
 ### M10 — Coin risk intelligence
 Explainable findings, contract checks, liquidity/tokenomics indicators, risk scoring with evidence and coverage limitations.

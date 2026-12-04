@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
@@ -62,10 +63,16 @@ func run() error {
 	}
 
 	var check httpserver.ReadinessCheck
+	var scannerRepository *marketdata.Repository
 	if pool != nil {
 		check = pool.Ping
+		scannerRepository, err = marketdata.NewRepository(pool)
+		if err != nil {
+			return fmt.Errorf("initialize market scanner repository: %w", err)
+		}
 	}
-	server := httpserver.New(cfg.HTTPAddr, logger, check)
+	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
+	server := httpserver.NewWithScanner(cfg.HTTPAddr, logger, check, scannerHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)
