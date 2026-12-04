@@ -60,9 +60,8 @@ func loadIngestConfig() (ingestConfig, error) {
 	return cfg, nil
 }
 
-func (c ingestConfig) rateLimiter() *provider.RateLimiter {
-	limiter, _ := provider.NewRateLimiter(binance.ProviderID, 250*time.Millisecond, 2)
-	return limiter
+func (c ingestConfig) rateLimiter() (*provider.RateLimiter, error) {
+	return provider.NewRateLimiter(binance.ProviderID, 250*time.Millisecond, 2)
 }
 
 const marketDataMaxIngestionPages = 1000
