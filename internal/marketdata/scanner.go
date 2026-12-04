@@ -9,10 +9,9 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"unicode/utf8"
 	"strings"
 	"time"
-
+	"unicode/utf8"
 )
 
 const (
@@ -228,9 +227,13 @@ func NewScannerHandler(repository *Repository) http.Handler {
 			ProviderID: values.Get("provider_id"), Timeframe: values.Get("timeframe"),
 			Cursor: values.Get("cursor"), Limit: limit,
 		}
+		if err := query.Validate(); err != nil {
+			writeScannerJSON(w, http.StatusBadRequest, scannerErrorResponse{Error: "invalid_scanner_query"})
+			return
+		}
 		page, err := repository.SearchScanner(r.Context(), query)
 		if err != nil {
-			writeScannerJSON(w, http.StatusBadRequest, scannerErrorResponse{Error: "invalid_scanner_query"})
+			writeScannerJSON(w, http.StatusInternalServerError, scannerErrorResponse{Error: "market_scanner_query_failed"})
 			return
 		}
 		writeScannerJSON(w, http.StatusOK, scannerResponse{Data: page})
