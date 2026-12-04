@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Fatih918/crypto-tools/internal/platform/config"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"\n\t"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -61,11 +61,7 @@ func run() error {
 		logger.Warn("database is not configured; running without database dependency")
 	}
 
-	var check httpserver.ReadinessCheck
-	if pool != nil {
-		check = pool.Ping
-	}
-	server := httpserver.New(cfg.HTTPAddr, logger, check)
+	var check httpserver.ReadinessCheck\n\tif pool != nil {\n\t\tcheck = pool.Ping\n\t}\n\tvar scannerRepository *marketdata.Repository\n\tif pool != nil {\n\t\tscannerRepository, err = marketdata.NewRepository(pool)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf("initialize market scanner repository: %w", err)\n\t\t}\n\t}\n\tscannerHandler := marketdata.NewScannerHandler(scannerRepository)\n\tserver := httpserver.NewWithScanner(cfg.HTTPAddr, logger, check, scannerHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)
