@@ -15,10 +15,13 @@ From this directory:
 
 ```bash
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
 Open http://localhost:3000.
+
+The Go API defaults to http://127.0.0.1:8080. Next.js proxies browser requests through the same-origin `/api/backend/*` path using the server-only `CIP_API_INTERNAL_BASE_URL` setting. This avoids requiring cross-origin browser access or enabling permissive CORS on the Go API. Set `CIP_API_INTERNAL_BASE_URL` in `.env.local` only when the API uses a different internal origin, then restart Next.js.
 
 ## Quality checks
 
@@ -29,7 +32,7 @@ npm test
 npm run build
 ```
 
-The current page is a frontend scaffold only. It does not connect to the Go API and does not display live market data. API integration is a separate M8.2 increment.
+The current page remains a frontend scaffold. The API client currently covers only the Go API's implemented `GET /healthz` and `GET /readyz` routes; market data, scanner, and backtest endpoints will be integrated when their backend contracts exist. No live market data is fabricated.
 
 ## Dependency policy
 
