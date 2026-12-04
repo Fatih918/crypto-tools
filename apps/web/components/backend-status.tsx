@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiAbortedError,
   ApiHttpError,
@@ -41,13 +41,17 @@ function getFailureMessage(error: unknown): string {
 export function BackendStatusPanel() {
   const [status, setStatus] = useState<BackendStatus>({ kind: "checking" });
   const [lastChecked, setLastChecked] = useState<string | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setStatus({ kind: "checking" });
     try {
       const [health, readiness] = await Promise.all([
-        api.health(),
-        api.readiness(),
+        api.health(controller.signal),
+        api.readiness(controller.signal),
       ]);
       if (health.status !== "ok") {
         throw new ApiResponseError();
@@ -58,15 +62,21 @@ export function BackendStatusPanel() {
           : { kind: "not-ready" },
       );
     } catch (error) {
-      if (error instanceof ApiAbortedError) return;
+      if (controller.signal.aborted || error instanceof ApiAbortedError) return;
       setStatus({ kind: "unavailable", message: getFailureMessage(error) });
     } finally {
-      setLastChecked(new Date().toISOString());
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        if (!controller.signal.aborted) {
+          setLastChecked(new Date().toISOString());
+        }
+      }
     }
   }, []);
 
   useEffect(() => {
     void refresh();
+    return () => activeRequest.current?.abort();
   }, [refresh]);
 
   const isChecking = status.kind === "checking";
