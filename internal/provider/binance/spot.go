@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +70,9 @@ func (a *SpotAdapter) HealthCheck(ctx context.Context) error {
 	}
 	response, err := a.client.Do(req)
 	if err != nil {
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
 		return fmt.Errorf("Binance ping: %w", err)
 	}
 	defer response.Body.Close()
@@ -120,6 +122,9 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	httpRequest.Header.Set("Accept", "application/json")
 	response, err := a.client.Do(httpRequest)
 	if err != nil {
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
 		return provider.Page[marketdata.Candle]{}, fmt.Errorf("fetch Binance klines: %w", err)
 	}
 	defer response.Body.Close()
@@ -140,7 +145,7 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	candles := make([]marketdata.Candle, 0, len(rows))
 	var lastOpen int64
 	for index, row := range rows {
-		candle, openTime, err := a.decodeKline(row, instrumentID, timeframe, seconds, body)
+		candle, openTime, err := a.decodeKline(row, instrumentID, timeframe, seconds)
 		if err != nil {
 			return provider.Page[marketdata.Candle]{}, fmt.Errorf("decode Binance kline %d: %w", index, err)
 		}
@@ -158,7 +163,7 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	return page, nil
 }
 
-func (a *SpotAdapter) decodeKline(row []json.RawMessage, instrumentID, timeframe string, intervalSeconds int64, raw []byte) (marketdata.Candle, int64, error) {
+func (a *SpotAdapter) decodeKline(row []json.RawMessage, instrumentID, timeframe string, intervalSeconds int64) (marketdata.Candle, int64, error) {
 	if len(row) < 9 {
 		return marketdata.Candle{}, 0, errors.New("kline row has fewer than 9 fields")
 	}
@@ -181,7 +186,11 @@ func (a *SpotAdapter) decodeKline(row []json.RawMessage, instrumentID, timeframe
 	openTime := time.UnixMilli(openMillis).UTC()
 	closeTime := openTime.Add(time.Duration(intervalSeconds) * time.Second)
 	isFinal := closeMillis < a.now().UnixMilli()
-	hash := sha256.Sum256(raw)
+	rowBytes, err := json.Marshal(row)
+	if err != nil {
+		return marketdata.Candle{}, 0, fmt.Errorf("encode source kline: %w", err)
+	}
+	hash := sha256.Sum256(rowBytes)
 	identity := fmt.Sprintf("%s:%s:%s:%d", ProviderID, instrumentID, timeframe, openMillis)
 	idHash := sha256.Sum256([]byte(identity))
 	id := fmt.Sprintf("%x-%x-%x-%x-%x", idHash[:4], idHash[4:6], idHash[6:8], idHash[8:10], idHash[10:16])
@@ -233,4 +242,3 @@ var _ interface {
 	FetchCandles(context.Context, string, string, provider.PageRequest) (provider.Page[marketdata.Candle], error)
 } = (*SpotAdapter)(nil)
 
-var _ = hex.EncodeToString
