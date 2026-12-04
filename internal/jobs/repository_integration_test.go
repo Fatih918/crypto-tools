@@ -52,6 +52,14 @@ func integrationRepository(t *testing.T) (*Repository, context.Context) {
 	if err := database.ApplyMigrations(ctx, pool); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
+
+	// CIP_TEST_DATABASE_URL must point to a dedicated test database. Clear
+	// durable jobs while holding the shared advisory lock so every integration
+	// test starts with an isolated queue, even when the database is reused.
+	if _, err := pool.Exec(ctx, "TRUNCATE TABLE cip.compute_jobs"); err != nil {
+		t.Fatalf("reset compute jobs integration state: %v", err)
+	}
+
 	repository, err := NewRepository(pool)
 	if err != nil {
 		t.Fatalf("create jobs repository: %v", err)
@@ -366,16 +374,6 @@ func TestQueueAdmissionAndPayloadBoundsPostgresIntegration(t *testing.T) {
 
 func TestComputeResultSizeBoundPostgresIntegration(t *testing.T) {
 	repository, ctx := integrationRepository(t)
-
-	// This test needs to claim the job it just enqueued. Remove pending
-	// leftovers from earlier integration tests so queue ordering is isolated.
-	if _, err := repository.pool.Exec(ctx, `
-		UPDATE cip.compute_jobs
-		SET status='cancelled', lease_owner=NULL, lease_expires_at=NULL,
-			completed_at=NOW(), updated_at=NOW()
-		WHERE status IN ('queued', 'running')`); err != nil {
-		t.Fatalf("clear pending jobs from prior integration tests: %v", err)
-	}
 
 	job, err := repository.Enqueue(ctx, EnqueueRequest{
 		JobType:       "test.oversized-result",
