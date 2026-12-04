@@ -91,3 +91,16 @@ func TestHTTPMetricsExposeBoundedLabels(t *testing.T) {
 		t.Fatalf("metrics must not expose raw request paths: %s", body)
 	}
 }
+
+
+func TestMarketScannerRouteIsRegistered(t *testing.T) {
+	scanner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	handler := NewWithScanner("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, scanner).httpServer.Handler
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/market/scanner", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+}
