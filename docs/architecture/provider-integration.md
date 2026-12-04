@@ -31,3 +31,14 @@ Provider errors use stable codes and retain the underlying cause. The `Retryable
 ## Security
 
 Credentials are injected into adapter constructors by the application configuration boundary. They must never appear in descriptors, logs, errors, or persisted provider metadata. Do not store raw credentials in provider registry state.
+
+
+## Asset discovery contract
+
+Providers advertising `asset.discovery` implement the capability-specific `AssetDiscoveryAdapter`. Discovery returns normalized `AssetCandidate` values with provider-scoped external IDs; candidates are not canonical catalog records and must pass through identity resolution before persistence or merging.
+
+The request supports a bounded text query, optional chain filter, and the shared opaque-cursor pagination contract. A response must contain no more than the requested limit, valid continuation metadata, and no duplicate external IDs within one page. The adapter must honor context cancellation and must not silently return an empty success for unsupported capabilities.
+
+Provider adapters normalize chain-specific contract addresses before returning candidates. The shared contract preserves the normalized address and never lowercases it. Ticker symbols and names are descriptive fields, not identity keys. Discovery contract tests use deterministic local fixtures and never require provider credentials or public network access.
+
+M9.2 defines the contract only; concrete exchange adapters, discovery orchestration, durable provider mappings, and canonical identity resolution remain later increments.
