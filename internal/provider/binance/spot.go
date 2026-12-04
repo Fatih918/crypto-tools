@@ -92,8 +92,8 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	if err := request.Validate(); err != nil {
 		return provider.Page[marketdata.Candle]{}, err
 	}
-	if request.Limit > 1000 {
-		return provider.Page[marketdata.Candle]{}, errors.New("Binance kline limit must not exceed 1000")
+	if request.Limit >= 1000 {
+		return provider.Page[marketdata.Candle]{}, errors.New("Binance adapter requires a page limit below 1000 for safe pagination")
 	}
 	symbol, ok := a.symbols[instrumentID]
 	if !ok {
@@ -139,8 +139,12 @@ func (a *SpotAdapter) FetchCandles(ctx context.Context, instrumentID, timeframe 
 	if err := json.Unmarshal(body, &rows); err != nil {
 		return provider.Page[marketdata.Candle]{}, fmt.Errorf("decode Binance kline response: %w", err)
 	}
-	if len(rows) > request.Limit {
-		return provider.Page[marketdata.Candle]{}, fmt.Errorf("Binance returned %d klines for limit %d", len(rows), request.Limit)
+	if len(rows) > request.Limit+1 {
+		return provider.Page[marketdata.Candle]{}, fmt.Errorf("Binance returned %d klines for requested bound %d", len(rows), request.Limit+1)
+	}
+	hasMore := len(rows) > request.Limit
+	if hasMore {
+		rows = rows[:request.Limit]
 	}
 	candles := make([]marketdata.Candle, 0, len(rows))
 	var lastOpen int64
