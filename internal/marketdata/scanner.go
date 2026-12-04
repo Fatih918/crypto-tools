@@ -3,14 +3,16 @@ package marketdata
 import (
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"unicode/utf8"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -39,7 +41,7 @@ func (q ScannerQuery) Validate() error {
 	if q.Limit < 1 || q.Limit > MaxScannerLimit {
 		return fmt.Errorf("scanner limit must be between 1 and %d", MaxScannerLimit)
 	}
-	if len([]rune(q.Query)) > MaxScannerQuerySize || strings.TrimSpace(q.Query) != q.Query {
+	if !utf8.ValidString(q.Query) || len([]rune(q.Query)) > MaxScannerQuerySize || strings.TrimSpace(q.Query) != q.Query {
 		return fmt.Errorf("scanner query must be trimmed and at most %d characters", MaxScannerQuerySize)
 	}
 	for name, value := range map[string]string{
@@ -186,6 +188,13 @@ func decodeScannerCursor(cursor string) (string, error) {
 	if err != nil || len(value) != 36 || string(value)[8] != '-' || string(value)[13] != '-' || string(value)[18] != '-' || string(value)[23] != '-' {
 		return "", errors.New("scanner cursor is invalid")
 	}
+	compact := strings.ReplaceAll(string(value), "-", "")
+	if len(compact) != 32 {
+		return "", errors.New("scanner cursor is invalid")
+	}
+	if _, err := hex.DecodeString(compact); err != nil {
+		return "", errors.New("scanner cursor is invalid")
+	}
 	return string(value), nil
 }
 
@@ -206,10 +215,12 @@ func NewScannerHandler(repository *Repository) http.Handler {
 		values := r.URL.Query()
 		limit := 0
 		if raw := values.Get("limit"); raw != "" {
-			if _, err := fmt.Sscanf(raw, "%d", &limit); err != nil || strings.TrimSpace(raw) == "" {
+			parsed, err := strconv.Atoi(raw)
+			if err != nil {
 				writeScannerJSON(w, http.StatusBadRequest, scannerErrorResponse{Error: "invalid_limit"})
 				return
 			}
+			limit = parsed
 		}
 		query := ScannerQuery{
 			Query: values.Get("q"), ChainID: values.Get("chain_id"), AssetKind: values.Get("asset_kind"),
@@ -232,4 +243,3 @@ func writeScannerJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-var _ = pgx.ErrNoRows
