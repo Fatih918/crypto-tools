@@ -81,8 +81,18 @@ export function BackendStatusPanel() {
   }, [checkBackend]);
 
   useEffect(() => {
-    void checkBackend();
-    return () => activeRequest.current?.abort();
+    let cancelled = false;
+
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        return checkBackend();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      activeRequest.current?.abort();
+    };
   }, [checkBackend]);
 
   const isChecking = status.kind === "checking";
