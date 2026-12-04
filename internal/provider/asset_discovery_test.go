@@ -1,0 +1,83 @@
+package provider
+
+import (
+	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/asset"
+)
+
+func validAssetDiscoveryRequest() AssetDiscoveryRequest {
+	return AssetDiscoveryRequest{Query: "bit", ChainID: "eip155:1", Limit: 10}
+}
+
+func validAssetCandidate(externalID string) AssetCandidate {
+	return AssetCandidate{
+		ExternalID: externalID, Kind: asset.KindToken, Name: "Example", Symbol: "EX",
+		ChainID: "eip155:1", ContractAddress: "0xAbCd",
+	}
+}
+
+func TestAssetDiscoveryRequestValidate(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(*AssetDiscoveryRequest)
+		wantErr bool
+	}{
+		{name: "valid", edit: func(*AssetDiscoveryRequest) {}},
+		{name: "invalid page size", edit: func(r *AssetDiscoveryRequest) { r.Limit = MaxPageSize + 1 }, wantErr: true},
+		{name: "query too long", edit: func(r *AssetDiscoveryRequest) { r.Query = string(make([]byte, MaxAssetDiscoveryQueryLength+1)) }, wantErr: true},
+		{name: "query surrounding whitespace", edit: func(r *AssetDiscoveryRequest) { r.Query = " btc " }, wantErr: true},
+		{name: "chain surrounding whitespace", edit: func(r *AssetDiscoveryRequest) { r.ChainID = " eip155:1" }, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := validAssetDiscoveryRequest()
+			tt.edit(&request)
+			if err := request.Validate(); (err != nil) != tt.wantErr {
+				t.Fatalf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateAssetDiscoveryPage(t *testing.T) {
+	request := validAssetDiscoveryRequest()
+	tests := []struct {
+		name string
+		page Page[AssetCandidate]
+		wantErr bool
+	}{
+		{name: "valid page", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("provider-1")}}},
+		{name: "invalid candidate", page: Page[AssetCandidate]{Items: []AssetCandidate{{ExternalID: "x"}}}, wantErr: true},
+		{name: "duplicate external ids", page: Page[AssetCandidate]{Items: []AssetCandidate{validAssetCandidate("same"), validAssetCandidate("same")}}, wantErr: true},
+		{name: "too many results", page: Page[AssetCandidate]{Items: makeCandidates(request.Limit+1)}, wantErr: true},
+		{name: "missing next cursor", page: Page[AssetCandidate]{HasMore: true}, wantErr: true},
+		{name: "unexpected next cursor", page: Page[AssetCandidate]{NextCursor: "next"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateAssetDiscoveryPage(request, tt.page)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ValidateAssetDiscoveryPage() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func makeCandidates(count int) []AssetCandidate {
+	items := make([]AssetCandidate, count)
+	for i := range items {
+		items[i] = validAssetCandidate(string(rune('a' + i)))
+	}
+	return items
+}
+
+func TestAssetCandidateDoesNotNormalizeChainSpecificAddress(t *testing.T) {
+	candidate := validAssetCandidate("provider-1")
+	if err := candidate.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if candidate.ContractAddress != "0xAbCd" {
+		t.Fatalf("contract address = %q, want preserved normalized value", candidate.ContractAddress)
+	}
+}
