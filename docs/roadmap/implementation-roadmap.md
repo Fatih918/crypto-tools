@@ -77,8 +77,8 @@ Deliver in small, independently verifiable increments:
 1. **M8.1 — Frontend architecture and bootstrap (complete):** Next.js App Router, TypeScript strict mode, pinned runtime/package manager, reproducible build and lint/type-check commands.
 2. **M8.2 — API integration foundation (complete):** typed API client for existing health/readiness routes, centralized same-origin API path, request ID propagation, timeout/abort behavior, normalized errors, and contract-aligned tests. No invented endpoints.
 3. **M8.3 — Application shell (complete):** responsive navigation/layout, route boundaries, accessible loading/empty/error states, and live backend readiness visibility based on Go health/readiness contracts.
-4. **M8.4 — Session/security boundary (implementation in review):** document explicit local-session behavior, add a testable UI-independent session adapter, and define security requirements before any network or multi-user deployment.
-5. **M8.5 — Visualization baseline:** charting adapter and deterministic fixture-driven examples; no fabricated market data in production screens.
+4. **M8.4 — Session/security boundary (complete):** document explicit local-session behavior, add a testable UI-independent session adapter, and define security requirements before any network or multi-user deployment.
+5. **M8.5 — Visualization baseline (implementation in review):** lightweight SVG chart adapter, deterministic presentation fixture, and explicit empty/invalid-data states. Fixture values are labeled and are not market data.
 
 No desktop packaging in this milestone. See docs/architecture/web-frontend-foundation.md.
 
