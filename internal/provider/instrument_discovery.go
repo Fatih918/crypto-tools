@@ -11,11 +11,11 @@ import (
 
 const (
 	MaxInstrumentDiscoveryQueryLength = 256
-	MaxInstrumentExternalIDLength      = 512
-	MaxVenueCodeLength                 = 64
-	MaxVenueSymbolLength               = 128
-	MaxAssetExternalReferenceLength    = 512
-	MaxInstrumentStepLength            = 128
+	MaxInstrumentExternalIDLength     = 512
+	MaxVenueCodeLength                = 64
+	MaxVenueSymbolLength              = 128
+	MaxAssetExternalReferenceLength   = 512
+	MaxInstrumentStepLength           = 128
 )
 
 type InstrumentMarketType string

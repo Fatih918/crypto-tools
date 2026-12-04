@@ -19,15 +19,15 @@ func validInstrumentCandidate(id string) InstrumentCandidate {
 
 func TestInstrumentDiscoveryRequestValidate(t *testing.T) {
 	tests := []struct {
-		name string
-		edit func(*InstrumentDiscoveryRequest)
+		name    string
+		edit    func(*InstrumentDiscoveryRequest)
 		wantErr bool
 	}{
 		{name: "valid", edit: func(*InstrumentDiscoveryRequest) {}},
 		{name: "invalid market type", edit: func(r *InstrumentDiscoveryRequest) { r.MarketType = "options" }, wantErr: true},
 		{name: "oversized venue", edit: func(r *InstrumentDiscoveryRequest) { r.VenueCode = string(make([]byte, MaxVenueCodeLength+1)) }, wantErr: true},
 		{name: "whitespace query", edit: func(r *InstrumentDiscoveryRequest) { r.Query = " BTC " }, wantErr: true},
-		{name: "invalid page limit", edit: func(r *InstrumentDiscoveryRequest) { r.Limit = MaxPageSize+1 }, wantErr: true},
+		{name: "invalid page limit", edit: func(r *InstrumentDiscoveryRequest) { r.Limit = MaxPageSize + 1 }, wantErr: true},
 		{name: "oversized cursor", edit: func(r *InstrumentDiscoveryRequest) { r.Cursor = string(make([]byte, MaxAssetDiscoveryCursorLength+1)) }, wantErr: true},
 	}
 	for _, tt := range tests {
@@ -43,8 +43,8 @@ func TestInstrumentDiscoveryRequestValidate(t *testing.T) {
 
 func TestInstrumentCandidateValidate(t *testing.T) {
 	tests := []struct {
-		name string
-		edit func(*InstrumentCandidate)
+		name    string
+		edit    func(*InstrumentCandidate)
 		wantErr bool
 	}{
 		{name: "valid", edit: func(*InstrumentCandidate) {}},
@@ -71,14 +71,14 @@ func TestInstrumentCandidateValidate(t *testing.T) {
 func TestValidateInstrumentDiscoveryPage(t *testing.T) {
 	request := validInstrumentRequest()
 	tests := []struct {
-		name string
-		page Page[InstrumentCandidate]
+		name    string
+		page    Page[InstrumentCandidate]
 		wantErr bool
 	}{
 		{name: "valid", page: Page[InstrumentCandidate]{Items: []InstrumentCandidate{validInstrumentCandidate("listing-1")}}},
 		{name: "duplicate external IDs", page: Page[InstrumentCandidate]{Items: []InstrumentCandidate{validInstrumentCandidate("same"), validInstrumentCandidate("same")}}, wantErr: true},
 		{name: "invalid candidate", page: Page[InstrumentCandidate]{Items: []InstrumentCandidate{{ExternalID: "bad"}}}, wantErr: true},
-		{name: "too many items", page: Page[InstrumentCandidate]{Items: makeInstrumentCandidates(request.Limit+1)}, wantErr: true},
+		{name: "too many items", page: Page[InstrumentCandidate]{Items: makeInstrumentCandidates(request.Limit + 1)}, wantErr: true},
 		{name: "missing cursor", page: Page[InstrumentCandidate]{HasMore: true}, wantErr: true},
 		{name: "unexpected cursor", page: Page[InstrumentCandidate]{NextCursor: "next"}, wantErr: true},
 	}
@@ -94,25 +94,25 @@ func TestValidateInstrumentDiscoveryPage(t *testing.T) {
 func makeInstrumentCandidates(count int) []InstrumentCandidate {
 	items := make([]InstrumentCandidate, count)
 	for i := range items {
-		items[i] = validInstrumentCandidate(string(rune('a'+i)))
+		items[i] = validInstrumentCandidate(string(rune('a' + i)))
 	}
 	return items
 }
 
-type instrumentDiscoveryTestAdapter struct { descriptor Descriptor }
+type instrumentDiscoveryTestAdapter struct{ descriptor Descriptor }
 
-func (a *instrumentDiscoveryTestAdapter) Descriptor() Descriptor { return a.descriptor }
+func (a *instrumentDiscoveryTestAdapter) Descriptor() Descriptor            { return a.descriptor }
 func (a *instrumentDiscoveryTestAdapter) HealthCheck(context.Context) error { return nil }
-func (a *instrumentDiscoveryTestAdapter) Close() error { return nil }
+func (a *instrumentDiscoveryTestAdapter) Close() error                      { return nil }
 func (a *instrumentDiscoveryTestAdapter) DiscoverInstruments(context.Context, InstrumentDiscoveryRequest) (Page[InstrumentCandidate], error) {
 	return Page[InstrumentCandidate]{Items: []InstrumentCandidate{validInstrumentCandidate("listing-1")}}, nil
 }
 
 func TestValidateInstrumentDiscoveryAdapterRequiresCapability(t *testing.T) {
 	for _, tt := range []struct {
-		name string
+		name       string
 		capability Capability
-		wantErr bool
+		wantErr    bool
 	}{
 		{name: "advertised", capability: CapabilityInstrumentDiscovery},
 		{name: "not advertised", capability: CapabilityAssetDiscovery, wantErr: true},
@@ -136,6 +136,10 @@ func TestInstrumentDiscoveryAdapterReturnsValidatedPage(t *testing.T) {
 	}}
 	request := validInstrumentRequest()
 	page, err := adapter.DiscoverInstruments(t.Context(), request)
-	if err != nil { t.Fatal(err) }
-	if err := ValidateInstrumentDiscoveryPage(request, page); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateInstrumentDiscoveryPage(request, page); err != nil {
+		t.Fatal(err)
+	}
 }
