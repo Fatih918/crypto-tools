@@ -7,8 +7,8 @@ Provider asset discovery retrieves provider-scoped asset candidates through a no
 ## Contract
 
 - Providers must advertise `asset.discovery` and implement `provider.AssetDiscoveryAdapter`.
-- Requests support a bounded query (256 Unicode characters), optional chain ID, and the shared opaque cursor/page-size contract (1–1000).
-- Responses use normalized `AssetCandidate` values and provider-scoped `ExternalID`.
+- Requests support a bounded query (256 Unicode characters), optional chain ID, an opaque UTF-8 cursor (maximum 4 KiB), and the shared page-size contract (1–1000).
+- Responses use normalized `AssetCandidate` values and provider-scoped `ExternalID` (maximum 512 bytes); candidate names and symbols are bounded to 256 and 64 Unicode characters.
 - A page cannot exceed the requested limit, contain duplicate external IDs, or expose inconsistent continuation metadata.
 - Candidates require valid asset metadata. Chain ID and contract address are paired; contract addresses are already normalized by chain-specific adapter logic.
 - Context cancellation and provider error classification remain mandatory adapter responsibilities.
