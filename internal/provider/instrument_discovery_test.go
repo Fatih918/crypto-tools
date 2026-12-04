@@ -28,6 +28,7 @@ func TestInstrumentDiscoveryRequestValidate(t *testing.T) {
 		{name: "oversized venue", edit: func(r *InstrumentDiscoveryRequest) { r.VenueCode = string(make([]byte, MaxVenueCodeLength+1)) }, wantErr: true},
 		{name: "whitespace query", edit: func(r *InstrumentDiscoveryRequest) { r.Query = " BTC " }, wantErr: true},
 		{name: "invalid page limit", edit: func(r *InstrumentDiscoveryRequest) { r.Limit = MaxPageSize+1 }, wantErr: true},
+		{name: "oversized cursor", edit: func(r *InstrumentDiscoveryRequest) { r.Cursor = string(make([]byte, MaxAssetDiscoveryCursorLength+1)) }, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -53,6 +54,7 @@ func TestInstrumentCandidateValidate(t *testing.T) {
 		{name: "zero tick", edit: func(c *InstrumentCandidate) { c.PriceTick = "0" }, wantErr: true},
 		{name: "negative quantity step", edit: func(c *InstrumentCandidate) { c.QuantityStep = "-0.1" }, wantErr: true},
 		{name: "invalid decimal", edit: func(c *InstrumentCandidate) { c.PriceTick = "one" }, wantErr: true},
+		{name: "fraction is not decimal notation", edit: func(c *InstrumentCandidate) { c.PriceTick = "1/2" }, wantErr: true},
 		{name: "trimmed symbol", edit: func(c *InstrumentCandidate) { c.VenueSymbol = " BTCUSDT " }, wantErr: true},
 	}
 	for _, tt := range tests {
