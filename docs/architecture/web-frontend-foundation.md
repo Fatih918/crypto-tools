@@ -13,7 +13,7 @@ The web application is CIP's primary user-facing client. It consumes the existin
 - **API ownership:** Go remains the only application backend. Browser code calls documented API routes; do not add Next.js route handlers as a second business API or proxy arbitrary requests.
 - **Contracts:** define wire types from the API contract source or validate them against Go contract fixtures. Do not manually invent endpoint paths or response envelopes.
 - **Configuration:** only public, non-secret browser configuration may use NEXT_PUBLIC_ variables. Server secrets must never be serialized into client bundles.
-- **Session/authentication:** keep an explicit authentication boundary. Until a real auth provider and threat model are selected, do not create a fake login, store credentials/tokens in localStorage, or claim the app is authenticated.
+- **Session/authentication:** the current adapter reports `not-configured`; no login, identity inference, or credential persistence exists. Follow `docs/architecture/session-security-boundary.md` before selecting and integrating a real provider.
 - **Local-first connectivity:** API origin is configurable for local development. Do not hard-code localhost into reusable API modules.
 - **Observability:** send a request ID when one is not already supplied by the backend contract; surface the returned request ID in diagnostic error details without exposing secrets.
 - **Accessibility:** semantic HTML, keyboard navigation, visible focus, reduced-motion support, and useful status announcements are baseline requirements.
@@ -30,6 +30,7 @@ Suggested ownership under apps/web:
 - lib/contracts/: API wire types and runtime validators where required.
 - lib/session/: authentication/session adapter boundary; no ad hoc token persistence.
 - lib/config/: validated public runtime configuration.
+- lib/session/: asynchronous session adapter contract and provider integration seam.
 - tests/: unit, component, contract, and browser-level tests as they are introduced.
 
 Keep imports one-directional: routes compose features; features consume API/client and shared UI; shared UI does not import feature modules.
@@ -76,8 +77,8 @@ The M8.1 implementation starts in `apps/web` using Next.js 16.4.6, React 19.3.1,
 
 - **M8.1 Bootstrap:** reproducible install/build/lint/type-check, strict TypeScript, App Router shell, pinned Node LTS and lockfile.
 - **M8.2 API client:** contract-aligned transport tests for success, backend error, timeout, abort, network failure, and malformed response.
-- **M8.3 Shell and states:** responsive navigation and reusable loading/empty/error/not-ready boundaries with accessibility checks.
-- **M8.4 Session boundary:** documented local session behavior and a testable auth adapter seam; no fake authentication.
+- **M8.3 Shell and states (complete):** responsive shell, route boundaries, accessible backend status and error states.
+- **M8.4 Session boundary (implementation in review):** explicit `not-configured` local state, testable adapter contract, and documented requirements for future authentication. No fake authentication or browser token storage.
 - **M8.5 Charts:** one charting adapter with fixture-driven rendering, responsive behavior, and empty/invalid-data states.
 
 M8 is complete only when the frontend builds reproducibly, type/lint/test checks pass, can call the Go API through documented contracts, and exposes backend availability and request failures honestly. Desktop packaging is explicitly out of scope.
