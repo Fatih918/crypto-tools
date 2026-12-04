@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -71,7 +72,7 @@ func (c AssetCandidate) Validate() error {
 // CapabilityAssetDiscovery in their descriptor.
 type AssetDiscoveryAdapter interface {
 	Adapter
-	DiscoverAssets(AssetDiscoveryRequest) (Page[AssetCandidate], error)
+	DiscoverAssets(context.Context, AssetDiscoveryRequest) (Page[AssetCandidate], error)
 }
 
 // ValidateAssetDiscoveryPage checks response bounds and normalized candidate
@@ -97,4 +98,23 @@ func ValidateAssetDiscoveryPage(request AssetDiscoveryRequest, page Page[AssetCa
 		seen[candidate.ExternalID] = struct{}{}
 	}
 	return nil
+}
+
+
+// ValidateAssetDiscoveryAdapter verifies that an adapter explicitly advertises
+// the capability required by its discovery interface.
+func ValidateAssetDiscoveryAdapter(adapter AssetDiscoveryAdapter) error {
+	if adapter == nil {
+		return errors.New("asset discovery adapter is required")
+	}
+	descriptor := adapter.Descriptor()
+	if err := descriptor.Validate(); err != nil {
+		return fmt.Errorf("invalid provider descriptor: %w", err)
+	}
+	for _, capability := range descriptor.Capabilities {
+		if capability == CapabilityAssetDiscovery {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: provider %q does not advertise %q", ErrUnsupportedCapability, descriptor.ID, CapabilityAssetDiscovery)
 }
