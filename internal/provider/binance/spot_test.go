@@ -35,7 +35,7 @@ func TestSpotAdapterFetchCandles(t *testing.T) {
 		if r.URL.Query().Get("limit") != "11" {
 			t.Errorf("limit = %s, want 11", r.URL.Query().Get("limit"))
 		}
-		_, _ = io.WriteString(w, `[[1700000000000,"10","12","9","11","100",1700000059999,"1100","7","50","550","0"]]`)
+		_, _ = io.WriteString(w, `[[1700000000000,"10","12","9","11","100",1700000059999,"1100",7,"50","550","0"]]`)
 	}))
 	defer server.Close()
 
@@ -104,7 +104,7 @@ func TestSpotAdapterPaginationUsesLookaheadAndStartTime(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestedStart = r.URL.Query().Get("startTime")
 		requestedLimit = r.URL.Query().Get("limit")
-		_, _ = io.WriteString(w, `[[1700000000000,"10","12","9","11","100",1700000059999,"1100","7","50","550","0"],[1700000060000,"11","13","10","12","120",1700000119999,"1440","8","60","720","0"]]`)
+		_, _ = io.WriteString(w, `[[1700000000000,"10","12","9","11","100",1700000059999,"1100",7,"50","550","0"],[1700000060000,"11","13","10","12","120",1700000119999,"1440",8,"60","720","0"]]`)
 	}))
 	defer server.Close()
 
