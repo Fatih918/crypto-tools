@@ -89,6 +89,12 @@ No desktop packaging in this milestone. See docs/architecture/web-frontend-found
 ### M9 — Asset discovery and market scanner
 Provider-driven asset discovery, identity resolution, coverage and freshness.
 
+1. **M9.1 — Asset Catalog domain (in review):** canonical asset model and validation, contract-based identity primitive, provider-scoped identity for assets without contract addresses, and explicit separation from venue instruments.
+2. **M9.2 — Provider asset discovery:** capability contract and bounded normalized discovery results.
+3. **M9.3 — Identity resolution:** safe matching, duplicate candidates, and auditable mapping decisions.
+4. **M9.4 — Instrument discovery:** venue listings, market type, trading status, and provider mappings.
+5. **M9.5 — Market scanner API:** bounded search, filters, pagination, coverage, and freshness.
+
 ### M10 — Coin risk intelligence
 Explainable findings, contract checks, liquidity/tokenomics indicators, risk scoring with evidence and coverage limitations.
 
