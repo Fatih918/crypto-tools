@@ -42,3 +42,12 @@ The request supports a bounded text query, optional chain filter, and the shared
 Provider adapters normalize chain-specific contract addresses before returning candidates. The shared contract preserves the normalized address and never lowercases it. Ticker symbols and names are descriptive fields, not identity keys. Discovery contract tests use deterministic local fixtures and never require provider credentials or public network access.
 
 M9.2 defines the contract only; concrete exchange adapters, discovery orchestration, durable provider mappings, and canonical identity resolution remain later increments.
+
+
+## Instrument discovery contract
+
+Providers advertising `instrument.discovery` implement the capability-specific `InstrumentDiscoveryAdapter`. Discovery returns normalized venue listings with provider-scoped external instrument IDs, venue symbols, market type, trading status, and provider-scoped external base/quote asset references. Base/quote references must be resolved through asset identity resolution before canonical instrument persistence; venue symbols are not canonical asset identities.
+
+Requests use bounded query and venue/market/asset filters plus the shared opaque-cursor pagination contract. Candidate validation enforces supported market/status values, distinct base and quote references, positive exact-decimal price/quantity increments, bounded metadata, page limits, continuation consistency, and no duplicate external instrument IDs within a page. Decimal increments remain strings to avoid floating-point precision loss.
+
+The existing `cip.instruments` and `cip.instrument_provider_mappings` schema is the persistence boundary. M9.4 defines the provider contract only; it does not perform provider network calls or mutate canonical records/mappings.
