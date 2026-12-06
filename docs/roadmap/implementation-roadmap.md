@@ -130,8 +130,8 @@ Explainable findings, contract checks, liquidity/tokenomics indicators, and evid
 
 
 8. **M10.8 — Provider-backed risk evidence integration:** connect validated provider observations to the intelligence domain without inventing unsupported evidence.
-   - **M10.8.1 — Persisted market data to liquidity window (implementation in review):** read a single provider/instrument/timeframe window from PostgreSQL, require final candles, preserve valid/suspect quality and nullable quote-volume/trade-count fields, retain missing intervals, and require explicit caller-supplied source provenance. Current read bound is 1,000 intervals; no provider fetch, risk score, or assessment persistence is added.
-   - **M10.8.2 — Liquidity metric assessment mapping (planned):** map complete/incomplete venue-reported liquidity metrics into explicit evidence and metric-assessment statuses, retaining coverage and freshness limitations.
+   - **M10.8.1 — Persisted market data to liquidity window (complete):** read a single provider/instrument/timeframe window from PostgreSQL, require final candles, preserve valid/suspect quality and nullable quote-volume/trade-count fields, retain missing intervals, and require explicit caller-supplied source provenance. Current read bound is 1,000 intervals; no provider fetch, risk score, or assessment persistence is added.
+   - **M10.8.2 — Liquidity metric assessment mapping (implementation in review):** map exact quote-turnover and trade-count totals into evidence and liquidity-dimension metric assessments; require caller-supplied severity classifications, preserve coverage/freshness metadata, and map incomplete/stale/unknown data to explicit unavailable statuses without inventing numeric values.
    - **M10.8.3 — Provider capability and unavailable-evidence integration (planned):** resolve supported/unsupported source capabilities explicitly and preserve missing/stale/unsupported/conflicted outcomes rather than fabricating data.
 
 The domain contract and non-goals are specified in `docs/domain/coin-risk-intelligence.md`.
