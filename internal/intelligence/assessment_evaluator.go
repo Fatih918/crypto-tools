@@ -61,6 +61,7 @@ type MetricAuditTrace struct {
 }
 
 type RiskEvaluation struct {
+	Policy             RiskAssessmentPolicy
 	PolicyVersion      string
 	OverallCoverageBPS int
 	MinimumCoverageBPS int
@@ -111,6 +112,7 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 	}
 
 	result := RiskEvaluation{
+		Policy:             cloneRiskAssessmentPolicy(policy),
 		PolicyVersion:      policy.Version,
 		MinimumCoverageBPS: policy.MinimumOverallCoverageBPS,
 		Status:             AssessmentInsufficientData,
@@ -325,4 +327,15 @@ func evidenceAuditReferences(ids []string, evidenceByID map[string]Evidence) []E
 		})
 	}
 	return result
+}
+
+
+func cloneRiskAssessmentPolicy(policy RiskAssessmentPolicy) RiskAssessmentPolicy {
+	clone := policy
+	clone.Dimensions = make([]RiskDimensionPolicy, len(policy.Dimensions))
+	for i, dimension := range policy.Dimensions {
+		clone.Dimensions[i] = dimension
+		clone.Dimensions[i].RequiredMetrics = append([]string(nil), dimension.RequiredMetrics...)
+	}
+	return clone
 }
