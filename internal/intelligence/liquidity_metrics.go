@@ -72,8 +72,7 @@ func CalculateLiquidityMetrics(window LiquidityWindow) (LiquidityMetrics, error)
 				maxScale = scale
 			}
 		} else {
-			// The source value exists, but suspect data is not included in the
-			// trusted quote-volume observation count or turnover.
+			// Count source presence separately from trusted-total eligibility.
 			metrics.QuoteVolumeObservedCandles++
 		}
 
