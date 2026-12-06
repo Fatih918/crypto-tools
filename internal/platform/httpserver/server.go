@@ -23,7 +23,8 @@ func NewWithScanner(addr string, logger *slog.Logger, check ReadinessCheck, scan
 }
 
 func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler http.Handler) *Server {
-	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, check)\n}
+	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, check)
+}
 
 func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler http.Handler, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
