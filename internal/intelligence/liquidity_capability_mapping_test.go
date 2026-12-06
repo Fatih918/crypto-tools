@@ -138,3 +138,47 @@ func TestMapLiquiditySourceToRiskAssessmentsRejectsInvalidDeclaration(t *testing
 		t.Fatalf("error = %v, want ErrInvalidLiquidityCapabilityMapping", err)
 	}
 }
+
+
+func TestUnsupportedLiquidityCapabilityFlowsIntoRiskEvaluator(t *testing.T) {
+	source := SourceDescriptor{ID: "metadata-only", Name: "Metadata-only source"}
+	mapped, err := MapLiquiditySourceToRiskAssessments(
+		source,
+		CapabilityDeclaration{
+			Capability: CapabilityMarketLiquidity,
+			Status: CapabilityUnsupported,
+			Reason: "source does not publish venue activity metrics",
+		},
+		nil, LiquidityFreshnessPolicy{}, "evaluator-unsupported", LiquidityMetricSeverityPolicy{},
+	)
+	if err != nil {
+		t.Fatalf("MapLiquiditySourceToRiskAssessments(): %v", err)
+	}
+
+	policy := validRiskAssessmentPolicy()
+	for i := range policy.Dimensions {
+		if policy.Dimensions[i].Dimension == DimensionLiquidity {
+			policy.Dimensions[i].RequiredMetrics = []string{LiquidityMetricQuoteTurnover, LiquidityMetricTradeCount}
+		}
+	}
+	result, err := EvaluateRiskAssessment(policy, mapped.Evidence, mapped.MetricAssessments)
+	if err != nil {
+		t.Fatalf("EvaluateRiskAssessment(): %v", err)
+	}
+	var liquidity *DimensionRiskResult
+	for i := range result.Dimensions {
+		if result.Dimensions[i].Dimension == DimensionLiquidity {
+			liquidity = &result.Dimensions[i]
+			break
+		}
+	}
+	if liquidity == nil || liquidity.ScoreBPS != nil || len(liquidity.InvalidatedMetrics) != 2 {
+		t.Fatalf("unsupported capability must invalidate liquidity dimension without a score: %+v", result.Dimensions)
+	}
+	for _, trace := range result.MetricTraces {
+		if trace.Dimension == DimensionLiquidity &&
+			(trace.Status != EvidenceUnsupported || trace.UnavailableAction != UnavailableInvalidateDimension) {
+			t.Fatalf("unsupported capability was not preserved in audit trace: %+v", trace)
+		}
+	}
+}
