@@ -30,6 +30,10 @@ func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, sca
 	if scannerHandler != nil {
 		mux.Handle("GET /api/v1/market/scanner", scannerHandler)
 	}
+	if riskAssessmentHandler != nil {
+		mux.Handle("/api/v1/intelligence/risk-assessments", riskAssessmentHandler)
+		mux.Handle("/api/v1/intelligence/risk-assessments/", riskAssessmentHandler)
+	}
 
 	var check ReadinessCheck
 	if len(checks) > 0 {
