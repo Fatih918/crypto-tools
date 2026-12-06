@@ -48,7 +48,7 @@ func TestLiquidityWindowRejectsInvalidBounds(t *testing.T) {
 		{name: "empty range", edit: func(w *LiquidityWindow) { w.To = w.From }},
 		{name: "unaligned start", edit: func(w *LiquidityWindow) { w.From = w.From.Add(time.Minute) }},
 		{name: "unaligned duration", edit: func(w *LiquidityWindow) { w.To = w.To.Add(time.Minute) }},
-		{name: "too many intervals", edit: func(w *LiquidityWindow) { w.To = w.From.Add((MaxLiquidityWindowIntervals + 1) * time.Hour) }},
+		{name: "too many intervals", edit: func(w *LiquidityWindow) { w.To = w.From.Add(time.Duration(MaxLiquidityWindowIntervals+1) * time.Hour) }},
 		{name: "invalid interval", edit: func(w *LiquidityWindow) { w.IntervalSeconds = 0 }},
 	}
 	for _, test := range tests {
