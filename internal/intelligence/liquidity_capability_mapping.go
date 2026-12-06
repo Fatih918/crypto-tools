@@ -1,11 +1,12 @@
 package intelligence
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
 
-var ErrInvalidLiquidityCapabilityMapping = fmt.Errorf("invalid liquidity capability mapping")
+var ErrInvalidLiquidityCapabilityMapping = errors.New("invalid liquidity capability mapping")
 
 // MapLiquiditySourceToRiskAssessments enforces an explicit source capability
 // declaration before mapping venue liquidity observations. A source that
