@@ -100,11 +100,11 @@ func TestUnmarshalRiskAssessmentSnapshotRejectsUnknownFieldsAndVersions(t *testi
 func TestVerifyRiskAssessmentSnapshotMetadataRejectsMismatch(t *testing.T) {
 	snapshot := RiskAssessmentSnapshot{
 		SchemaVersion: RiskAssessmentSnapshotSchemaVersion,
-		AssetID: "asset-1",
-		GeneratedAt: time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC),
-		Policy: intelligence.RiskAssessmentPolicy{Version: "policy-v1"},
+		AssetID:       "asset-1",
+		GeneratedAt:   time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC),
+		Policy:        intelligence.RiskAssessmentPolicy{Version: "policy-v1"},
 		Evaluation: intelligence.RiskEvaluation{
-			Status: intelligence.AssessmentPartial,
+			Status:             intelligence.AssessmentPartial,
 			OverallCoverageBPS: 7500,
 		},
 	}
@@ -121,9 +121,9 @@ func snapshotTestPolicy() intelligence.RiskAssessmentPolicy {
 	return intelligence.RiskAssessmentPolicy{
 		Version: "policy-v1",
 		Dimensions: []intelligence.RiskDimensionPolicy{{
-			Dimension: intelligence.DimensionContract,
-			WeightBPS: 10000,
-			RequiredMetrics: []string{"metric"},
+			Dimension:          intelligence.DimensionContract,
+			WeightBPS:          10000,
+			RequiredMetrics:    []string{"metric"},
 			MinimumCoverageBPS: 5000,
 		}},
 		MinimumOverallCoverageBPS: 5000,
@@ -131,10 +131,10 @@ func snapshotTestPolicy() intelligence.RiskAssessmentPolicy {
 			Informational: 0, Low: 2000, Medium: 4000, High: 7000, Critical: 10000,
 		},
 		UnavailableEvidence: intelligence.UnavailableEvidencePolicy{
-			Missing: intelligence.UnavailableExcludeFromDimensionScore,
-			Stale: intelligence.UnavailableExcludeFromDimensionScore,
+			Missing:     intelligence.UnavailableExcludeFromDimensionScore,
+			Stale:       intelligence.UnavailableExcludeFromDimensionScore,
 			Unsupported: intelligence.UnavailableExcludeFromDimensionScore,
-			Conflicted: intelligence.UnavailableExcludeFromDimensionScore,
+			Conflicted:  intelligence.UnavailableExcludeFromDimensionScore,
 		},
 	}
 }
