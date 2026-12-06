@@ -123,7 +123,7 @@ func (r *RiskAssessmentSnapshotRepository) Create(ctx context.Context, input Ris
 // Get loads a snapshot by its immutable identifier and verifies both its
 // canonical payload digest and the denormalized database metadata.
 func (r *RiskAssessmentSnapshotRepository) Get(ctx context.Context, id string) (StoredRiskAssessmentSnapshot, error) {
-	if r == nil || r.pool == nil {
+	if r == nil || r.db == nil {
 		return StoredRiskAssessmentSnapshot{}, errors.New("risk assessment snapshot repository is not initialized")
 	}
 	var (
