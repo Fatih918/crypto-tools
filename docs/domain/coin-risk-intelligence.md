@@ -1,0 +1,74 @@
+# Coin risk intelligence
+
+## Purpose
+
+M10 produces explainable, evidence-backed observations about a canonical asset. It is not a guarantee of safety, a prediction of price performance, or an instruction to buy or sell.
+
+The initial domain package is `internal/intelligence`. It owns the assessment, evidence, finding, status, and severity contracts. Provider adapters remain responsible for source-specific acquisition and normalization. The API/application layer will orchestrate collection and persistence in later increments.
+
+## Evidence model
+
+Every evidence item identifies:
+- a stable evidence ID within the assessment;
+- a category and metric;
+- an explicit status;
+- a source and source reference when observed;
+- the exact observation timestamp;
+- a decimal-safe string value and unit where applicable;
+- a reason when the observation is missing, stale, unsupported, or conflicted.
+
+Evidence statuses:
+- `observed`: a source supplied a value and observation timestamp;
+- `missing`: the requested value was not supplied;
+- `stale`: a value exists but is outside the policy freshness window;
+- `unsupported`: no configured source supports the required capability;
+- `conflicted`: available sources disagree or cannot be reconciled.
+
+A missing value is never represented as numeric zero. Raw source values and provenance must remain traceable.
+
+## Finding model
+
+A finding is a human-readable, categorized statement with:
+- a stable finding ID;
+- status (`supported` or `insufficient_data`);
+- severity;
+- concise title and explanation;
+- references to evidence in the same assessment.
+
+A supported finding must reference at least one evidence item and use a known severity. An `insufficient_data` finding must use `unknown` severity. This prevents absence of evidence from being misrepresented as a low-risk result.
+
+## Assessment model
+
+An assessment is bound to one canonical asset ID and a generation timestamp. Its status is:
+- `complete`: the requested assessment scope has sufficient evidence under the applicable policy;
+- `partial`: some requested dimensions are supported while others are unavailable;
+- `insufficient_data`: the requested scope cannot support a meaningful conclusion.
+
+The first contract increment validates structural integrity and evidence references. It does not yet define scoring weights, freshness windows, coverage thresholds, persistence, or API behavior; those require explicit policy and tests in subsequent M10 increments.
+
+## Risk score policy
+
+No aggregate numeric risk score is emitted by this increment. A score must not be calculated until M10 defines:
+- dimension-specific evidence requirements and coverage;
+- deterministic normalization and weighting;
+- missing/stale/conflicted evidence treatment;
+- score versioning and explanation of contributing findings;
+- calibration and validation limitations.
+
+A future scoring implementation must return an explicit insufficient-data state when minimum evidence coverage is not met. It must not silently impute unavailable metrics, treat missing values as zero, or imply precision unsupported by source quality.
+
+## Initial M10 dimensions
+
+1. Contract/security metadata: ownership and administrative controls only when chain-specific source data exists. No universal claim that a token contract is safe.
+2. Liquidity/market quality: quote volume, spread, depth, and consistency only when supported by the relevant market source and observation window.
+3. Tokenomics: circulating/total/max supply, unlocks, and concentration only when source definitions and timestamps are available and comparable.
+
+Exchange candle volume alone is not proof of on-chain liquidity, holder distribution, or tokenomics. A Binance Spot listing does not imply contract metadata coverage.
+
+## Non-goals
+
+- No live trading or automated trade execution.
+- No investment recommendation or guarantee of asset safety.
+- No paid data provider requirement.
+- No automatic contract verification based only on ticker or token name.
+- No fabricated confidence percentage or universal ranking.
