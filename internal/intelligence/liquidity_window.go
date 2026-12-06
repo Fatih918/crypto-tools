@@ -14,10 +14,10 @@ var ErrInvalidLiquidityWindow = errors.New("invalid liquidity observation window
 // LiquidityCandle is the minimal, provider-neutral candle projection required
 // by liquidity analysis. Decimal quantities remain strings to avoid float loss.
 type LiquidityCandle struct {
-	OpenTime     time.Time
-	QuoteVolume  *string
-	TradeCount   *int64
-	IsFinal      bool
+	OpenTime      time.Time
+	QuoteVolume   *string
+	TradeCount    *int64
+	IsFinal       bool
 	QualityStatus string
 }
 

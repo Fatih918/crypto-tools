@@ -42,8 +42,8 @@ func TestLiquidityWindowExpectedIntervals(t *testing.T) {
 
 func TestLiquidityWindowRejectsInvalidBounds(t *testing.T) {
 	tests := []struct {
-		name  string
-		edit  func(*LiquidityWindow)
+		name string
+		edit func(*LiquidityWindow)
 	}{
 		{name: "empty range", edit: func(w *LiquidityWindow) { w.To = w.From }},
 		{name: "unaligned start", edit: func(w *LiquidityWindow) { w.From = w.From.Add(time.Minute) }},
@@ -64,8 +64,8 @@ func TestLiquidityWindowRejectsInvalidBounds(t *testing.T) {
 
 func TestLiquidityWindowRejectsInvalidCandleObservations(t *testing.T) {
 	tests := []struct {
-		name  string
-		edit  func(*LiquidityWindow)
+		name string
+		edit func(*LiquidityWindow)
 	}{
 		{name: "outside window", edit: func(w *LiquidityWindow) { w.Candles[0].OpenTime = w.To }},
 		{name: "duplicate timestamp", edit: func(w *LiquidityWindow) { w.Candles[1].OpenTime = w.Candles[0].OpenTime }},
