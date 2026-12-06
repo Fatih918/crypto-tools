@@ -22,10 +22,10 @@ import (
 const RiskAssessmentSnapshotSchemaVersion = 1
 
 var (
-	ErrRiskAssessmentSnapshotNotFound = errors.New("risk assessment snapshot not found")
-	ErrRiskAssessmentSnapshotIntegrity = errors.New("risk assessment snapshot integrity check failed")
+	ErrRiskAssessmentSnapshotNotFound           = errors.New("risk assessment snapshot not found")
+	ErrRiskAssessmentSnapshotIntegrity          = errors.New("risk assessment snapshot integrity check failed")
 	ErrUnsupportedRiskAssessmentSnapshotVersion = errors.New("unsupported risk assessment snapshot schema version")
-	ErrInvalidRiskAssessmentSnapshot = errors.New("invalid risk assessment snapshot")
+	ErrInvalidRiskAssessmentSnapshot            = errors.New("invalid risk assessment snapshot")
 )
 
 // RiskAssessmentSnapshotInput contains the immutable domain inputs for one
@@ -42,22 +42,22 @@ type RiskAssessmentSnapshotInput struct {
 // RiskAssessmentSnapshot is a self-contained, versioned record. Its JSON
 // representation is deterministic for equivalent domain inputs.
 type RiskAssessmentSnapshot struct {
-	SchemaVersion    int                                 `json:"schema_version"`
-	AssetID          string                              `json:"asset_id"`
-	GeneratedAt      time.Time                           `json:"generated_at"`
-	Policy           intelligence.RiskAssessmentPolicy   `json:"policy"`
-	Evidence         []intelligence.Evidence             `json:"evidence"`
-	MetricAssessments []intelligence.MetricAssessment    `json:"metric_assessments"`
-	Evaluation       intelligence.RiskEvaluation        `json:"evaluation"`
+	SchemaVersion     int                               `json:"schema_version"`
+	AssetID           string                            `json:"asset_id"`
+	GeneratedAt       time.Time                         `json:"generated_at"`
+	Policy            intelligence.RiskAssessmentPolicy `json:"policy"`
+	Evidence          []intelligence.Evidence           `json:"evidence"`
+	MetricAssessments []intelligence.MetricAssessment   `json:"metric_assessments"`
+	Evaluation        intelligence.RiskEvaluation       `json:"evaluation"`
 }
 
 // StoredRiskAssessmentSnapshot is returned only after the stored JSON payload
 // has been decoded and its digest and indexed metadata have been verified.
 type StoredRiskAssessmentSnapshot struct {
-	ID         string
-	Snapshot   RiskAssessmentSnapshot
-	SHA256     [sha256.Size]byte
-	CreatedAt  time.Time
+	ID        string
+	Snapshot  RiskAssessmentSnapshot
+	SHA256    [sha256.Size]byte
+	CreatedAt time.Time
 }
 
 type riskAssessmentSnapshotDB interface {
@@ -105,7 +105,7 @@ func (r *RiskAssessmentSnapshotRepository) Create(ctx context.Context, input Ris
 		INSERT INTO cip.risk_assessments (
 			id, asset_id, policy_version, snapshot_schema_version, status,
 			generated_at, overall_coverage_bps, score_bps, snapshot, snapshot_sha256
-		 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
 		RETURNING created_at
 	`,
 		input.ID, snapshot.AssetID, snapshot.Policy.Version, snapshot.SchemaVersion,
@@ -203,13 +203,13 @@ func buildRiskAssessmentSnapshot(input RiskAssessmentSnapshotInput) (RiskAssessm
 		return RiskAssessmentSnapshot{}, fmt.Errorf("%w: evaluate inputs: %v", ErrInvalidRiskAssessmentSnapshot, err)
 	}
 	return RiskAssessmentSnapshot{
-		SchemaVersion: RiskAssessmentSnapshotSchemaVersion,
-		AssetID: input.AssetID,
-		GeneratedAt: input.GeneratedAt.UTC().Truncate(time.Microsecond),
-		Policy: policy,
-		Evidence: evidence,
+		SchemaVersion:     RiskAssessmentSnapshotSchemaVersion,
+		AssetID:           input.AssetID,
+		GeneratedAt:       input.GeneratedAt.UTC().Truncate(time.Microsecond),
+		Policy:            policy,
+		Evidence:          evidence,
 		MetricAssessments: metrics,
-		Evaluation: evaluation,
+		Evaluation:        evaluation,
 	}, nil
 }
 
