@@ -136,9 +136,13 @@ func TestEvaluateRiskAssessmentInsufficientOverallCoverageHasNoAggregateScore(t 
 	policy := evaluatorPolicy()
 	policy.MinimumOverallCoverageBPS = 10000
 	evidence, metrics := completeEvaluatorInput()
+	metrics = metrics[:len(metrics)-1]
 	result, err := EvaluateRiskAssessment(policy, evidence, metrics)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if result.OverallCoverageBPS >= policy.MinimumOverallCoverageBPS {
+		t.Fatalf("coverage = %d, want below %d", result.OverallCoverageBPS, policy.MinimumOverallCoverageBPS)
 	}
 	if result.ScoreBPS != nil || result.Status != AssessmentPartial {
 		t.Fatalf("overall score must be absent below coverage threshold: %+v", result)
