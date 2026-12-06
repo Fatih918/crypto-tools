@@ -139,3 +139,11 @@ This is an audit trail of observed replacements, not proof that the exchange's r
 The revision ledger can be consumed as an ordered sequence to reconstruct the initial observed snapshot and every subsequent replacement. Reconstruction validates positive, strictly increasing revision IDs, JSON-object snapshots, material changes, and continuity between each replacement and the next revision's previous snapshot. A broken or incomplete sequence is rejected rather than silently repaired.
 
 The result represents the database-observed sequence of provider observations. It does not establish which revision is objectively correct, and it does not provide a point-in-time query API or guarantee retention after deletion of the owning candle.
+
+## Tokenomics supply observation contract increment
+
+The initial tokenomics boundary models circulating, total, and maximum supply as separate observations for one canonical asset. Each observed quantity is a non-negative plain decimal string, paired with an explicit unit, a source-defined metric definition, and validated source provenance. Floating-point values and implicit zero defaults are not accepted.
+
+Unavailable metrics use the shared missing, stale, unsupported, or conflicted statuses and require a reason. They cannot carry a numeric value, unit, definition, or observed provenance. A source that does not publish maximum supply therefore remains explicitly unsupported rather than reporting zero or treating total supply as maximum supply.
+
+This contract does not calculate supply ratios, circulating percentages, unlock schedules, holder concentration, inflation, or risk scores. It also does not compare circulating, total, and maximum values when their definitions or observation contexts differ. Comparability policy and source-specific normalization require separate explicit rules.
