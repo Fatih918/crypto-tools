@@ -34,8 +34,8 @@ func TestMapLiquiditySourceToRiskAssessmentsEmitsUnsupportedEvidence(t *testing.
 		source,
 		CapabilityDeclaration{
 			Capability: CapabilityMarketLiquidity,
-			Status: CapabilityUnsupported,
-			Reason: "source does not publish venue activity metrics",
+			Status:     CapabilityUnsupported,
+			Reason:     "source does not publish venue activity metrics",
 		},
 		nil,
 		LiquidityFreshnessPolicy{},
@@ -67,31 +67,31 @@ func TestMapLiquiditySourceToRiskAssessmentsEmitsUnsupportedEvidence(t *testing.
 func TestMapLiquiditySourceToRiskAssessmentsRejectsCapabilityContradictions(t *testing.T) {
 	window := mappingTestWindow()
 	tests := []struct {
-		name string
-		source SourceDescriptor
+		name        string
+		source      SourceDescriptor
 		declaration CapabilityDeclaration
-		window *LiquidityWindow
+		window      *LiquidityWindow
 	}{
 		{
-			name: "supported declaration absent from descriptor",
-			source: SourceDescriptor{ID: "source", Name: "Source"},
+			name:        "supported declaration absent from descriptor",
+			source:      SourceDescriptor{ID: "source", Name: "Source"},
 			declaration: CapabilityDeclaration{Capability: CapabilityMarketLiquidity, Status: CapabilitySupported},
-			window: &window,
+			window:      &window,
 		},
 		{
-			name: "unsupported declaration conflicts with descriptor",
-			source: SourceDescriptor{ID: window.Provenance.SourceID, Name: "Source", Capabilities: []SourceCapability{CapabilityMarketLiquidity}},
+			name:        "unsupported declaration conflicts with descriptor",
+			source:      SourceDescriptor{ID: window.Provenance.SourceID, Name: "Source", Capabilities: []SourceCapability{CapabilityMarketLiquidity}},
 			declaration: CapabilityDeclaration{Capability: CapabilityMarketLiquidity, Status: CapabilityUnsupported, Reason: "not supported"},
 		},
 		{
-			name: "unsupported source supplied data",
-			source: SourceDescriptor{ID: "source", Name: "Source"},
+			name:        "unsupported source supplied data",
+			source:      SourceDescriptor{ID: "source", Name: "Source"},
 			declaration: CapabilityDeclaration{Capability: CapabilityMarketLiquidity, Status: CapabilityUnsupported, Reason: "not supported"},
-			window: &window,
+			window:      &window,
 		},
 		{
-			name: "supported source missing data window",
-			source: SourceDescriptor{ID: window.Provenance.SourceID, Name: "Source", Capabilities: []SourceCapability{CapabilityMarketLiquidity}},
+			name:        "supported source missing data window",
+			source:      SourceDescriptor{ID: window.Provenance.SourceID, Name: "Source", Capabilities: []SourceCapability{CapabilityMarketLiquidity}},
 			declaration: CapabilityDeclaration{Capability: CapabilityMarketLiquidity, Status: CapabilitySupported},
 		},
 	}
@@ -139,15 +139,14 @@ func TestMapLiquiditySourceToRiskAssessmentsRejectsInvalidDeclaration(t *testing
 	}
 }
 
-
 func TestUnsupportedLiquidityCapabilityFlowsIntoRiskEvaluator(t *testing.T) {
 	source := SourceDescriptor{ID: "metadata-only", Name: "Metadata-only source"}
 	mapped, err := MapLiquiditySourceToRiskAssessments(
 		source,
 		CapabilityDeclaration{
 			Capability: CapabilityMarketLiquidity,
-			Status: CapabilityUnsupported,
-			Reason: "source does not publish venue activity metrics",
+			Status:     CapabilityUnsupported,
+			Reason:     "source does not publish venue activity metrics",
 		},
 		nil, LiquidityFreshnessPolicy{}, "evaluator-unsupported", LiquidityMetricSeverityPolicy{},
 	)
