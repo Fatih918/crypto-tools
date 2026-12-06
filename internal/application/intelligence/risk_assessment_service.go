@@ -68,4 +68,3 @@ func (s *RiskAssessmentService) Create(ctx context.Context, input database.RiskA
 	}
 	return created, nil
 }
-

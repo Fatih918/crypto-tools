@@ -149,10 +149,10 @@ func validServiceInput() database.RiskAssessmentSnapshotInput {
 				Informational: 0, Low: 2000, Medium: 4000, High: 7000, Critical: 10000,
 			},
 			UnavailableEvidence: intelligence.UnavailableEvidencePolicy{
-				Missing: intelligence.UnavailableExcludeFromDimensionScore,
-				Stale: intelligence.UnavailableExcludeFromDimensionScore,
+				Missing:     intelligence.UnavailableExcludeFromDimensionScore,
+				Stale:       intelligence.UnavailableExcludeFromDimensionScore,
 				Unsupported: intelligence.UnavailableExcludeFromDimensionScore,
-				Conflicted: intelligence.UnavailableExcludeFromDimensionScore,
+				Conflicted:  intelligence.UnavailableExcludeFromDimensionScore,
 			},
 		},
 	}
