@@ -84,3 +84,12 @@ A source descriptor has a stable source ID, display name, and declared capabilit
 A capability declaration must explicitly state `supported` or `unsupported`. Unsupported declarations require a reason. An omitted capability declaration is not itself proof of support or non-support; orchestration must resolve it explicitly before requesting data.
 
 Every source observation carries a stable source ID, source reference, source observation time, and local retrieval time. These timestamps are distinct: delayed ingestion must not make old source data appear fresh. Retrieval time earlier than observation time is invalid. Provider-specific payloads and meanings must be normalized before they enter the intelligence domain.
+
+
+## Contract/security evidence increment
+
+The contract-security contract accepts a canonical asset ID and an explicit chain-family, chain-ID, and chain-native contract address. For EIP-155 chains, the address must be a 20-byte hexadecimal address; its original casing is preserved because checksum and normalization rules belong to chain-specific adapters. Other chain families retain their native address format and require their own adapter validation.
+
+Normalized checks currently cover source-code verification, proxy and upgradeability signals, owner control, mint/pause/blacklist functions, and transfer-tax presence. Each check is either observed with an exact boolean value and validated source provenance, or carries an explicit missing/stale/unsupported/conflicted status and reason. Unavailable checks cannot carry a boolean value.
+
+These contracts describe source-backed signals; they do not by themselves declare a contract safe or malicious, assign severity, or produce a risk score. A provider adapter must establish the meaning and reliability of each normalized field before populating it. No explorer/on-chain provider integration is included in this increment.
