@@ -1,11 +1,12 @@
 package intelligence
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 )
 
-var ErrInvalidRiskEvaluation = fmt.Errorf("invalid risk evaluation input")
+var ErrInvalidRiskEvaluation = errors.New("invalid risk evaluation input")
 
 type MetricAssessment struct {
 	Dimension  RiskDimension
