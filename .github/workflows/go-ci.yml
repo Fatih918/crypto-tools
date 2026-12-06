@@ -55,10 +55,9 @@ jobs:
           cache: true
       - name: Verify formatting
         run: |
-          gofmt -d apps internal
           UNFORMATTED="$(gofmt -l apps internal)"
           if [ -n "$UNFORMATTED" ]; then
-            printf 'Go files need gofmt:\\n%s\\n' "$UNFORMATTED"
+            printf 'Go files need gofmt:\n%s\n' "$UNFORMATTED"
             exit 1
           fi
       - name: Run tests
