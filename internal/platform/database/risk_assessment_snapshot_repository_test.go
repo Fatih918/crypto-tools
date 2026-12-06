@@ -56,15 +56,15 @@ func TestRiskAssessmentSnapshotSerializationIsDeterministic(t *testing.T) {
 
 func TestUnmarshalRiskAssessmentSnapshotCanonicalizesJSONBRepresentation(t *testing.T) {
 	payload := []byte(`{
-		"evaluation": {"status":"insufficient_data","policy_version":"policy-v1"},
+		"evaluation": {"Status":"insufficient_data","PolicyVersion":"policy-v1"},
 		"metric_assessments": [],
 		"evidence": [],
 		"policy": {
-			"version":"policy-v1",
-			"dimensions":[{"dimension":"contract","weight_bps":10000,"required_metrics":["metric"],"minimum_coverage_bps":10000}],
-			"minimum_overall_coverage_bps":10000,
-			"severity_points":{"informational":0,"low":1000,"medium":3000,"high":6000,"critical":10000},
-			"unavailable_evidence":{"missing":"exclude_from_dimension_score","stale":"exclude_from_dimension_score","unsupported":"exclude_from_dimension_score","conflicted":"exclude_from_dimension_score"}
+			"Version":"policy-v1",
+			"Dimensions":[{"Dimension":"contract","WeightBPS":10000,"RequiredMetrics":["metric"],"MinimumCoverageBPS":10000}],
+			"MinimumOverallCoverageBPS":10000,
+			"SeverityPoints":{"Informational":0,"Low":1000,"Medium":3000,"High":6000,"Critical":10000},
+			"UnavailableEvidence":{"Missing":"exclude_from_dimension_score","Stale":"exclude_from_dimension_score","Unsupported":"exclude_from_dimension_score","Conflicted":"exclude_from_dimension_score"}
 		},
 		"generated_at":"2026-12-06T00:00:00Z",
 		"asset_id":"asset-1",
