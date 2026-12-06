@@ -17,10 +17,10 @@ const (
 // LiquidityFreshnessPolicy makes freshness thresholds explicit and keeps
 // evaluation deterministic by requiring the caller to supply AsOf.
 type LiquidityFreshnessPolicy struct {
-	AsOf             time.Time
-	MaxSourceAge     time.Duration
-	MaxRetrievalAge  time.Duration
-	MaxCandleAge     time.Duration
+	AsOf            time.Time
+	MaxSourceAge    time.Duration
+	MaxRetrievalAge time.Duration
+	MaxCandleAge    time.Duration
 }
 
 type LiquidityFreshness struct {
