@@ -102,3 +102,14 @@ The initial liquidity input is a provider-scoped, instrument-scoped, fixed-timef
 Quote volume and trade count are nullable observations. A missing quote volume is not zero and must not be included in a complete-window turnover total. Decimal values remain strings at this boundary. Source observation and retrieval timestamps remain separate and are validated through the shared provenance contract.
 
 This increment defines input validation only. It does not calculate turnover, spread, order-book depth, on-chain liquidity, liquidity scores, or risk findings. Exchange-reported candle volume must be labeled as venue-reported market activity, not proof of on-chain liquidity.
+
+
+## Liquidity activity metrics increment
+
+The liquidity metrics calculation reports expected, observed, and missing candle intervals; valid and suspect candle counts; and the presence/missing counts for quote volume and trade count. Coverage is represented by explicit counts against the expected interval count, avoiding a rounded percentage that could obscure small gaps.
+
+Quote turnover is the sum of venue-reported quote-volume values from valid candles only. Trade activity is the sum of trade counts from valid candles only. Decimal quote-volume arithmetic uses arbitrary-precision rational values and emits a plain decimal string; trade totals use arbitrary-precision integers. Neither calculation uses floating-point arithmetic.
+
+A complete total is emitted only when every expected interval has a valid candle and every candle contains the relevant observation. If intervals or fields are missing, or any candle is suspect, the corresponding total is left empty and its completeness flag is false. Suspect observations remain included in source-presence counts but are excluded from trusted totals. Missing values are never imputed as zero.
+
+These are exchange/venue-reported market-activity metrics. They do not measure order-book spread, depth, executable liquidity, on-chain liquidity, or token-holder distribution, and they do not generate a risk score or investment conclusion.
