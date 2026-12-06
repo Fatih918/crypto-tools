@@ -132,7 +132,6 @@ func mappingFreshnessPolicy(window LiquidityWindow) LiquidityFreshnessPolicy {
 	}
 }
 
-
 func TestMapLiquidityWindowToRiskAssessmentsPreservesProvenanceSourceID(t *testing.T) {
 	window := mappingTestWindow()
 	window.Provenance.SourceID = "market-data-source-v2"

@@ -23,9 +23,9 @@ type LiquidityMetricSeverityPolicy struct {
 // LiquidityAssessmentMapping keeps the source metrics and freshness result
 // alongside the evidence and metric assessments produced for the risk engine.
 type LiquidityAssessmentMapping struct {
-	Metrics          LiquidityMetrics
-	Freshness        LiquidityFreshness
-	Evidence         []Evidence
+	Metrics           LiquidityMetrics
+	Freshness         LiquidityFreshness
+	Evidence          []Evidence
 	MetricAssessments []MetricAssessment
 }
 
