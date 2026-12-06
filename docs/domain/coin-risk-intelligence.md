@@ -165,3 +165,14 @@ A risk assessment policy is versioned and explicitly declares its included dimen
 Finding severities map to caller-defined, monotonically non-decreasing basis-point values from informational through critical. These values are policy-defined risk-index inputs, not calibrated probabilities, expected losses, or confidence percentages. A policy must explicitly choose how missing, stale, unsupported, and conflicted evidence affect a dimension: exclude that observation from the dimension score while retaining its coverage impact, or invalidate the dimension. No unavailable status can be assigned a numeric value or silently treated as zero.
 
 This increment defines and validates policy structure only. It does not yet calculate dimension scores, an aggregate score, or assessment status; those calculations require a separate deterministic evaluator and tests. Policy versions must be retained with resulting assessments so historical results can be interpreted under the policy that produced them.
+
+
+### Evaluator API and result semantics
+
+The Go entry point is `EvaluateRiskAssessment(policy, evidence, metrics)`. A `MetricAssessment` is the normalized upstream decision for exactly one required metric. It carries the dimension, metric identifier, evidence status, severity (unknown for unavailable statuses), and one or more evidence IDs. Every referenced evidence item must match the metric's dimension/category, metric identifier, and status. The evaluator rejects duplicate metric assessments, duplicate evidence IDs, references that do not exist, mismatched evidence, and metric identifiers not declared by the policy.
+
+An omitted metric assessment is equivalent to missing evidence for coverage and unavailable-evidence policy handling. Explicit unavailable metric assessments must reference evidence records with the matching unavailable status. This distinction permits the evaluator to report incomplete acquisition without manufacturing a source observation.
+
+The dimension score is the rounded arithmetic mean of severity points for observed metrics only. The overall score is the rounded weighted mean of dimensions that produced scores, with the denominator normalized to the sum of those dimensions' configured weights. The overall score remains absent when weighted overall coverage is below the policy threshold. The result always carries the policy version, per-dimension coverage, and lists of excluded or invalidating metric identifiers; callers must retain these with any persisted result.
+
+Rounding is nearest integer with half values rounded upward. Coverage and score aggregation use integer basis-point arithmetic. The evaluator output is an internal domain result only; API serialization, storage, and version-history retention are separate M10.7 work.
