@@ -124,3 +124,12 @@ The latest candle close boundary is calculated as its open timestamp plus the de
 Freshness outcomes are `fresh`, `stale`, or `unknown`. Thresholds are explicit policy inputs, not hard-coded universal assumptions. The evaluation is deterministic because it does not read the wall clock internally.
 
 Freshness describes recency, not correctness or completeness. It must be interpreted alongside candle quality, interval coverage, provenance, and source-payload integrity. Exchange-provided OHLCV remains venue-specific market data; it must not be represented as a consolidated view of the entire crypto market.
+
+
+## Market-data correction tracking increment
+
+The current candle table remains the latest provider-scoped observation for efficient reads. A database trigger appends a before/after JSON snapshot to `cip.market_candle_revisions` whenever a material candle field changes through an update. Changes limited to the local `ingested_at` timestamp do not create correction records. Replayed identical observations therefore do not inflate the correction history.
+
+Revision records retain the provider, instrument, timeframe, candle open time, old/new snapshots, old/new source payload hashes, and database recording time. Ordinary UPDATE and DELETE operations against the revision ledger are rejected. Revision history is retained with the owning candle and is removed only when the candle itself is deleted through its foreign-key lifecycle.
+
+This is an audit trail of observed replacements, not proof that the exchange's replacement is objectively correct. It does not yet provide a provider-side correction reason, external event identifier, or cryptographic tamper-proof storage against a database administrator. Historical analysis must be able to select either the latest snapshot or reconstruct the observed revision sequence.
