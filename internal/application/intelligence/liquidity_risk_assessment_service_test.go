@@ -66,7 +66,7 @@ func liquidityAssessmentPolicy() intelligence.RiskAssessmentPolicy {
 		Version: "liquidity-only-v1",
 		Dimensions: []intelligence.RiskDimensionPolicy{{
 			Dimension: intelligence.DimensionLiquidity, WeightBPS: 10000,
-			RequiredMetrics: []string{intelligence.LiquidityMetricQuoteTurnover, intelligence.LiquidityMetricTradeCount},
+			RequiredMetrics:    []string{intelligence.LiquidityMetricQuoteTurnover, intelligence.LiquidityMetricTradeCount},
 			MinimumCoverageBPS: 10000,
 		}},
 		MinimumOverallCoverageBPS: 10000,
@@ -74,20 +74,20 @@ func liquidityAssessmentPolicy() intelligence.RiskAssessmentPolicy {
 			Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000,
 		},
 		UnavailableEvidence: intelligence.UnavailableEvidencePolicy{
-			Missing: intelligence.UnavailableExcludeFromDimensionScore,
-			Stale: intelligence.UnavailableExcludeFromDimensionScore,
+			Missing:     intelligence.UnavailableExcludeFromDimensionScore,
+			Stale:       intelligence.UnavailableExcludeFromDimensionScore,
 			Unsupported: intelligence.UnavailableInvalidateDimension,
-			Conflicted: intelligence.UnavailableInvalidateDimension,
+			Conflicted:  intelligence.UnavailableInvalidateDimension,
 		},
 	}
 }
 
 func liquidityAssessmentRequest(window LiquidityWindowRequest) LiquidityRiskAssessmentRequest {
 	return LiquidityRiskAssessmentRequest{
-		SnapshotID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-		AssetID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+		SnapshotID:  "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+		AssetID:     "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 		GeneratedAt: time.Date(2026, 12, 1, 0, 3, 0, 0, time.UTC),
-		Policy: liquidityAssessmentPolicy(),
+		Policy:      liquidityAssessmentPolicy(),
 		Source: intelligence.SourceDescriptor{
 			ID: "binance-market-data", Name: "Binance market data",
 			Capabilities: []intelligence.SourceCapability{intelligence.CapabilityMarketLiquidity},
@@ -146,8 +146,8 @@ func TestLiquidityRiskAssessmentServiceDoesNotLoadUnsupportedSource(t *testing.T
 	request.Source = intelligence.SourceDescriptor{ID: "metadata-only", Name: "Metadata only"}
 	request.Capability = intelligence.CapabilityDeclaration{
 		Capability: intelligence.CapabilityMarketLiquidity,
-		Status: intelligence.CapabilityUnsupported,
-		Reason: "source does not publish liquidity activity",
+		Status:     intelligence.CapabilityUnsupported,
+		Reason:     "source does not publish liquidity activity",
 	}
 
 	result, err := service.Create(context.Background(), request)
