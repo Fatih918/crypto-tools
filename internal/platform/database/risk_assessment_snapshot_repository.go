@@ -285,11 +285,11 @@ func verifyRiskAssessmentSnapshotMetadata(
 
 func validateRiskAssessmentSnapshot(snapshot RiskAssessmentSnapshot) error {
 	rebuilt, err := buildRiskAssessmentSnapshot(RiskAssessmentSnapshotInput{
-		AssetID: snapshot.AssetID,
+		AssetID:     snapshot.AssetID,
 		GeneratedAt: snapshot.GeneratedAt,
-		Policy: snapshot.Policy,
-		Evidence: snapshot.Evidence,
-		Metrics: snapshot.MetricAssessments,
+		Policy:      snapshot.Policy,
+		Evidence:    snapshot.Evidence,
+		Metrics:     snapshot.MetricAssessments,
 	})
 	if err != nil {
 		return fmt.Errorf("re-evaluate snapshot inputs: %w", err)
