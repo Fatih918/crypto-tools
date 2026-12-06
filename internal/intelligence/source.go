@@ -80,10 +80,10 @@ func (d CapabilityDeclaration) Validate() error {
 // it was observed and retrieved. ObservedAt is source time; RetrievedAt is
 // ingestion time. They must not be conflated.
 type SourceProvenance struct {
-	SourceID      string
-	Reference     string
-	ObservedAt    time.Time
-	RetrievedAt   time.Time
+	SourceID    string
+	Reference   string
+	ObservedAt  time.Time
+	RetrievedAt time.Time
 }
 
 func (p SourceProvenance) Validate() error {
