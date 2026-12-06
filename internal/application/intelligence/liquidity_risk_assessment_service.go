@@ -91,6 +91,29 @@ func (s *LiquidityRiskAssessmentService) Create(
 	if err := request.Policy.Validate(); err != nil {
 		return result, fmt.Errorf("%w: policy: %v", ErrInvalidRiskAssessmentRequest, err)
 	}
+	if err := request.Source.Validate(); err != nil {
+		return result, fmt.Errorf("%w: source descriptor: %v", intelligence.ErrInvalidLiquidityCapabilityMapping, err)
+	}
+	if err := request.Capability.Validate(); err != nil {
+		return result, fmt.Errorf("%w: capability declaration: %v", intelligence.ErrInvalidLiquidityCapabilityMapping, err)
+	}
+	if request.Capability.Capability != intelligence.CapabilityMarketLiquidity {
+		return result, fmt.Errorf("%w: declaration must target %q", intelligence.ErrInvalidLiquidityCapabilityMapping, intelligence.CapabilityMarketLiquidity)
+	}
+
+	declaredSupported := false
+	for _, capability := range request.Source.Capabilities {
+		if capability == intelligence.CapabilityMarketLiquidity {
+			declaredSupported = true
+			break
+		}
+	}
+	if request.Capability.Status == intelligence.CapabilitySupported && !declaredSupported {
+		return result, fmt.Errorf("%w: supported declaration is absent from source descriptor", intelligence.ErrInvalidLiquidityCapabilityMapping)
+	}
+	if request.Capability.Status == intelligence.CapabilityUnsupported && declaredSupported {
+		return result, fmt.Errorf("%w: unsupported declaration conflicts with source descriptor", intelligence.ErrInvalidLiquidityCapabilityMapping)
+	}
 
 	var window *intelligence.LiquidityWindow
 	if request.Capability.Status == intelligence.CapabilitySupported {
