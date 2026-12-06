@@ -147,3 +147,12 @@ The initial tokenomics boundary models circulating, total, and maximum supply as
 Unavailable metrics use the shared missing, stale, unsupported, or conflicted statuses and require a reason. They cannot carry a numeric value, unit, definition, or observed provenance. A source that does not publish maximum supply therefore remains explicitly unsupported rather than reporting zero or treating total supply as maximum supply.
 
 This contract does not calculate supply ratios, circulating percentages, unlock schedules, holder concentration, inflation, or risk scores. It also does not compare circulating, total, and maximum values when their definitions or observation contexts differ. Comparability policy and source-specific normalization require separate explicit rules.
+
+
+## Supply comparability policy increment
+
+Supply comparability is evaluated only between observations of the same canonical asset and the same supply metric. Both observations must be observed, use the exact same normalized unit and source metric definition, and carry valid source/retrieval provenance. The caller supplies an explicit UTC `as_of`, maximum source-observation age, maximum local-retrieval age, and maximum source-observation timestamp skew; no universal time threshold is assumed.
+
+The deterministic result is one of `comparable`, `not_comparable`, or `insufficient_data`, with a reason. Identity, metric, unit, definition, or excessive source-time skew mismatches are not comparable. Unavailable observations and observations outside freshness limits are insufficient data. Future timestamps relative to `as_of` are rejected as not comparable.
+
+This policy compares like-for-like observations of one metric (for example, circulating supply from two sources). It deliberately does not compare circulating supply with total or maximum supply, calculate percentages/ratios, normalize different provider definitions automatically, or infer chain/contract identity from a ticker. Cross-metric ratios require a separately versioned semantic policy and explicit normalization evidence.
