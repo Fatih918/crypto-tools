@@ -64,86 +64,129 @@ func TestRiskAssessmentCreateReturnsExplicitJSONContract(t *testing.T) {
 func TestRiskAssessmentCreateRejectsMalformedRequests(t *testing.T) {
 	tests := []struct {
 		name, body, contentType string
-		wantStatus int
+		wantStatus              int
 	}{
-		{name:"invalid JSON",body:"{",contentType:"application/json",wantStatus:http.StatusBadRequest},
-		{name:"unknown field",body:strings.TrimSuffix(validRequestBody,"}")+`, "unexpected":true}`,contentType:"application/json",wantStatus:http.StatusBadRequest},
-		{name:"multiple JSON values",body:validRequestBody+" {}",contentType:"application/json",wantStatus:http.StatusBadRequest},
-		{name:"wrong content type",body:validRequestBody,contentType:"text/plain",wantStatus:http.StatusUnsupportedMediaType},
-		{name:"invalid UUID",body:strings.Replace(validRequestBody,"54000000-0000-4000-8000-000000000001","not-a-uuid",1),contentType:"application/json",wantStatus:http.StatusBadRequest},
+		{name: "invalid JSON", body: "{", contentType: "application/json", wantStatus: http.StatusBadRequest},
+		{name: "unknown field", body: strings.TrimSuffix(validRequestBody, "}") + `, "unexpected":true}`, contentType: "application/json", wantStatus: http.StatusBadRequest},
+		{name: "multiple JSON values", body: validRequestBody + " {}", contentType: "application/json", wantStatus: http.StatusBadRequest},
+		{name: "wrong content type", body: validRequestBody, contentType: "text/plain", wantStatus: http.StatusUnsupportedMediaType},
+		{name: "invalid UUID", body: strings.Replace(validRequestBody, "54000000-0000-4000-8000-000000000001", "not-a-uuid", 1), contentType: "application/json", wantStatus: http.StatusBadRequest},
 	}
 	for _, test := range tests {
-		t.Run(test.name,func(t *testing.T){
-			h:=&RiskAssessmentHandler{create:func(*http.Request,database.RiskAssessmentSnapshotInput)(database.StoredRiskAssessmentSnapshot,error){t.Fatal("create called for invalid request");return database.StoredRiskAssessmentSnapshot{},nil}}
-			req:=httptest.NewRequest(http.MethodPost,"/api/v1/intelligence/risk-assessments",strings.NewReader(test.body))
-			req.Header.Set("Content-Type",test.contentType)
-			rec:=httptest.NewRecorder()
-			h.ServeHTTP(rec,req)
-			if rec.Code!=test.wantStatus {t.Fatalf("status=%d want=%d body=%s",rec.Code,test.wantStatus,rec.Body.String())}
+		t.Run(test.name, func(t *testing.T) {
+			h := &RiskAssessmentHandler{create: func(*http.Request, database.RiskAssessmentSnapshotInput) (database.StoredRiskAssessmentSnapshot, error) {
+				t.Fatal("create called for invalid request")
+				return database.StoredRiskAssessmentSnapshot{}, nil
+			}}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/intelligence/risk-assessments", strings.NewReader(test.body))
+			req.Header.Set("Content-Type", test.contentType)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != test.wantStatus {
+				t.Fatalf("status=%d want=%d body=%s", rec.Code, test.wantStatus, rec.Body.String())
+			}
 		})
 	}
 }
 
 func TestRiskAssessmentCreateEnforcesBodyLimit(t *testing.T) {
-	h:=&RiskAssessmentHandler{create:func(*http.Request,database.RiskAssessmentSnapshotInput)(database.StoredRiskAssessmentSnapshot,error){t.Fatal("create called for oversized body");return database.StoredRiskAssessmentSnapshot{},nil}}
-	body:=bytes.NewReader([]byte(strings.Repeat(" ",maxRiskAssessmentRequestBytes+1)))
-	req:=httptest.NewRequest(http.MethodPost,"/api/v1/intelligence/risk-assessments",body)
-	req.Header.Set("Content-Type","application/json")
-	rec:=httptest.NewRecorder()
-	h.ServeHTTP(rec,req)
-	if rec.Code!=http.StatusRequestEntityTooLarge {t.Fatalf("status=%d want=413",rec.Code)}
+	h := &RiskAssessmentHandler{create: func(*http.Request, database.RiskAssessmentSnapshotInput) (database.StoredRiskAssessmentSnapshot, error) {
+		t.Fatal("create called for oversized body")
+		return database.StoredRiskAssessmentSnapshot{}, nil
+	}}
+	body := bytes.NewReader([]byte(strings.Repeat(" ", maxRiskAssessmentRequestBytes+1)))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/intelligence/risk-assessments", body)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d want=413", rec.Code)
+	}
 }
 
 func TestRiskAssessmentCreateMapsDomainErrors(t *testing.T) {
-	tests:=[]struct{name string;err error;want int}{
-		{name:"duplicate",err:intelligenceapp.ErrRiskAssessmentAlreadyExists,want:http.StatusConflict},
-		{name:"internal",err:errors.New("database unavailable"),want:http.StatusInternalServerError},
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{name: "duplicate", err: intelligenceapp.ErrRiskAssessmentAlreadyExists, want: http.StatusConflict},
+		{name: "internal", err: errors.New("database unavailable"), want: http.StatusInternalServerError},
 	}
-	for _,test:=range tests {
-		t.Run(test.name,func(t *testing.T){
-			h:=&RiskAssessmentHandler{create:func(*http.Request,database.RiskAssessmentSnapshotInput)(database.StoredRiskAssessmentSnapshot,error){return database.StoredRiskAssessmentSnapshot{},test.err}}
-			req:=httptest.NewRequest(http.MethodPost,"/api/v1/intelligence/risk-assessments",strings.NewReader(validRequestBody))
-			req.Header.Set("Content-Type","application/json")
-			rec:=httptest.NewRecorder();h.ServeHTTP(rec,req)
-			if rec.Code!=test.want {t.Fatalf("status=%d want=%d body=%s",rec.Code,test.want,rec.Body.String())}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := &RiskAssessmentHandler{create: func(*http.Request, database.RiskAssessmentSnapshotInput) (database.StoredRiskAssessmentSnapshot, error) {
+				return database.StoredRiskAssessmentSnapshot{}, test.err
+			}}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/intelligence/risk-assessments", strings.NewReader(validRequestBody))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != test.want {
+				t.Fatalf("status=%d want=%d body=%s", rec.Code, test.want, rec.Body.String())
+			}
 		})
 	}
 }
 
 func TestRiskAssessmentGetValidatesIDAndMapsErrors(t *testing.T) {
-	id:="54000000-0000-4000-8000-000000000001"
-	t.Run("invalid id",func(t *testing.T){
-		h:=&RiskAssessmentHandler{get:func(*http.Request,string)(database.StoredRiskAssessmentSnapshot,error){t.Fatal("get called with invalid id");return database.StoredRiskAssessmentSnapshot{},nil}}
-		rec:=httptest.NewRecorder();h.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/api/v1/intelligence/risk-assessments/not-a-uuid",nil))
-		if rec.Code!=http.StatusBadRequest {t.Fatalf("status=%d",rec.Code)}
+	id := "54000000-0000-4000-8000-000000000001"
+	t.Run("invalid id", func(t *testing.T) {
+		h := &RiskAssessmentHandler{get: func(*http.Request, string) (database.StoredRiskAssessmentSnapshot, error) {
+			t.Fatal("get called with invalid id")
+			return database.StoredRiskAssessmentSnapshot{}, nil
+		}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/intelligence/risk-assessments/not-a-uuid", nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status=%d", rec.Code)
+		}
 	})
-	t.Run("success",func(t *testing.T){
-		h:=&RiskAssessmentHandler{get:func(_ *http.Request,got string)(database.StoredRiskAssessmentSnapshot,error){if got!=id {t.Fatalf("id=%q",got)};return storedSnapshot(),nil}}
-		rec:=httptest.NewRecorder();h.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/api/v1/intelligence/risk-assessments/"+id,nil))
-		if rec.Code!=http.StatusOK {t.Fatalf("status=%d body=%s",rec.Code,rec.Body.String())}
+	t.Run("success", func(t *testing.T) {
+		h := &RiskAssessmentHandler{get: func(_ *http.Request, got string) (database.StoredRiskAssessmentSnapshot, error) {
+			if got != id {
+				t.Fatalf("id=%q", got)
+			}
+			return storedSnapshot(), nil
+		}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/intelligence/risk-assessments/"+id, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+		}
 	})
-	t.Run("not found",func(t *testing.T){
-		h:=&RiskAssessmentHandler{get:func(*http.Request,string)(database.StoredRiskAssessmentSnapshot,error){return database.StoredRiskAssessmentSnapshot{},database.ErrRiskAssessmentSnapshotNotFound}}
-		rec:=httptest.NewRecorder();h.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/api/v1/intelligence/risk-assessments/"+id,nil))
-		if rec.Code!=http.StatusNotFound {t.Fatalf("status=%d",rec.Code)}
+	t.Run("not found", func(t *testing.T) {
+		h := &RiskAssessmentHandler{get: func(*http.Request, string) (database.StoredRiskAssessmentSnapshot, error) {
+			return database.StoredRiskAssessmentSnapshot{}, database.ErrRiskAssessmentSnapshotNotFound
+		}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/intelligence/risk-assessments/"+id, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status=%d", rec.Code)
+		}
 	})
-	t.Run("integrity failure",func(t *testing.T){
-		h:=&RiskAssessmentHandler{get:func(*http.Request,string)(database.StoredRiskAssessmentSnapshot,error){return database.StoredRiskAssessmentSnapshot{},database.ErrRiskAssessmentSnapshotIntegrity}}
-		rec:=httptest.NewRecorder();h.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/api/v1/intelligence/risk-assessments/"+id,nil))
-		if rec.Code!=http.StatusInternalServerError || !strings.Contains(rec.Body.String(),"integrity_check_failed") {t.Fatalf("status=%d body=%s",rec.Code,rec.Body.String())}
+	t.Run("integrity failure", func(t *testing.T) {
+		h := &RiskAssessmentHandler{get: func(*http.Request, string) (database.StoredRiskAssessmentSnapshot, error) {
+			return database.StoredRiskAssessmentSnapshot{}, database.ErrRiskAssessmentSnapshotIntegrity
+		}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/intelligence/risk-assessments/"+id, nil))
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "integrity_check_failed") {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+		}
 	})
 }
 
 func storedSnapshot() database.StoredRiskAssessmentSnapshot {
-	now:=time.Date(2026,12,6,0,0,0,0,time.UTC)
+	now := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
 	return database.StoredRiskAssessmentSnapshot{
-		ID:"54000000-0000-4000-8000-000000000001",
-		Snapshot:database.RiskAssessmentSnapshot{
-			SchemaVersion:database.RiskAssessmentSnapshotSchemaVersion,AssetID:"53000000-0000-4000-8000-000000000001",
-			GeneratedAt:now,
-			Policy:intelligence.RiskAssessmentPolicy{Version:"policy-v1",Dimensions:[]intelligence.RiskDimensionPolicy{{Dimension:intelligence.DimensionContract,WeightBPS:10000,RequiredMetrics:[]string{"source_code_verified"},MinimumCoverageBPS:10000}}},
-			Evaluation:intelligence.RiskEvaluation{Status:intelligence.AssessmentInsufficientData,PolicyVersion:"policy-v1"},
+		ID: "54000000-0000-4000-8000-000000000001",
+		Snapshot: database.RiskAssessmentSnapshot{
+			SchemaVersion: database.RiskAssessmentSnapshotSchemaVersion, AssetID: "53000000-0000-4000-8000-000000000001",
+			GeneratedAt: now,
+			Policy:      intelligence.RiskAssessmentPolicy{Version: "policy-v1", Dimensions: []intelligence.RiskDimensionPolicy{{Dimension: intelligence.DimensionContract, WeightBPS: 10000, RequiredMetrics: []string{"source_code_verified"}, MinimumCoverageBPS: 10000}}},
+			Evaluation:  intelligence.RiskEvaluation{Status: intelligence.AssessmentInsufficientData, PolicyVersion: "policy-v1"},
 		},
-		CreatedAt:now,
+		CreatedAt: now,
 	}
 }

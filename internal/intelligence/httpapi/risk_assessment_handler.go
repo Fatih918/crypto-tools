@@ -49,20 +49,20 @@ func NewRiskAssessmentHandler(service *intelligenceapp.RiskAssessmentService, re
 }
 
 type createRiskAssessmentRequest struct {
-	ID          string                         `json:"id"`
-	AssetID     string                         `json:"asset_id"`
-	GeneratedAt time.Time                      `json:"generated_at"`
-	Policy      riskPolicyDTO                  `json:"policy"`
-	Evidence    []riskEvidenceDTO              `json:"evidence"`
-	Metrics     []riskMetricAssessmentDTO      `json:"metric_assessments"`
+	ID          string                    `json:"id"`
+	AssetID     string                    `json:"asset_id"`
+	GeneratedAt time.Time                 `json:"generated_at"`
+	Policy      riskPolicyDTO             `json:"policy"`
+	Evidence    []riskEvidenceDTO         `json:"evidence"`
+	Metrics     []riskMetricAssessmentDTO `json:"metric_assessments"`
 }
 
 type riskPolicyDTO struct {
-	Version                   string                    `json:"version"`
-	Dimensions                []riskDimensionPolicyDTO  `json:"dimensions"`
-	MinimumOverallCoverageBPS int                       `json:"minimum_overall_coverage_bps"`
-	SeverityPoints            riskSeverityPointsDTO     `json:"severity_points"`
-	UnavailableEvidence       riskUnavailablePolicyDTO  `json:"unavailable_evidence"`
+	Version                   string                   `json:"version"`
+	Dimensions                []riskDimensionPolicyDTO `json:"dimensions"`
+	MinimumOverallCoverageBPS int                      `json:"minimum_overall_coverage_bps"`
+	SeverityPoints            riskSeverityPointsDTO    `json:"severity_points"`
+	UnavailableEvidence       riskUnavailablePolicyDTO `json:"unavailable_evidence"`
 }
 type riskDimensionPolicyDTO struct {
 	Dimension          string   `json:"dimension"`
@@ -107,22 +107,24 @@ type riskAssessmentResponse struct {
 	Data riskAssessmentDataDTO `json:"data"`
 }
 type riskAssessmentDataDTO struct {
-	ID             string                   `json:"id"`
-	AssetID        string                   `json:"asset_id"`
-	SchemaVersion  int                      `json:"schema_version"`
-	GeneratedAt    time.Time                `json:"generated_at"`
-	CreatedAt      time.Time                `json:"created_at"`
-	PolicyVersion  string                   `json:"policy_version"`
-	Status         string                   `json:"status"`
-	CoverageBPS    int                      `json:"overall_coverage_bps"`
-	ScoreBPS       *int                     `json:"score_bps"`
-	SHA256         string                   `json:"snapshot_sha256"`
-	Policy         riskPolicyDTO            `json:"policy"`
-	Evidence       []riskEvidenceDTO        `json:"evidence"`
-	Metrics        []riskMetricAssessmentDTO `json:"metric_assessments"`
+	ID            string                    `json:"id"`
+	AssetID       string                    `json:"asset_id"`
+	SchemaVersion int                       `json:"schema_version"`
+	GeneratedAt   time.Time                 `json:"generated_at"`
+	CreatedAt     time.Time                 `json:"created_at"`
+	PolicyVersion string                    `json:"policy_version"`
+	Status        string                    `json:"status"`
+	CoverageBPS   int                       `json:"overall_coverage_bps"`
+	ScoreBPS      *int                      `json:"score_bps"`
+	SHA256        string                    `json:"snapshot_sha256"`
+	Policy        riskPolicyDTO             `json:"policy"`
+	Evidence      []riskEvidenceDTO         `json:"evidence"`
+	Metrics       []riskMetricAssessmentDTO `json:"metric_assessments"`
 }
 
-type apiError struct { Error string `json:"error"` }
+type apiError struct {
+	Error string `json:"error"`
+}
 
 func (h *RiskAssessmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
@@ -208,54 +210,60 @@ func (r createRiskAssessmentRequest) toInput() (database.RiskAssessmentSnapshotI
 	}
 	policy := intelligence.RiskAssessmentPolicy{
 		Version: r.Policy.Version, MinimumOverallCoverageBPS: r.Policy.MinimumOverallCoverageBPS,
-		SeverityPoints: intelligence.SeverityPoints{Informational:r.Policy.SeverityPoints.Informational, Low:r.Policy.SeverityPoints.Low, Medium:r.Policy.SeverityPoints.Medium, High:r.Policy.SeverityPoints.High, Critical:r.Policy.SeverityPoints.Critical},
+		SeverityPoints: intelligence.SeverityPoints{Informational: r.Policy.SeverityPoints.Informational, Low: r.Policy.SeverityPoints.Low, Medium: r.Policy.SeverityPoints.Medium, High: r.Policy.SeverityPoints.High, Critical: r.Policy.SeverityPoints.Critical},
 		UnavailableEvidence: intelligence.UnavailableEvidencePolicy{
-			Missing: intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Missing),
-			Stale: intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Stale),
+			Missing:     intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Missing),
+			Stale:       intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Stale),
 			Unsupported: intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Unsupported),
-			Conflicted: intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Conflicted),
+			Conflicted:  intelligence.UnavailableEvidenceAction(r.Policy.UnavailableEvidence.Conflicted),
 		},
 	}
 	for _, d := range r.Policy.Dimensions {
 		policy.Dimensions = append(policy.Dimensions, intelligence.RiskDimensionPolicy{
-			Dimension: intelligence.RiskDimension(d.Dimension), WeightBPS:d.WeightBPS,
-			RequiredMetrics:d.RequiredMetrics, MinimumCoverageBPS:d.MinimumCoverageBPS,
+			Dimension: intelligence.RiskDimension(d.Dimension), WeightBPS: d.WeightBPS,
+			RequiredMetrics: d.RequiredMetrics, MinimumCoverageBPS: d.MinimumCoverageBPS,
 		})
 	}
 	evidence := make([]intelligence.Evidence, 0, len(r.Evidence))
 	for _, e := range r.Evidence {
 		evidence = append(evidence, intelligence.Evidence{
-			ID:e.ID, Category:e.Category, Metric:e.Metric, Status:intelligence.EvidenceStatus(e.Status),
-			Value:e.Value, Unit:e.Unit, Source:e.Source, Reference:e.Reference, ObservedAt:e.ObservedAt, Reason:e.Reason,
+			ID: e.ID, Category: e.Category, Metric: e.Metric, Status: intelligence.EvidenceStatus(e.Status),
+			Value: e.Value, Unit: e.Unit, Source: e.Source, Reference: e.Reference, ObservedAt: e.ObservedAt, Reason: e.Reason,
 		})
 	}
 	metrics := make([]intelligence.MetricAssessment, 0, len(r.Metrics))
 	for _, m := range r.Metrics {
 		metrics = append(metrics, intelligence.MetricAssessment{
-			Dimension:intelligence.RiskDimension(m.Dimension), Metric:m.Metric,
-			Status:intelligence.EvidenceStatus(m.Status), Severity:intelligence.RiskSeverity(m.Severity),
-			EvidenceIDs:m.EvidenceIDs,
+			Dimension: intelligence.RiskDimension(m.Dimension), Metric: m.Metric,
+			Status: intelligence.EvidenceStatus(m.Status), Severity: intelligence.RiskSeverity(m.Severity),
+			EvidenceIDs: m.EvidenceIDs,
 		})
 	}
-	return database.RiskAssessmentSnapshotInput{ID:r.ID, AssetID:r.AssetID, GeneratedAt:r.GeneratedAt, Policy:policy, Evidence:evidence, Metrics:metrics}, nil
+	return database.RiskAssessmentSnapshotInput{ID: r.ID, AssetID: r.AssetID, GeneratedAt: r.GeneratedAt, Policy: policy, Evidence: evidence, Metrics: metrics}, nil
 }
 
 func toRiskAssessmentData(stored database.StoredRiskAssessmentSnapshot) riskAssessmentDataDTO {
 	s := stored.Snapshot
 	p := s.Policy
 	result := riskAssessmentDataDTO{
-		ID:stored.ID, AssetID:s.AssetID, SchemaVersion:s.SchemaVersion, GeneratedAt:s.GeneratedAt,
-		CreatedAt:stored.CreatedAt, PolicyVersion:p.Version, Status:string(s.Evaluation.Status),
-		CoverageBPS:s.Evaluation.OverallCoverageBPS, ScoreBPS:s.Evaluation.ScoreBPS,
-		SHA256:fmt.Sprintf("%x", stored.SHA256),
-		Policy:riskPolicyDTO{Version:p.Version, MinimumOverallCoverageBPS:p.MinimumOverallCoverageBPS,
-			SeverityPoints:riskSeverityPointsDTO{Informational:p.SeverityPoints.Informational, Low:p.SeverityPoints.Low, Medium:p.SeverityPoints.Medium, High:p.SeverityPoints.High, Critical:p.SeverityPoints.Critical},
-			UnavailableEvidence:riskUnavailablePolicyDTO{Missing:string(p.UnavailableEvidence.Missing), Stale:string(p.UnavailableEvidence.Stale), Unsupported:string(p.UnavailableEvidence.Unsupported), Conflicted:string(p.UnavailableEvidence.Conflicted)}},
-		Evidence:make([]riskEvidenceDTO,0,len(s.Evidence)), Metrics:make([]riskMetricAssessmentDTO,0,len(s.MetricAssessments)),
+		ID: stored.ID, AssetID: s.AssetID, SchemaVersion: s.SchemaVersion, GeneratedAt: s.GeneratedAt,
+		CreatedAt: stored.CreatedAt, PolicyVersion: p.Version, Status: string(s.Evaluation.Status),
+		CoverageBPS: s.Evaluation.OverallCoverageBPS, ScoreBPS: s.Evaluation.ScoreBPS,
+		SHA256: fmt.Sprintf("%x", stored.SHA256),
+		Policy: riskPolicyDTO{Version: p.Version, MinimumOverallCoverageBPS: p.MinimumOverallCoverageBPS,
+			SeverityPoints:      riskSeverityPointsDTO{Informational: p.SeverityPoints.Informational, Low: p.SeverityPoints.Low, Medium: p.SeverityPoints.Medium, High: p.SeverityPoints.High, Critical: p.SeverityPoints.Critical},
+			UnavailableEvidence: riskUnavailablePolicyDTO{Missing: string(p.UnavailableEvidence.Missing), Stale: string(p.UnavailableEvidence.Stale), Unsupported: string(p.UnavailableEvidence.Unsupported), Conflicted: string(p.UnavailableEvidence.Conflicted)}},
+		Evidence: make([]riskEvidenceDTO, 0, len(s.Evidence)), Metrics: make([]riskMetricAssessmentDTO, 0, len(s.MetricAssessments)),
 	}
-	for _, d := range p.Dimensions { result.Policy.Dimensions=append(result.Policy.Dimensions,riskDimensionPolicyDTO{Dimension:string(d.Dimension),WeightBPS:d.WeightBPS,RequiredMetrics:d.RequiredMetrics,MinimumCoverageBPS:d.MinimumCoverageBPS}) }
-	for _, e := range s.Evidence { result.Evidence=append(result.Evidence,riskEvidenceDTO{ID:e.ID,Category:e.Category,Metric:e.Metric,Status:string(e.Status),Value:e.Value,Unit:e.Unit,Source:e.Source,Reference:e.Reference,ObservedAt:e.ObservedAt,Reason:e.Reason}) }
-	for _, m := range s.MetricAssessments { result.Metrics=append(result.Metrics,riskMetricAssessmentDTO{Dimension:string(m.Dimension),Metric:m.Metric,Status:string(m.Status),Severity:string(m.Severity),EvidenceIDs:m.EvidenceIDs}) }
+	for _, d := range p.Dimensions {
+		result.Policy.Dimensions = append(result.Policy.Dimensions, riskDimensionPolicyDTO{Dimension: string(d.Dimension), WeightBPS: d.WeightBPS, RequiredMetrics: d.RequiredMetrics, MinimumCoverageBPS: d.MinimumCoverageBPS})
+	}
+	for _, e := range s.Evidence {
+		result.Evidence = append(result.Evidence, riskEvidenceDTO{ID: e.ID, Category: e.Category, Metric: e.Metric, Status: string(e.Status), Value: e.Value, Unit: e.Unit, Source: e.Source, Reference: e.Reference, ObservedAt: e.ObservedAt, Reason: e.Reason})
+	}
+	for _, m := range s.MetricAssessments {
+		result.Metrics = append(result.Metrics, riskMetricAssessmentDTO{Dimension: string(m.Dimension), Metric: m.Metric, Status: string(m.Status), Severity: string(m.Severity), EvidenceIDs: m.EvidenceIDs})
+	}
 	return result
 }
 
@@ -265,11 +273,14 @@ func isJSONContentType(value string) bool {
 }
 func writeDecodeError(w http.ResponseWriter, err error) {
 	var maxBytes *http.MaxBytesError
-	if errors.As(err, &maxBytes) { writeAPIJSON(w,http.StatusRequestEntityTooLarge,apiError{Error:"request_body_too_large"}); return }
-	writeAPIJSON(w,http.StatusBadRequest,apiError{Error:"invalid_json"})
+	if errors.As(err, &maxBytes) {
+		writeAPIJSON(w, http.StatusRequestEntityTooLarge, apiError{Error: "request_body_too_large"})
+		return
+	}
+	writeAPIJSON(w, http.StatusBadRequest, apiError{Error: "invalid_json"})
 }
 func writeAPIJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type","application/json; charset=utf-8")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
