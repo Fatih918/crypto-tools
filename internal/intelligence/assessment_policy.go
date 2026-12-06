@@ -1,9 +1,12 @@
 package intelligence
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
+
+var ErrInvalidAssessmentPolicy = errors.New("invalid risk assessment policy")
 
 type RiskDimension string
 
