@@ -103,3 +103,20 @@ func TestMarketScannerRouteIsRegistered(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestRiskAssessmentRoutesAreRegistered(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	server := NewWithHandlers("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, handler)
+	for _, path := range []string{
+		"/api/v1/intelligence/risk-assessments",
+		"/api/v1/intelligence/risk-assessments/54000000-0000-4000-8000-000000000001",
+	} {
+		rec := httptest.NewRecorder()
+		server.httpServer.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("route %q status = %d, want %d", path, rec.Code, http.StatusAccepted)
+		}
+	}
+}
