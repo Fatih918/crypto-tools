@@ -97,12 +97,23 @@ Provider-driven asset discovery, identity resolution, coverage and freshness.
 6. **M9.6 — First real provider adapter (complete):** Binance Spot public historical-candle adapter using the shared HTTP client and existing ingestion contract. This does not add account/trading access.
 7. **M9.7 — Bounded ingestion runner (complete):** explicit one-instrument/one-timeframe one-shot runner using the provider registry, shared HTTP client/rate limiter, existing ingestion service, and durable PostgreSQL cursor. No automatic scheduling or exchange catalog discovery.
 
-**M9 local acceptance:** the Binance Spot `BTCUSDT` 1h ingestion runner was executed against local PostgreSQL. Two pages were fetched and 101 candles were stored; the coverage record reports the same count and time range. A repeated run preserved `total_rows = unique_candles = 101`, verifying local ingestion idempotency for this instrument/timeframe. This is a bounded smoke test, not evidence of complete historical coverage. A live Market Scanner API smoke test remains a separate verification item.
+**M9 local acceptance:** the Binance Spot `BTCUSDT` 1h ingestion runner was executed against local PostgreSQL. Two pages were fetched and 101 candles were stored; the coverage record reports the same count and time range. A repeated run preserved `total_rows = unique_candles = 101`, verifying local ingestion idempotency for this instrument/timeframe. The live Market Scanner API was also queried locally and returned HTTP 200 with the expected BTCUSDT canonical metadata, provider count, candle count, and latest market-data timestamp. These are bounded smoke tests, not evidence of complete historical coverage or production-scale behavior.
 
-**M9 exit:** provider discovery and identity contracts, scanner API, Binance historical-candle adapter, bounded runner, durable persistence, and local ingestion idempotency are implemented or verified. Scanner endpoint runtime verification is still pending before treating the full user-facing scanner workflow as accepted.
+**M9 exit:** provider discovery and identity contracts, scanner API, Binance historical-candle adapter, bounded runner, durable persistence, local ingestion idempotency, and the local scanner read path are implemented or verified. M9 is accepted for the current foundation scope; wider asset/provider coverage and production-scale validation remain future work.
 
 ### M10 — Coin risk intelligence
-Explainable findings, contract checks, liquidity/tokenomics indicators, risk scoring with evidence and coverage limitations.
+
+Explainable findings, contract checks, liquidity/tokenomics indicators, and evidence-backed risk assessment with explicit coverage limitations.
+
+1. **M10.1 — Risk evidence contracts (in progress):** typed evidence, finding, severity, and assessment contracts; structural validation; evidence-reference integrity; explicit insufficient-data semantics. No aggregate risk score in this increment.
+2. **M10.2 — Source capability and provenance:** define normalized source contracts for chain/contract metadata, market liquidity, and tokenomics; preserve source IDs, observation times, and unsupported-capability outcomes.
+3. **M10.3 — Contract/security evidence:** implement chain-specific checks only where authoritative source capabilities exist; no ticker/name-based contract inference.
+4. **M10.4 — Liquidity intelligence:** derive bounded, time-windowed indicators from supported market data; distinguish exchange volume from on-chain liquidity and disclose unavailable spread/depth.
+5. **M10.5 — Tokenomics intelligence:** normalize circulating/total/max supply and other tokenomics only when source definitions and timestamps are comparable.
+6. **M10.6 — Explainable assessment and scoring policy:** deterministic versioned scoring, dimension coverage, missing/stale/conflicted evidence treatment, and insufficient-data thresholds.
+7. **M10.7 — API and acceptance:** bounded read API, persistence/application wiring, fixtures, integration tests, and local end-to-end verification.
+
+The domain contract and non-goals are specified in `docs/domain/coin-risk-intelligence.md`.
 
 ### M11 — Technical indicator engine
 Deterministic EMA/SMA, RSI, MACD, ATR, Bollinger Bands, and volume calculations with fixture-based tests.
