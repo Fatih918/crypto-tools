@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 )
 
 var ErrInvalidRiskEvaluation = errors.New("invalid risk evaluation input")
@@ -36,6 +37,29 @@ type DimensionRiskResult struct {
 	InvalidatedMetrics  []string
 }
 
+type EvidenceAuditReference struct {
+	ID         string
+	Status     EvidenceStatus
+	Value      string
+	Unit       string
+	Source     string
+	Reference  string
+	ObservedAt time.Time
+	Reason     string
+}
+
+type MetricAuditTrace struct {
+	Dimension                  RiskDimension
+	Metric                     string
+	Status                     EvidenceStatus
+	Severity                   RiskSeverity
+	MappedSeverityPointsBPS    *int
+	UnavailableAction          UnavailableEvidenceAction
+	ContributesToDimensionScore bool
+	DecisionReason             string
+	Evidence                   []EvidenceAuditReference
+}
+
 type RiskEvaluation struct {
 	PolicyVersion      string
 	OverallCoverageBPS int
@@ -43,6 +67,7 @@ type RiskEvaluation struct {
 	Status             AssessmentStatus
 	ScoreBPS           *int
 	Dimensions         []DimensionRiskResult
+	MetricTraces       []MetricAuditTrace
 }
 
 // EvaluateRiskAssessment deterministically evaluates normalized, evidence-backed
@@ -90,6 +115,7 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 		MinimumCoverageBPS: policy.MinimumOverallCoverageBPS,
 		Status:             AssessmentInsufficientData,
 		Dimensions:         make([]DimensionRiskResult, 0, len(policy.Dimensions)),
+		MetricTraces:       make([]MetricAuditTrace, 0),
 	}
 	weightedCoverage := int64(0)
 	weightedScore := int64(0)
@@ -124,22 +150,42 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 				}
 			}
 
+			trace := MetricAuditTrace{
+				Dimension: dimensionPolicy.Dimension,
+				Metric:    metricName,
+				Status:    metric.Status,
+				Severity:  metric.Severity,
+			}
+			if supplied {
+				trace.Evidence = evidenceAuditReferences(metric.EvidenceIDs, evidenceByID)
+			} else {
+				trace.DecisionReason = "metric_assessment_not_supplied"
+			}
+
 			if metric.Status == EvidenceObserved {
+				points := severityPoints(policy.SeverityPoints, metric.Severity)
+				trace.MappedSeverityPointsBPS = intPointer(points)
+				trace.DecisionReason = "observed_severity_mapped"
 				dimensionResult.ObservedMetricCount++
-				scoreTotal += int64(severityPoints(policy.SeverityPoints, metric.Severity))
+				scoreTotal += int64(points)
+				result.MetricTraces = append(result.MetricTraces, trace)
 				continue
 			}
 
 			action := unavailableAction(policy.UnavailableEvidence, metric.Status)
+			trace.UnavailableAction = action
 			switch action {
 			case UnavailableExcludeFromDimensionScore:
 				dimensionResult.ExcludedMetrics = append(dimensionResult.ExcludedMetrics, metricName)
+				trace.DecisionReason = "unavailable_evidence_excluded_from_dimension_score"
 			case UnavailableInvalidateDimension:
 				dimensionResult.InvalidatedMetrics = append(dimensionResult.InvalidatedMetrics, metricName)
+				trace.DecisionReason = "unavailable_evidence_invalidates_dimension"
 				invalidated = true
 			default:
 				return RiskEvaluation{}, fmt.Errorf("%w: no action for evidence status %q", ErrInvalidRiskEvaluation, metric.Status)
 			}
+			result.MetricTraces = append(result.MetricTraces, trace)
 		}
 
 		dimensionResult.CoverageBPS = dimensionResult.ObservedMetricCount * 10000 / dimensionResult.RequiredMetricCount
@@ -164,6 +210,12 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 			}
 		}
 
+		for i := range result.MetricTraces {
+			if result.MetricTraces[i].Dimension == dimensionPolicy.Dimension &&
+				result.MetricTraces[i].Status == EvidenceObserved && dimensionResult.ScoreBPS != nil {
+				result.MetricTraces[i].ContributesToDimensionScore = true
+			}
+		}
 		sort.Strings(dimensionResult.ExcludedMetrics)
 		sort.Strings(dimensionResult.InvalidatedMetrics)
 		result.Dimensions = append(result.Dimensions, dimensionResult)
@@ -253,4 +305,24 @@ func severityPoints(points SeverityPoints, severity RiskSeverity) int {
 
 func riskMetricKey(dimension RiskDimension, metric string) string {
 	return string(dimension) + "/" + metric
+}
+
+
+func intPointer(value int) *int {
+	return &value
+}
+
+func evidenceAuditReferences(ids []string, evidenceByID map[string]Evidence) []EvidenceAuditReference {
+	ordered := append([]string(nil), ids...)
+	sort.Strings(ordered)
+	result := make([]EvidenceAuditReference, 0, len(ordered))
+	for _, id := range ordered {
+		item := evidenceByID[id]
+		result = append(result, EvidenceAuditReference{
+			ID: item.ID, Status: item.Status, Value: item.Value, Unit: item.Unit,
+			Source: item.Source, Reference: item.Reference, ObservedAt: item.ObservedAt,
+			Reason: item.Reason,
+		})
+	}
+	return result
 }
