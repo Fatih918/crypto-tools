@@ -48,11 +48,13 @@ func TestEvaluateSupplyComparabilityRejectsIncompatibleContext(t *testing.T) {
 		{"different definition", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) { r.Definition = "different-definition" }, SupplyNotComparable},
 		{"observation skew", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) {
 			r.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 4, 0, 0, time.UTC)
+			r.Provenance.RetrievedAt = time.Date(2026, 12, 6, 10, 4, 30, 0, time.UTC)
 		}, SupplyNotComparable},
 		{"stale source observation", "asset-1", "asset-1", func(_, _ *SupplyObservation, p *SupplyComparabilityPolicy) { p.MaxObservationAge = time.Minute }, SupplyInsufficientData},
 		{"stale retrieval", "asset-1", "asset-1", func(_, _ *SupplyObservation, p *SupplyComparabilityPolicy) { p.MaxRetrievalAge = time.Minute }, SupplyInsufficientData},
 		{"future observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) {
 			l.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 6, 0, 0, time.UTC)
+			l.Provenance.RetrievedAt = time.Date(2026, 12, 6, 10, 6, 30, 0, time.UTC)
 		}, SupplyNotComparable},
 		{"unavailable observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) {
 			*l = SupplyObservation{Metric: SupplyCirculating, Status: EvidenceUnsupported, Reason: "not published"}
