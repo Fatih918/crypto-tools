@@ -38,8 +38,8 @@ const (
 type AssessmentStatus string
 
 const (
-	AssessmentComplete        AssessmentStatus = "complete"
-	AssessmentPartial         AssessmentStatus = "partial"
+	AssessmentComplete         AssessmentStatus = "complete"
+	AssessmentPartial          AssessmentStatus = "partial"
 	AssessmentInsufficientData AssessmentStatus = "insufficient_data"
 )
 
