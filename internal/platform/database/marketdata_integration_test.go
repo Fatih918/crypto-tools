@@ -94,6 +94,18 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("store provisional correction: %v", err)
 	}
 
+	// Identical replays and finality-only no-op updates must not create correction records.
+	var replayRevisionCount int
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM cip.market_candle_revisions
+		WHERE provider_id = $1 AND instrument_id = $2 AND timeframe = $3 AND open_time = $4
+	`, "integration-provider", instrumentID, "1m", start).Scan(&replayRevisionCount); err != nil {
+		t.Fatalf("count revisions after replay: %v", err)
+	}
+	if replayRevisionCount != 0 {
+		t.Fatalf("identical replay created %d revisions, want 0", replayRevisionCount)
+	}
+
 	// A materially changed historical observation must preserve its previous snapshot.
 	first.Close = "102"
 	first.High = "103"
@@ -111,6 +123,12 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 	}
 	if revisionCount != 1 || previousClose != "101" || replacementClose != "102" {
 		t.Fatalf("unexpected candle revision history: count=%d previous=%q replacement=%q", revisionCount, previousClose, replacementClose)
+	}
+	if _, err := pool.Exec(ctx, `
+		UPDATE cip.market_candle_revisions SET recorded_at = NOW()
+		WHERE provider_id = $1 AND instrument_id = $2 AND timeframe = $3 AND open_time = $4
+	`, "integration-provider", instrumentID, "1m", start); err == nil {
+		t.Fatal("revision history UPDATE succeeded, want append-only enforcement")
 	}
 
 	candles, err := repository.ListCandles(ctx, marketdata.CandleQuery{
