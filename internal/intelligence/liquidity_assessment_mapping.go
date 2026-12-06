@@ -144,7 +144,7 @@ func mapOneLiquidityMetric(
 	evidence := Evidence{
 		ID: idPrefix + ":" + metric.name, Category: string(DimensionLiquidity),
 		Metric: metric.name, Status: status, Value: value, Unit: unit,
-		Source: window.ProviderID, Reference: window.Provenance.Reference,
+		Source: window.Provenance.SourceID, Reference: window.Provenance.Reference,
 		ObservedAt: window.Provenance.ObservedAt, Reason: reason,
 	}
 	if err := evidence.Validate(); err != nil {
