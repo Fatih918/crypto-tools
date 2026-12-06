@@ -81,6 +81,14 @@ func TestEvaluateRiskAssessmentCompleteDeterministic(t *testing.T) {
 	if first.Status != AssessmentComplete || first.ScoreBPS == nil {
 		t.Fatalf("unexpected result status/score: %+v", first)
 	}
+	if first.OverallDecisionReason != "aggregate_score_emitted" || first.ScoredDimensionWeightBPS != 10000 {
+		t.Fatalf("aggregate decision trace is incomplete: %+v", first)
+	}
+	for _, dimension := range first.Dimensions {
+		if dimension.DecisionReason != "dimension_scored" || dimension.MinimumCoverageBPS != 5000 {
+			t.Fatalf("dimension decision trace is incomplete: %+v", dimension)
+		}
+	}
 	if *first.ScoreBPS != *second.ScoreBPS || first.OverallCoverageBPS != 10000 {
 		t.Fatalf("evaluation is not deterministic: first=%+v second=%+v", first, second)
 	}
@@ -128,6 +136,9 @@ func TestEvaluateRiskAssessmentInvalidatesDimension(t *testing.T) {
 	if tokenomics.ScoreBPS != nil || tokenomics.Status != DimensionAssessmentPartial || len(tokenomics.InvalidatedMetrics) != 1 {
 		t.Fatalf("expected invalidated dimension without score: %+v", tokenomics)
 	}
+	if tokenomics.DecisionReason != "dimension_invalidated_by_unavailable_evidence" {
+		t.Fatalf("unexpected invalidated dimension reason: %s", tokenomics.DecisionReason)
+	}
 	if result.ScoreBPS == nil || result.Status != AssessmentPartial {
 		t.Fatalf("other supported dimensions should remain assessable: %+v", result)
 	}
@@ -147,6 +158,9 @@ func TestEvaluateRiskAssessmentInsufficientOverallCoverageHasNoAggregateScore(t 
 	}
 	if result.ScoreBPS != nil || result.Status != AssessmentPartial {
 		t.Fatalf("overall score must be absent below coverage threshold: %+v", result)
+	}
+	if result.OverallDecisionReason != "overall_coverage_below_minimum" {
+		t.Fatalf("unexpected aggregate decision reason: %s", result.OverallDecisionReason)
 	}
 }
 
