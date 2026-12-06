@@ -197,3 +197,113 @@ func TestEvaluateRiskAssessmentWrapsSentinel(t *testing.T) {
 		t.Fatalf("EvaluateRiskAssessment() error = %v, want ErrInvalidRiskEvaluation", err)
 	}
 }
+
+
+func TestEvaluateRiskAssessmentAuditTraceCapturesPolicyAndEvidence(t *testing.T) {
+	policy := evaluatorPolicy()
+	evidence, metrics := completeEvaluatorInput()
+	result, err := EvaluateRiskAssessment(policy, evidence, metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Policy.Version != policy.Version || len(result.Policy.Dimensions) != len(policy.Dimensions) {
+		t.Fatalf("policy snapshot missing from audit result: %+v", result.Policy)
+	}
+	if len(result.MetricTraces) != len(metrics) {
+		t.Fatalf("metric trace count = %d, want %d", len(result.MetricTraces), len(metrics))
+	}
+	trace := result.MetricTraces[0]
+	if trace.Dimension != DimensionContract || trace.Metric != "owner" ||
+		trace.Status != EvidenceObserved || trace.Severity != SeverityLow ||
+		trace.MappedSeverityPointsBPS == nil || *trace.MappedSeverityPointsBPS != 2000 ||
+		!trace.ContributesToDimensionScore || trace.DecisionReason != "observed_severity_mapped" {
+		t.Fatalf("unexpected observed metric trace: %+v", trace)
+	}
+	if len(trace.Evidence) != 1 || trace.Evidence[0].ID != "a" ||
+		trace.Evidence[0].Source != "fixture" || trace.Evidence[0].Reference != "fixture:a" ||
+		trace.Evidence[0].Value != "1" || trace.Evidence[0].Unit != "unit" {
+		t.Fatalf("evidence provenance was not retained in trace: %+v", trace.Evidence)
+	}
+
+	// The result owns a policy snapshot rather than aliasing caller-owned slices.
+	policy.Dimensions[0].RequiredMetrics[0] = "mutated"
+	if result.Policy.Dimensions[0].RequiredMetrics[0] != "owner" {
+		t.Fatal("policy snapshot aliases caller-owned required metrics")
+	}
+}
+
+func TestEvaluateRiskAssessmentAuditTraceExplainsUnavailableAndImplicitMissing(t *testing.T) {
+	policy := evaluatorPolicy()
+	evidence, metrics := completeEvaluatorInput()
+	evidence = append(evidence,
+		metricEvidence("stale-owner", DimensionContract, "owner", EvidenceStale),
+		metricEvidence("unsupported-circulating", DimensionTokenomics, "circulating", EvidenceUnsupported),
+	)
+	metrics[0] = MetricAssessment{
+		Dimension: DimensionContract, Metric: "owner", Status: EvidenceStale,
+		Severity: SeverityUnknown, EvidenceIDs: []string{"stale-owner"},
+	}
+	metrics[4] = MetricAssessment{
+		Dimension: DimensionTokenomics, Metric: "circulating", Status: EvidenceUnsupported,
+		Severity: SeverityUnknown, EvidenceIDs: []string{"unsupported-circulating"},
+	}
+	metrics = metrics[:len(metrics)-1] // tokenomics.total is absent entirely
+
+	result, err := EvaluateRiskAssessment(policy, evidence, metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	traces := make(map[string]MetricAuditTrace, len(result.MetricTraces))
+	for _, trace := range result.MetricTraces {
+		traces[riskMetricKey(trace.Dimension, trace.Metric)] = trace
+	}
+	stale := traces[riskMetricKey(DimensionContract, "owner")]
+	if stale.UnavailableAction != UnavailableExcludeFromDimensionScore ||
+		stale.DecisionReason != "unavailable_evidence_excluded_from_dimension_score" ||
+		len(stale.Evidence) != 1 || stale.Evidence[0].Reason != "fixture unavailable" {
+		t.Fatalf("stale evidence trace is incomplete: %+v", stale)
+	}
+	unsupported := traces[riskMetricKey(DimensionTokenomics, "circulating")]
+	if unsupported.UnavailableAction != UnavailableInvalidateDimension ||
+		unsupported.DecisionReason != "unavailable_evidence_invalidates_dimension" {
+		t.Fatalf("unsupported evidence trace is incomplete: %+v", unsupported)
+	}
+	missing := traces[riskMetricKey(DimensionTokenomics, "total")]
+	if missing.Status != EvidenceMissing || missing.DecisionReason != "metric_assessment_not_supplied" ||
+		missing.UnavailableAction != UnavailableExcludeFromDimensionScore || len(missing.Evidence) != 0 {
+		t.Fatalf("implicit missing metric trace is incomplete: %+v", missing)
+	}
+	for _, trace := range result.MetricTraces {
+		if trace.Dimension == DimensionTokenomics && trace.Status == EvidenceObserved && trace.ContributesToDimensionScore {
+			t.Fatalf("observed metric should not contribute after dimension invalidation: %+v", trace)
+		}
+	}
+}
+
+func TestEvaluateRiskAssessmentAuditTraceIsDeterministicallyOrdered(t *testing.T) {
+	policy := evaluatorPolicy()
+	evidence, metrics := completeEvaluatorInput()
+	first, err := EvaluateRiskAssessment(policy, evidence, metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for left, right := 0, len(metrics)-1; left < right; left, right = left+1, right-1 {
+		metrics[left], metrics[right] = metrics[right], metrics[left]
+		evidence[left], evidence[right] = evidence[right], evidence[left]
+	}
+	second, err := EvaluateRiskAssessment(policy, evidence, metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.MetricTraces) != len(second.MetricTraces) {
+		t.Fatalf("trace lengths differ: %d != %d", len(first.MetricTraces), len(second.MetricTraces))
+	}
+	for i := range first.MetricTraces {
+		a, b := first.MetricTraces[i], second.MetricTraces[i]
+		if a.Dimension != b.Dimension || a.Metric != b.Metric || a.Status != b.Status ||
+			a.Severity != b.Severity || a.DecisionReason != b.DecisionReason ||
+			a.ContributesToDimensionScore != b.ContributesToDimensionScore {
+			t.Fatalf("trace order/content differs at %d: %+v != %+v", i, a, b)
+		}
+	}
+}
