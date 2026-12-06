@@ -105,8 +105,8 @@ Provider-driven asset discovery, identity resolution, coverage and freshness.
 
 Explainable findings, contract checks, liquidity/tokenomics indicators, and evidence-backed risk assessment with explicit coverage limitations.
 
-1. **M10.1 — Risk evidence contracts (in progress):** typed evidence, finding, severity, and assessment contracts; structural validation; evidence-reference integrity; explicit insufficient-data semantics. No aggregate risk score in this increment.
-2. **M10.2 — Source capability and provenance:** define normalized source contracts for chain/contract metadata, market liquidity, and tokenomics; preserve source IDs, observation times, and unsupported-capability outcomes.
+1. **M10.1 — Risk evidence contracts (complete):** typed evidence, finding, severity, and assessment contracts; structural validation; evidence-reference integrity; explicit insufficient-data semantics. No aggregate risk score in this increment.
+2. **M10.2 — Source capability and provenance (in progress):** stable source descriptors, explicit supported/unsupported capability declarations, and distinct source-observation/retrieval timestamps are implemented in `internal/intelligence`; provider-specific normalization and source integrations remain future increments.
 3. **M10.3 — Contract/security evidence:** implement chain-specific checks only where authoritative source capabilities exist; no ticker/name-based contract inference.
 4. **M10.4 — Liquidity intelligence:** derive bounded, time-windowed indicators from supported market data; distinguish exchange volume from on-chain liquidity and disclose unavailable spread/depth.
 5. **M10.5 — Tokenomics intelligence:** normalize circulating/total/max supply and other tokenomics only when source definitions and timestamps are comparable.
