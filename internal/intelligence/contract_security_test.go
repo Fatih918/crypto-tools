@@ -8,8 +8,8 @@ import (
 func validContractReport() ContractSecurityReport {
 	observed := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	return ContractSecurityReport{
-		AssetID: "asset-1",
-		Contract: ContractReference{ChainFamily: "eip155", ChainID: "1", Address: "0x1111111111111111111111111111111111111111"},
+		AssetID:     "asset-1",
+		Contract:    ContractReference{ChainFamily: "eip155", ChainID: "1", Address: "0x1111111111111111111111111111111111111111"},
 		GeneratedAt: observed.Add(time.Minute),
 		Checks: []ContractCheck{{
 			Key: ContractSourceCodeVerified, Status: EvidenceObserved, Value: "true",

@@ -109,10 +109,10 @@ func (c ContractCheck) ToEvidence(id string) (Evidence, error) {
 }
 
 type ContractSecurityReport struct {
-	AssetID    string
-	Contract   ContractReference
+	AssetID     string
+	Contract    ContractReference
 	GeneratedAt time.Time
-	Checks     []ContractCheck
+	Checks      []ContractCheck
 }
 
 var ErrInvalidContractReport = fmt.Errorf("invalid contract security report")
