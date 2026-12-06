@@ -44,7 +44,7 @@ An assessment is bound to one canonical asset ID and a generation timestamp. Its
 - `partial`: some requested dimensions are supported while others are unavailable;
 - `insufficient_data`: the requested scope cannot support a meaningful conclusion.
 
-The first contract increment validates structural integrity and evidence references. It does not yet define scoring weights, freshness windows, coverage thresholds, persistence, or API behavior; those require explicit policy and tests in subsequent M10 increments.
+The first contract increment validates structural integrity and evidence references. The source contract increment defines stable source descriptors, explicit supported/unsupported capability declarations, and separate source-observation and retrieval timestamps. It does not yet define scoring weights, freshness windows, coverage thresholds, persistence, or API behavior; those require explicit policy and tests in subsequent M10 increments.
 
 ## Risk score policy
 
@@ -72,3 +72,15 @@ Exchange candle volume alone is not proof of on-chain liquidity, holder distribu
 - No paid data provider requirement.
 - No automatic contract verification based only on ticker or token name.
 - No fabricated confidence percentage or universal ranking.
+
+
+## Source capability and provenance contract
+
+A source descriptor has a stable source ID, display name, and declared capabilities. Initial normalized capabilities are:
+- `contract_metadata`;
+- `market_liquidity`;
+- `tokenomics`.
+
+A capability declaration must explicitly state `supported` or `unsupported`. Unsupported declarations require a reason. An omitted capability declaration is not itself proof of support or non-support; orchestration must resolve it explicitly before requesting data.
+
+Every source observation carries a stable source ID, source reference, source observation time, and local retrieval time. These timestamps are distinct: delayed ingestion must not make old source data appear fresh. Retrieval time earlier than observation time is invalid. Provider-specific payloads and meanings must be normalized before they enter the intelligence domain.
