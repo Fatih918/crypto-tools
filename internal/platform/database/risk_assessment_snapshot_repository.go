@@ -15,8 +15,6 @@ import (
 
 	"github.com/Fatih918/crypto-tools/internal/intelligence"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const RiskAssessmentSnapshotSchemaVersion = 1
@@ -60,20 +58,21 @@ type StoredRiskAssessmentSnapshot struct {
 	CreatedAt time.Time
 }
 
-type riskAssessmentSnapshotDB interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+// RiskAssessmentSnapshotQuerier is implemented by pgx pools and transactions,
+// allowing callers to compose snapshot persistence into a larger transaction.
+type RiskAssessmentSnapshotQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
 type RiskAssessmentSnapshotRepository struct {
-	db riskAssessmentSnapshotDB
+	db RiskAssessmentSnapshotQuerier
 }
 
-func NewRiskAssessmentSnapshotRepository(pool *pgxpool.Pool) (*RiskAssessmentSnapshotRepository, error) {
-	if pool == nil {
-		return nil, errors.New("PostgreSQL pool is required")
+func NewRiskAssessmentSnapshotRepository(db RiskAssessmentSnapshotQuerier) (*RiskAssessmentSnapshotRepository, error) {
+	if db == nil {
+		return nil, errors.New("PostgreSQL query executor is required")
 	}
-	return &RiskAssessmentSnapshotRepository{db: pool}, nil
+	return &RiskAssessmentSnapshotRepository{db: db}, nil
 }
 
 // Create evaluates, deterministically serializes, hashes, and inserts one
