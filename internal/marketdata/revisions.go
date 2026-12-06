@@ -10,8 +10,8 @@ import (
 // CandleRevision is one database-observed replacement of a candle snapshot.
 // Revision IDs must be supplied in ascending database order.
 type CandleRevision struct {
-	RevisionID         int64           `json:"revision_id"`
-	PreviousSnapshot   json.RawMessage `json:"previous_snapshot"`
+	RevisionID          int64           `json:"revision_id"`
+	PreviousSnapshot    json.RawMessage `json:"previous_snapshot"`
 	ReplacementSnapshot json.RawMessage `json:"replacement_snapshot"`
 }
 
