@@ -8,8 +8,8 @@ import (
 type RiskDimension string
 
 const (
-	DimensionContract  RiskDimension = "contract"
-	DimensionLiquidity RiskDimension = "liquidity"
+	DimensionContract   RiskDimension = "contract"
+	DimensionLiquidity  RiskDimension = "liquidity"
 	DimensionTokenomics RiskDimension = "tokenomics"
 )
 
@@ -52,11 +52,11 @@ type RiskDimensionPolicy struct {
 // RiskAssessmentPolicy is a versioned, caller-supplied policy contract.
 // Evaluation and persistence are deliberately separate from this schema.
 type RiskAssessmentPolicy struct {
-	Version                    string
-	Dimensions                 []RiskDimensionPolicy
+	Version                   string
+	Dimensions                []RiskDimensionPolicy
 	MinimumOverallCoverageBPS int
-	SeverityPoints             SeverityPoints
-	UnavailableEvidence        UnavailableEvidencePolicy
+	SeverityPoints            SeverityPoints
+	UnavailableEvidence       UnavailableEvidencePolicy
 }
 
 func (p RiskAssessmentPolicy) Validate() error {

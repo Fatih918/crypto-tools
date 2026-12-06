@@ -14,12 +14,12 @@ func validRiskAssessmentPolicy() RiskAssessmentPolicy {
 			{Dimension: DimensionTokenomics, WeightBPS: 3000, RequiredMetrics: []string{"circulating", "total", "max"}, MinimumCoverageBPS: 5000},
 		},
 		MinimumOverallCoverageBPS: 6000,
-		SeverityPoints: SeverityPoints{Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000},
+		SeverityPoints:            SeverityPoints{Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000},
 		UnavailableEvidence: UnavailableEvidencePolicy{
-			Missing: UnavailableExcludeFromDimensionScore,
-			Stale: UnavailableInvalidateDimension,
+			Missing:     UnavailableExcludeFromDimensionScore,
+			Stale:       UnavailableInvalidateDimension,
 			Unsupported: UnavailableInvalidateDimension,
-			Conflicted: UnavailableInvalidateDimension,
+			Conflicted:  UnavailableInvalidateDimension,
 		},
 	}
 }
@@ -43,7 +43,9 @@ func TestRiskAssessmentPolicyRejectsInvalidPolicy(t *testing.T) {
 		{"duplicate dimension", func(p *RiskAssessmentPolicy) { p.Dimensions = append(p.Dimensions, p.Dimensions[0]) }, "duplicate risk dimension"},
 		{"unknown dimension", func(p *RiskAssessmentPolicy) { p.Dimensions[0].Dimension = "social" }, "unknown risk dimension"},
 		{"empty required metrics", func(p *RiskAssessmentPolicy) { p.Dimensions[0].RequiredMetrics = nil }, "requires at least one metric"},
-		{"duplicate metric", func(p *RiskAssessmentPolicy) { p.Dimensions[0].RequiredMetrics = []string{"owner_controlled", "owner_controlled"} }, "duplicate metric"},
+		{"duplicate metric", func(p *RiskAssessmentPolicy) {
+			p.Dimensions[0].RequiredMetrics = []string{"owner_controlled", "owner_controlled"}
+		}, "duplicate metric"},
 		{"noncanonical metric", func(p *RiskAssessmentPolicy) { p.Dimensions[0].RequiredMetrics[0] = " owner_controlled " }, "non-canonical metric"},
 		{"coverage out of range", func(p *RiskAssessmentPolicy) { p.Dimensions[0].MinimumCoverageBPS = 0 }, "minimum coverage"},
 		{"severity points out of range", func(p *RiskAssessmentPolicy) { p.SeverityPoints.Critical = 10001 }, "severity points"},
