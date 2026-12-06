@@ -128,6 +128,12 @@ Explainable findings, contract checks, liquidity/tokenomics indicators, and evid
    - **M10.7.4 — Risk assessment HTTP API (complete):** explicit request/response DTOs, strict bounded JSON input, canonical UUID validation, POST snapshot creation, GET integrity-verified snapshot retrieval, stable HTTP error mapping, API wiring, route/handler tests, and contract documentation. PR #70 merged; post-merge CI passed.
    - **M10.7.5 — End-to-end acceptance (complete):** the local PostgreSQL-backed API acceptance script passed all four checks: POST created an `insufficient_data` snapshot, GET returned the persisted snapshot with the same SHA-256 digest, duplicate ID returned HTTP 409, and an unknown ID returned HTTP 404. The run recorded assessment ID `242b73e1-d09a-495c-a194-d3d63ff23176`, asset ID `10000000-0000-4000-8000-000000000001`, and digest `54810f8dfb8e66ab47c17af15dc72cc9b5f406813f68575490470fb95172fba1`. Integrity-failure and service-unavailable mappings remain covered by automated tests, not this four-step smoke script. This is bounded local validation, not tamper-resistance or production-scale proof.
 
+
+8. **M10.8 — Provider-backed risk evidence integration:** connect validated provider observations to the intelligence domain without inventing unsupported evidence.
+   - **M10.8.1 — Persisted market data to liquidity window (implementation in review):** read a single provider/instrument/timeframe window from PostgreSQL, require final candles, preserve valid/suspect quality and nullable quote-volume/trade-count fields, retain missing intervals, and require explicit caller-supplied source provenance. Current read bound is 1,000 intervals; no provider fetch, risk score, or assessment persistence is added.
+   - **M10.8.2 — Liquidity metric assessment mapping (planned):** map complete/incomplete venue-reported liquidity metrics into explicit evidence and metric-assessment statuses, retaining coverage and freshness limitations.
+   - **M10.8.3 — Provider capability and unavailable-evidence integration (planned):** resolve supported/unsupported source capabilities explicitly and preserve missing/stale/unsupported/conflicted outcomes rather than fabricating data.
+
 The domain contract and non-goals are specified in `docs/domain/coin-risk-intelligence.md`.
 
 ### M11 — Technical indicator engine
