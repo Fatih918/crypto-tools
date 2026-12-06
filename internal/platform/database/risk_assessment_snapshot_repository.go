@@ -171,6 +171,9 @@ func (r *RiskAssessmentSnapshotRepository) Get(ctx context.Context, id string) (
 	); err != nil {
 		return StoredRiskAssessmentSnapshot{}, fmt.Errorf("%w: %v", ErrRiskAssessmentSnapshotIntegrity, err)
 	}
+	if err := validateRiskAssessmentSnapshot(snapshot); err != nil {
+		return StoredRiskAssessmentSnapshot{}, fmt.Errorf("%w: %v", ErrRiskAssessmentSnapshotIntegrity, err)
+	}
 
 	var digest [sha256.Size]byte
 	copy(digest[:], storedDigest)
@@ -276,6 +279,31 @@ func verifyRiskAssessmentSnapshotMetadata(
 	}
 	if !equalOptionalInt(snapshot.Evaluation.ScoreBPS, scoreBPS) {
 		return errors.New("snapshot score does not match indexed score")
+	}
+	return nil
+}
+
+func validateRiskAssessmentSnapshot(snapshot RiskAssessmentSnapshot) error {
+	rebuilt, err := buildRiskAssessmentSnapshot(RiskAssessmentSnapshotInput{
+		AssetID: snapshot.AssetID,
+		GeneratedAt: snapshot.GeneratedAt,
+		Policy: snapshot.Policy,
+		Evidence: snapshot.Evidence,
+		Metrics: snapshot.MetricAssessments,
+	})
+	if err != nil {
+		return fmt.Errorf("re-evaluate snapshot inputs: %w", err)
+	}
+	expected, err := marshalRiskAssessmentSnapshot(rebuilt)
+	if err != nil {
+		return fmt.Errorf("serialize re-evaluated snapshot: %w", err)
+	}
+	actual, err := marshalRiskAssessmentSnapshot(snapshot)
+	if err != nil {
+		return fmt.Errorf("serialize stored snapshot: %w", err)
+	}
+	if !bytes.Equal(expected, actual) {
+		return errors.New("stored evaluation or collection ordering does not match its domain inputs")
 	}
 	return nil
 }
