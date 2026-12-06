@@ -1,6 +1,7 @@
 package intelligence
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -71,5 +72,14 @@ func TestUnavailableEvidencePolicyCannotAssignNumericZero(t *testing.T) {
 	policy.UnavailableEvidence.Missing = UnavailableEvidenceAction("zero")
 	if err := policy.Validate(); err == nil {
 		t.Fatal("expected unsupported unavailable-evidence action to be rejected")
+	}
+}
+
+func TestRiskAssessmentPolicyValidationWrapsSentinel(t *testing.T) {
+	policy := validRiskAssessmentPolicy()
+	policy.Version = ""
+	err := policy.Validate()
+	if !errors.Is(err, ErrInvalidAssessmentPolicy) {
+		t.Fatalf("Validate() error = %v, want ErrInvalidAssessmentPolicy", err)
 	}
 }
