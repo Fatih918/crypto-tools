@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -55,9 +54,6 @@ func (s *RiskAssessmentService) Create(ctx context.Context, input database.RiskA
 	if input.ID != strings.TrimSpace(input.ID) || input.AssetID != strings.TrimSpace(input.AssetID) {
 		return database.StoredRiskAssessmentSnapshot{}, fmt.Errorf("%w: snapshot id and asset id must not contain surrounding whitespace", ErrInvalidRiskAssessmentRequest)
 	}
-	if input.GeneratedAt.Location() == nil {
-		return database.StoredRiskAssessmentSnapshot{}, fmt.Errorf("%w: generated_at must identify an instant", ErrInvalidRiskAssessmentRequest)
-	}
 	if err := input.Policy.Validate(); err != nil {
 		return database.StoredRiskAssessmentSnapshot{}, fmt.Errorf("%w: %v", ErrInvalidRiskAssessmentRequest, err)
 	}
@@ -73,6 +69,3 @@ func (s *RiskAssessmentService) Create(ctx context.Context, input database.RiskA
 	return created, nil
 }
 
-// Ensure the application layer and database adapter agree on timestamp
-// precision; persistence canonicalizes timestamps to UTC microseconds.
-var _ = time.Microsecond
