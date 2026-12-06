@@ -45,7 +45,10 @@ func TestRiskAssessmentSnapshotRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("insert fixture asset: %v", err)
 	}
 
-	repository := &RiskAssessmentSnapshotRepository{db: tx}
+	repository, err := NewRiskAssessmentSnapshotRepository(tx)
+	if err != nil {
+		t.Fatalf("create snapshot repository: %v", err)
+	}
 	generatedAt := time.Date(2026, 12, 6, 1, 2, 3, 123456789, time.FixedZone("UTC+7", 7*60*60))
 	input := RiskAssessmentSnapshotInput{
 		ID: assessmentID, AssetID: assetID, GeneratedAt: generatedAt,
