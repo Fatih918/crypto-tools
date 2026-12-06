@@ -46,7 +46,6 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 	}
 
 	// Concurrent runners must serialize through the advisory lock.
-
 	const runners = 2
 	var wg sync.WaitGroup
 	errs := make(chan error, runners)
@@ -65,12 +64,18 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 		}
 	}
 
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatalf("load migrations for ledger assertion: %v", err)
+	}
+	wantLedgerCount := len(migrations)
+
 	var ledgerCount int
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger: %v", err)
 	}
-	if ledgerCount != 3 {
-		t.Fatalf("migration ledger contains %d rows, want exactly 3", ledgerCount)
+	if ledgerCount != wantLedgerCount {
+		t.Fatalf("migration ledger contains %d rows, want exactly %d", ledgerCount, wantLedgerCount)
 	}
 
 	var schemaExists bool
@@ -81,14 +86,14 @@ func TestApplyMigrationsPostgresIntegration(t *testing.T) {
 		t.Fatal("cip schema was not created")
 	}
 
-	// A subsequent run must be a no-op and preserve the single ledger row.
+	// A subsequent run must be a no-op and preserve the complete migration ledger.
 	if err := ApplyMigrations(ctx, pool); err != nil {
 		t.Fatalf("idempotent ApplyMigrations() error: %v", err)
 	}
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.schema_migrations").Scan(&ledgerCount); err != nil {
 		t.Fatalf("count migration ledger after rerun: %v", err)
 	}
-	if ledgerCount != 3 {
-		t.Fatalf("migration ledger contains %d rows after rerun, want exactly 3", ledgerCount)
+	if ledgerCount != wantLedgerCount {
+		t.Fatalf("migration ledger contains %d rows after rerun, want exactly %d", ledgerCount, wantLedgerCount)
 	}
 }
