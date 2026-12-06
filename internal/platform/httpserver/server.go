@@ -15,20 +15,28 @@ type Server struct {
 type ReadinessCheck func(context.Context) error
 
 func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {
-	return newServer(addr, logger, nil, checks...)
+	return newServer(addr, logger, nil, nil, checks...)
 }
 
 func NewWithScanner(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler http.Handler) *Server {
-	return newServer(addr, logger, scannerHandler, check)
+	return newServer(addr, logger, scannerHandler, nil, check)
 }
 
-func newServer(addr string, logger *slog.Logger, scannerHandler http.Handler, checks ...ReadinessCheck) *Server {
+func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler http.Handler) *Server {
+	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, check)
+}
+
+func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler http.Handler, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
 	metrics := newHTTPMetrics()
 	mux.HandleFunc("GET /healthz", healthHandler)
 	mux.HandleFunc("GET /metrics", metrics.serveHTTP)
 	if scannerHandler != nil {
 		mux.Handle("GET /api/v1/market/scanner", scannerHandler)
+	}
+	if riskAssessmentHandler != nil {
+		mux.Handle("/api/v1/intelligence/risk-assessments", riskAssessmentHandler)
+		mux.Handle("/api/v1/intelligence/risk-assessments/", riskAssessmentHandler)
 	}
 
 	var check ReadinessCheck
