@@ -131,3 +131,27 @@ func mappingFreshnessPolicy(window LiquidityWindow) LiquidityFreshnessPolicy {
 		MaxRetrievalAge: time.Hour, MaxCandleAge: time.Hour,
 	}
 }
+
+
+func TestMapLiquidityWindowToRiskAssessmentsPreservesProvenanceSourceID(t *testing.T) {
+	window := mappingTestWindow()
+	window.Provenance.SourceID = "market-data-source-v2"
+
+	result, err := MapLiquidityWindowToRiskAssessments(
+		window,
+		mappingFreshnessPolicy(window),
+		"assessment-source",
+		LiquidityMetricSeverityPolicy{QuoteTurnover: SeverityLow, TradeCount: SeverityLow},
+	)
+	if err != nil {
+		t.Fatalf("MapLiquidityWindowToRiskAssessments(): %v", err)
+	}
+	for _, evidence := range result.Evidence {
+		if evidence.Source != window.Provenance.SourceID {
+			t.Fatalf("evidence source = %q, want provenance source %q", evidence.Source, window.Provenance.SourceID)
+		}
+		if evidence.Source == window.ProviderID {
+			t.Fatal("evidence source must not be inferred from provider ID")
+		}
+	}
+}
