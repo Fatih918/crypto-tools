@@ -64,15 +64,25 @@ func run() error {
 
 	var check httpserver.ReadinessCheck
 	var scannerRepository *marketdata.Repository
+	var riskAssessmentHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
 		if err != nil {
 			return fmt.Errorf("initialize market scanner repository: %w", err)
 		}
+		snapshotRepository, repositoryErr := database.NewRiskAssessmentSnapshotRepository(pool)
+		if repositoryErr != nil {
+			return fmt.Errorf("initialize risk assessment repository: %w", repositoryErr)
+		}
+		riskAssessmentService, serviceErr := intelligenceapp.NewRiskAssessmentService(snapshotRepository)
+		if serviceErr != nil {
+			return fmt.Errorf("initialize risk assessment service: %w", serviceErr)
+		}
+		riskAssessmentHandler = httpapi.NewRiskAssessmentHandler(riskAssessmentService, snapshotRepository)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
-	server := httpserver.NewWithScanner(cfg.HTTPAddr, logger, check, scannerHandler)
+	server := httpserver.NewWithHandlers(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)
