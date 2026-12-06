@@ -184,10 +184,14 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 			switch action {
 			case UnavailableExcludeFromDimensionScore:
 				dimensionResult.ExcludedMetrics = append(dimensionResult.ExcludedMetrics, metricName)
-				trace.DecisionReason = "unavailable_evidence_excluded_from_dimension_score"
+				if supplied {
+					trace.DecisionReason = "unavailable_evidence_excluded_from_dimension_score"
+				}
 			case UnavailableInvalidateDimension:
 				dimensionResult.InvalidatedMetrics = append(dimensionResult.InvalidatedMetrics, metricName)
-				trace.DecisionReason = "unavailable_evidence_invalidates_dimension"
+				if supplied {
+					trace.DecisionReason = "unavailable_evidence_invalidates_dimension"
+				}
 				invalidated = true
 			default:
 				return RiskEvaluation{}, fmt.Errorf("%w: no action for evidence status %q", ErrInvalidRiskEvaluation, metric.Status)
