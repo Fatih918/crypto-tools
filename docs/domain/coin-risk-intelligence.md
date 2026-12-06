@@ -113,3 +113,14 @@ Quote turnover is the sum of venue-reported quote-volume values from valid candl
 A complete total is emitted only when every expected interval has a valid candle and every candle contains the relevant observation. If intervals or fields are missing, or any candle is suspect, the corresponding total is left empty and its completeness flag is false. Suspect observations remain included in source-presence counts but are excluded from trusted totals. Missing values are never imputed as zero.
 
 These are exchange/venue-reported market-activity metrics. They do not measure order-book spread, depth, executable liquidity, on-chain liquidity, or token-holder distribution, and they do not generate a risk score or investment conclusion.
+
+
+## Liquidity freshness increment
+
+Freshness is evaluated against an explicit UTC `as_of` timestamp and caller-supplied maximum ages for source observation, local retrieval, and the latest completed candle. All three dimensions are evaluated independently; recent ingestion cannot make an old source observation or old candle appear fresh.
+
+The latest candle close boundary is calculated as its open timestamp plus the declared fixed interval. A final candle whose close boundary is after `as_of` is rejected for that evaluation. Future source-observation or retrieval timestamps are also rejected. A window without candles has unknown candle freshness; it is not labeled fresh merely because source metadata is recent.
+
+Freshness outcomes are `fresh`, `stale`, or `unknown`. Thresholds are explicit policy inputs, not hard-coded universal assumptions. The evaluation is deterministic because it does not read the wall clock internally.
+
+Freshness describes recency, not correctness or completeness. It must be interpreted alongside candle quality, interval coverage, provenance, and source-payload integrity. Exchange-provided OHLCV remains venue-specific market data; it must not be represented as a consolidated view of the entire crypto market.
