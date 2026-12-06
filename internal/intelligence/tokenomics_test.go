@@ -11,7 +11,7 @@ func observedSupply(metric SupplyMetric, value string) SupplyObservation {
 		Unit: "TOKEN", Definition: "circulating-v1",
 		Provenance: SourceProvenance{
 			SourceID: "provider", Reference: "asset-supply",
-			ObservedAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+			ObservedAt:  time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 			RetrievedAt: time.Date(2026, 12, 6, 10, 1, 0, 0, time.UTC),
 		},
 	}
@@ -19,10 +19,10 @@ func observedSupply(metric SupplyMetric, value string) SupplyObservation {
 
 func validTokenomicsSnapshot() TokenomicsSnapshot {
 	return TokenomicsSnapshot{
-		AssetID: "asset-1",
+		AssetID:     "asset-1",
 		Circulating: observedSupply(SupplyCirculating, "123456.000000000000000001"),
-		Total: observedSupply(SupplyTotal, "1000000"),
-		Max: SupplyObservation{Metric: SupplyMax, Status: EvidenceUnsupported, Reason: "source does not publish a maximum supply"},
+		Total:       observedSupply(SupplyTotal, "1000000"),
+		Max:         SupplyObservation{Metric: SupplyMax, Status: EvidenceUnsupported, Reason: "source does not publish a maximum supply"},
 	}
 }
 

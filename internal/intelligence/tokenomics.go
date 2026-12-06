@@ -18,7 +18,7 @@ const (
 
 var (
 	ErrInvalidTokenomics = errors.New("invalid tokenomics observation")
-	plainDecimalPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]+)?$`)
+	plainDecimalPattern  = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 )
 
 // SupplyObservation is one normalized supply figure. Definition identifies
