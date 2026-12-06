@@ -118,7 +118,8 @@ Explainable findings, contract checks, liquidity/tokenomics indicators, and evid
    - **M10.5.1 — Supply observation contracts (complete):** validate non-negative decimal supply observations, units, metric definitions, source provenance, and explicit missing/stale/unsupported/conflicted states.
    - **M10.5.2 — Supply comparability policy (complete):** same-asset/same-metric comparison, exact unit/definition matching, explicit freshness and timestamp-skew policy, and deterministic comparable/not-comparable/insufficient-data outcomes. No cross-metric ratios.
 6. **M10.6 — Explainable assessment and scoring policy:** deterministic versioned scoring, dimension coverage, missing/stale/conflicted evidence treatment, and insufficient-data thresholds.
-   - **M10.6.1 — Assessment policy contracts (in review):** versioned dimension weights and required metrics, minimum coverage thresholds, monotonic severity-point mappings, and explicit actions for missing/stale/unsupported/conflicted evidence. This contract does not yet calculate scores.
+   - **M10.6.1 — Assessment policy contracts (complete):** versioned dimension weights and required metrics, minimum coverage thresholds, monotonic severity-point mappings, and explicit actions for missing/stale/unsupported/conflicted evidence.
+   - **M10.6.2 — Deterministic risk assessment evaluator (in review):** evidence-linked metric assessments, per-dimension coverage and scores, weighted aggregate score, explicit partial/insufficient-data outcomes, and deterministic integer arithmetic. No missing-value imputation or probability claims.
 7. **M10.7 — API and acceptance:** bounded read API, persistence/application wiring, fixtures, integration tests, and local end-to-end verification.
 
 The domain contract and non-goals are specified in `docs/domain/coin-risk-intelligence.md`.
