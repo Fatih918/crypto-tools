@@ -51,28 +51,28 @@ type EvidenceAuditReference struct {
 }
 
 type MetricAuditTrace struct {
-	Dimension                  RiskDimension
-	Metric                     string
-	Status                     EvidenceStatus
-	Severity                   RiskSeverity
-	MappedSeverityPointsBPS    *int
-	UnavailableAction          UnavailableEvidenceAction
+	Dimension                   RiskDimension
+	Metric                      string
+	Status                      EvidenceStatus
+	Severity                    RiskSeverity
+	MappedSeverityPointsBPS     *int
+	UnavailableAction           UnavailableEvidenceAction
 	ContributesToDimensionScore bool
-	DecisionReason             string
-	Evidence                   []EvidenceAuditReference
+	DecisionReason              string
+	Evidence                    []EvidenceAuditReference
 }
 
 type RiskEvaluation struct {
-	Policy             RiskAssessmentPolicy
-	PolicyVersion      string
-	OverallCoverageBPS int
+	Policy                   RiskAssessmentPolicy
+	PolicyVersion            string
+	OverallCoverageBPS       int
 	MinimumCoverageBPS       int
 	ScoredDimensionWeightBPS int
 	Status                   AssessmentStatus
 	OverallDecisionReason    string
 	ScoreBPS                 *int
-	Dimensions         []DimensionRiskResult
-	MetricTraces       []MetricAuditTrace
+	Dimensions               []DimensionRiskResult
+	MetricTraces             []MetricAuditTrace
 }
 
 // EvaluateRiskAssessment deterministically evaluates normalized, evidence-backed
@@ -328,7 +328,6 @@ func riskMetricKey(dimension RiskDimension, metric string) string {
 	return string(dimension) + "/" + metric
 }
 
-
 func intPointer(value int) *int {
 	return &value
 }
@@ -347,7 +346,6 @@ func evidenceAuditReferences(ids []string, evidenceByID map[string]Evidence) []E
 	}
 	return result
 }
-
 
 func cloneRiskAssessmentPolicy(policy RiskAssessmentPolicy) RiskAssessmentPolicy {
 	clone := policy
