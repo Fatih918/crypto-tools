@@ -197,7 +197,6 @@ func TestLiquidityRiskAssessmentServicePostgresIntegration(t *testing.T) {
 		t.Fatalf("persisted snapshot differs from created result: stored=%+v created=%+v", stored, result.Snapshot)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit snapshot transaction: %v", err)
-	}
+	// Roll back the snapshot transaction after verifying the persisted round-trip.
+	// This keeps the integration fixture isolated while exercising real PostgreSQL writes.
 }
