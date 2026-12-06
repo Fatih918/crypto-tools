@@ -48,7 +48,7 @@ func TestLiquidityWindowServiceLoadsFinalProviderScopedCandles(t *testing.T) {
 	}
 	// The projection must not alias mutable repository values.
 	*window.Candles[0].QuoteVolume = "mutated"
-	if *quote == "mutated" {
+	if quote != "1250.5000" {
 		t.Fatal("projected quote volume aliases repository memory")
 	}
 }
