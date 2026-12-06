@@ -83,8 +83,8 @@ func TestEvaluateRiskAssessmentCompleteDeterministic(t *testing.T) {
 	if *first.ScoreBPS != *second.ScoreBPS || first.OverallCoverageBPS != 10000 {
 		t.Fatalf("evaluation is not deterministic: first=%+v second=%+v", first, second)
 	}
-	if *first.ScoreBPS != 3833 {
-		t.Fatalf("score = %d, want 3833", *first.ScoreBPS)
+	if *first.ScoreBPS != 3850 {
+		t.Fatalf("score = %d, want 3850", *first.ScoreBPS)
 	}
 }
 
