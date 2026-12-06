@@ -9,18 +9,18 @@ import (
 var ErrInvalidRiskEvaluation = errors.New("invalid risk evaluation input")
 
 type MetricAssessment struct {
-	Dimension  RiskDimension
-	Metric     string
-	Status     EvidenceStatus
-	Severity   RiskSeverity
+	Dimension   RiskDimension
+	Metric      string
+	Status      EvidenceStatus
+	Severity    RiskSeverity
 	EvidenceIDs []string
 }
 
 type DimensionAssessmentStatus string
 
 const (
-	DimensionAssessmentComplete DimensionAssessmentStatus = "complete"
-	DimensionAssessmentPartial DimensionAssessmentStatus = "partial"
+	DimensionAssessmentComplete     DimensionAssessmentStatus = "complete"
+	DimensionAssessmentPartial      DimensionAssessmentStatus = "partial"
 	DimensionAssessmentInsufficient DimensionAssessmentStatus = "insufficient_data"
 )
 
@@ -37,12 +37,12 @@ type DimensionRiskResult struct {
 }
 
 type RiskEvaluation struct {
-	PolicyVersion       string
-	OverallCoverageBPS  int
-	MinimumCoverageBPS  int
-	Status              AssessmentStatus
-	ScoreBPS            *int
-	Dimensions          []DimensionRiskResult
+	PolicyVersion      string
+	OverallCoverageBPS int
+	MinimumCoverageBPS int
+	Status             AssessmentStatus
+	ScoreBPS           *int
+	Dimensions         []DimensionRiskResult
 }
 
 // EvaluateRiskAssessment deterministically evaluates normalized, evidence-backed
@@ -86,10 +86,10 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 	}
 
 	result := RiskEvaluation{
-		PolicyVersion: policy.Version,
+		PolicyVersion:      policy.Version,
 		MinimumCoverageBPS: policy.MinimumOverallCoverageBPS,
-		Status: AssessmentInsufficientData,
-		Dimensions: make([]DimensionRiskResult, 0, len(policy.Dimensions)),
+		Status:             AssessmentInsufficientData,
+		Dimensions:         make([]DimensionRiskResult, 0, len(policy.Dimensions)),
 	}
 	weightedCoverage := int64(0)
 	weightedScore := int64(0)
@@ -99,10 +99,10 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 
 	for _, dimensionPolicy := range policy.Dimensions {
 		dimensionResult := DimensionRiskResult{
-			Dimension: dimensionPolicy.Dimension,
-			WeightBPS: dimensionPolicy.WeightBPS,
+			Dimension:           dimensionPolicy.Dimension,
+			WeightBPS:           dimensionPolicy.WeightBPS,
 			RequiredMetricCount: len(dimensionPolicy.RequiredMetrics),
-			Status: DimensionAssessmentInsufficient,
+			Status:              DimensionAssessmentInsufficient,
 		}
 		scoreTotal := int64(0)
 		invalidated := false
@@ -112,9 +112,9 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 			if !supplied {
 				metric = MetricAssessment{
 					Dimension: dimensionPolicy.Dimension,
-					Metric: metricName,
-					Status: EvidenceMissing,
-					Severity: SeverityUnknown,
+					Metric:    metricName,
+					Status:    EvidenceMissing,
+					Severity:  SeverityUnknown,
 				}
 			}
 
