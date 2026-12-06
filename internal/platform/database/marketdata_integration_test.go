@@ -43,6 +43,7 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 		instrumentID = "30000000-0000-4000-8000-000000000001"
 	)
 	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM cip.market_candles WHERE instrument_id = $1", instrumentID)
 		_, _ = pool.Exec(context.Background(), "DELETE FROM cip.instruments WHERE id = $1", instrumentID)
 		_, _ = pool.Exec(context.Background(), "DELETE FROM cip.venues WHERE id = $1", venueID)
 		_, _ = pool.Exec(context.Background(), "DELETE FROM cip.assets WHERE id IN ($1, $2)", assetBaseID, assetQuoteID)
