@@ -20,3 +20,14 @@ The caller must provide `SourceProvenance`. The service deliberately does not in
 ## Semantics and limitations
 
 The output represents venue-reported candle activity only. Quote turnover and trade count do not establish spread, order-book depth, executable liquidity, on-chain liquidity, holder distribution, or tokenomics. A provider's missing observation remains missing; a suspect candle remains suspect and is excluded from trusted totals by the existing metrics calculator.
+
+## Capability-aware assessment mapping
+
+`MapLiquiditySourceToRiskAssessments` requires both a validated `SourceDescriptor` and an explicit `CapabilityDeclaration` for `market_liquidity`.
+
+- A supported declaration must also appear in the source descriptor, and the caller must provide a liquidity window whose provenance `SourceID` matches the descriptor ID. The existing freshness/coverage mapping is then applied.
+- An unsupported declaration requires a reason, must not conflict with the descriptor's capability list, and must not include a liquidity window.
+- Unsupported sources produce explicit `unsupported` evidence and metric assessments for quote turnover and trade count. Values and units remain empty, severity remains unknown, and the declaration reason is retained.
+- Contradictory descriptor/declaration pairs, missing supported-source data, and mismatched provenance are rejected.
+- The capability contract only establishes whether a source claims support. It does not verify provider honesty or prove that a returned observation is correct.
+- Missing, stale, and conflicted observations remain distinct statuses handled by the existing evidence contracts and assessment policy; unsupported is not silently converted to missing or a zero score.
