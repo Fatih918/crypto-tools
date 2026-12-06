@@ -10,7 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"\n\t"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"\n\t"github.com/Fatih918/crypto-tools/internal/marketdata"
+	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
+	"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
