@@ -22,7 +22,10 @@ func NewWithScanner(addr string, logger *slog.Logger, check ReadinessCheck, scan
 	return newServer(addr, logger, scannerHandler, nil, check)
 }
 
-func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler http.Handler) *Server {\n\treturn newServer(addr, logger, scannerHandler, riskAssessmentHandler, check)\n}\n\nfunc newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler http.Handler, checks ...ReadinessCheck) *Server {
+func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler http.Handler) *Server {
+	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, check)\n}
+
+func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler http.Handler, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
 	metrics := newHTTPMetrics()
 	mux.HandleFunc("GET /healthz", healthHandler)
