@@ -7,10 +7,10 @@ import (
 
 func comparabilityPolicy() SupplyComparabilityPolicy {
 	return SupplyComparabilityPolicy{
-		AsOf: time.Date(2026, 12, 6, 10, 5, 0, 0, time.UTC),
+		AsOf:               time.Date(2026, 12, 6, 10, 5, 0, 0, time.UTC),
 		MaxObservationSkew: 2 * time.Minute,
-		MaxObservationAge: 10 * time.Minute,
-		MaxRetrievalAge: 5 * time.Minute,
+		MaxObservationAge:  10 * time.Minute,
+		MaxRetrievalAge:    5 * time.Minute,
 	}
 }
 
@@ -37,20 +37,26 @@ func TestEvaluateSupplyComparability(t *testing.T) {
 
 func TestEvaluateSupplyComparabilityRejectsIncompatibleContext(t *testing.T) {
 	tests := []struct {
-		name string
+		name                  string
 		leftAsset, rightAsset string
-		edit func(*SupplyObservation, *SupplyObservation, *SupplyComparabilityPolicy)
-		want SupplyComparabilityStatus
+		edit                  func(*SupplyObservation, *SupplyObservation, *SupplyComparabilityPolicy)
+		want                  SupplyComparabilityStatus
 	}{
 		{"different asset", "asset-1", "asset-2", func(_, _ *SupplyObservation, _ *SupplyComparabilityPolicy) {}, SupplyNotComparable},
 		{"different metric", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) { r.Metric = SupplyTotal }, SupplyNotComparable},
 		{"different unit", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) { r.Unit = "OTHER" }, SupplyNotComparable},
 		{"different definition", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) { r.Definition = "different-definition" }, SupplyNotComparable},
-		{"observation skew", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) { r.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 4, 0, 0, time.UTC) }, SupplyNotComparable},
+		{"observation skew", "asset-1", "asset-1", func(_, r *SupplyObservation, _ *SupplyComparabilityPolicy) {
+			r.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 4, 0, 0, time.UTC)
+		}, SupplyNotComparable},
 		{"stale source observation", "asset-1", "asset-1", func(_, _ *SupplyObservation, p *SupplyComparabilityPolicy) { p.MaxObservationAge = time.Minute }, SupplyInsufficientData},
 		{"stale retrieval", "asset-1", "asset-1", func(_, _ *SupplyObservation, p *SupplyComparabilityPolicy) { p.MaxRetrievalAge = time.Minute }, SupplyInsufficientData},
-		{"future observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) { l.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 6, 0, 0, time.UTC) }, SupplyNotComparable},
-		{"unavailable observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) { *l = SupplyObservation{Metric: SupplyCirculating, Status: EvidenceUnsupported, Reason: "not published"} }, SupplyInsufficientData},
+		{"future observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) {
+			l.Provenance.ObservedAt = time.Date(2026, 12, 6, 10, 6, 0, 0, time.UTC)
+		}, SupplyNotComparable},
+		{"unavailable observation", "asset-1", "asset-1", func(l, _ *SupplyObservation, _ *SupplyComparabilityPolicy) {
+			*l = SupplyObservation{Metric: SupplyCirculating, Status: EvidenceUnsupported, Reason: "not published"}
+		}, SupplyInsufficientData},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

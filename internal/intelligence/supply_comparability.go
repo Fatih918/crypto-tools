@@ -9,13 +9,13 @@ import (
 type SupplyComparabilityStatus string
 
 const (
-	SupplyComparable         SupplyComparabilityStatus = "comparable"
-	SupplyNotComparable      SupplyComparabilityStatus = "not_comparable"
-	SupplyInsufficientData   SupplyComparabilityStatus = "insufficient_data"
+	SupplyComparable       SupplyComparabilityStatus = "comparable"
+	SupplyNotComparable    SupplyComparabilityStatus = "not_comparable"
+	SupplyInsufficientData SupplyComparabilityStatus = "insufficient_data"
 )
 
 type SupplyComparabilityPolicy struct {
-	AsOf              time.Time
+	AsOf               time.Time
 	MaxObservationSkew time.Duration
 	MaxObservationAge  time.Duration
 	MaxRetrievalAge    time.Duration
