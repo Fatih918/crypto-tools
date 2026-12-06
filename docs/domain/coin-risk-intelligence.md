@@ -156,3 +156,12 @@ Supply comparability is evaluated only between observations of the same canonica
 The deterministic result is one of `comparable`, `not_comparable`, or `insufficient_data`, with a reason. Identity, metric, unit, definition, or excessive source-time skew mismatches are not comparable. Unavailable observations and observations outside freshness limits are insufficient data. Future timestamps relative to `as_of` are rejected as not comparable.
 
 This policy compares like-for-like observations of one metric (for example, circulating supply from two sources). It deliberately does not compare circulating supply with total or maximum supply, calculate percentages/ratios, normalize different provider definitions automatically, or infer chain/contract identity from a ticker. Cross-metric ratios require a separately versioned semantic policy and explicit normalization evidence.
+
+
+## Versioned assessment policy contract increment
+
+A risk assessment policy is versioned and explicitly declares its included dimensions, each dimension's required metric identifiers, dimension weight, and minimum coverage threshold. Dimension weights must sum to 10,000 basis points; coverage thresholds and weights are bounded to 0–10,000 basis points, with non-zero thresholds and weights where required. The policy also declares an overall minimum coverage threshold.
+
+Finding severities map to caller-defined, monotonically non-decreasing basis-point values from informational through critical. These values are policy-defined risk-index inputs, not calibrated probabilities, expected losses, or confidence percentages. A policy must explicitly choose how missing, stale, unsupported, and conflicted evidence affect a dimension: exclude that observation from the dimension score while retaining its coverage impact, or invalidate the dimension. No unavailable status can be assigned a numeric value or silently treated as zero.
+
+This increment defines and validates policy structure only. It does not yet calculate dimension scores, an aggregate score, or assessment status; those calculations require a separate deterministic evaluator and tests. Policy versions must be retained with resulting assessments so historical results can be interpreted under the policy that produced them.
