@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fatih918/crypto-tools/internal/intelligence"
+	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"\n\t"github.com/Fatih918/crypto-tools/internal/intelligence"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
 
@@ -95,7 +95,7 @@ func TestRiskAssessmentCreateEnforcesBodyLimit(t *testing.T) {
 
 func TestRiskAssessmentCreateMapsDomainErrors(t *testing.T) {
 	tests:=[]struct{name string;err error;want int}{
-		{name:"duplicate",err:errors.New("risk assessment snapshot already exists"),want:http.StatusInternalServerError},
+		{name:"duplicate",err:intelligenceapp.ErrRiskAssessmentAlreadyExists,want:http.StatusConflict},
 		{name:"internal",err:errors.New("database unavailable"),want:http.StatusInternalServerError},
 	}
 	for _,test:=range tests {
@@ -104,7 +104,7 @@ func TestRiskAssessmentCreateMapsDomainErrors(t *testing.T) {
 			req:=httptest.NewRequest(http.MethodPost,"/api/v1/intelligence/risk-assessments",strings.NewReader(validRequestBody))
 			req.Header.Set("Content-Type","application/json")
 			rec:=httptest.NewRecorder();h.ServeHTTP(rec,req)
-			if rec.Code!=test.want {t.Fatalf("status=%d want=%d",rec.Code,test.want)}
+			if rec.Code!=test.want {t.Fatalf("status=%d want=%d body=%s",rec.Code,test.want,rec.Body.String())}
 		})
 	}
 }
