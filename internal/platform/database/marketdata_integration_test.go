@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"context"
+	"math/big"
 	"os"
 	"testing"
 	"time"
@@ -122,7 +123,10 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 	`, "integration-provider", instrumentID, "1m", start).Scan(&revisionCount, &previousClose, &replacementClose); err != nil {
 		t.Fatalf("read candle revision history: %v", err)
 	}
-	if revisionCount != 1 || previousClose != "101" || replacementClose != "102" {
+	previousValue, previousOK := new(big.Rat).SetString(previousClose)
+	replacementValue, replacementOK := new(big.Rat).SetString(replacementClose)
+	if revisionCount != 1 || !previousOK || !replacementOK ||
+		previousValue.Cmp(big.NewRat(101, 1)) != 0 || replacementValue.Cmp(big.NewRat(102, 1)) != 0 {
 		t.Fatalf("unexpected candle revision history: count=%d previous=%q replacement=%q", revisionCount, previousClose, replacementClose)
 	}
 	if _, err := pool.Exec(ctx, `
