@@ -14,12 +14,12 @@ func evaluatorPolicy() RiskAssessmentPolicy {
 			{Dimension: DimensionTokenomics, WeightBPS: 3000, RequiredMetrics: []string{"circulating", "total"}, MinimumCoverageBPS: 5000},
 		},
 		MinimumOverallCoverageBPS: 5000,
-		SeverityPoints: SeverityPoints{Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000},
+		SeverityPoints:            SeverityPoints{Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000},
 		UnavailableEvidence: UnavailableEvidencePolicy{
-			Missing: UnavailableExcludeFromDimensionScore,
-			Stale: UnavailableExcludeFromDimensionScore,
+			Missing:     UnavailableExcludeFromDimensionScore,
+			Stale:       UnavailableExcludeFromDimensionScore,
 			Unsupported: UnavailableInvalidateDimension,
-			Conflicted: UnavailableInvalidateDimension,
+			Conflicted:  UnavailableInvalidateDimension,
 		},
 	}
 }
@@ -43,8 +43,8 @@ func metricEvidence(id string, dimension RiskDimension, metric string, status Ev
 func completeEvaluatorInput() ([]Evidence, []MetricAssessment) {
 	defs := []struct {
 		dimension RiskDimension
-		metric string
-		severity RiskSeverity
+		metric    string
+		severity  RiskSeverity
 	}{
 		{DimensionContract, "owner", SeverityLow},
 		{DimensionContract, "proxy", SeverityMedium},
