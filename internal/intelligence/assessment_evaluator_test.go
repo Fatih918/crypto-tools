@@ -212,7 +212,6 @@ func TestEvaluateRiskAssessmentWrapsSentinel(t *testing.T) {
 	}
 }
 
-
 func TestEvaluateRiskAssessmentAuditTraceCapturesPolicyAndEvidence(t *testing.T) {
 	policy := evaluatorPolicy()
 	evidence, metrics := completeEvaluatorInput()
