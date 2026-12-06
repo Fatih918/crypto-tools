@@ -65,7 +65,7 @@ func EvaluateLiquidityFreshness(window LiquidityWindow, policy LiquidityFreshnes
 
 	latest := window.Candles[len(window.Candles)-1]
 	interval := window.IntervalSeconds
-	if interval > math.MaxInt64-latest.OpenTime.Unix() {
+	if latest.OpenTime.Unix() > math.MaxInt64-interval {
 		return LiquidityFreshness{}, fmt.Errorf("latest candle close timestamp overflows")
 	}
 	closeAt := time.Unix(latest.OpenTime.Unix()+interval, 0).UTC()
