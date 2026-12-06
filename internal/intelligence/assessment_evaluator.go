@@ -28,10 +28,12 @@ const (
 type DimensionRiskResult struct {
 	Dimension           RiskDimension
 	WeightBPS           int
+	MinimumCoverageBPS  int
 	RequiredMetricCount int
 	ObservedMetricCount int
 	CoverageBPS         int
 	Status              DimensionAssessmentStatus
+	DecisionReason      string
 	ScoreBPS            *int
 	ExcludedMetrics     []string
 	InvalidatedMetrics  []string
@@ -64,9 +66,11 @@ type RiskEvaluation struct {
 	Policy             RiskAssessmentPolicy
 	PolicyVersion      string
 	OverallCoverageBPS int
-	MinimumCoverageBPS int
-	Status             AssessmentStatus
-	ScoreBPS           *int
+	MinimumCoverageBPS       int
+	ScoredDimensionWeightBPS int
+	Status                   AssessmentStatus
+	OverallDecisionReason    string
+	ScoreBPS                 *int
 	Dimensions         []DimensionRiskResult
 	MetricTraces       []MetricAuditTrace
 }
@@ -129,6 +133,7 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 		dimensionResult := DimensionRiskResult{
 			Dimension:           dimensionPolicy.Dimension,
 			WeightBPS:           dimensionPolicy.WeightBPS,
+			MinimumCoverageBPS:  dimensionPolicy.MinimumCoverageBPS,
 			RequiredMetricCount: len(dimensionPolicy.RequiredMetrics),
 			Status:              DimensionAssessmentInsufficient,
 		}
@@ -195,6 +200,7 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 
 		coverageMeetsMinimum := dimensionResult.ObservedMetricCount*10000 >= dimensionPolicy.MinimumCoverageBPS*dimensionResult.RequiredMetricCount
 		if !invalidated && coverageMeetsMinimum && dimensionResult.ObservedMetricCount > 0 {
+			dimensionResult.DecisionReason = "dimension_scored"
 			score := int((scoreTotal + int64(dimensionResult.ObservedMetricCount/2)) / int64(dimensionResult.ObservedMetricCount))
 			dimensionResult.ScoreBPS = &score
 			dimensionResult.Status = DimensionAssessmentComplete
@@ -207,6 +213,14 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 			scoredWeight += int64(dimensionPolicy.WeightBPS)
 		} else {
 			allDimensionsComplete = false
+			switch {
+			case invalidated:
+				dimensionResult.DecisionReason = "dimension_invalidated_by_unavailable_evidence"
+			case dimensionResult.ObservedMetricCount == 0:
+				dimensionResult.DecisionReason = "no_observed_metrics"
+			case !coverageMeetsMinimum:
+				dimensionResult.DecisionReason = "dimension_coverage_below_minimum"
+			}
 			if dimensionResult.ObservedMetricCount > 0 {
 				dimensionResult.Status = DimensionAssessmentPartial
 			}
@@ -224,8 +238,10 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 	}
 
 	result.OverallCoverageBPS = int((weightedCoverage + 5000) / 10000)
+	result.ScoredDimensionWeightBPS = int(scoredWeight)
 	overallCoverageMeetsMinimum := result.OverallCoverageBPS >= policy.MinimumOverallCoverageBPS
 	if anyScoredDimension && overallCoverageMeetsMinimum && scoredWeight > 0 {
+		result.OverallDecisionReason = "aggregate_score_emitted"
 		score := int((weightedScore + scoredWeight/2) / scoredWeight)
 		result.ScoreBPS = &score
 		if allDimensionsComplete {
@@ -235,6 +251,9 @@ func EvaluateRiskAssessment(policy RiskAssessmentPolicy, evidence []Evidence, me
 		}
 	} else if anyScoredDimension {
 		result.Status = AssessmentPartial
+		result.OverallDecisionReason = "overall_coverage_below_minimum"
+	} else {
+		result.OverallDecisionReason = "no_scoreable_dimensions"
 	}
 
 	return result, nil
