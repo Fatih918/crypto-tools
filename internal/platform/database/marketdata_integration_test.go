@@ -94,6 +94,25 @@ func TestMarketDataRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("store provisional correction: %v", err)
 	}
 
+	// A materially changed historical observation must preserve its previous snapshot.
+	first.Close = "102"
+	first.High = "103"
+	if err := repository.StoreCandleBatch(ctx, []marketdata.Candle{first}, cursor); err != nil {
+		t.Fatalf("store corrected historical candle: %v", err)
+	}
+	var revisionCount int
+	var previousClose, replacementClose string
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*), MIN(previous_snapshot->>'close'), MIN(replacement_snapshot->>'close')
+		FROM cip.market_candle_revisions
+		WHERE provider_id = $1 AND instrument_id = $2 AND timeframe = $3 AND open_time = $4
+	`, "integration-provider", instrumentID, "1m", start).Scan(&revisionCount, &previousClose, &replacementClose); err != nil {
+		t.Fatalf("read candle revision history: %v", err)
+	}
+	if revisionCount != 1 || previousClose != "101" || replacementClose != "102" {
+		t.Fatalf("unexpected candle revision history: count=%d previous=%q replacement=%q", revisionCount, previousClose, replacementClose)
+	}
+
 	candles, err := repository.ListCandles(ctx, marketdata.CandleQuery{
 		ProviderID: "integration-provider", InstrumentID: instrumentID, Timeframe: "1m",
 		From: start, To: start.Add(3 * time.Minute), FinalOnly: true,
