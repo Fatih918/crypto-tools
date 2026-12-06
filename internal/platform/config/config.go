@@ -21,6 +21,10 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	if err := loadDotEnv(".env"); err != nil {
+		return Config{}, fmt.Errorf("load .env: %w", err)
+	}
+
 	cfg := Config{
 		Environment:           env("CIP_ENV", "development"),
 		HTTPAddr:              env("CIP_HTTP_ADDR", "127.0.0.1:8080"),
