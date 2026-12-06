@@ -133,3 +133,9 @@ The current candle table remains the latest provider-scoped observation for effi
 Revision records retain the provider, instrument, timeframe, candle open time, old/new snapshots, old/new source payload hashes, and database recording time. Ordinary UPDATE and DELETE operations against the revision ledger are rejected. Revision history is retained with the owning candle and is removed only when the candle itself is deleted through its foreign-key lifecycle.
 
 This is an audit trail of observed replacements, not proof that the exchange's replacement is objectively correct. It does not yet provide a provider-side correction reason, external event identifier, or cryptographic tamper-proof storage against a database administrator. Historical analysis must be able to select either the latest snapshot or reconstruct the observed revision sequence.
+
+## Candle revision reconstruction increment
+
+The revision ledger can be consumed as an ordered sequence to reconstruct the initial observed snapshot and every subsequent replacement. Reconstruction validates positive, strictly increasing revision IDs, JSON-object snapshots, material changes, and continuity between each replacement and the next revision's previous snapshot. A broken or incomplete sequence is rejected rather than silently repaired.
+
+The result represents the database-observed sequence of provider observations. It does not establish which revision is objectively correct, and it does not provide a point-in-time query API or guarantee retention after deletion of the owning candle.
