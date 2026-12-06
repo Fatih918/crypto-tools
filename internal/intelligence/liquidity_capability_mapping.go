@@ -72,8 +72,8 @@ func sourceDeclaresCapability(source SourceDescriptor, capability SourceCapabili
 func unsupportedLiquidityMapping(source SourceDescriptor, declaration CapabilityDeclaration, idPrefix string) LiquidityAssessmentMapping {
 	metrics := []string{LiquidityMetricQuoteTurnover, LiquidityMetricTradeCount}
 	result := LiquidityAssessmentMapping{
-		Freshness: LiquidityFreshness{Status: LiquidityFreshnessUnknown},
-		Evidence: make([]Evidence, 0, len(metrics)),
+		Freshness:         LiquidityFreshness{Status: LiquidityFreshnessUnknown},
+		Evidence:          make([]Evidence, 0, len(metrics)),
 		MetricAssessments: make([]MetricAssessment, 0, len(metrics)),
 	}
 	reason := "source_capability_unsupported: " + declaration.Reason
