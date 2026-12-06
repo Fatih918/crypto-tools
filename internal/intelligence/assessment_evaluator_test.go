@@ -1,6 +1,7 @@
 package intelligence
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -185,5 +186,14 @@ func TestEvaluateRiskAssessmentMissingMetricCountsAgainstCoverage(t *testing.T) 
 	}
 	if result.Dimensions[2].CoverageBPS != 5000 {
 		t.Fatalf("tokenomics coverage = %d, want 5000", result.Dimensions[2].CoverageBPS)
+	}
+}
+
+func TestEvaluateRiskAssessmentWrapsSentinel(t *testing.T) {
+	policy := evaluatorPolicy()
+	policy.Version = ""
+	_, err := EvaluateRiskAssessment(policy, nil, nil)
+	if !errors.Is(err, ErrInvalidRiskEvaluation) {
+		t.Fatalf("EvaluateRiskAssessment() error = %v, want ErrInvalidRiskEvaluation", err)
 	}
 }
