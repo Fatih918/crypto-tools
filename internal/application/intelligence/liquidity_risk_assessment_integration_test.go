@@ -132,7 +132,7 @@ func TestLiquidityRiskAssessmentServicePostgresIntegration(t *testing.T) {
 	request := LiquidityRiskAssessmentRequest{
 		SnapshotID: snapshotID, AssetID: assetID, GeneratedAt: from.Add(3 * time.Minute),
 		Policy: intelligence.RiskAssessmentPolicy{
-			Version: "liquidity-integration-v1",
+			Version:    "liquidity-integration-v1",
 			Dimensions: []intelligence.RiskDimensionPolicy{{
 				Dimension: intelligence.DimensionLiquidity, WeightBPS: 10000,
 				RequiredMetrics: []string{
@@ -142,14 +142,14 @@ func TestLiquidityRiskAssessmentServicePostgresIntegration(t *testing.T) {
 				MinimumCoverageBPS: 10000,
 			}},
 			MinimumOverallCoverageBPS: 10000,
-			SeverityPoints: intelligence.SeverityPoints{
+			SeverityPoints:            intelligence.SeverityPoints{
 				Informational: 0, Low: 2000, Medium: 5000, High: 7500, Critical: 10000,
 			},
 			UnavailableEvidence: intelligence.UnavailableEvidencePolicy{
-				Missing: intelligence.UnavailableExcludeFromDimensionScore,
-				Stale: intelligence.UnavailableExcludeFromDimensionScore,
+				Missing:     intelligence.UnavailableExcludeFromDimensionScore,
+				Stale:       intelligence.UnavailableExcludeFromDimensionScore,
 				Unsupported: intelligence.UnavailableInvalidateDimension,
-				Conflicted: intelligence.UnavailableInvalidateDimension,
+				Conflicted:  intelligence.UnavailableInvalidateDimension,
 			},
 		},
 		Source: intelligence.SourceDescriptor{
