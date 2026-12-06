@@ -15,6 +15,7 @@ import (
 
 	"github.com/Fatih918/crypto-tools/internal/intelligence"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -59,21 +60,26 @@ type StoredRiskAssessmentSnapshot struct {
 	CreatedAt  time.Time
 }
 
+type riskAssessmentSnapshotDB interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
 type RiskAssessmentSnapshotRepository struct {
-	pool *pgxpool.Pool
+	db riskAssessmentSnapshotDB
 }
 
 func NewRiskAssessmentSnapshotRepository(pool *pgxpool.Pool) (*RiskAssessmentSnapshotRepository, error) {
 	if pool == nil {
 		return nil, errors.New("PostgreSQL pool is required")
 	}
-	return &RiskAssessmentSnapshotRepository{pool: pool}, nil
+	return &RiskAssessmentSnapshotRepository{db: pool}, nil
 }
 
 // Create evaluates, deterministically serializes, hashes, and inserts one
 // append-only risk assessment snapshot.
 func (r *RiskAssessmentSnapshotRepository) Create(ctx context.Context, input RiskAssessmentSnapshotInput) (StoredRiskAssessmentSnapshot, error) {
-	if r == nil || r.pool == nil {
+	if r == nil || r.db == nil {
 		return StoredRiskAssessmentSnapshot{}, errors.New("risk assessment snapshot repository is not initialized")
 	}
 	if strings.TrimSpace(input.ID) == "" || strings.TrimSpace(input.AssetID) == "" || input.GeneratedAt.IsZero() {
@@ -94,21 +100,23 @@ func (r *RiskAssessmentSnapshotRepository) Create(ctx context.Context, input Ris
 	digest := sha256.Sum256(serialized)
 	evaluation := snapshot.Evaluation
 
-	_, err = r.pool.Exec(ctx, `
+	var createdAt time.Time
+	err = r.db.QueryRow(ctx, `
 		INSERT INTO cip.risk_assessments (
 			id, asset_id, policy_version, snapshot_schema_version, status,
 			generated_at, overall_coverage_bps, score_bps, snapshot, snapshot_sha256
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+		 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+		RETURNING created_at
 	`,
 		input.ID, snapshot.AssetID, snapshot.Policy.Version, snapshot.SchemaVersion,
 		string(evaluation.Status), snapshot.GeneratedAt, evaluation.OverallCoverageBPS,
 		evaluation.ScoreBPS, string(serialized), digest[:],
-	)
+	).Scan(&createdAt)
 	if err != nil {
 		return StoredRiskAssessmentSnapshot{}, fmt.Errorf("insert risk assessment snapshot: %w", err)
 	}
 	return StoredRiskAssessmentSnapshot{
-		ID: input.ID, Snapshot: snapshot, SHA256: digest,
+		ID: input.ID, Snapshot: snapshot, SHA256: digest, CreatedAt: createdAt,
 	}, nil
 }
 
@@ -130,14 +138,14 @@ func (r *RiskAssessmentSnapshotRepository) Get(ctx context.Context, id string) (
 		storedDigest  []byte
 		createdAt     time.Time
 	)
-	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, asset_id::text, policy_version, snapshot_schema_version,
+	err := r.db.QueryRow(ctx, `
+		SELECT asset_id::text, policy_version, snapshot_schema_version,
 		       status, generated_at, overall_coverage_bps, score_bps,
 		       snapshot::text, snapshot_sha256, created_at
 		FROM cip.risk_assessments
 		WHERE id = $1
 	`, id).Scan(
-		new(string), &assetID, &policyVersion, &schemaVersion, &status,
+		&assetID, &policyVersion, &schemaVersion, &status,
 		&generatedAt, &coverageBPS, &scoreBPS, &payload, &storedDigest, &createdAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
