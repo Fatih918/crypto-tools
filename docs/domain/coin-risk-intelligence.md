@@ -93,3 +93,12 @@ The contract-security contract accepts a canonical asset ID and an explicit chai
 Normalized checks currently cover source-code verification, proxy and upgradeability signals, owner control, mint/pause/blacklist functions, and transfer-tax presence. Each check is either observed with an exact boolean value and validated source provenance, or carries an explicit missing/stale/unsupported/conflicted status and reason. Unavailable checks cannot carry a boolean value.
 
 These contracts describe source-backed signals; they do not by themselves declare a contract safe or malicious, assign severity, or produce a risk score. A provider adapter must establish the meaning and reliability of each normalized field before populating it. No explorer/on-chain provider integration is included in this increment.
+
+
+## Liquidity observation contract increment
+
+The initial liquidity input is a provider-scoped, instrument-scoped, fixed-timeframe window over a half-open UTC range. Window bounds must align to the candle interval and the requested range is capped at 10,000 intervals. Each candle must be final, ordered, unique, inside the requested range, and have a supported quality state. Valid and suspect candles remain distinguishable; downstream calculations must not silently treat suspect observations as valid.
+
+Quote volume and trade count are nullable observations. A missing quote volume is not zero and must not be included in a complete-window turnover total. Decimal values remain strings at this boundary. Source observation and retrieval timestamps remain separate and are validated through the shared provenance contract.
+
+This increment defines input validation only. It does not calculate turnover, spread, order-book depth, on-chain liquidity, liquidity scores, or risk findings. Exchange-reported candle volume must be labeled as venue-reported market activity, not proof of on-chain liquidity.
