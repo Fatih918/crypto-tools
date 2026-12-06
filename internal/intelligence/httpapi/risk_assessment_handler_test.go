@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"\n\t"github.com/Fatih918/crypto-tools/internal/intelligence"
+	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
+	"github.com/Fatih918/crypto-tools/internal/intelligence"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
 
