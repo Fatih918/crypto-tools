@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,12 +20,8 @@ const maxRiskAssessmentRequestBytes = 1 << 20
 
 var canonicalUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-type riskAssessmentCreator interface {
-	Create(rctx interface{ Done() <-chan struct{} }, input database.RiskAssessmentSnapshotInput) (database.StoredRiskAssessmentSnapshot, error)
-}
-
 type riskAssessmentReader interface {
-	Get(ctx interface{ Done() <-chan struct{} }, id string) (database.StoredRiskAssessmentSnapshot, error)
+	Get(ctx context.Context, id string) (database.StoredRiskAssessmentSnapshot, error)
 }
 
 // RiskAssessmentHandler exposes immutable risk assessment snapshots through a
@@ -35,7 +32,7 @@ type RiskAssessmentHandler struct {
 }
 
 func NewRiskAssessmentHandler(service *intelligenceapp.RiskAssessmentService, reader interface {
-	Get(ctx interface{ Done() <-chan struct{} }, id string) (database.StoredRiskAssessmentSnapshot, error)
+	Get(ctx context.Context, id string) (database.StoredRiskAssessmentSnapshot, error)
 }) http.Handler {
 	h := &RiskAssessmentHandler{}
 	if service != nil {
