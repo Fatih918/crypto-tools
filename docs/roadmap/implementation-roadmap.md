@@ -112,7 +112,8 @@ Explainable findings, contract checks, liquidity/tokenomics indicators, and evid
    - **M10.4.1 — Liquidity observation contracts (complete):** provider/instrument/timeframe-scoped UTC windows, provenance, finality, quality-state handling, nullable quote-volume/trade-count inputs, and a strict 10,000-interval bound.
    - **M10.4.2 — Liquidity activity metrics (complete):** deterministic venue-reported quote-turnover and trade-activity totals, explicit interval/field coverage counts, suspect-candle exclusion, and incomplete-total semantics.
    - **M10.4.3 — Liquidity freshness evaluation (complete):** deterministic source, retrieval, and latest completed-candle age checks against explicit thresholds and an injected `as_of` timestamp. No universal freshness threshold is assumed.
-   - **M10.4.4 — Market-data correction tracking (in review):** database-level append-only before/after snapshots for material candle updates, source payload hash retention, and no-op replay suppression.
+   - **M10.4.4 — Market-data correction tracking (complete):** database-level append-only before/after snapshots for material candle updates, source payload hash retention, and no-op replay suppression.
+   - **M10.4.5 — Candle revision reconstruction (in review):** validate ordered revision chains and reconstruct each observed candle snapshot without silently repairing broken history.
 5. **M10.5 — Tokenomics intelligence:** normalize circulating/total/max supply and other tokenomics only when source definitions and timestamps are comparable.
 6. **M10.6 — Explainable assessment and scoring policy:** deterministic versioned scoring, dimension coverage, missing/stale/conflicted evidence treatment, and insufficient-data thresholds.
 7. **M10.7 — API and acceptance:** bounded read API, persistence/application wiring, fixtures, integration tests, and local end-to-end verification.
