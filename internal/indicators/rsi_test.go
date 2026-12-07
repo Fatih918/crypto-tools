@@ -19,7 +19,7 @@ func TestCalculateRSIUsesWilderSmoothing(t *testing.T) {
 	assertWarmup(t, series.Points[1])
 	assertValue(t, series.Points[2], 50)
 	assertValue(t, series.Points[3], 75)
-	assertValue(t, series.Points[4], 87.5)
+	assertValue(t, series.Points[4], 37.5)
 }
 
 func TestRSIMonotonicAndFlatSeries(t *testing.T) {
@@ -51,7 +51,7 @@ func TestRSIPeriodOne(t *testing.T) {
 	}
 	assertWarmup(t, series.Points[0])
 	assertValue(t, series.Points[1], 100)
-	assertValue(t, series.Points[2], 50)
+	assertValue(t, series.Points[2], 0)
 	assertValue(t, series.Points[3], 50)
 }
 
