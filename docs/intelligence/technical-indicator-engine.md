@@ -74,8 +74,17 @@ Both functions validate the complete candle input before calculation and return 
 
 `CalculateBollingerBands(candles, interval, period, stddevMultiplier)` operates on close prices. The middle band is the SMA over the current complete window. The standard deviation is the population standard deviation over that same window (variance divides by `period`, not `period-1`). Upper and lower bands are the middle band plus/minus the standard deviation multiplied by the explicit positive integer multiplier. Output keys are `upper`, `middle`, and `lower`; parameter keys are `period` and `stddev_multiplier`. The integer multiplier is intentional because the version-1 series metadata stores integer parameters. The first `period-1` points are warmup. Non-finite variance, band width, or band values are rejected.
 
-## Remaining calculation conventions
-- Volume indicators: use the caller-selected base or quote volume consistently; the unit must be carried as input metadata and must not be guessed.
+## Volume indicators
+
+Volume calculations never infer or convert units. The caller must explicitly declare whether `Candle.Volume` already represents base-asset volume or quote-currency volume using `VolumeUnitBase` or `VolumeUnitQuote`. The selected unit is encoded in the indicator identifier (for example, `volume_sma_base` or `obv_quote`) because version-1 series parameters are integer-only. This declaration does not transform one unit into the other; callers must provide candles whose volume field is already expressed in the declared unit.
+
+### Volume simple moving average
+
+`CalculateVolumeSMA(candles, interval, period, unit)` computes the arithmetic mean of `Candle.Volume` over the current complete rolling window. The first `period-1` points are warmup; the first ready value is aligned to the period-th candle. The output key is `value`, and `period` is retained in integer parameters. Rolling sums and outputs must remain finite.
+
+### On-Balance Volume
+
+`CalculateOBV(candles, interval, unit)` marks the first point warmup because there is no previous close to establish direction. For each subsequent candle, it adds that candle's volume when close increases, subtracts volume when close decreases, and carries the previous OBV when close is unchanged. The output key is `value`; the cumulative result may be negative. Every cumulative result must remain finite.
 
 ## Non-goals
 
