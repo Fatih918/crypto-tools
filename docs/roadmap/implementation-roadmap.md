@@ -149,6 +149,12 @@ Deterministic EMA/SMA, RSI, MACD, ATR, Bollinger Bands, and volume calculations 
 
 4. **M11.4 — MACD (complete):** implement close-price MACD as fast EMA minus slow EMA, signal EMA seeded from the first complete MACD window, and histogram as MACD minus signal. Require positive periods with fast less than slow; expose `macd`, `signal`, and `histogram` only once all components are ready. With 12/26/9 parameters, first ready output is at candle index 33. Tests cover deterministic numeric fixtures, default warmup boundary, insufficient data, invalid periods/input candles, timestamp alignment, and finite outputs.
 
+4. **M11.4 — MACD (complete):** implement close-price MACD as fast EMA minus slow EMA, signal EMA seeded from the first complete MACD window, and histogram as MACD minus signal. Require positive periods with fast less than slow; expose `macd`, `signal`, and `histogram` only once all components are ready. With 12/26/9 parameters, first ready output is at candle index 33. Tests cover deterministic numeric fixtures, default warmup boundary, insufficient data, invalid periods/input candles, timestamp alignment, and finite outputs. PR #85 merged; post-merge CI run #308 passed.
+
+5. **M11.5 — Average True Range (complete):** calculate true range from high-low and previous-close gaps, using high-low for the first candle. Seed ATR with the arithmetic mean of the first complete true-range window, then apply Wilder smoothing. Expose the `value` output with explicit warmup, timestamp alignment, and finite-value checks. PR #86 merged; post-merge CI run #311 passed formatting, Go tests, race detector, vet, frontend checks/build, and Python contract tests.
+
+6. **M11.6 — Bollinger Bands (implementation in review):** calculate the middle band using SMA and population standard deviation over the same close-price window; calculate upper/lower bands using an explicit positive integer standard-deviation multiplier. Expose `upper`, `middle`, and `lower` with explicit warmup and finite-value checks. Integer multiplier is used to fit the version-1 integer parameter metadata contract. Tests cover deterministic population-deviation fixtures, period 1, insufficient data, invalid parameters/input, timestamp alignment, and non-finite variance.
+
 ### M12 — Pattern recognition
 Swing-point extraction, configurable geometric definitions, candidate/confirmed/invalidated lifecycle, and detection statistics.
 
