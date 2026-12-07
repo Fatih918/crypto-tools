@@ -42,13 +42,10 @@ func CalculateVolumeSMA(candles []Candle, interval time.Duration, period int, un
 	series := newSeries("volume_sma_"+string(unit), period, len(candles))
 	var sum float64
 	for i, candle := range candles {
-		sum += candle.Volume
-		if !finite(sum) {
-			return IndicatorSeries{}, fmt.Errorf("volume SMA rolling sum is not finite at candle %d", i)
-		}
 		if i >= period {
 			sum -= candles[i-period].Volume
 		}
+		sum += candle.Volume
 		if !finite(sum) {
 			return IndicatorSeries{}, fmt.Errorf("volume SMA rolling sum is not finite at candle %d", i)
 		}
