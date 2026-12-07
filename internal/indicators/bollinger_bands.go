@@ -30,7 +30,7 @@ func CalculateBollingerBands(candles []Candle, interval time.Duration, period, s
 		Indicator: "bollinger_bands",
 		Version:   ContractVersion,
 		Parameters: map[string]int{
-			"period":             period,
+			"period":            period,
 			"stddev_multiplier": stddevMultiplier,
 		},
 		Points: make([]IndicatorPoint, 0, len(candles)),
