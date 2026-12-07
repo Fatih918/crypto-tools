@@ -21,7 +21,7 @@ func atrCandles() []Candle {
 	for i, value := range values {
 		candles[i] = Candle{
 			OpenTime: start.Add(time.Duration(i) * time.Hour),
-			Open: value.open, High: value.high, Low: value.low, Close: value.close,
+			Open:     value.open, High: value.high, Low: value.low, Close: value.close,
 			Volume: 1, IsFinal: true, QualityStatus: "valid",
 		}
 	}
