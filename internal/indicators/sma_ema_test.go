@@ -13,7 +13,7 @@ func closePriceCandles(values ...float64) []Candle {
 	for i, close := range values {
 		candles[i] = Candle{
 			OpenTime: start.Add(time.Duration(i) * time.Hour),
-			Open: close, High: close, Low: close, Close: close,
+			Open:     close, High: close, Low: close, Close: close,
 			Volume: 1, IsFinal: true, QualityStatus: "valid",
 		}
 	}
@@ -56,7 +56,7 @@ func TestSMAAndEMAWithPeriodOne(t *testing.T) {
 	candles := closePriceCandles(4, 8, 12)
 	for _, calculate := range []struct {
 		name string
-		fn func([]Candle, time.Duration, int) (IndicatorSeries, error)
+		fn   func([]Candle, time.Duration, int) (IndicatorSeries, error)
 	}{
 		{name: "SMA", fn: CalculateSMA},
 		{name: "EMA", fn: CalculateEMA},
@@ -77,7 +77,7 @@ func TestSMAAndEMAInsufficientDataRemainWarmup(t *testing.T) {
 	candles := closePriceCandles(10, 20)
 	for _, calculate := range []struct {
 		name string
-		fn func([]Candle, time.Duration, int) (IndicatorSeries, error)
+		fn   func([]Candle, time.Duration, int) (IndicatorSeries, error)
 	}{
 		{name: "SMA", fn: CalculateSMA},
 		{name: "EMA", fn: CalculateEMA},
@@ -97,7 +97,7 @@ func TestSMAAndEMAInsufficientDataRemainWarmup(t *testing.T) {
 func TestSMAAndEMARejectInvalidInput(t *testing.T) {
 	tests := []struct {
 		name string
-		fn func([]Candle, time.Duration, int) (IndicatorSeries, error)
+		fn   func([]Candle, time.Duration, int) (IndicatorSeries, error)
 	}{
 		{name: "SMA", fn: CalculateSMA},
 		{name: "EMA", fn: CalculateEMA},
