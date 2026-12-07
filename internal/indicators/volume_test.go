@@ -92,7 +92,7 @@ func TestVolumeIndicatorsRejectInvalidUnitAndCandles(t *testing.T) {
 
 func TestVolumeIndicatorsRejectNonFiniteCalculations(t *testing.T) {
 	max := math.MaxFloat64
-	overflowing := volumeCandles([]float64{10, 11}, []float64{max, max})
+	overflowing := volumeCandles([]float64{10, 11, 12}, []float64{max, max, max})
 	if _, err := CalculateVolumeSMA(overflowing, time.Hour, 2, VolumeUnitBase); err == nil || !strings.Contains(err.Error(), "not finite") {
 		t.Fatalf("CalculateVolumeSMA() error = %v, want non-finite calculation error", err)
 	}
