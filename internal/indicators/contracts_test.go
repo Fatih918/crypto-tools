@@ -1,6 +1,7 @@
 package indicators
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func TestValidateCandles(t *testing.T) {
 		{name: "provisional", mutate: func(v []Candle) []Candle { v[0].IsFinal = false; return v }, interval: time.Hour, wantErr: "provisional"},
 		{name: "suspect quality", mutate: func(v []Candle) []Candle { v[0].QualityStatus = "suspect"; return v }, interval: time.Hour, wantErr: "quality status"},
 		{name: "non-positive price", mutate: func(v []Candle) []Candle { v[0].Close = 0; return v }, interval: time.Hour, wantErr: "finite and positive"},
-		{name: "non-finite volume", mutate: func(v []Candle) []Candle { v[0].Volume = 1.0 / 0.0; return v }, interval: time.Hour, wantErr: "finite and non-negative"},
+		{name: "non-finite volume", mutate: func(v []Candle) []Candle { v[0].Volume = math.Inf(1); return v }, interval: time.Hour, wantErr: "finite and non-negative"},
 		{name: "inconsistent OHLC", mutate: func(v []Candle) []Candle { v[0].High = 8; return v }, interval: time.Hour, wantErr: "OHLC range"},
 	}
 	for _, tt := range tests {
@@ -78,7 +79,7 @@ func TestIndicatorSeriesValidate(t *testing.T) {
 		{name: "empty points", mutate: func(s *IndicatorSeries) { s.Points = nil }, wantErr: "must contain points"},
 		{name: "warmup with value", mutate: func(s *IndicatorSeries) { s.Points[0].Values = map[string]float64{"value": 1} }, wantErr: "warmup"},
 		{name: "ready without value", mutate: func(s *IndicatorSeries) { s.Points[1].Values = nil }, wantErr: "ready point"},
-		{name: "non-finite result", mutate: func(s *IndicatorSeries) { s.Points[1].Values["value"] = 0.0 / 0.0 }, wantErr: "must be finite"},
+		{name: "non-finite result", mutate: func(s *IndicatorSeries) { s.Points[1].Values["value"] = math.NaN() }, wantErr: "must be finite"},
 		{name: "duplicate output timestamp", mutate: func(s *IndicatorSeries) { s.Points[1].OpenTime = s.Points[0].OpenTime }, wantErr: "strictly increasing"},
 		{name: "unknown status", mutate: func(s *IndicatorSeries) { s.Points[0].Status = "missing" }, wantErr: "unsupported status"},
 	}
