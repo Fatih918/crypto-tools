@@ -24,6 +24,19 @@ Volume is deliberately not part of the swing geometry contract.
 
 The rightmost `rightBars` candles are never emitted as confirmed pivots. The algorithm is deterministic for the same ordered candle input and parameters.
 
-## Non-goals for this increment
+## Swing sequence normalization
+
+`NormalizeSwingPoints(points)` converts an ordered set of confirmed swing observations into an alternating sequence:
+
+- Consecutive swing highs collapse to the highest price; consecutive swing lows collapse to the lowest price.
+- If consecutive same-type points have equal prices, the earlier point is retained. This tie rule is deterministic and avoids inventing a later pivot.
+- When a more extreme point replaces the current same-type representative, its own pivot and confirmation metadata are retained. The normalized point therefore never claims confirmation earlier than the selected pivot was actually confirmed.
+- Opposite-type points are preserved in their original order. An outside-candle high/low pair at the same pivot index remains high then low.
+- Input must be ordered by pivot index and timestamp, use valid high/low types, finite positive prices, and internally consistent confirmation metadata. Invalid sequences are rejected instead of silently sorted or repaired.
+- Empty input returns an empty sequence.
+
+Normalization is a geometric preprocessing step, not a pattern detector. It does not impose minimum price movement, time separation, volatility thresholds, or a pattern-specific tolerance.
+
+## Non-goals
 
 No named patterns (including Head and Shoulders), candidate/confirmed/invalidated detection lifecycle, geometric scoring, detection statistics, strategy logic, trade signals, persistence, or API integration are included. Those require separate increments and explicit definitions.
