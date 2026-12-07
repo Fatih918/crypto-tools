@@ -70,8 +70,11 @@ Both functions validate the complete candle input before calculation and return 
 
 `CalculateATR(candles, interval, period)` calculates true range as the maximum of high-low, absolute high-minus-previous-close, and absolute low-minus-previous-close. For the first candle, where no previous close exists, true range is high-low. The first ATR is the arithmetic mean of the first `period` true ranges; subsequent values use Wilder smoothing: `((period-1)*previousATR + currentTR) / period`. The first `period-1` points are warmup; the first ready point is aligned to candle index `period-1`. Output key is `value`. Non-finite true ranges, seed sums, and ATR values are rejected.
 
+## Bollinger Bands
+
+`CalculateBollingerBands(candles, interval, period, stddevMultiplier)` operates on close prices. The middle band is the SMA over the current complete window. The standard deviation is the population standard deviation over that same window (variance divides by `period`, not `period-1`). Upper and lower bands are the middle band plus/minus the standard deviation multiplied by the explicit positive integer multiplier. Output keys are `upper`, `middle`, and `lower`; parameter keys are `period` and `stddev_multiplier`. The integer multiplier is intentional because the version-1 series metadata stores integer parameters. The first `period-1` points are warmup. Non-finite variance, band width, or band values are rejected.
+
 ## Remaining calculation conventions
-- Bollinger Bands: SMA basis and population standard deviation over the same complete window; multiplier is explicit.
 - Volume indicators: use the caller-selected base or quote volume consistently; the unit must be carried as input metadata and must not be guessed.
 
 ## Non-goals
