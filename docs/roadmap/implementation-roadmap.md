@@ -141,7 +141,9 @@ The domain contract and non-goals are specified in `docs/domain/coin-risk-intell
 ### M11 — Technical indicator engine
 Deterministic EMA/SMA, RSI, MACD, ATR, Bollinger Bands, and volume calculations with fixture-based tests.
 
-1. **M11.1 — Indicator contracts and calculation conventions (in review):** introduce a pure Go indicator contract with validated final/valid OHLCV inputs, UTC strictly increasing contiguous candle timestamps, explicit gap rejection, finite IEEE-754 binary64 values, versioned timestamp-aligned output points, and documented warmup semantics. Calculation conventions for SMA, EMA, RSI, MACD, ATR, Bollinger Bands, and volume indicators are documented. No calculation or signal logic is included in this increment.
+1. **M11.1 — Indicator contracts and calculation conventions (complete):** introduce a pure Go indicator contract with validated final/valid OHLCV inputs, UTC strictly increasing contiguous candle timestamps, explicit gap rejection, finite IEEE-754 binary64 values, versioned timestamp-aligned output points, and documented warmup semantics. Calculation conventions for SMA, EMA, RSI, MACD, ATR, Bollinger Bands, and volume indicators are documented. No calculation or signal logic was included in this increment. PR #82 merged with GitHub Actions run #298 successful.
+
+2. **M11.2 — SMA and EMA (in review):** implement close-price SMA and EMA as pure functions using the M11.1 validated candle/output contracts. SMA uses a sliding arithmetic mean; EMA uses alpha = 2/(period+1) and an SMA seed. Both expose explicit warmup points, reject invalid periods/input candles, and reject non-finite calculation results. Fixture tests cover known sequences, period 1, insufficient data, and invalid input.
 
 ### M12 — Pattern recognition
 Swing-point extraction, configurable geometric definitions, candidate/confirmed/invalidated lifecycle, and detection statistics.
