@@ -63,7 +63,7 @@ func MeasureSwingLegs(points []SwingPoint) ([]SwingLeg, error) {
 			FromTime: from.PivotTime, ToTime: to.PivotTime,
 			Direction: direction, StartPrice: from.Price, EndPrice: to.Price,
 			PriceChange: change, PercentChange: percent,
-			Bars: to.PivotIndex - from.PivotIndex,
+			Bars:    to.PivotIndex - from.PivotIndex,
 			Elapsed: to.PivotTime.Sub(from.PivotTime),
 		})
 	}
