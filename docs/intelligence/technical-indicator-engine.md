@@ -58,10 +58,11 @@ The first `period-1` output points are `warmup`. Period 1 returns each candle cl
 
 Both functions validate the complete candle input before calculation and return one output point per input candle. If there are fewer candles than the requested period, all points remain warmup; this is not treated as a calculation error.
 
-## Remaining calculation conventions
+## Relative Strength Index
 
-- RSI: Wilder's smoothing; first average gain/loss uses the initial period of price changes. If average loss is zero and gain is positive, RSI is 100; if both are zero, RSI is 50.
-- RSI: Wilder's smoothing; first average gain/loss uses the initial period of price changes. If average loss is zero and gain is positive, RSI is 100; if both are zero, RSI is 50.
+`CalculateRSI(candles, interval, period)` operates on close-price changes and uses Wilder's smoothing. The first `period` output points are warmup because RSI requires `period` price changes, not merely `period` candles. The initial average gain and loss are arithmetic means of the first `period` changes; subsequent averages use Wilder's recursive smoothing. The output key is `value` and the range is 0–100. If average loss is zero and gain is positive, RSI is 100; if both averages are zero, RSI is 50; if average gain is zero and loss is positive, RSI is 0. Period must be positive. Insufficient input remains warmup, and non-finite results are rejected.
+
+## Remaining calculation conventions
 - MACD: fast EMA minus slow EMA; signal line is an EMA of the MACD line. No MACD output is ready until both component EMAs and the signal EMA are ready.
 - ATR: true range uses the previous close; initial ATR is the arithmetic mean of the first period of true ranges, followed by Wilder smoothing.
 - Bollinger Bands: SMA basis and population standard deviation over the same complete window; multiplier is explicit.
