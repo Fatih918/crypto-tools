@@ -78,9 +78,9 @@ func TestMACDInsufficientDataRemainsWarmup(t *testing.T) {
 func TestMACDRejectsInvalidPeriodsAndCandles(t *testing.T) {
 	candles := closePriceCandles(1, 2, 3, 4)
 	tests := []struct {
-		name string
-		fast int
-		slow int
+		name   string
+		fast   int
+		slow   int
 		signal int
 	}{
 		{name: "zero fast", fast: 0, slow: 3, signal: 2},
