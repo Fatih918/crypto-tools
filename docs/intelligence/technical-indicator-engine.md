@@ -36,10 +36,31 @@ This deliberately strict boundary prevents a rolling period from silently spanni
 - The initial contract version is `1`. A breaking shape or semantic change requires a version change.
 - Indicator-specific output keys and parameter names are documented with their implementation.
 
-## Calculation conventions to be fixed by implementation
+## Implemented: SMA and EMA
 
-- SMA: arithmetic mean over exactly the configured number of observations.
-- EMA: smoothing factor `2 / (period + 1)`; seed with the first complete SMA window, then apply the recursive EMA formula.
+Both initial implementations operate on candle **close** prices and accept an explicit positive integer period.
+
+### Simple moving average
+
+`CalculateSMA(candles, interval, period)` computes the arithmetic mean of the current close and the preceding `period-1` closes. The first `period-1` output points are `warmup`; the first ready value is timestamped at the period-th candle. A sliding sum is used; non-finite results are returned as errors.
+
+### Exponential moving average
+
+`CalculateEMA(candles, interval, period)` uses:
+
+`alpha = 2 / (period + 1)`
+
+The first EMA is seeded with the arithmetic mean of the first complete period. Each later value is:
+
+`EMA[t] = alpha * Close[t] + (1-alpha) * EMA[t-1]`
+
+The first `period-1` output points are `warmup`. Period 1 returns each candle close directly. Non-finite results are returned as errors.
+
+Both functions validate the complete candle input before calculation and return one output point per input candle. If there are fewer candles than the requested period, all points remain warmup; this is not treated as a calculation error.
+
+## Remaining calculation conventions
+
+- RSI: Wilder's smoothing; first average gain/loss uses the initial period of price changes. If average loss is zero and gain is positive, RSI is 100; if both are zero, RSI is 50.
 - RSI: Wilder's smoothing; first average gain/loss uses the initial period of price changes. If average loss is zero and gain is positive, RSI is 100; if both are zero, RSI is 50.
 - MACD: fast EMA minus slow EMA; signal line is an EMA of the MACD line. No MACD output is ready until both component EMAs and the signal EMA are ready.
 - ATR: true range uses the previous close; initial ATR is the arithmetic mean of the first period of true ranges, followed by Wilder smoothing.
