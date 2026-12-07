@@ -40,3 +40,16 @@ Normalization is a geometric preprocessing step, not a pattern detector. It does
 ## Non-goals
 
 No named patterns (including Head and Shoulders), candidate/confirmed/invalidated detection lifecycle, geometric scoring, detection statistics, strategy logic, trade signals, persistence, or API integration are included. Those require separate increments and explicit definitions.
+
+## Swing-leg measurements
+
+`MeasureSwingLegs(points)` derives one measurement for each adjacent pair in a normalized swing sequence:
+
+- The input must satisfy the swing-point ordering and confirmation-metadata contract. Adjacent points must alternate high/low types; callers should pass the output of `NormalizeSwingPoints`.
+- Each leg records the source and destination pivot indices/timestamps, direction, start/end prices, signed absolute price change, signed percentage change relative to the start price, bar distance, and elapsed time.
+- Low-to-high legs are `up`; high-to-low legs are `down`. Percentage change is `(end - start) / start * 100`.
+- All derived numeric movement values must remain finite. Invalid or non-normalized sequences are rejected rather than repaired.
+- Empty and single-point inputs return an empty leg slice.
+- An outside-candle high/low pair is preserved as a zero-bar, zero-elapsed-time leg. This is a geometric observation, not a tradable-duration movement.
+
+Measurements are descriptive inputs for later geometric definitions. They do not impose significance thresholds, rank patterns, or imply predictive value.
