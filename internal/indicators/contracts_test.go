@@ -17,10 +17,10 @@ func validCandles() []Candle {
 
 func TestValidateCandles(t *testing.T) {
 	tests := []struct {
-		name    string
-		mutate  func([]Candle) []Candle
+		name     string
+		mutate   func([]Candle) []Candle
 		interval time.Duration
-		wantErr string
+		wantErr  string
 	}{
 		{name: "valid contiguous series", mutate: func(v []Candle) []Candle { return v }, interval: time.Hour},
 		{name: "empty", mutate: func([]Candle) []Candle { return nil }, interval: time.Hour, wantErr: "at least one candle"},
@@ -57,8 +57,8 @@ func TestValidateCandlesRejectsNonUTCTimestamp(t *testing.T) {
 func TestIndicatorSeriesValidate(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	valid := IndicatorSeries{
-		Indicator: "sma",
-		Version: ContractVersion,
+		Indicator:  "sma",
+		Version:    ContractVersion,
 		Parameters: map[string]int{"period": 2},
 		Points: []IndicatorPoint{
 			{OpenTime: start, Status: PointWarmup, Values: map[string]float64{}},
@@ -70,8 +70,8 @@ func TestIndicatorSeriesValidate(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		mutate func(*IndicatorSeries)
+		name    string
+		mutate  func(*IndicatorSeries)
 		wantErr string
 	}{
 		{name: "missing name", mutate: func(s *IndicatorSeries) { s.Indicator = " " }, wantErr: "name is required"},

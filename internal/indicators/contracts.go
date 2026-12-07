@@ -14,13 +14,13 @@ const (
 )
 
 type Candle struct {
-	OpenTime     time.Time
-	Open         float64
-	High         float64
-	Low          float64
-	Close        float64
-	Volume       float64
-	IsFinal      bool
+	OpenTime      time.Time
+	Open          float64
+	High          float64
+	Low           float64
+	Close         float64
+	Volume        float64
+	IsFinal       bool
 	QualityStatus string
 }
 
@@ -38,10 +38,10 @@ type IndicatorPoint struct {
 }
 
 type IndicatorSeries struct {
-	Indicator string
-	Version   string
+	Indicator  string
+	Version    string
 	Parameters map[string]int
-	Points    []IndicatorPoint
+	Points     []IndicatorPoint
 }
 
 // ValidateCandles checks an ordered, contiguous series of final, valid OHLCV
