@@ -31,12 +31,12 @@ const (
 // ConfirmedAt identify the first candle at which the right-side observation
 // window is complete; they are not the pivot candle's timestamp.
 type SwingPoint struct {
-	Type              SwingType
-	PivotIndex        int
-	PivotTime         time.Time
-	Price             float64
-	ConfirmedAtIndex  int
-	ConfirmedAt       time.Time
+	Type             SwingType
+	PivotIndex       int
+	PivotTime        time.Time
+	Price            float64
+	ConfirmedAtIndex int
+	ConfirmedAt      time.Time
 }
 
 // ValidateCandles requires final, valid, contiguous OHLC observations. Gaps

@@ -12,7 +12,7 @@ func patternCandles(highs, lows []float64) []Candle {
 	for i := range highs {
 		candles[i] = Candle{
 			OpenTime: start.Add(time.Duration(i) * time.Hour),
-			Open: (highs[i] + lows[i]) / 2, High: highs[i], Low: lows[i],
+			Open:     (highs[i] + lows[i]) / 2, High: highs[i], Low: lows[i],
 			Close: (highs[i] + lows[i]) / 2, IsFinal: true, QualityStatus: "valid",
 		}
 	}
