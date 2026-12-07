@@ -62,8 +62,11 @@ Both functions validate the complete candle input before calculation and return 
 
 `CalculateRSI(candles, interval, period)` operates on close-price changes and uses Wilder's smoothing. The first `period` output points are warmup because RSI requires `period` price changes, not merely `period` candles. The initial average gain and loss are arithmetic means of the first `period` changes; subsequent averages use Wilder's recursive smoothing. The output key is `value` and the range is 0–100. If average loss is zero and gain is positive, RSI is 100; if both averages are zero, RSI is 50; if average gain is zero and loss is positive, RSI is 0. Period must be positive. Insufficient input remains warmup, and non-finite results are rejected.
 
+## Moving Average Convergence Divergence
+
+`CalculateMACD(candles, interval, fastPeriod, slowPeriod, signalPeriod)` operates on close prices. The fast period must be positive and strictly less than the positive slow period; the signal period must also be positive. The MACD line is the fast EMA minus the slow EMA. The signal line is an EMA of MACD values, seeded with the arithmetic mean of its first complete signal-period window and then smoothed with `alpha = 2 / (signalPeriod + 1)`. The histogram is MACD line minus signal line. Output keys are `macd`, `signal`, and `histogram`; parameter keys are `fast_period`, `slow_period`, and `signal_period`. No point is marked ready until both component EMAs and the signal EMA are ready. With the conventional 12/26/9 parameters, the first ready point is at candle index 33 (the 34th candle). Insufficient input remains warmup; non-finite intermediate or output values are rejected.
+
 ## Remaining calculation conventions
-- MACD: fast EMA minus slow EMA; signal line is an EMA of the MACD line. No MACD output is ready until both component EMAs and the signal EMA are ready.
 - ATR: true range uses the previous close; initial ATR is the arithmetic mean of the first period of true ranges, followed by Wilder smoothing.
 - Bollinger Bands: SMA basis and population standard deviation over the same complete window; multiplier is explicit.
 - Volume indicators: use the caller-selected base or quote volume consistently; the unit must be carried as input metadata and must not be guessed.
