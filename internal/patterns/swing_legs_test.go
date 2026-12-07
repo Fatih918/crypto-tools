@@ -37,8 +37,9 @@ func TestMeasureSwingLegsEmptyAndSinglePoint(t *testing.T) {
 	if err != nil || legs == nil || len(legs) != 0 {
 		t.Fatalf("empty input = %#v, %v; want non-nil empty slice", legs, err)
 	}
-	point := SwingPoint{Type: SwingHigh, PivotIndex: 1, PivotTime: time.Now().UTC(),
-		Price: 10, ConfirmedAtIndex: 2, ConfirmedAt: time.Now().UTC().Add(time.Minute)}
+	pointTime := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	point := SwingPoint{Type: SwingHigh, PivotIndex: 1, PivotTime: pointTime,
+		Price: 10, ConfirmedAtIndex: 2, ConfirmedAt: pointTime.Add(time.Minute)}
 	legs, err = MeasureSwingLegs([]SwingPoint{point})
 	if err != nil || legs == nil || len(legs) != 0 {
 		t.Fatalf("single point = %#v, %v; want non-nil empty slice", legs, err)
