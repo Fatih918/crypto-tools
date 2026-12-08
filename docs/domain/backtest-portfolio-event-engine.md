@@ -13,11 +13,15 @@ At each candle timestamp the engine:
 
 ## Accounting
 
-- Long entries reserve full entry notional from available cash. Equity marks the open long at the latest close.
-- Enabled shorts reserve full entry notional as cash collateral. Equity includes available cash, reserved collateral, and short unrealized P&L. On close, collateral plus realized gross P&L returns to available cash.
+- Every simulation request includes a validated, versioned trading-cost policy; the exact policy is copied into the result.
+- Entry sizing uses the adverse executed entry price. Long entries are buys; short entries are sells. Structural stop geometry and the 2R target are measured from the executed entry price.
+- Long entries debit executed notional plus entry fee from available cash. Long exits credit executed proceeds less exit fee.
+- Enabled shorts reserve executed entry notional as cash collateral and debit entry fee separately. Short exits release collateral plus executed-price P&L less exit fee.
+- Equity marks open longs at latest close and shorts using executed entry basis plus unrealized P&L. Entry costs therefore affect equity immediately.
+- Trade `GrossPnL` uses reference OHLC prices; `NetPnL` deducts both fill fees, spread, and slippage. Executed prices and per-side cost breakdowns are retained. Cash movement reconciles to net P&L for a completed trade.
 - Short positions are not leveraged and do not borrow assets or quote currency.
-- Fixed-risk sizing uses portfolio equity at the decision timestamp, risk budget, maximum notional, and quantity-step flooring.
-- Gross P&L is exact decimal arithmetic. Fees, spread, slippage, funding, and borrow costs are intentionally excluded until M13.4.
+- Fixed-risk sizing uses portfolio equity at the decision timestamp, the cost-adjusted executed entry price, structural stop, risk budget, maximum notional, and quantity-step flooring.
+- Gross and net P&L are exact decimal arithmetic. Funding and borrow carry remain outside this increment and require explicit schedule/rate inputs.
 
 ## Barrier and data-quality rules
 
@@ -30,4 +34,4 @@ At each candle timestamp the engine:
 
 ## Output and limitations
 
-The result contains completed trade records with instrument, timeframe, entry/exit price and UTC timestamps, exit reason, and gross P&L; chronological equity snapshots; and explicit order rejections. The engine is an in-memory deterministic domain component. It does not persist runs, create public APIs, execute live orders, apply trading costs, or calculate performance metrics.
+The result contains completed trade records with reference and executed prices, per-fill cost breakdowns, gross/net P&L, UTC timestamps, exit reason, chronological equity snapshots, explicit order rejections, and the cost policy used. The engine is an in-memory deterministic domain component. It does not persist runs, create public APIs, execute live orders, accrue funding/borrow carry, or calculate performance metrics.
