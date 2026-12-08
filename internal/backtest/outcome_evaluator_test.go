@@ -8,9 +8,9 @@ import (
 func outcomeRequest(side PatternOutcomeSide, stop float64) PatternOutcomeEvaluationRequest {
 	return PatternOutcomeEvaluationRequest{
 		CandidateID: "candidate-1", DefinitionID: "head-shoulders", DefinitionVersion: 1,
-		SignalConfirmedAt: time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC),
+		SignalConfirmedAt:  time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC),
 		DatasetFingerprint: FingerprintDataset([]byte("dataset")),
-		Side: side, StructuralStop: stop, StopResolverID: "structural-swing-v1",
+		Side:               side, StructuralStop: stop, StopResolverID: "structural-swing-v1",
 		StopResolverVersion: 1, Policy: DefaultPatternOutcomePolicy(),
 	}
 }
@@ -27,7 +27,9 @@ func TestEvaluatePatternOutcomeLongSuccess(t *testing.T) {
 		outcomeCandle(start.Add(time.Hour), 100, 121, 99, 119),
 	}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != OutcomeSuccess || got.TargetPrice != 110 || got.CandlesExamined != 2 {
 		t.Fatalf("unexpected outcome: %+v", got)
 	}
@@ -41,7 +43,9 @@ func TestEvaluatePatternOutcomeShortSuccess(t *testing.T) {
 		outcomeCandle(start.Add(time.Hour), 100, 101, 79, 81),
 	}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != OutcomeSuccess || got.TargetPrice != 90 {
 		t.Fatalf("unexpected outcome: %+v", got)
 	}
@@ -52,10 +56,13 @@ func TestEvaluatePatternOutcomeStopFirstWhenBothTouched(t *testing.T) {
 	start := request.SignalConfirmedAt
 	candles := []OutcomeCandle{outcomeCandle(start, 100, 111, 94, 105)}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
-	if got.Status != OutcomeFailure { t.Fatalf("expected conservative failure, got %+v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != OutcomeFailure {
+		t.Fatalf("expected conservative failure, got %+v", got)
+	}
 }
-
 
 func TestEvaluatePatternOutcomeOpeningGapPrecedesIntrabarRange(t *testing.T) {
 	request := outcomeRequest(OutcomeSideLong, 95)
@@ -65,7 +72,9 @@ func TestEvaluatePatternOutcomeOpeningGapPrecedesIntrabarRange(t *testing.T) {
 	// later candle range also trades through the structural stop.
 	targetGap := []OutcomeCandle{outcomeCandle(start, 112, 115, 94, 108)}
 	got, err := EvaluatePatternOutcome(request, targetGap, time.Hour)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != OutcomeSuccess || got.ResolvedAt == nil || !got.ResolvedAt.Equal(start) {
 		t.Fatalf("expected target at open to resolve successfully, got %+v", got)
 	}
@@ -74,7 +83,9 @@ func TestEvaluatePatternOutcomeOpeningGapPrecedesIntrabarRange(t *testing.T) {
 	// intrabar move could reach the target.
 	stopGap := []OutcomeCandle{outcomeCandle(start, 94, 112, 90, 105)}
 	got, err = EvaluatePatternOutcome(request, stopGap, time.Hour)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != OutcomeFailure || got.ResolvedAt == nil || !got.ResolvedAt.Equal(start) {
 		t.Fatalf("expected stop at open to resolve as failure, got %+v", got)
 	}
@@ -88,13 +99,21 @@ func TestEvaluatePatternOutcomeGapAndInsufficientDataAreInconclusive(t *testing.
 		outcomeCandle(start.Add(2*time.Hour), 100, 101, 99, 100),
 	}
 	got, err := EvaluatePatternOutcome(request, gap, time.Hour)
-	if err != nil { t.Fatal(err) }
-	if got.Status != OutcomeInconclusive { t.Fatalf("expected gap to be inconclusive, got %+v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != OutcomeInconclusive {
+		t.Fatalf("expected gap to be inconclusive, got %+v", got)
+	}
 
 	short := []OutcomeCandle{outcomeCandle(start, 100, 101, 99, 100)}
 	got, err = EvaluatePatternOutcome(request, short, time.Hour)
-	if err != nil { t.Fatal(err) }
-	if got.Status != OutcomeInconclusive { t.Fatalf("expected short history to be inconclusive, got %+v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != OutcomeInconclusive {
+		t.Fatalf("expected short history to be inconclusive, got %+v", got)
+	}
 }
 
 func TestEvaluatePatternOutcomeExpiredAfterTwentyCandles(t *testing.T) {
@@ -105,7 +124,9 @@ func TestEvaluatePatternOutcomeExpiredAfterTwentyCandles(t *testing.T) {
 		candles[i] = outcomeCandle(start.Add(time.Duration(i)*time.Hour), 100, 104, 96, 100)
 	}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != OutcomeExpired || got.CandlesExamined != 20 {
 		t.Fatalf("expected expiry after 20 candles, got %+v", got)
 	}
@@ -116,8 +137,12 @@ func TestEvaluatePatternOutcomeRejectsWrongSideStructuralStopAsInconclusive(t *t
 	start := request.SignalConfirmedAt
 	candles := []OutcomeCandle{outcomeCandle(start, 100, 101, 99, 100)}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
-	if got.Status != OutcomeInconclusive { t.Fatalf("expected invalid geometry to be inconclusive, got %+v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != OutcomeInconclusive {
+		t.Fatalf("expected invalid geometry to be inconclusive, got %+v", got)
+	}
 }
 
 func TestEvaluatePatternOutcomeRequiresExactNextCandleOpen(t *testing.T) {
@@ -125,6 +150,10 @@ func TestEvaluatePatternOutcomeRequiresExactNextCandleOpen(t *testing.T) {
 	start := request.SignalConfirmedAt
 	candles := []OutcomeCandle{outcomeCandle(start.Add(time.Hour), 100, 101, 99, 100)}
 	got, err := EvaluatePatternOutcome(request, candles, time.Hour)
-	if err != nil { t.Fatal(err) }
-	if got.Status != OutcomeInconclusive { t.Fatalf("expected missing entry candle to be inconclusive, got %+v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != OutcomeInconclusive {
+		t.Fatalf("expected missing entry candle to be inconclusive, got %+v", got)
+	}
 }

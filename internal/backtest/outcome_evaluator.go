@@ -10,12 +10,12 @@ import (
 // OutcomeCandle is one finalized OHLC observation. OpenTime identifies the
 // candle's opening event; its high/low/close become available only at close.
 type OutcomeCandle struct {
-	OpenTime time.Time
-	Open float64
-	High float64
-	Low float64
-	Close float64
-	IsFinal bool
+	OpenTime      time.Time
+	Open          float64
+	High          float64
+	Low           float64
+	Close         float64
+	IsFinal       bool
 	QualityStatus string
 }
 
@@ -32,17 +32,17 @@ func EvaluatePatternOutcome(request PatternOutcomeEvaluationRequest, candles []O
 	}
 
 	result := PatternOutcomeResult{
-		CandidateID: request.CandidateID,
-		DefinitionID: request.DefinitionID,
-		DefinitionVersion: request.DefinitionVersion,
-		SignalConfirmedAt: request.SignalConfirmedAt,
-		DatasetFingerprint: request.DatasetFingerprint,
-		StopResolverID: request.StopResolverID,
+		CandidateID:         request.CandidateID,
+		DefinitionID:        request.DefinitionID,
+		DefinitionVersion:   request.DefinitionVersion,
+		SignalConfirmedAt:   request.SignalConfirmedAt,
+		DatasetFingerprint:  request.DatasetFingerprint,
+		StopResolverID:      request.StopResolverID,
 		StopResolverVersion: request.StopResolverVersion,
-		Policy: request.Policy,
-		Side: request.Side,
-		Status: OutcomeInconclusive,
-		Reason: "entry candle is unavailable",
+		Policy:              request.Policy,
+		Side:                request.Side,
+		Status:              OutcomeInconclusive,
+		Reason:              "entry candle is unavailable",
 	}
 
 	entryIndex := -1
