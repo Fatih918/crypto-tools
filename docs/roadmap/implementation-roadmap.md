@@ -168,6 +168,8 @@ Swing-point extraction, configurable geometric definitions, candidate/confirmed/
 
 5. **M12.5 — Deterministic geometric definition matcher (complete):** evaluate one exact-length normalized swing window against a validated definition; require exact swing-type order and enforce inclusive per-leg and indexed price-relation bounds. Invalid definitions or swing metadata return errors; valid non-matches return false. No sliding-window search, tolerance, scoring, confidence, lifecycle, statistics, persistence, API, or trade signals. PR #94 merged.
 
+6. **M12.6 — Pattern candidate lifecycle (in progress):** create an in-memory candidate only from a successful geometric match; preserve the definition ID/version and matched confirmed swing window; timestamp detection at final swing confirmation; allow explicit candidate-to-confirmed or candidate-to-invalidated transitions with UTC timestamps and reasons; reject invalid or terminal-state transitions. No automated confirmation/invalidation rules, transition history, persistence, API, scoring, statistics, or trade signals.
+
 ### M13 — Quantitative backtesting
 Event-driven simulation, execution assumptions, cost model, trade ledger, metrics, reproducibility, and XLSX report export.
 
