@@ -117,7 +117,22 @@ func EvaluatePatternOutcome(request PatternOutcomeEvaluationRequest, candles []O
 		previousOpen = candle.OpenTime
 		result.CandlesExamined++
 
-		stopHit, targetHit := outcomeBarriersHit(request.Side, candle, result.StopPrice, result.TargetPrice)
+		// Opening gaps are ordered before the candle's intrabar range.
+		if stopReachedAtOpen(request.Side, candle.Open, result.StopPrice) {
+			result.Status = OutcomeFailure
+			result.Reason = "structural stop crossed at candle open"
+			resolved := candle.OpenTime
+			result.ResolvedAt = &resolved
+			return result, nil
+		}
+		if targetReachedAtOpen(request.Side, candle.Open, result.TargetPrice) {
+			result.Status = OutcomeSuccess
+			result.Reason = "2R target crossed at candle open"
+			resolved := candle.OpenTime
+			result.ResolvedAt = &resolved
+			return result, nil
+		}
+		stopHit, targetHit := outcomeIntrabarBarriersHit(request.Side, candle, result.StopPrice, result.TargetPrice)
 		if stopHit {
 			result.Status = OutcomeFailure
 			result.Reason = "structural stop reached before or ambiguously with target"
@@ -141,13 +156,27 @@ func EvaluatePatternOutcome(request PatternOutcomeEvaluationRequest, candles []O
 	return result, nil
 }
 
-func outcomeBarriersHit(side PatternOutcomeSide, candle OutcomeCandle, stop, target float64) (stopHit, targetHit bool) {
+func stopReachedAtOpen(side PatternOutcomeSide, open, stop float64) bool {
 	if side == OutcomeSideLong {
-		stopHit = candle.Open <= stop || candle.Low <= stop
-		targetHit = candle.Open >= target || candle.High >= target
+		return open <= stop
+	}
+	return open >= stop
+}
+
+func targetReachedAtOpen(side PatternOutcomeSide, open, target float64) bool {
+	if side == OutcomeSideLong {
+		return open >= target
+	}
+	return open <= target
+}
+
+func outcomeIntrabarBarriersHit(side PatternOutcomeSide, candle OutcomeCandle, stop, target float64) (stopHit, targetHit bool) {
+	if side == OutcomeSideLong {
+		stopHit = candle.Low <= stop
+		targetHit = candle.High >= target
 	} else {
-		stopHit = candle.Open >= stop || candle.High >= stop
-		targetHit = candle.Open <= target || candle.Low <= target
+		stopHit = candle.High >= stop
+		targetHit = candle.Low <= target
 	}
 	return stopHit, targetHit
 }
