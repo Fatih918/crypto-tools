@@ -200,9 +200,19 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 		interval, _ := timeframeDuration(candle.Timeframe)
 		closePosition(&result, positions, key, position, candle.Close, candle.OpenTime.Add(interval), "end_of_test", &cash, &collateral)
 	}
-	if len(allCandles) > 0 {
-		lastAt := allCandles[len(allCandles)-1].OpenTime
-		result.Equity = append(result.Equity, equityPoint(lastAt.Add(time.Nanosecond), cash, collateral, positions, lastClose))
+	if len(lastClose) > 0 {
+		var finalAt time.Time
+		for _, candle := range lastClose {
+			interval, err := timeframeDuration(candle.Timeframe)
+			if err != nil {
+				return PortfolioSimulationResult{}, err
+			}
+			closeAt := candle.OpenTime.Add(interval)
+			if closeAt.After(finalAt) {
+				finalAt = closeAt
+			}
+		}
+		result.Equity = append(result.Equity, equityPoint(finalAt, cash, collateral, positions, lastClose))
 	}
 	if err := result.Validate(); err != nil {
 		return PortfolioSimulationResult{}, fmt.Errorf("portfolio simulation result: %w", err)
