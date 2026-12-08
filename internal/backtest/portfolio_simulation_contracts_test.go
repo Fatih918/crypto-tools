@@ -97,7 +97,7 @@ func TestPortfolioSimulationResultValidate(t *testing.T) {
 	result := PortfolioSimulationResult{
 		RunID:        "run-portfolio-1",
 		TradingCosts: DefaultTradingCostPolicy(),
-		Equity:       []PortfolioEquityPoint{
+		Equity: []PortfolioEquityPoint{
 			{At: portfolioContractTime(1), Cash: "10000", Equity: "10000", OpenPositions: 0},
 			{At: portfolioContractTime(2), Cash: "8000", Equity: "10050", OpenPositions: 1},
 		},
