@@ -86,7 +86,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 				continue
 			}
 			if exitPrice, reason := openingBarrier(position, candle.Open); reason != "" {
-				closePosition(&result, positions, key, position, exitPrice, candle.OpenTime, reason, &cash, &collateral)
+				closePosition(&result, positions, key, position, exitPrice, candle.OpenTime, reason, cash, collateral)
 			}
 		}
 
@@ -175,7 +175,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			exitPrice, reason := intrabarBarrier(position, candle)
 			if reason != "" {
 				interval, _ := timeframeDuration(candle.Timeframe)
-				closePosition(&result, positions, key, position, exitPrice, candle.OpenTime.Add(interval), reason, &cash, &collateral)
+				closePosition(&result, positions, key, position, exitPrice, candle.OpenTime.Add(interval), reason, cash, collateral)
 			}
 			lastClose[key] = candle
 			processedAt[key] = struct{}{}
@@ -198,7 +198,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			return PortfolioSimulationResult{}, fmt.Errorf("open position %s has no final mark", key)
 		}
 		interval, _ := timeframeDuration(candle.Timeframe)
-		closePosition(&result, positions, key, position, candle.Close, candle.OpenTime.Add(interval), "end_of_test", &cash, &collateral)
+		closePosition(&result, positions, key, position, candle.Close, candle.OpenTime.Add(interval), "end_of_test", cash, collateral)
 	}
 	if len(lastClose) > 0 {
 		var finalAt time.Time
