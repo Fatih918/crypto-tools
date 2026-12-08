@@ -15,7 +15,7 @@ const (
 	FundingRateConventionPositiveLongPays = "positive_rate_long_pays"
 	FundingNotionalBasisEventMarkPrice    = "event_mark_price"
 	BorrowRateConventionAnnualized        = "annualized_decimal"
-	BorrowDayCountACT365Fixed              = "act_365_fixed"
+	BorrowDayCountACT365Fixed             = "act_365_fixed"
 )
 
 type CarryCostPolicy struct {
@@ -30,9 +30,9 @@ type CarryCostPolicy struct {
 func DefaultCarryCostPolicy() CarryCostPolicy {
 	return CarryCostPolicy{
 		ID: CarryCostPolicyID, Version: CarryCostPolicyVersion,
-		FundingRateConvention: FundingRateConventionPositiveLongPays,
-		FundingNotionalBasis: FundingNotionalBasisEventMarkPrice,
-		BorrowRateConvention: BorrowRateConventionAnnualized,
+		FundingRateConvention:    FundingRateConventionPositiveLongPays,
+		FundingNotionalBasis:     FundingNotionalBasisEventMarkPrice,
+		BorrowRateConvention:     BorrowRateConventionAnnualized,
 		BorrowDayCountConvention: BorrowDayCountACT365Fixed,
 	}
 }
@@ -64,14 +64,14 @@ func (p CarryCostPolicy) Validate() error {
 }
 
 type FundingCarryInput struct {
-	InstrumentID   string             `json:"instrument_id"`
-	PositionSide   PatternOutcomeSide `json:"position_side"`
-	Quantity       string             `json:"quantity"`
-	MarkPrice      string             `json:"mark_price"`
-	FundingRate    string             `json:"funding_rate"`
-	FundingAt      time.Time          `json:"funding_at"`
-	RateAvailableAt time.Time         `json:"rate_available_at"`
-	SourceID       string             `json:"source_id"`
+	InstrumentID    string             `json:"instrument_id"`
+	PositionSide    PatternOutcomeSide `json:"position_side"`
+	Quantity        string             `json:"quantity"`
+	MarkPrice       string             `json:"mark_price"`
+	FundingRate     string             `json:"funding_rate"`
+	FundingAt       time.Time          `json:"funding_at"`
+	RateAvailableAt time.Time          `json:"rate_available_at"`
+	SourceID        string             `json:"source_id"`
 }
 
 type FundingCarryResult struct {
