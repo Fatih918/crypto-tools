@@ -106,3 +106,15 @@ This increment defines in-memory domain contracts only. It does not add transiti
 - Search results do not assign candidate IDs or lifecycle state. A caller may explicitly create a candidate from a returned match using the candidate lifecycle contract.
 
 This is a deterministic in-memory domain operation. It does not load candles, extract swings, persist results, expose an API, score/rank patterns, calculate confidence, or emit trading signals.
+
+
+## Search-result candidate generation
+
+`NewPatternCandidates(definition, matches, candidateIDs)` converts validated sliding-window matches into pending in-memory candidates.
+
+- The caller supplies one non-empty candidate ID per match. IDs are mapped positionally and must be unique within the call; identity generation remains outside the domain package.
+- The number of IDs must exactly equal the number of matches. Empty matches with empty IDs return an empty result.
+- Every match is validated, must carry the supplied definition ID/version, and must be ordered by strictly ascending start offset. Overlapping windows remain valid.
+- The geometric match is re-evaluated against the supplied definition before candidate creation. A stale, altered, or mismatched result is rejected rather than trusted.
+- Each candidate preserves the matched points, definition identity/version, and final-point confirmation timestamp through the existing candidate lifecycle constructor.
+- The operation is deterministic and in-memory. It does not persist candidates, create transition history, infer confirmation/invalidation criteria, expose an API, or emit trading signals.
