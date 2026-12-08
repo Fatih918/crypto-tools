@@ -13,12 +13,12 @@ import (
 // the information-availability timestamp; execution may only occur at the
 // matching next-candle open.
 type PortfolioSignal struct {
-	CandidateID   string             `json:"candidate_id"`
-	InstrumentID  string             `json:"instrument_id"`
-	Timeframe     string             `json:"timeframe"`
-	Side          PatternOutcomeSide `json:"side"`
-	ConfirmedAt   time.Time          `json:"confirmed_at"`
-	StructuralStop string            `json:"structural_stop"`
+	CandidateID    string             `json:"candidate_id"`
+	InstrumentID   string             `json:"instrument_id"`
+	Timeframe      string             `json:"timeframe"`
+	Side           PatternOutcomeSide `json:"side"`
+	ConfirmedAt    time.Time          `json:"confirmed_at"`
+	StructuralStop string             `json:"structural_stop"`
 }
 
 func (s PortfolioSignal) Validate() error {
@@ -43,15 +43,15 @@ func (s PortfolioSignal) Validate() error {
 // PortfolioCandle contains exact decimal OHLC values. The engine must not
 // convert these values through binary floating point for accounting.
 type PortfolioCandle struct {
-	InstrumentID string    `json:"instrument_id"`
-	Timeframe    string    `json:"timeframe"`
-	OpenTime     time.Time `json:"open_time"`
-	Open         string    `json:"open"`
-	High         string    `json:"high"`
-	Low          string    `json:"low"`
-	Close        string    `json:"close"`
-	IsFinal      bool      `json:"is_final"`
-	QualityStatus string   `json:"quality_status"`
+	InstrumentID  string    `json:"instrument_id"`
+	Timeframe     string    `json:"timeframe"`
+	OpenTime      time.Time `json:"open_time"`
+	Open          string    `json:"open"`
+	High          string    `json:"high"`
+	Low           string    `json:"low"`
+	Close         string    `json:"close"`
+	IsFinal       bool      `json:"is_final"`
+	QualityStatus string    `json:"quality_status"`
 }
 
 func (c PortfolioCandle) Validate() error {
@@ -89,14 +89,14 @@ func (c PortfolioCandle) Validate() error {
 }
 
 type PortfolioSimulationRequest struct {
-	RunID               string                `json:"run_id"`
-	DatasetFingerprint  string                `json:"dataset_fingerprint"`
-	Range               EvaluationRange       `json:"range"`
-	Scopes              []InstrumentScope     `json:"scopes"`
-	Config              PortfolioConfig       `json:"config"`
-	Execution           ExecutionPolicy       `json:"execution"`
-	Signals             []PortfolioSignal     `json:"signals"`
-	Candles             []PortfolioCandle     `json:"candles"`
+	RunID              string            `json:"run_id"`
+	DatasetFingerprint string            `json:"dataset_fingerprint"`
+	Range              EvaluationRange   `json:"range"`
+	Scopes             []InstrumentScope `json:"scopes"`
+	Config             PortfolioConfig   `json:"config"`
+	Execution          ExecutionPolicy   `json:"execution"`
+	Signals            []PortfolioSignal `json:"signals"`
+	Candles            []PortfolioCandle `json:"candles"`
 }
 
 func (r PortfolioSimulationRequest) Validate() error {

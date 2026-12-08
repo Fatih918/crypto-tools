@@ -18,10 +18,10 @@ func validPortfolioSimulationRequest() PortfolioSimulationRequest {
 	return PortfolioSimulationRequest{
 		RunID:              "run-portfolio-1",
 		DatasetFingerprint: FingerprintDataset([]byte("portfolio dataset v1")),
-		Range: EvaluationRange{Start: portfolioContractTime(0), End: portfolioContractTime(4)},
-		Scopes: []InstrumentScope{scope},
-		Config: validPortfolioConfig(),
-		Execution: DefaultExecutionPolicy(),
+		Range:              EvaluationRange{Start: portfolioContractTime(0), End: portfolioContractTime(4)},
+		Scopes:             []InstrumentScope{scope},
+		Config:             validPortfolioConfig(),
+		Execution:          DefaultExecutionPolicy(),
 		Signals: []PortfolioSignal{{
 			CandidateID: "candidate-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 			Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(1), StructuralStop: "95",
