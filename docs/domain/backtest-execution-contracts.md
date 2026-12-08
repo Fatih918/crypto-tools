@@ -14,7 +14,7 @@ Execution and accounting values are canonical decimal strings, not binary floati
 - Eligibility cannot precede submission.
 - The baseline execution model is `ohlcv-next-open-v1`: a market order is eligible at the next candle open.
 - A fill timestamp must equal the candle open timestamp used by the model.
-- Every fill retains the dataset SHA-256 fingerprint and execution-model identity/version.
+- Every fill retains the dataset SHA-256 fingerprint, execution-model identity/version, and explicit candle timeframe.
 
 ## OHLCV ambiguity and partial fills
 
@@ -35,7 +35,7 @@ The baseline policy is deliberately conservative and reproducible:
 
 ## Trade ledger
 
-A completed trade records run/instrument identity, side, quantity, entry/exit prices and UTC timestamps, exit reason, and gross P&L. Fees, spread, slippage, funding, and borrow costs are intentionally excluded until M13.4; gross and net P&L must not be conflated.
+A completed trade records run/instrument identity, explicit timeframe, side, quantity, entry/exit prices, and full UTC entry/exit timestamps (including date, hour, minute, second, and sub-second precision), exit reason, and gross P&L. Entry and exit timestamps must be preserved as exact instants; presentation layers may render them in the user-selected timezone. Trade exports must expose entry price/time and exit price/time as separate columns, alongside timeframe. Fees, spread, slippage, funding, and borrow costs are intentionally excluded until M13.4; gross and net P&L must not be conflated.
 
 ## Non-goals
 
