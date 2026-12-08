@@ -43,10 +43,15 @@ func CalculateFixedRiskPositionSize(policy PositionSizingPolicy, input PositionS
 	if input.Side != OutcomeSideLong && input.Side != OutcomeSideShort {
 		return PositionSizingResult{}, errors.New("position sizing side must be long or short")
 	}
-	for name, value := range map[string]string{
-		"equity": input.Equity, "entry price": input.EntryPrice, "stop price": input.StopPrice,
+	for _, item := range []struct {
+		name  string
+		value string
+	}{
+		{name: "equity", value: input.Equity},
+		{name: "entry price", value: input.EntryPrice},
+		{name: "stop price", value: input.StopPrice},
 	} {
-		if err := validatePositiveDecimal(name, value); err != nil {
+		if err := validatePositiveDecimal(item.name, item.value); err != nil {
 			return PositionSizingResult{}, err
 		}
 	}
