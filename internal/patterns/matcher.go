@@ -15,6 +15,9 @@ func MatchPatternDefinition(definition PatternDefinition, points []SwingPoint) (
 	if len(points) != len(definition.SwingTypes) {
 		return false, nil
 	}
+	if err := validateSwingPointSequence(points); err != nil {
+		return false, fmt.Errorf("validate swing points: %w", err)
+	}
 	for i, point := range points {
 		if point.Type != definition.SwingTypes[i] {
 			return false, nil
