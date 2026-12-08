@@ -56,6 +56,30 @@ func TestEvaluatePatternOutcomeStopFirstWhenBothTouched(t *testing.T) {
 	if got.Status != OutcomeFailure { t.Fatalf("expected conservative failure, got %+v", got) }
 }
 
+
+func TestEvaluatePatternOutcomeOpeningGapPrecedesIntrabarRange(t *testing.T) {
+	request := outcomeRequest(OutcomeSideLong, 95)
+	start := request.SignalConfirmedAt
+
+	// A target-crossing open is the first observable event, even if the
+	// later candle range also trades through the structural stop.
+	targetGap := []OutcomeCandle{outcomeCandle(start, 112, 115, 94, 108)}
+	got, err := EvaluatePatternOutcome(request, targetGap, time.Hour)
+	if err != nil { t.Fatal(err) }
+	if got.Status != OutcomeSuccess || got.ResolvedAt == nil || !got.ResolvedAt.Equal(start) {
+		t.Fatalf("expected target at open to resolve successfully, got %+v", got)
+	}
+
+	// Conversely, a stop-crossing open resolves as failure before a later
+	// intrabar move could reach the target.
+	stopGap := []OutcomeCandle{outcomeCandle(start, 94, 112, 90, 105)}
+	got, err = EvaluatePatternOutcome(request, stopGap, time.Hour)
+	if err != nil { t.Fatal(err) }
+	if got.Status != OutcomeFailure || got.ResolvedAt == nil || !got.ResolvedAt.Equal(start) {
+		t.Fatalf("expected stop at open to resolve as failure, got %+v", got)
+	}
+}
+
 func TestEvaluatePatternOutcomeGapAndInsufficientDataAreInconclusive(t *testing.T) {
 	request := outcomeRequest(OutcomeSideLong, 95)
 	start := request.SignalConfirmedAt
