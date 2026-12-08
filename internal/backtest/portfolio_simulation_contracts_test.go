@@ -22,6 +22,7 @@ func validPortfolioSimulationRequest() PortfolioSimulationRequest {
 		Scopes:             []InstrumentScope{scope},
 		Config:             validPortfolioConfig(),
 		Execution:          DefaultExecutionPolicy(),
+		TradingCosts:       DefaultTradingCostPolicy(),
 		Signals: []PortfolioSignal{{
 			CandidateID: "candidate-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 			Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(1), StructuralStop: "95",
