@@ -125,7 +125,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			entry, _ := decimalRat(candle.Open)
 			stop, _ := decimalRat(signal.StructuralStop)
 			size, err := CalculateFixedRiskPositionSize(request.Config.Sizing, PositionSizingInput{
-				Equity: canonicalDecimalRat(portfolioEquity(cash, collateral, positions, decisionMarks)),
+				Equity:     canonicalDecimalRat(portfolioEquity(cash, collateral, positions, decisionMarks)),
 				EntryPrice: candle.Open, StopPrice: signal.StructuralStop, Side: signal.Side,
 			})
 			if err != nil {
@@ -222,19 +222,27 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 
 type simulatedPosition struct {
 	tradeID, candidateID, instrumentID, timeframe string
-	side PatternOutcomeSide
-	quantity, entry, stop, target, collateral *big.Rat
-	openedAt time.Time
+	side                                          PatternOutcomeSide
+	quantity, entry, stop, target, collateral     *big.Rat
+	openedAt                                      time.Time
 }
 
 func openingBarrier(position *simulatedPosition, open string) (string, string) {
 	price, _ := decimalRat(open)
 	if position.side == OutcomeSideLong {
-		if price.Cmp(position.stop) <= 0 { return canonicalDecimalRat(price), "stop_loss" }
-		if price.Cmp(position.target) >= 0 { return canonicalDecimalRat(price), "take_profit" }
+		if price.Cmp(position.stop) <= 0 {
+			return canonicalDecimalRat(price), "stop_loss"
+		}
+		if price.Cmp(position.target) >= 0 {
+			return canonicalDecimalRat(price), "take_profit"
+		}
 	} else {
-		if price.Cmp(position.stop) >= 0 { return canonicalDecimalRat(price), "stop_loss" }
-		if price.Cmp(position.target) <= 0 { return canonicalDecimalRat(price), "take_profit" }
+		if price.Cmp(position.stop) >= 0 {
+			return canonicalDecimalRat(price), "stop_loss"
+		}
+		if price.Cmp(position.target) <= 0 {
+			return canonicalDecimalRat(price), "take_profit"
+		}
 	}
 	return "", ""
 }
@@ -244,12 +252,20 @@ func intrabarBarrier(position *simulatedPosition, candle PortfolioCandle) (strin
 	low, _ := decimalRat(candle.Low)
 	if position.side == OutcomeSideLong {
 		stopHit, targetHit := low.Cmp(position.stop) <= 0, high.Cmp(position.target) >= 0
-		if stopHit { return canonicalDecimalRat(position.stop), "stop_loss" }
-		if targetHit { return canonicalDecimalRat(position.target), "take_profit" }
+		if stopHit {
+			return canonicalDecimalRat(position.stop), "stop_loss"
+		}
+		if targetHit {
+			return canonicalDecimalRat(position.target), "take_profit"
+		}
 	} else {
 		stopHit, targetHit := high.Cmp(position.stop) >= 0, low.Cmp(position.target) <= 0
-		if stopHit { return canonicalDecimalRat(position.stop), "stop_loss" }
-		if targetHit { return canonicalDecimalRat(position.target), "take_profit" }
+		if stopHit {
+			return canonicalDecimalRat(position.stop), "stop_loss"
+		}
+		if targetHit {
+			return canonicalDecimalRat(position.target), "take_profit"
+		}
 	}
 	return "", ""
 }
@@ -258,7 +274,9 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 	exit, _ := decimalRat(exitPrice)
 	priceDelta := new(big.Rat).Sub(exit, position.entry)
 	gross := new(big.Rat).Mul(priceDelta, position.quantity)
-	if position.side == OutcomeSideShort { gross.Neg(gross) }
+	if position.side == OutcomeSideShort {
+		gross.Neg(gross)
+	}
 	if position.side == OutcomeSideLong {
 		cash.Add(cash, new(big.Rat).Mul(exit, position.quantity))
 	} else {
@@ -278,7 +296,9 @@ func portfolioEquity(cash, collateral *big.Rat, positions map[string]*simulatedP
 	equity := new(big.Rat).Add(cash, collateral)
 	for key, position := range positions {
 		candle, ok := marks[key]
-		if !ok { continue }
+		if !ok {
+			continue
+		}
 		mark, _ := decimalRat(candle.Close)
 		value := new(big.Rat).Mul(position.quantity, mark)
 		if position.side == OutcomeSideLong {
@@ -298,16 +318,25 @@ func equityPoint(at time.Time, cash, collateral *big.Rat, positions map[string]*
 func timeframeDuration(value string) (time.Duration, error) {
 	unit := value[len(value)-1]
 	count, err := strconv.ParseInt(value[:len(value)-1], 10, 64)
-	if err != nil || count <= 0 { return 0, fmt.Errorf("invalid timeframe %q", value) }
+	if err != nil || count <= 0 {
+		return 0, fmt.Errorf("invalid timeframe %q", value)
+	}
 	var duration time.Duration
 	switch unit {
-	case 'm': duration = time.Duration(count) * time.Minute
-	case 'h': duration = time.Duration(count) * time.Hour
-	case 'd': duration = time.Duration(count) * 24 * time.Hour
-	case 'w': duration = time.Duration(count) * 7 * 24 * time.Hour
-	default: return 0, fmt.Errorf("unsupported timeframe %q", value)
+	case 'm':
+		duration = time.Duration(count) * time.Minute
+	case 'h':
+		duration = time.Duration(count) * time.Hour
+	case 'd':
+		duration = time.Duration(count) * 24 * time.Hour
+	case 'w':
+		duration = time.Duration(count) * 7 * 24 * time.Hour
+	default:
+		return 0, fmt.Errorf("unsupported timeframe %q", value)
 	}
-	if duration <= 0 { return 0, fmt.Errorf("timeframe duration overflow for %q", value) }
+	if duration <= 0 {
+		return 0, fmt.Errorf("timeframe duration overflow for %q", value)
+	}
 	return duration, nil
 }
 
