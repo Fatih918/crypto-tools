@@ -89,6 +89,8 @@ func TestDefaultPatternOutcomePolicy(t *testing.T) {
 func TestPatternOutcomeEvaluationRequestValidate(t *testing.T) {
 	request := PatternOutcomeEvaluationRequest{
 		CandidateID: "candidate-1", DefinitionID: "head-shoulders", DefinitionVersion: 1,
+		SignalConfirmedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		DatasetFingerprint: FingerprintDataset([]byte("pattern dataset")),
 		Side: OutcomeSideLong, StructuralStop: 95, StopResolverID: "explicit-structural",
 		StopResolverVersion: 1, Policy: DefaultPatternOutcomePolicy(),
 	}
