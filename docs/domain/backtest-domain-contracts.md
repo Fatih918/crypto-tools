@@ -25,7 +25,7 @@ The default immutable policy is pattern-outcome-v1:
 - entry at the next eligible candle open after final swing confirmation;
 - same-candle stop/target ambiguity resolves stop-first (failure).
 
-The evaluation request references the candidate and definition versions, explicit long/short side, validated structural stop, versioned stop resolver, and policy snapshot. M12 geometric definitions do not imply a trade side or structural stop. The evaluator must validate stop placement against the entry price when entry is known.
+The evaluation request references the candidate and definition versions, UTC signal-confirmation timestamp, dataset SHA-256 fingerprint, explicit long/short side, validated structural stop, versioned stop resolver, and policy snapshot. The outcome result retains these timing and provenance references so later persistence can reproduce the evaluation. M12 geometric definitions do not imply a trade side or structural stop. The evaluator must validate stop placement against the entry price when entry is known.
 
 Outcome statuses are success, failure, expired, and inconclusive. This contract does not determine those outcomes; M13.2 owns the deterministic event/candle evaluation rules.
 
