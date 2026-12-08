@@ -22,9 +22,9 @@ func validExecutionFill() ExecutionFill {
 	return ExecutionFill{
 		OrderID: "order-1", InstrumentID: "BTCUSDT", Timeframe: "1h", Quantity: "0.025",
 		Price: "42000.50", FilledAt: executionTimestamp(2),
-		CandleOpenTime: executionTimestamp(2),
+		CandleOpenTime:     executionTimestamp(2),
 		DatasetFingerprint: FingerprintDataset([]byte("execution dataset")),
-		ExecutionModelID: "ohlcv-next-open", ExecutionModelVersion: 1,
+		ExecutionModelID:   "ohlcv-next-open", ExecutionModelVersion: 1,
 	}
 }
 

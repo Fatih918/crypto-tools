@@ -26,14 +26,14 @@ const (
 )
 
 type ExecutionOrderIntent struct {
-	ID           string               `json:"id"`
-	RunID        string               `json:"run_id"`
-	InstrumentID string               `json:"instrument_id"`
-	Side         ExecutionOrderSide   `json:"side"`
+	ID           string                `json:"id"`
+	RunID        string                `json:"run_id"`
+	InstrumentID string                `json:"instrument_id"`
+	Side         ExecutionOrderSide    `json:"side"`
 	Purpose      ExecutionOrderPurpose `json:"purpose"`
-	Quantity     string               `json:"quantity"`
-	SubmittedAt  time.Time            `json:"submitted_at"`
-	EligibleAt   time.Time            `json:"eligible_at"`
+	Quantity     string                `json:"quantity"`
+	SubmittedAt  time.Time             `json:"submitted_at"`
+	EligibleAt   time.Time             `json:"eligible_at"`
 }
 
 func (o ExecutionOrderIntent) Validate() error {
@@ -63,16 +63,16 @@ func (o ExecutionOrderIntent) Validate() error {
 }
 
 type ExecutionFill struct {
-	OrderID              string    `json:"order_id"`
-	InstrumentID         string    `json:"instrument_id"`
-	Timeframe            string    `json:"timeframe"`
-	Quantity             string    `json:"quantity"`
-	Price                string    `json:"price"`
-	FilledAt             time.Time `json:"filled_at"`
-	CandleOpenTime       time.Time `json:"candle_open_time"`
-	DatasetFingerprint   string    `json:"dataset_fingerprint"`
-	ExecutionModelID     string    `json:"execution_model_id"`
-	ExecutionModelVersion int      `json:"execution_model_version"`
+	OrderID               string    `json:"order_id"`
+	InstrumentID          string    `json:"instrument_id"`
+	Timeframe             string    `json:"timeframe"`
+	Quantity              string    `json:"quantity"`
+	Price                 string    `json:"price"`
+	FilledAt              time.Time `json:"filled_at"`
+	CandleOpenTime        time.Time `json:"candle_open_time"`
+	DatasetFingerprint    string    `json:"dataset_fingerprint"`
+	ExecutionModelID      string    `json:"execution_model_id"`
+	ExecutionModelVersion int       `json:"execution_model_version"`
 }
 
 func (f ExecutionFill) Validate() error {
@@ -117,8 +117,8 @@ type ExecutionPolicy struct {
 func DefaultExecutionPolicy() ExecutionPolicy {
 	return ExecutionPolicy{
 		ID: "ohlcv-next-open", Version: 1,
-		EntryTiming: "next_candle_open",
-		PartialFillPolicy: "all_or_none",
+		EntryTiming:           "next_candle_open",
+		PartialFillPolicy:     "all_or_none",
 		IntrabarCollisionRule: "stop_first",
 	}
 }
@@ -197,14 +197,14 @@ func (p PortfolioConfig) Validate() error {
 }
 
 type PortfolioPosition struct {
-	TradeID        string             `json:"trade_id"`
-	InstrumentID   string             `json:"instrument_id"`
-	Side           PatternOutcomeSide `json:"side"`
-	Quantity       string             `json:"quantity"`
-	EntryPrice     string             `json:"entry_price"`
-	StopPrice      string             `json:"stop_price"`
-	TargetPrice    string             `json:"target_price"`
-	OpenedAt       time.Time          `json:"opened_at"`
+	TradeID      string             `json:"trade_id"`
+	InstrumentID string             `json:"instrument_id"`
+	Side         PatternOutcomeSide `json:"side"`
+	Quantity     string             `json:"quantity"`
+	EntryPrice   string             `json:"entry_price"`
+	StopPrice    string             `json:"stop_price"`
+	TargetPrice  string             `json:"target_price"`
+	OpenedAt     time.Time          `json:"opened_at"`
 }
 
 func (p PortfolioPosition) Validate() error {
