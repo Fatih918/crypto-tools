@@ -172,7 +172,9 @@ Swing-point extraction, configurable geometric definitions, candidate/confirmed/
 
 7. **M12.7 — Bounded sliding-window pattern search (complete):** scan a normalized swing sequence across every contiguous exact-length window; retain overlapping matches in deterministic ascending input order; report input offsets, candle pivot indexes, and definition ID/version; bound each request to 10,000 swing points. No candidate identity assignment, lifecycle automation, persistence, API, scoring, statistics, or trading signals.
 
-8. **M12.8 — Search-result candidate generation integration (in progress):** convert ordered sliding-window matches into pending in-memory candidates using caller-supplied unique IDs; validate match structure and definition identity/version; re-evaluate geometric constraints before candidate creation; preserve detection time at final swing confirmation. No automatic ID generation, confirmation/invalidation rules, transition history, persistence, API, scoring, statistics, or trading signals.
+8. **M12.8 — Search-result candidate generation integration (complete):** convert ordered sliding-window matches into pending in-memory candidates using caller-supplied unique IDs; validate match structure and definition identity/version; re-evaluate geometric constraints before candidate creation; preserve detection time at final swing confirmation. No automatic ID generation, confirmation/invalidation rules, transition history, persistence, API, scoring, statistics, or trading signals.
+
+9. **M12.9 — Pattern detection lifecycle statistics (in progress):** aggregate validated candidate counts by definition ID/version and lifecycle state (pending, confirmed, invalidated), with earliest/latest detection timestamps and deterministic ordering. Reject malformed candidates and duplicate IDs. These are descriptive lifecycle observations, not accuracy, confidence, win-rate, or profitability metrics. No persistence, API, historical time buckets, or automated lifecycle decisions.
 
 ### M13 — Quantitative backtesting
 Event-driven simulation, execution assumptions, cost model, trade ledger, metrics, reproducibility, and XLSX report export.

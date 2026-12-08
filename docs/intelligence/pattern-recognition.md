@@ -118,3 +118,15 @@ This is a deterministic in-memory domain operation. It does not load candles, ex
 - The geometric match is re-evaluated against the supplied definition before candidate creation. A stale, altered, or mismatched result is rejected rather than trusted.
 - Each candidate preserves the matched points, definition identity/version, and final-point confirmation timestamp through the existing candidate lifecycle constructor.
 - The operation is deterministic and in-memory. It does not persist candidates, create transition history, infer confirmation/invalidation criteria, expose an API, or emit trading signals.
+
+
+## Pattern detection lifecycle statistics
+
+`SummarizePatternCandidates(candidates)` validates and aggregates candidate lifecycle observations by pattern definition ID and version.
+
+- Each summary reports total, pending, confirmed, and invalidated candidate counts, plus the earliest and latest candidate detection timestamps.
+- Definition versions are separate groups; results are sorted by definition ID and then version for deterministic output.
+- Every candidate must pass its lifecycle validation. Duplicate candidate IDs in one aggregation input are rejected.
+- Empty input returns an empty result.
+- These are descriptive lifecycle counts only. They do not measure pattern accuracy, predictive success, win rate, profitability, or confidence; confirmation and invalidation remain caller-defined decisions.
+- The aggregation is pure and in-memory. It does not persist statistics, query historical detections, expose an API, or calculate time-bucketed rates.
