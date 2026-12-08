@@ -65,6 +65,7 @@ func (o ExecutionOrderIntent) Validate() error {
 type ExecutionFill struct {
 	OrderID              string    `json:"order_id"`
 	InstrumentID         string    `json:"instrument_id"`
+	Timeframe            string    `json:"timeframe"`
 	Quantity             string    `json:"quantity"`
 	Price                string    `json:"price"`
 	FilledAt             time.Time `json:"filled_at"`
@@ -77,6 +78,9 @@ type ExecutionFill struct {
 func (f ExecutionFill) Validate() error {
 	if strings.TrimSpace(f.OrderID) == "" || strings.TrimSpace(f.InstrumentID) == "" {
 		return errors.New("fill order and instrument IDs are required")
+	}
+	if !timeframePattern.MatchString(f.Timeframe) {
+		return errors.New("fill timeframe must use a positive integer followed by m, h, d, or w")
 	}
 	if err := validatePositiveDecimal("fill quantity", f.Quantity); err != nil {
 		return err
@@ -237,6 +241,7 @@ type TradeRecord struct {
 	TradeID      string             `json:"trade_id"`
 	RunID        string             `json:"run_id"`
 	InstrumentID string             `json:"instrument_id"`
+	Timeframe    string             `json:"timeframe"`
 	Side         PatternOutcomeSide `json:"side"`
 	Quantity     string             `json:"quantity"`
 	EntryPrice   string             `json:"entry_price"`
@@ -251,6 +256,9 @@ func (t TradeRecord) Validate() error {
 	if strings.TrimSpace(t.TradeID) == "" || strings.TrimSpace(t.RunID) == "" ||
 		strings.TrimSpace(t.InstrumentID) == "" {
 		return errors.New("trade, run, and instrument IDs are required")
+	}
+	if !timeframePattern.MatchString(t.Timeframe) {
+		return errors.New("trade timeframe must use a positive integer followed by m, h, d, or w")
 	}
 	if t.Side != OutcomeSideLong && t.Side != OutcomeSideShort {
 		return errors.New("trade side must be long or short")
