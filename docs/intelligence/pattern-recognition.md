@@ -39,7 +39,7 @@ Normalization is a geometric preprocessing step, not a pattern detector. It does
 
 ## Non-goals
 
-No named patterns (including Head and Shoulders), candidate/confirmed/invalidated detection lifecycle, geometric scoring, detection statistics, strategy logic, trade signals, persistence, or API integration are included. Those require separate increments and explicit definitions.
+No named patterns (including Head and Shoulders), geometric scoring, detection statistics, strategy logic, trade signals, persistence, or API integration are included. Those require separate increments and explicit definitions. The in-memory candidate/confirmed/invalidated lifecycle is defined separately below.
 
 ## Swing-leg measurements
 
