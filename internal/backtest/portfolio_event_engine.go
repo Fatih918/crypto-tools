@@ -90,6 +90,18 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			}
 		}
 
+		// Size new orders using the current event's opening marks for existing
+		// positions, not stale prior-candle closes.
+		decisionMarks := make(map[string]PortfolioCandle, len(lastClose)+len(batchBySeries))
+		for key, mark := range lastClose {
+			decisionMarks[key] = mark
+		}
+		for key, candle := range batchBySeries {
+			mark := candle
+			mark.Close = candle.Open
+			decisionMarks[key] = mark
+		}
+
 		// Signals at this timestamp are considered in stable candidate-ID order.
 		for _, signal := range signalsAt[at.Format(time.RFC3339Nano)] {
 			key := portfolioSeriesKey(signal.InstrumentID, signal.Timeframe)
@@ -113,7 +125,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			entry, _ := decimalRat(candle.Open)
 			stop, _ := decimalRat(signal.StructuralStop)
 			size, err := CalculateFixedRiskPositionSize(request.Config.Sizing, PositionSizingInput{
-				Equity: canonicalDecimalRat(portfolioEquity(cash, collateral, positions, lastClose)),
+				Equity: canonicalDecimalRat(portfolioEquity(cash, collateral, positions, decisionMarks)),
 				EntryPrice: candle.Open, StopPrice: signal.StructuralStop, Side: signal.Side,
 			})
 			if err != nil {
