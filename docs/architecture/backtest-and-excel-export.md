@@ -76,3 +76,8 @@ The UI should provide an explicit “Download Excel (.xlsx)” action after a ru
 - Verify row counts against persisted trades/equity points.
 - Verify exported run ID, dataset fingerprint, and strategy version match the source run.
 - Verify export does not mutate backtest results.
+
+
+## Pattern outcome evaluation
+
+The approved version-1 pattern outcome rules are specified in `docs/domain/backtest-outcome-policy.md`. M13 implementation must use that versioned contract: structural stop, 2R target, 20-candle horizon, next-candle-open entry after final swing confirmation, and conservative stop-first resolution when both barriers are touched in one OHLC candle. Pattern candidate lifecycle and outcome lifecycle remain separate. The evaluator must preserve explicit inconclusive results for incomplete or invalid data and must not infer a structural stop from M12 geometric definitions alone.
