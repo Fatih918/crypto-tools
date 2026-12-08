@@ -107,7 +107,7 @@ func TestMatchPatternDefinitionSupportsOutsideCandleZeroDurationLeg(t *testing.T
 	definition := PatternDefinition{
 		ID: "outside-pair", Version: 1,
 		SwingTypes: []SwingType{SwingHigh, SwingLow},
-		Legs: []PatternLegConstraint{{MinBars: 0, MinAbsPercentChange: 0}},
+		Legs:       []PatternLegConstraint{{MinBars: 0, MinAbsPercentChange: 0}},
 	}
 	matched, err := MatchPatternDefinition(definition, points)
 	if err != nil {
