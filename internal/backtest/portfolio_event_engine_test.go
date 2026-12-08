@@ -75,11 +75,35 @@ func TestSimulatePortfolioRejectsInsufficientCashWithoutPartialFill(t *testing.T
 	request.Config.InitialCash = "100"
 	request.Config.Sizing.MaxNotionalBPS = 10000
 	request.Config.Sizing.RiskBudgetBPS = 10000
+
+	// The first instrument consumes nearly all available cash. A second
+	// simultaneous signal is sized against portfolio equity (including the
+	// first position's marked value), but must still be rejected atomically
+	// because its full notional cannot be funded from available cash.
+	request.Scopes = append(request.Scopes, InstrumentScope{
+		InstrumentID: "ETHUSDT", VenueID: "binance_spot",
+		MarketType: "spot", Timeframe: "1h",
+	})
+	request.Signals = append(request.Signals, PortfolioSignal{
+		CandidateID: "candidate-2", InstrumentID: "ETHUSDT", Timeframe: "1h",
+		Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(1), StructuralStop: "95",
+	})
+	request.Candles = append(request.Candles, PortfolioCandle{
+		InstrumentID: "ETHUSDT", Timeframe: "1h", OpenTime: portfolioContractTime(1),
+		Open: "101", High: "103", Low: "100", Close: "102",
+		IsFinal: true, QualityStatus: "valid",
+	})
+
 	result, err := SimulatePortfolio(request)
 	if err != nil {
 		t.Fatalf("simulation failed: %v", err)
 	}
-	if len(result.Trades) != 0 || len(result.Rejections) != 1 || result.Rejections[0].Reason != "insufficient_available_cash" {
-		t.Fatalf("expected all-or-none cash rejection, got %+v", result)
+	if len(result.Trades) != 1 || result.Trades[0].TradeID != "candidate-1" ||
+		len(result.Rejections) != 1 || result.Rejections[0].CandidateID != "candidate-2" ||
+		result.Rejections[0].Reason != "insufficient_available_cash" {
+		t.Fatalf("expected second order to be rejected all-or-none, got %+v", result)
+	}
+	if result.Trades[0].Quantity != "0.99" {
+		t.Fatalf("first order should retain its complete sized quantity, got %+v", result.Trades[0])
 	}
 }
