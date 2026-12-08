@@ -12,7 +12,7 @@ type CandidateStatus string
 
 const (
 	CandidatePending     CandidateStatus = "candidate"
-	CandidateConfirmed  CandidateStatus = "confirmed"
+	CandidateConfirmed   CandidateStatus = "confirmed"
 	CandidateInvalidated CandidateStatus = "invalidated"
 )
 
