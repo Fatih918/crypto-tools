@@ -23,6 +23,7 @@ func validPortfolioSimulationRequest() PortfolioSimulationRequest {
 		Config:             validPortfolioConfig(),
 		Execution:          DefaultExecutionPolicy(),
 		TradingCosts:       DefaultTradingCostPolicy(),
+		CarryCosts:         DefaultCarryCostPolicy(),
 		Signals: []PortfolioSignal{{
 			CandidateID: "candidate-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 			Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(1), StructuralStop: "95",
@@ -97,6 +98,7 @@ func TestPortfolioSimulationResultValidate(t *testing.T) {
 	result := PortfolioSimulationResult{
 		RunID:        "run-portfolio-1",
 		TradingCosts: DefaultTradingCostPolicy(),
+		CarryCosts: DefaultCarryCostPolicy(),
 		Equity: []PortfolioEquityPoint{
 			{At: portfolioContractTime(1), Cash: "10000", Equity: "10000", OpenPositions: 0},
 			{At: portfolioContractTime(2), Cash: "8000", Equity: "10050", OpenPositions: 1},
@@ -119,5 +121,60 @@ func TestPortfolioSimulationRequestRequiresExplicitTradingCostPolicy(t *testing.
 	request.TradingCosts = TradingCostPolicy{}
 	if err := request.Validate(); err == nil || !strings.Contains(err.Error(), "trading cost policy") {
 		t.Fatalf("expected missing trading cost policy to be rejected, got %v", err)
+	}
+}
+
+
+func TestPortfolioCarryEventContracts(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.FundingEvents = []PortfolioFundingEvent{{
+		ID: "funding-1", Timeframe: "1h",
+		Input: FundingCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideLong, Quantity: "1",
+			MarkPrice: "102", FundingRate: "0.001",
+			FundingAt: portfolioContractTime(2), RateAvailableAt: portfolioContractTime(1),
+			SourceID: "provider-funding",
+		},
+	}}
+	request.BorrowIntervals = []PortfolioBorrowInterval{{
+		ID: "borrow-1", Timeframe: "1h",
+		Input: BorrowCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideShort, Quantity: "1",
+			MarkPrice: "102", AnnualizedRate: "0.05",
+			StartAt: portfolioContractTime(1), EndAt: portfolioContractTime(2),
+			RateAvailableAt: portfolioContractTime(1), SourceID: "provider-borrow",
+		},
+	}}
+	if err := request.Validate(); err != nil { t.Fatalf("valid carry events rejected: %v", err) }
+}
+
+func TestPortfolioCarryEventRejectsMissingTimelineTimestamp(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.FundingEvents = []PortfolioFundingEvent{{
+		ID: "funding-1", Timeframe: "1h",
+		Input: FundingCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideLong, Quantity: "1",
+			MarkPrice: "102", FundingRate: "0.001",
+			FundingAt: portfolioContractTime(3), RateAvailableAt: portfolioContractTime(1),
+			SourceID: "provider-funding",
+		},
+	}}
+	if err := request.Validate(); err == nil || !strings.Contains(err.Error(), "matching candle") {
+		t.Fatalf("expected missing funding event timeline timestamp, got %v", err)
+	}
+}
+
+func TestPortfolioCarryRecordValidation(t *testing.T) {
+	record := PortfolioCarryRecord{
+		ID: "funding-1", Kind: PortfolioCarryFunding, TradeID: "trade-1",
+		InstrumentID: "BTCUSDT", At: portfolioContractTime(2),
+		SourceID: "provider-funding", Cost: "-0.102",
+	}
+	if err := record.Validate(DefaultCarryCostPolicy()); err != nil {
+		t.Fatalf("valid funding credit rejected: %v", err)
+	}
+	record.Kind, record.Cost = PortfolioCarryBorrow, "-0.1"
+	if err := record.Validate(DefaultCarryCostPolicy()); err == nil {
+		t.Fatal("borrow credit must be rejected")
 	}
 }
