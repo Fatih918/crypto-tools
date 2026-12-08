@@ -64,7 +64,7 @@ func TestCalculateFundingCarryNegativeRateReversesCashFlow(t *testing.T) {
 func TestCalculateFundingCarryRejectsLookaheadAndNonCanonicalRate(t *testing.T) {
 	input := FundingCarryInput{
 		InstrumentID: "BTCUSDT", PositionSide: OutcomeSideLong,
-		Quantity: "1", MarkPrice: "100", FundingRate: "0.010",
+		Quantity: "1", MarkPrice: "100", FundingRate: "0.01",
 		FundingAt: carryTestTime(8), RateAvailableAt: carryTestTime(9),
 		SourceID: "provider-funding",
 	}
@@ -73,6 +73,7 @@ func TestCalculateFundingCarryRejectsLookaheadAndNonCanonicalRate(t *testing.T) 
 		t.Fatalf("expected lookahead rejection, got %v", err)
 	}
 	input.RateAvailableAt = carryTestTime(7)
+	input.FundingRate = "0.010"
 	if _, err := CalculateFundingCarry(DefaultCarryCostPolicy(), input); err == nil ||
 		!strings.Contains(err.Error(), "canonical decimal") {
 		t.Fatalf("expected non-canonical rate rejection, got %v", err)
