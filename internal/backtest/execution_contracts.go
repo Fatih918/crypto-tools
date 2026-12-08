@@ -276,12 +276,18 @@ func (t TradeRecord) Validate() error {
 	for name, value := range map[string]string{
 		"trade quantity": t.Quantity, "entry price": t.EntryPrice, "exit price": t.ExitPrice,
 		"executed entry price": t.ExecutedEntryPrice, "executed exit price": t.ExecutedExitPrice,
+	} {
+		if err := validatePositiveDecimal(name, value); err != nil {
+			return err
+		}
+	}
+	for name, value := range map[string]string{
 		"entry fee": t.EntryFee, "exit fee": t.ExitFee,
 		"entry spread cost": t.EntrySpreadCost, "exit spread cost": t.ExitSpreadCost,
 		"entry slippage cost": t.EntrySlippageCost, "exit slippage cost": t.ExitSlippageCost,
 		"total trading cost": t.TotalTradingCost,
 	} {
-		if err := validatePositiveDecimal(name, value); err != nil {
+		if err := validatePositiveOrZeroDecimal(name, value); err != nil {
 			return err
 		}
 	}
