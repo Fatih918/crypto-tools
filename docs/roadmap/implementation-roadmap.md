@@ -170,6 +170,8 @@ Swing-point extraction, configurable geometric definitions, candidate/confirmed/
 
 6. **M12.6 — Pattern candidate lifecycle (in progress):** create an in-memory candidate only from a successful geometric match; preserve the definition ID/version and matched confirmed swing window; timestamp detection at final swing confirmation; allow explicit candidate-to-confirmed or candidate-to-invalidated transitions with UTC timestamps and reasons; reject invalid or terminal-state transitions. No automated confirmation/invalidation rules, transition history, persistence, API, scoring, statistics, or trade signals.
 
+7. **M12.7 — Bounded sliding-window pattern search (in progress):** scan a normalized swing sequence across every contiguous exact-length window; retain overlapping matches in deterministic ascending input order; report input offsets, candle pivot indexes, and definition ID/version; bound each request to 10,000 swing points. No candidate identity assignment, lifecycle automation, persistence, API, scoring, statistics, or trading signals.
+
 ### M13 — Quantitative backtesting
 Event-driven simulation, execution assumptions, cost model, trade ledger, metrics, reproducibility, and XLSX report export.
 
