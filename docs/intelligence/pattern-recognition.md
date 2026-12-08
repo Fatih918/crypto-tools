@@ -93,3 +93,16 @@ A `PatternCandidate` is created only from a window that successfully matches a v
 - The candidate retains the matched swing window as its geometric evidence. It does not claim predictive value, tradeability, or a probability of success.
 
 This increment defines in-memory domain contracts only. It does not add transition history, persistence, API endpoints, sliding-window discovery, scoring, statistics, or trading signals.
+
+## Sliding-window pattern search
+
+`FindPatternMatches(definition, points)` evaluates every contiguous window whose length exactly matches the definition's swing-type sequence.
+
+- The supplied sequence must be ordered, valid, and normalized (alternating high/low points). The function rejects malformed or non-normalized input rather than sorting, repairing, or skipping it.
+- Every possible contiguous window is evaluated through the same exact geometric matcher. Windows are visited in ascending input offset; overlapping matches are retained.
+- Each result records the definition ID/version, inclusive start/end offsets in the supplied slice, originating candle pivot indexes, and a defensive copy of the matched swing points.
+- Empty input or a sequence shorter than the definition returns an empty result. Invalid definitions and malformed sequences return errors.
+- One call is bounded to 10,000 swing points. The function returns all matches within that bound; it does not silently truncate results.
+- Search results do not assign candidate IDs or lifecycle state. A caller may explicitly create a candidate from a returned match using the candidate lifecycle contract.
+
+This is a deterministic in-memory domain operation. It does not load candles, extract swings, persist results, expose an API, score/rank patterns, calculate confidence, or emit trading signals.
