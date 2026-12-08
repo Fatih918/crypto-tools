@@ -255,6 +255,7 @@ type TradeRecord struct {
 	EntrySlippageCost  string             `json:"entry_slippage_cost"`
 	ExitSlippageCost   string             `json:"exit_slippage_cost"`
 	TotalTradingCost   string             `json:"total_trading_cost"`
+	TotalCarryCost     string             `json:"total_carry_cost"`
 	EntryAt            time.Time          `json:"entry_at"`
 	ExitAt             time.Time          `json:"exit_at"`
 	ExitReason         string             `json:"exit_reason"`
@@ -286,6 +287,7 @@ func (t TradeRecord) Validate() error {
 		"entry spread cost": t.EntrySpreadCost, "exit spread cost": t.ExitSpreadCost,
 		"entry slippage cost": t.EntrySlippageCost, "exit slippage cost": t.ExitSlippageCost,
 		"total trading cost": t.TotalTradingCost,
+		"total carry cost": t.TotalCarryCost,
 	} {
 		if err := validatePositiveOrZeroDecimal(name, value); err != nil {
 			return err
@@ -306,7 +308,8 @@ func (t TradeRecord) Validate() error {
 	totalCost.Add(totalCost, entrySlip)
 	totalCost.Add(totalCost, exitSlip)
 	gross, _ := decimalRat(t.GrossPnL)
-	expectedNet := new(big.Rat).Sub(gross, totalCost)
+	carryCost, _ := decimalRat(t.TotalCarryCost)
+	expectedNet := new(big.Rat).Sub(new(big.Rat).Sub(gross, totalCost), carryCost)
 	if canonicalDecimalRat(totalCost) != t.TotalTradingCost || canonicalDecimalRat(expectedNet) != t.NetPnL {
 		return errors.New("trade net PnL or total trading cost does not reconcile")
 	}
