@@ -1,6 +1,7 @@
 package backtest
 
 import (
+	"math/big"
 	"strings"
 	"testing"
 )
@@ -105,5 +106,62 @@ func TestSimulatePortfolioRejectsInsufficientCashWithoutPartialFill(t *testing.T
 	}
 	if result.Trades[0].Quantity != "0.99" {
 		t.Fatalf("first order should retain its complete sized quantity, got %+v", result.Trades[0])
+	}
+}
+
+func TestSimulatePortfolioAppliesEntryAndExitCostsToLedgerAndCash(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.TradingCosts = TradingCostPolicy{
+		ID: "maker-taker-neutral-v1", Version: 1, FeeRate: "0.001",
+		SpreadBPS: 20, SlippageBPS: 10,
+	}
+	request.Candles[1].High = "120"
+
+	result, err := SimulatePortfolio(request)
+	if err != nil {
+		t.Fatalf("simulation with trading costs failed: %v", err)
+	}
+	if len(result.Trades) != 1 {
+		t.Fatalf("expected one trade, got %d", len(result.Trades))
+	}
+	trade := result.Trades[0]
+	entryReference, _ := decimalRat(trade.EntryPrice)
+	entryExecuted, _ := decimalRat(trade.ExecutedEntryPrice)
+	exitReference, _ := decimalRat(trade.ExitPrice)
+	exitExecuted, _ := decimalRat(trade.ExecutedExitPrice)
+	if entryExecuted.Cmp(entryReference) <= 0 || exitExecuted.Cmp(exitReference) >= 0 {
+		t.Fatalf("buy/sell execution prices did not apply adverse costs: %+v", trade)
+	}
+	if trade.TotalTradingCost == "0" || trade.NetPnL == trade.GrossPnL {
+		t.Fatalf("costs were not reflected in trade result: %+v", trade)
+	}
+	gross, _ := decimalRat(trade.GrossPnL)
+	net, _ := decimalRat(trade.NetPnL)
+	costs, _ := decimalRat(trade.TotalTradingCost)
+	if new(big.Rat).Sub(gross, costs).Cmp(net) != 0 {
+		t.Fatalf("net PnL does not reconcile: gross=%s costs=%s net=%s", trade.GrossPnL, trade.TotalTradingCost, trade.NetPnL)
+	}
+	finalCash, _ := decimalRat(result.Equity[len(result.Equity)-1].Cash)
+	initialCash, _ := decimalRat(request.Config.InitialCash)
+	expectedCash := new(big.Rat).Add(initialCash, net)
+	if finalCash.Cmp(expectedCash) != 0 {
+		t.Fatalf("cash ledger does not reconcile to net PnL: got=%s want=%s", canonicalDecimalRat(finalCash), canonicalDecimalRat(expectedCash))
+	}
+	if result.TradingCosts != request.TradingCosts {
+		t.Fatalf("result did not preserve cost policy: %+v", result.TradingCosts)
+	}
+}
+
+func TestSimulatePortfolioZeroCostPolicyPreservesGrossAsNet(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.Candles[1].High = "114"
+	result, err := SimulatePortfolio(request)
+	if err != nil {
+		t.Fatalf("simulation failed: %v", err)
+	}
+	trade := result.Trades[0]
+	if trade.TotalTradingCost != "0" || trade.NetPnL != trade.GrossPnL ||
+		trade.ExecutedEntryPrice != trade.EntryPrice || trade.ExecutedExitPrice != trade.ExitPrice {
+		t.Fatalf("zero-cost baseline changed execution economics: %+v", trade)
 	}
 }

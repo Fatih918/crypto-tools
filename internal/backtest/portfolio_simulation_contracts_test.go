@@ -22,6 +22,7 @@ func validPortfolioSimulationRequest() PortfolioSimulationRequest {
 		Scopes:             []InstrumentScope{scope},
 		Config:             validPortfolioConfig(),
 		Execution:          DefaultExecutionPolicy(),
+		TradingCosts:       DefaultTradingCostPolicy(),
 		Signals: []PortfolioSignal{{
 			CandidateID: "candidate-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 			Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(1), StructuralStop: "95",
@@ -94,7 +95,8 @@ func TestSortPortfolioSignalsIsStableByTimestampAndCandidateID(t *testing.T) {
 
 func TestPortfolioSimulationResultValidate(t *testing.T) {
 	result := PortfolioSimulationResult{
-		RunID: "run-portfolio-1",
+		RunID:        "run-portfolio-1",
+		TradingCosts: DefaultTradingCostPolicy(),
 		Equity: []PortfolioEquityPoint{
 			{At: portfolioContractTime(1), Cash: "10000", Equity: "10000", OpenPositions: 0},
 			{At: portfolioContractTime(2), Cash: "8000", Equity: "10050", OpenPositions: 1},
@@ -109,5 +111,13 @@ func TestPortfolioSimulationResultValidate(t *testing.T) {
 	result.Equity[1].At = result.Equity[0].At
 	if err := result.Validate(); err == nil {
 		t.Fatal("expected unordered equity points to be rejected")
+	}
+}
+
+func TestPortfolioSimulationRequestRequiresExplicitTradingCostPolicy(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.TradingCosts = TradingCostPolicy{}
+	if err := request.Validate(); err == nil || !strings.Contains(err.Error(), "trading cost policy") {
+		t.Fatalf("expected missing trading cost policy to be rejected, got %v", err)
 	}
 }

@@ -1,8 +1,8 @@
-# M13.4.1 fill trading-cost model
+# M13.4 trading-cost model and portfolio integration
 
 ## Scope
 
-This increment defines a versioned exact-decimal calculator for per-fill fee, spread, and slippage. It does not connect the calculator to portfolio accounting. Funding and borrow costs remain separate carry-cost work.
+M13.4.1 defines a versioned exact-decimal calculator for per-fill fee, spread, and slippage. M13.4.2 applies that calculator to both sides of every portfolio trade and reconciles cash, equity, gross P&L, and net P&L. Funding and borrow costs remain separate M13.4.3 carry-cost work.
 
 ## Policy and conventions
 
@@ -31,9 +31,19 @@ Let P be reference price, Q quantity, S full spread in basis points, L slippage 
 
 A sell is rejected if spread plus slippage would produce a non-positive execution price.
 
+## Portfolio integration (M13.4.2)
+
+- Every `PortfolioSimulationRequest` must carry a valid `TradingCostPolicy`; an omitted/zero-value policy is rejected. The result preserves the exact policy used.
+- Position sizing uses the adverse executed entry price, not the unadjusted candle open. Structural stop geometry is checked against that executed price, and the 2R target is measured from it.
+- Entry and exit are costed independently. Long entries are buys and exits are sells; short entries are sells and exits are buys.
+- `TradeRecord.EntryPrice` and `ExitPrice` retain OHLC reference prices. `ExecutedEntryPrice` and `ExecutedExitPrice` record adverse prices actually used for accounting.
+- `GrossPnL` is reference-price P&L. `NetPnL` equals gross P&L minus entry/exit fees, spread, and slippage. The trade stores each side's breakdown and a reconciled total.
+- Portfolio cash uses executed notionals and fees. Open-position equity marks use the executed entry basis; short collateral is based on executed entry notional. The completed trade's cash movement reconciles to net P&L.
+- The default policy remains explicitly zero-cost. It preserves the prior baseline while ensuring the assumptions are still present in the run request and result.
+
 ## Limitations
 
 - This is an OHLC reference-price approximation, not an order-book or queue-position model.
 - The integration layer must apply costs independently to both entry and exit fills.
 - No partial fills, market impact, volume participation, maker/taker distinction, rebates, fee tiers, funding schedule, or borrow accrual is modeled.
-- This calculator does not change gross P&L, cash, equity, or trade records.
+- This remains an OHLC reference-price approximation, not an order-book or queue-position model.
