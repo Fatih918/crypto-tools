@@ -95,6 +95,7 @@ type PortfolioSimulationRequest struct {
 	Scopes             []InstrumentScope `json:"scopes"`
 	Config             PortfolioConfig   `json:"config"`
 	Execution          ExecutionPolicy   `json:"execution"`
+	TradingCosts       TradingCostPolicy `json:"trading_costs"`
 	Signals            []PortfolioSignal `json:"signals"`
 	Candles            []PortfolioCandle `json:"candles"`
 }
@@ -114,6 +115,9 @@ func (r PortfolioSimulationRequest) Validate() error {
 	}
 	if err := r.Execution.Validate(); err != nil {
 		return fmt.Errorf("execution policy: %w", err)
+	}
+	if err := r.TradingCosts.Validate(); err != nil {
+		return fmt.Errorf("trading cost policy: %w", err)
 	}
 	if len(r.Scopes) == 0 || len(r.Candles) == 0 {
 		return errors.New("at least one instrument scope and candle are required")
@@ -232,10 +236,11 @@ func (r PortfolioOrderRejection) Validate() error {
 }
 
 type PortfolioSimulationResult struct {
-	RunID      string                    `json:"run_id"`
-	Trades     []TradeRecord             `json:"trades"`
-	Equity     []PortfolioEquityPoint    `json:"equity"`
-	Rejections []PortfolioOrderRejection `json:"rejections"`
+	RunID        string                    `json:"run_id"`
+	TradingCosts TradingCostPolicy         `json:"trading_costs"`
+	Trades       []TradeRecord             `json:"trades"`
+	Equity       []PortfolioEquityPoint    `json:"equity"`
+	Rejections   []PortfolioOrderRejection `json:"rejections"`
 }
 
 func (r PortfolioSimulationResult) Validate() error {
