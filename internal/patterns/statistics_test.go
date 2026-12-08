@@ -69,7 +69,7 @@ func TestSummarizePatternCandidatesSeparatesVersionsAndSorts(t *testing.T) {
 		t.Fatalf("statistics groups = %d, want 3", len(stats))
 	}
 	want := []struct {
-		id string
+		id      string
 		version int
 	}{
 		{id: "another-pattern", version: 1},
