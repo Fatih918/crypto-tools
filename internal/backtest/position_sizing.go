@@ -22,11 +22,11 @@ type PositionSizingInput struct {
 // the planned loss at the structural stop before trading costs; Notional is
 // quantity multiplied by entry price.
 type PositionSizingResult struct {
-	Quantity    string `json:"quantity"`
-	RiskBudget  string `json:"risk_budget"`
-	RiskAmount  string `json:"risk_amount"`
-	Notional    string `json:"notional"`
-	WasNotionalCapped bool `json:"was_notional_capped"`
+	Quantity          string `json:"quantity"`
+	RiskBudget        string `json:"risk_budget"`
+	RiskAmount        string `json:"risk_amount"`
+	Notional          string `json:"notional"`
+	WasNotionalCapped bool   `json:"was_notional_capped"`
 }
 
 // CalculateFixedRiskPositionSize applies the fixed-risk budget, maximum
