@@ -287,12 +287,12 @@ func (t TradeRecord) Validate() error {
 		"entry spread cost": t.EntrySpreadCost, "exit spread cost": t.ExitSpreadCost,
 		"entry slippage cost": t.EntrySlippageCost, "exit slippage cost": t.ExitSlippageCost,
 		"total trading cost": t.TotalTradingCost,
-		"total carry cost": t.TotalCarryCost,
 	} {
 		if err := validatePositiveOrZeroDecimal(name, value); err != nil {
 			return err
 		}
 	}
+	if err := validateCanonicalSignedDecimal("total carry cost", t.TotalCarryCost); err != nil { return err }
 	if !signedDecimalPattern.MatchString(t.GrossPnL) || !signedDecimalPattern.MatchString(t.NetPnL) {
 		return errors.New("gross and net PnL must be canonical decimal strings")
 	}
