@@ -66,3 +66,17 @@ Measurements are descriptive inputs for later geometric definitions. They do not
 Validation rejects unknown swing types, non-alternating point sequences, mismatched leg counts, negative or inverted bounds, non-finite numeric values, out-of-range relation indexes, self-relations, and duplicate directed relation pairs.
 
 The contract deliberately does not assign a pattern matcher, score, confidence, tolerance default, or trading meaning. A future detector must evaluate definitions only against confirmed normalized swing points and measured legs, and must preserve the definition ID/version with each result.
+
+
+## Deterministic geometric matching
+
+`MatchPatternDefinition(definition, points)` evaluates one exact-length window of normalized confirmed swing points against a validated `PatternDefinition`.
+
+- The swing-type sequence must match exactly and in order.
+- Every adjacent measured leg must satisfy its inclusive minimum/optional maximum bar distance and absolute percentage movement.
+- Every indexed price relation must satisfy its inclusive signed percentage-difference bounds.
+- A structurally valid but non-matching window returns `false`; malformed definitions or invalid swing metadata return an error.
+- The matcher does not search across a larger sequence, slide windows, rank candidates, apply tolerances, or infer missing pivots.
+- Same-index outside-candle pairs remain eligible when the definition explicitly permits zero-bar and zero-movement minimum bounds. This is a geometric match, not evidence of a tradable move.
+
+The matcher is deterministic and has no scoring, confidence, candidate lifecycle, statistics, persistence, API, or trading-signal behavior.

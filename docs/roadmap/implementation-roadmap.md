@@ -164,6 +164,10 @@ Swing-point extraction, configurable geometric definitions, candidate/confirmed/
 
 3. **M12.3 — Swing-leg measurements (complete):** derive deterministic adjacent-pivot movement measurements from normalized swing points: direction, signed absolute/percentage price change, pivot-index distance, and elapsed time. Reject non-normalized sequences and non-finite derived values. Preserve same-index outside-candle pairs as zero-duration geometric observations. PR #92 merged; GitHub Actions `go` check passed.
 
+4. **M12.4 — Versioned geometric pattern definitions (complete):** add a declarative contract for ordered alternating swing types, per-leg bar and absolute percentage-movement bounds, and indexed signed relative-price constraints. Validate definition identity/version, sequence structure, bound consistency, finite numeric values, relation indexes, and duplicate directed relations. PR #93 merged.
+
+5. **M12.5 — Deterministic geometric definition matcher (in progress):** evaluate one exact-length normalized swing window against a validated definition; require exact swing-type order and enforce inclusive per-leg and indexed price-relation bounds. Invalid definitions or swing metadata return errors; valid non-matches return false. No sliding-window search, tolerance, scoring, confidence, lifecycle, statistics, persistence, API, or trade signals.
+
 ### M13 — Quantitative backtesting
 Event-driven simulation, execution assumptions, cost model, trade ledger, metrics, reproducibility, and XLSX report export.
 
@@ -197,5 +201,3 @@ Security review, load/performance tests, recovery drills, retention policies, an
 - Do not implement live trading before paper-trading and risk controls are validated.
 - Do not select a desktop framework or build a second backend before the desktop milestone.
 - Excel export is a required M13 capability and its contract is defined during M1.
-
-4. **M12.4 — Versioned geometric pattern definitions (in progress):** add a declarative contract for ordered swing-type sequences, per-leg bar/percentage bounds, and indexed relative-price constraints. Validate IDs, versions, alternating point types, bound consistency, finite values, and relation indexes. This increment defines and validates pattern geometry only; it does not perform matching or scoring.
