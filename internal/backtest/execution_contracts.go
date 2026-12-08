@@ -1,6 +1,8 @@
 package backtest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
@@ -284,6 +286,16 @@ var (
 	unsignedDecimalPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 	signedDecimalPattern   = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 )
+
+func validateSHA256Fingerprint(value string) error {
+	if len(value) != sha256.Size*2 {
+		return errors.New("dataset fingerprint must be a 64-character SHA-256 hex digest")
+	}
+	if _, err := hex.DecodeString(value); err != nil {
+		return errors.New("dataset fingerprint must be hexadecimal")
+	}
+	return nil
+}
 
 func validatePositiveDecimal(name, value string) error {
 	if !unsignedDecimalPattern.MatchString(value) {
