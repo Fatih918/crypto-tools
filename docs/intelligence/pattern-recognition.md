@@ -80,3 +80,16 @@ The contract deliberately does not assign a pattern matcher, score, confidence, 
 - Same-index outside-candle pairs remain eligible when the definition explicitly permits zero-bar and zero-movement minimum bounds. This is a geometric match, not evidence of a tradable move.
 
 The matcher is deterministic and has no scoring, confidence, candidate lifecycle, statistics, persistence, API, or trading-signal behavior.
+
+## Pattern candidate lifecycle
+
+A `PatternCandidate` is created only from a window that successfully matches a validated `PatternDefinition`. The candidate preserves the definition ID/version and a defensive copy of the exact confirmed swing points used for the match.
+
+- Candidate detection time is the final swing point's `ConfirmedAt`, never its earlier pivot time. The complete window must therefore be observable before the candidate exists.
+- New candidates start in the `candidate` state. The only permitted terminal states are `confirmed` and `invalidated`.
+- A transition requires a UTC timestamp at or after detection and a non-empty reason. Terminal candidates cannot transition again.
+- The transition function is pure and does not mutate its input candidate.
+- Confirmation/invalidation criteria are intentionally not inferred here. A caller must supply an explicit decision and reason; a future increment must define any price-action rules before automating those decisions.
+- The candidate retains the matched swing window as its geometric evidence. It does not claim predictive value, tradeability, or a probability of success.
+
+This increment defines in-memory domain contracts only. It does not add transition history, persistence, API endpoints, sliding-window discovery, scoring, statistics, or trading signals.
