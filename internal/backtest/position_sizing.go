@@ -31,8 +31,9 @@ type PositionSizingResult struct {
 
 // CalculateFixedRiskPositionSize applies the fixed-risk budget, maximum
 // notional cap, and quantity-step floor using exact rational arithmetic.
-// It never rounds quantity up. Fees, spread, and slippage are excluded until
-// the separately versioned M13.4 cost model.
+// It never rounds quantity up. This pure function sizes against the supplied
+// entry price; the portfolio engine supplies the cost-adjusted executed price.
+// Fees are accounted for separately and carry costs remain outside M13.4. 
 func CalculateFixedRiskPositionSize(policy PositionSizingPolicy, input PositionSizingInput) (PositionSizingResult, error) {
 	if err := policy.Validate(); err != nil {
 		return PositionSizingResult{}, fmt.Errorf("position sizing policy: %w", err)
