@@ -104,6 +104,11 @@ func TestTradeRecordValidate(t *testing.T) {
 	trade := TradeRecord{
 		TradeID: "trade-1", RunID: "run-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 		Side: OutcomeSideLong, Quantity: "0.1", EntryPrice: "100", ExitPrice: "110",
+		ExecutedEntryPrice: "100", ExecutedExitPrice: "110",
+		EntryFee: "0", ExitFee: "0",
+		EntrySpreadCost: "0", ExitSpreadCost: "0",
+		EntrySlippageCost: "0", ExitSlippageCost: "0",
+		TotalTradingCost: "0", NetPnL: "1.00",
 		EntryAt: executionTimestamp(2), ExitAt: executionTimestamp(3),
 		ExitReason: "take_profit", GrossPnL: "1.00",
 	}
