@@ -248,10 +248,10 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 
 type simulatedPosition struct {
 	tradeID, candidateID, instrumentID, timeframe string
-	side                                          PatternOutcomeSide
+	side                                           PatternOutcomeSide
 	quantity, entry, entryReference, stop, target, collateral *big.Rat
-	entryCosts                                    FillCostBreakdown
-	openedAt                                      time.Time
+	entryCosts                                     FillCostBreakdown
+	openedAt                                       time.Time
 }
 
 func openingBarrier(position *simulatedPosition, open string) (string, string) {
