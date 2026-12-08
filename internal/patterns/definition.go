@@ -11,27 +11,27 @@ import (
 // It describes required swing types and optional constraints; it does not
 // perform matching or assign confidence.
 type PatternDefinition struct {
-	ID        string                 `json:"id"`
-	Version   int                    `json:"version"`
+	ID         string                 `json:"id"`
+	Version    int                    `json:"version"`
 	SwingTypes []SwingType            `json:"swing_types"`
-	Legs      []PatternLegConstraint `json:"legs"`
-	Relations []PatternPriceRelation `json:"relations,omitempty"`
+	Legs       []PatternLegConstraint `json:"legs"`
+	Relations  []PatternPriceRelation `json:"relations,omitempty"`
 }
 
 // PatternLegConstraint bounds one movement between adjacent swing points.
 // A nil MaxBars or MaxAbsPercentChange means that the upper bound is open.
 type PatternLegConstraint struct {
-	MinBars              int      `json:"min_bars"`
-	MaxBars              *int     `json:"max_bars,omitempty"`
-	MinAbsPercentChange  float64  `json:"min_abs_percent_change"`
-	MaxAbsPercentChange  *float64 `json:"max_abs_percent_change,omitempty"`
+	MinBars             int      `json:"min_bars"`
+	MaxBars             *int     `json:"max_bars,omitempty"`
+	MinAbsPercentChange float64  `json:"min_abs_percent_change"`
+	MaxAbsPercentChange *float64 `json:"max_abs_percent_change,omitempty"`
 }
 
 // PatternPriceRelation constrains the signed percentage difference between
 // two selected swing prices: (target-reference)/reference*100.
 type PatternPriceRelation struct {
-	ReferencePoint      int     `json:"reference_point"`
-	TargetPoint         int     `json:"target_point"`
+	ReferencePoint       int     `json:"reference_point"`
+	TargetPoint          int     `json:"target_point"`
 	MinPercentDifference float64 `json:"min_percent_difference"`
 	MaxPercentDifference float64 `json:"max_percent_difference"`
 }
