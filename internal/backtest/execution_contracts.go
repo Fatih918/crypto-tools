@@ -238,18 +238,28 @@ func (p PortfolioPosition) Validate() error {
 }
 
 type TradeRecord struct {
-	TradeID      string             `json:"trade_id"`
-	RunID        string             `json:"run_id"`
-	InstrumentID string             `json:"instrument_id"`
-	Timeframe    string             `json:"timeframe"`
-	Side         PatternOutcomeSide `json:"side"`
-	Quantity     string             `json:"quantity"`
-	EntryPrice   string             `json:"entry_price"`
-	ExitPrice    string             `json:"exit_price"`
-	EntryAt      time.Time          `json:"entry_at"`
-	ExitAt       time.Time          `json:"exit_at"`
-	ExitReason   string             `json:"exit_reason"`
-	GrossPnL     string             `json:"gross_pnl"`
+	TradeID              string             `json:"trade_id"`
+	RunID                string             `json:"run_id"`
+	InstrumentID         string             `json:"instrument_id"`
+	Timeframe            string             `json:"timeframe"`
+	Side                 PatternOutcomeSide `json:"side"`
+	Quantity             string             `json:"quantity"`
+	EntryPrice           string             `json:"entry_price"`
+	ExitPrice            string             `json:"exit_price"`
+	ExecutedEntryPrice   string             `json:"executed_entry_price"`
+	ExecutedExitPrice    string             `json:"executed_exit_price"`
+	EntryFee             string             `json:"entry_fee"`
+	ExitFee              string             `json:"exit_fee"`
+	EntrySpreadCost      string             `json:"entry_spread_cost"`
+	ExitSpreadCost       string             `json:"exit_spread_cost"`
+	EntrySlippageCost    string             `json:"entry_slippage_cost"`
+	ExitSlippageCost     string             `json:"exit_slippage_cost"`
+	TotalTradingCost     string             `json:"total_trading_cost"`
+	EntryAt              time.Time          `json:"entry_at"`
+	ExitAt               time.Time          `json:"exit_at"`
+	ExitReason           string             `json:"exit_reason"`
+	GrossPnL             string             `json:"gross_pnl"`
+	NetPnL               string             `json:"net_pnl"`
 }
 
 func (t TradeRecord) Validate() error {
@@ -265,13 +275,33 @@ func (t TradeRecord) Validate() error {
 	}
 	for name, value := range map[string]string{
 		"trade quantity": t.Quantity, "entry price": t.EntryPrice, "exit price": t.ExitPrice,
+		"executed entry price": t.ExecutedEntryPrice, "executed exit price": t.ExecutedExitPrice,
+		"entry fee": t.EntryFee, "exit fee": t.ExitFee,
+		"entry spread cost": t.EntrySpreadCost, "exit spread cost": t.ExitSpreadCost,
+		"entry slippage cost": t.EntrySlippageCost, "exit slippage cost": t.ExitSlippageCost,
+		"total trading cost": t.TotalTradingCost,
 	} {
 		if err := validatePositiveDecimal(name, value); err != nil {
 			return err
 		}
 	}
-	if !signedDecimalPattern.MatchString(t.GrossPnL) {
-		return errors.New("gross PnL must be a canonical decimal string")
+	if !signedDecimalPattern.MatchString(t.GrossPnL) || !signedDecimalPattern.MatchString(t.NetPnL) {
+		return errors.New("gross and net PnL must be canonical decimal strings")
+	}
+	entryFee, _ := decimalRat(t.EntryFee)
+	exitFee, _ := decimalRat(t.ExitFee)
+	entrySpread, _ := decimalRat(t.EntrySpreadCost)
+	exitSpread, _ := decimalRat(t.ExitSpreadCost)
+	entrySlip, _ := decimalRat(t.EntrySlippageCost)
+	exitSlip, _ := decimalRat(t.ExitSlippageCost)
+	totalCost := new(big.Rat).Add(entryFee, exitFee)
+	totalCost.Add(totalCost, entrySpread)
+	totalCost.Add(totalCost, exitSpread)
+	totalCost.Add(totalCost, entrySlip)
+	totalCost.Add(totalCost, exitSlip)
+	expectedNet := new(big.Rat).Sub(mustDecimalRat(t.GrossPnL), totalCost)
+	if canonicalDecimalRat(totalCost) != t.TotalTradingCost || canonicalDecimalRat(expectedNet) != t.NetPnL {
+		return errors.New("trade net PnL or total trading cost does not reconcile")
 	}
 	if err := validateUTCTimestamp(t.EntryAt); err != nil {
 		return fmt.Errorf("trade entry_at: %w", err)
