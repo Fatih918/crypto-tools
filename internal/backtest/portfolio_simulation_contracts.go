@@ -89,18 +89,18 @@ func (c PortfolioCandle) Validate() error {
 }
 
 type PortfolioSimulationRequest struct {
-	RunID              string            `json:"run_id"`
-	DatasetFingerprint string            `json:"dataset_fingerprint"`
-	Range              EvaluationRange   `json:"range"`
-	Scopes             []InstrumentScope `json:"scopes"`
-	Config             PortfolioConfig   `json:"config"`
-	Execution          ExecutionPolicy   `json:"execution"`
-	TradingCosts       TradingCostPolicy `json:"trading_costs"`
-	CarryCosts         CarryCostPolicy    `json:"carry_costs"`
-	FundingEvents      []PortfolioFundingEvent `json:"funding_events"`
+	RunID              string                    `json:"run_id"`
+	DatasetFingerprint string                    `json:"dataset_fingerprint"`
+	Range              EvaluationRange           `json:"range"`
+	Scopes             []InstrumentScope         `json:"scopes"`
+	Config             PortfolioConfig           `json:"config"`
+	Execution          ExecutionPolicy           `json:"execution"`
+	TradingCosts       TradingCostPolicy         `json:"trading_costs"`
+	CarryCosts         CarryCostPolicy           `json:"carry_costs"`
+	FundingEvents      []PortfolioFundingEvent   `json:"funding_events"`
 	BorrowIntervals    []PortfolioBorrowInterval `json:"borrow_intervals"`
-	Signals            []PortfolioSignal `json:"signals"`
-	Candles            []PortfolioCandle `json:"candles"`
+	Signals            []PortfolioSignal         `json:"signals"`
+	Candles            []PortfolioCandle         `json:"candles"`
 }
 
 func (r PortfolioSimulationRequest) Validate() error {
@@ -196,7 +196,9 @@ func (r PortfolioSimulationRequest) Validate() error {
 		if _, exists := candleLookup[portfolioCandleKey(key, event.Input.FundingAt)]; !exists {
 			return fmt.Errorf("funding event %d has no matching candle event timestamp", i)
 		}
-		if _, exists := carryIDs[event.ID]; exists { return errors.New("duplicate portfolio carry event ID") }
+		if _, exists := carryIDs[event.ID]; exists {
+			return errors.New("duplicate portfolio carry event ID")
+		}
 		carryIDs[event.ID] = struct{}{}
 	}
 	for i, interval := range r.BorrowIntervals {
@@ -213,7 +215,9 @@ func (r PortfolioSimulationRequest) Validate() error {
 		if _, exists := candleLookup[portfolioCandleKey(key, interval.Input.EndAt)]; !exists {
 			return fmt.Errorf("borrow interval %d has no matching end event timestamp", i)
 		}
-		if _, exists := carryIDs[interval.ID]; exists { return errors.New("duplicate portfolio carry event ID") }
+		if _, exists := carryIDs[interval.ID]; exists {
+			return errors.New("duplicate portfolio carry event ID")
+		}
 		carryIDs[interval.ID] = struct{}{}
 	}
 	return nil
@@ -279,8 +283,8 @@ func (r PortfolioOrderRejection) Validate() error {
 type PortfolioSimulationResult struct {
 	RunID        string                    `json:"run_id"`
 	TradingCosts TradingCostPolicy         `json:"trading_costs"`
-	CarryCosts   CarryCostPolicy            `json:"carry_costs"`
-	CarryRecords []PortfolioCarryRecord     `json:"carry_records"`
+	CarryCosts   CarryCostPolicy           `json:"carry_costs"`
+	CarryRecords []PortfolioCarryRecord    `json:"carry_records"`
 	Trades       []TradeRecord             `json:"trades"`
 	Equity       []PortfolioEquityPoint    `json:"equity"`
 	Rejections   []PortfolioOrderRejection `json:"rejections"`
@@ -297,7 +301,9 @@ func (r PortfolioSimulationResult) Validate() error {
 		return fmt.Errorf("result carry cost policy: %w", err)
 	}
 	for i, record := range r.CarryRecords {
-		if err := record.Validate(r.CarryCosts); err != nil { return fmt.Errorf("carry record %d: %w", i, err) }
+		if err := record.Validate(r.CarryCosts); err != nil {
+			return fmt.Errorf("carry record %d: %w", i, err)
+		}
 	}
 	for i, trade := range r.Trades {
 		if err := trade.Validate(); err != nil {

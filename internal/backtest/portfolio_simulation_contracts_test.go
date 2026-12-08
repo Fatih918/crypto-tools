@@ -98,7 +98,7 @@ func TestPortfolioSimulationResultValidate(t *testing.T) {
 	result := PortfolioSimulationResult{
 		RunID:        "run-portfolio-1",
 		TradingCosts: DefaultTradingCostPolicy(),
-		CarryCosts: DefaultCarryCostPolicy(),
+		CarryCosts:   DefaultCarryCostPolicy(),
 		Equity: []PortfolioEquityPoint{
 			{At: portfolioContractTime(1), Cash: "10000", Equity: "10000", OpenPositions: 0},
 			{At: portfolioContractTime(2), Cash: "8000", Equity: "10050", OpenPositions: 1},
@@ -124,7 +124,6 @@ func TestPortfolioSimulationRequestRequiresExplicitTradingCostPolicy(t *testing.
 	}
 }
 
-
 func TestPortfolioCarryEventContracts(t *testing.T) {
 	request := validPortfolioSimulationRequest()
 	request.FundingEvents = []PortfolioFundingEvent{{
@@ -145,7 +144,9 @@ func TestPortfolioCarryEventContracts(t *testing.T) {
 			RateAvailableAt: portfolioContractTime(1), SourceID: "provider-borrow",
 		},
 	}}
-	if err := request.Validate(); err != nil { t.Fatalf("valid carry events rejected: %v", err) }
+	if err := request.Validate(); err != nil {
+		t.Fatalf("valid carry events rejected: %v", err)
+	}
 }
 
 func TestPortfolioCarryEventRejectsMissingTimelineTimestamp(t *testing.T) {
