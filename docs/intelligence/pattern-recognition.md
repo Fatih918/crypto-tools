@@ -53,3 +53,16 @@ No named patterns (including Head and Shoulders), candidate/confirmed/invalidate
 - An outside-candle high/low pair is preserved as a zero-bar, zero-elapsed-time leg. This is a geometric observation, not a tradable-duration movement.
 
 Measurements are descriptive inputs for later geometric definitions. They do not impose significance thresholds, rank patterns, or imply predictive value.
+
+## Versioned geometric pattern definitions
+
+`PatternDefinition` is a declarative, versioned contract for a pattern shape. It contains:
+
+- A stable non-empty definition ID and positive version.
+- An ordered sequence of at least two expected swing types. Types must alternate high/low.
+- Exactly one `PatternLegConstraint` for each adjacent point pair. Each leg has a minimum bar distance and minimum absolute percentage movement; optional maximum bounds are open when omitted.
+- Optional `PatternPriceRelation` constraints between distinct point indexes. The signed percentage difference is calculated as `(targetPrice - referencePrice) / referencePrice * 100` and must fall within the inclusive configured bounds.
+
+Validation rejects unknown swing types, non-alternating point sequences, mismatched leg counts, negative or inverted bounds, non-finite numeric values, out-of-range relation indexes, self-relations, and duplicate directed relation pairs.
+
+The contract deliberately does not assign a pattern matcher, score, confidence, tolerance default, or trading meaning. A future detector must evaluate definitions only against confirmed normalized swing points and measured legs, and must preserve the definition ID/version with each result.
