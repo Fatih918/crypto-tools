@@ -60,7 +60,8 @@ func TestMatchPatternDefinitionRejectsLegBounds(t *testing.T) {
 
 func TestMatchPatternDefinitionRejectsPriceRelation(t *testing.T) {
 	definition := validPatternDefinition()
-	definition.Relations[1].MinPercentDifference = 5
+	definition.Relations[1].MinPercentDifference = 3
+	definition.Relations[1].MaxPercentDifference = 4
 	matched, err := MatchPatternDefinition(definition, matcherPoints())
 	if err != nil {
 		t.Fatalf("MatchPatternDefinition() error = %v", err)
