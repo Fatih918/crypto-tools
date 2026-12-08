@@ -20,7 +20,7 @@ func validExecutionOrder() ExecutionOrderIntent {
 
 func validExecutionFill() ExecutionFill {
 	return ExecutionFill{
-		OrderID: "order-1", InstrumentID: "BTCUSDT", Quantity: "0.025",
+		OrderID: "order-1", InstrumentID: "BTCUSDT", Timeframe: "1h", Quantity: "0.025",
 		Price: "42000.50", FilledAt: executionTimestamp(2),
 		CandleOpenTime: executionTimestamp(2),
 		DatasetFingerprint: FingerprintDataset([]byte("execution dataset")),
@@ -102,7 +102,7 @@ func TestPortfolioPositionValidatesDirectionalBarrierGeometry(t *testing.T) {
 
 func TestTradeRecordValidate(t *testing.T) {
 	trade := TradeRecord{
-		TradeID: "trade-1", RunID: "run-1", InstrumentID: "BTCUSDT",
+		TradeID: "trade-1", RunID: "run-1", InstrumentID: "BTCUSDT", Timeframe: "1h",
 		Side: OutcomeSideLong, Quantity: "0.1", EntryPrice: "100", ExitPrice: "110",
 		EntryAt: executionTimestamp(2), ExitAt: executionTimestamp(3),
 		ExitReason: "take_profit", GrossPnL: "1.00",
