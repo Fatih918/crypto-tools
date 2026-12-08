@@ -259,6 +259,8 @@ type PatternOutcomeEvaluationRequest struct {
 	CandidateID         string               `json:"candidate_id"`
 	DefinitionID        string               `json:"definition_id"`
 	DefinitionVersion   int                  `json:"definition_version"`
+	SignalConfirmedAt   time.Time            `json:"signal_confirmed_at"`
+	DatasetFingerprint  string               `json:"dataset_fingerprint"`
 	Side                PatternOutcomeSide   `json:"side"`
 	StructuralStop      float64              `json:"structural_stop"`
 	StopResolverID      string               `json:"stop_resolver_id"`
@@ -275,6 +277,15 @@ func (r PatternOutcomeEvaluationRequest) Validate() error {
 	}
 	if r.DefinitionVersion <= 0 {
 		return errors.New("pattern definition version must be positive")
+	}
+	if err := validateUTCTimestamp(r.SignalConfirmedAt); err != nil {
+		return fmt.Errorf("signal confirmation time: %w", err)
+	}
+	if len(r.DatasetFingerprint) != sha256.Size*2 {
+		return errors.New("dataset fingerprint must be a 64-character SHA-256 hex digest")
+	}
+	if _, err := hex.DecodeString(r.DatasetFingerprint); err != nil {
+		return errors.New("dataset fingerprint must be hexadecimal")
 	}
 	if r.Side != OutcomeSideLong && r.Side != OutcomeSideShort {
 		return errors.New("outcome side must be long or short")
@@ -295,19 +306,23 @@ func (r PatternOutcomeEvaluationRequest) Validate() error {
 }
 
 type PatternOutcomeResult struct {
-	CandidateID       string               `json:"candidate_id"`
-	DefinitionID      string               `json:"definition_id"`
-	DefinitionVersion int                  `json:"definition_version"`
-	Policy            PatternOutcomePolicy `json:"policy"`
-	Side              PatternOutcomeSide   `json:"side"`
-	EntryTime         time.Time            `json:"entry_time"`
-	EntryPrice        float64              `json:"entry_price"`
-	StopPrice         float64              `json:"stop_price"`
-	TargetPrice       float64              `json:"target_price"`
-	Status            PatternOutcomeStatus `json:"status"`
-	CandlesExamined   int                  `json:"candles_examined"`
-	ResolvedAt        *time.Time           `json:"resolved_at,omitempty"`
-	Reason            string               `json:"reason"`
+	CandidateID         string               `json:"candidate_id"`
+	DefinitionID        string               `json:"definition_id"`
+	DefinitionVersion   int                  `json:"definition_version"`
+	SignalConfirmedAt   time.Time            `json:"signal_confirmed_at"`
+	DatasetFingerprint  string               `json:"dataset_fingerprint"`
+	StopResolverID      string               `json:"stop_resolver_id"`
+	StopResolverVersion int                  `json:"stop_resolver_version"`
+	Policy              PatternOutcomePolicy `json:"policy"`
+	Side                PatternOutcomeSide   `json:"side"`
+	EntryTime           time.Time            `json:"entry_time"`
+	EntryPrice          float64              `json:"entry_price"`
+	StopPrice           float64              `json:"stop_price"`
+	TargetPrice         float64              `json:"target_price"`
+	Status              PatternOutcomeStatus `json:"status"`
+	CandlesExamined     int                  `json:"candles_examined"`
+	ResolvedAt          *time.Time           `json:"resolved_at,omitempty"`
+	Reason              string               `json:"reason"`
 }
 
 func validateUTCTimestamp(value time.Time) error {
