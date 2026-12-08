@@ -9,7 +9,7 @@ import (
 func validRunRequest() BacktestRunRequest {
 	return BacktestRunRequest{
 		Strategy: StrategyConfiguration{
-			Identity: StrategyIdentity{ID: "breakout", Version: 1},
+			Identity:   StrategyIdentity{ID: "breakout", Version: 1},
 			Parameters: []byte(`{"period":20}`),
 		},
 		Dataset: DatasetIdentity{
@@ -21,7 +21,7 @@ func validRunRequest() BacktestRunRequest {
 		},
 		Range: EvaluationRange{
 			Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
 		},
 		Execution: ExecutionAssumptions{
 			Model: "next_open", FeeRate: 0.001, SpreadBPS: 2, SlippageBPS: 1,
@@ -89,9 +89,9 @@ func TestDefaultPatternOutcomePolicy(t *testing.T) {
 func TestPatternOutcomeEvaluationRequestValidate(t *testing.T) {
 	request := PatternOutcomeEvaluationRequest{
 		CandidateID: "candidate-1", DefinitionID: "head-shoulders", DefinitionVersion: 1,
-		SignalConfirmedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		SignalConfirmedAt:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 		DatasetFingerprint: FingerprintDataset([]byte("pattern dataset")),
-		Side: OutcomeSideLong, StructuralStop: 95, StopResolverID: "explicit-structural",
+		Side:               OutcomeSideLong, StructuralStop: 95, StopResolverID: "explicit-structural",
 		StopResolverVersion: 1, Policy: DefaultPatternOutcomePolicy(),
 	}
 	if err := request.Validate(); err != nil {
