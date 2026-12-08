@@ -165,3 +165,89 @@ func TestSimulatePortfolioZeroCostPolicyPreservesGrossAsNet(t *testing.T) {
 		t.Fatalf("zero-cost baseline changed execution economics: %+v", trade)
 	}
 }
+
+
+func TestSimulatePortfolioAppliesFundingToCashEquityAndTradeNetPnL(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	baseline, err := SimulatePortfolio(request)
+	if err != nil { t.Fatalf("baseline simulation failed: %v", err) }
+	quantity := baseline.Trades[0].Quantity
+	request.FundingEvents = []PortfolioFundingEvent{{
+		ID: "funding-settlement-1", Timeframe: "1h",
+		Input: FundingCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideLong,
+			Quantity: quantity, MarkPrice: "102", FundingRate: "0.01",
+			FundingAt: portfolioContractTime(2), RateAvailableAt: portfolioContractTime(1),
+			SourceID: "funding-provider",
+		},
+	}}
+	result, err := SimulatePortfolio(request)
+	if err != nil { t.Fatalf("simulation with funding failed: %v", err) }
+	if len(result.CarryRecords) != 1 || result.CarryRecords[0].Cost == "0" {
+		t.Fatalf("expected one non-zero funding ledger record, got %+v", result.CarryRecords)
+	}
+	trade := result.Trades[0]
+	expectedCarry := new(big.Rat).Mul(mustRat(quantity), mustRat("102"))
+	expectedCarry.Mul(expectedCarry, mustRat("0.01"))
+	if trade.TotalCarryCost != canonicalDecimalRat(expectedCarry) {
+		t.Fatalf("trade carry mismatch: got %s want %s", trade.TotalCarryCost, canonicalDecimalRat(expectedCarry))
+	}
+	if trade.NetPnL == baseline.Trades[0].NetPnL {
+		t.Fatal("funding did not affect trade net PnL")
+	}
+	finalCash := mustRat(result.Equity[len(result.Equity)-1].Cash)
+	expectedCash := new(big.Rat).Add(mustRat(request.Config.InitialCash), mustRat(trade.NetPnL))
+	if finalCash.Cmp(expectedCash) != 0 {
+		t.Fatalf("cash does not reconcile after funding: got %s want %s", canonicalDecimalRat(finalCash), canonicalDecimalRat(expectedCash))
+	}
+	if err := result.Validate(); err != nil { t.Fatalf("result invalid: %v", err) }
+}
+
+func TestSimulatePortfolioAppliesBorrowToShortTrade(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.Config.AllowShort = true
+	request.Signals[0].Side = OutcomeSideShort
+	request.Signals[0].StructuralStop = "110"
+	baseline, err := SimulatePortfolio(request)
+	if err != nil { t.Fatalf("baseline short simulation failed: %v", err) }
+	quantity := baseline.Trades[0].Quantity
+	request.BorrowIntervals = []PortfolioBorrowInterval{{
+		ID: "borrow-accrual-1", Timeframe: "1h",
+		Input: BorrowCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideShort,
+			Quantity: quantity, MarkPrice: "102", AnnualizedRate: "0.365",
+			StartAt: portfolioContractTime(1), EndAt: portfolioContractTime(2),
+			RateAvailableAt: portfolioContractTime(1), SourceID: "borrow-provider",
+		},
+	}}
+	result, err := SimulatePortfolio(request)
+	if err != nil { t.Fatalf("simulation with borrow failed: %v", err) }
+	if len(result.CarryRecords) != 1 || result.CarryRecords[0].Kind != PortfolioCarryBorrow {
+		t.Fatalf("expected borrow ledger record, got %+v", result.CarryRecords)
+	}
+	if result.Trades[0].TotalCarryCost == "0" || result.Trades[0].NetPnL == baseline.Trades[0].NetPnL {
+		t.Fatalf("borrow cost not reflected in trade: %+v", result.Trades[0])
+	}
+	finalCash := mustRat(result.Equity[len(result.Equity)-1].Cash)
+	expectedCash := new(big.Rat).Add(mustRat(request.Config.InitialCash), mustRat(result.Trades[0].NetPnL))
+	if finalCash.Cmp(expectedCash) != 0 {
+		t.Fatalf("short cash does not reconcile after borrow: got %s want %s", canonicalDecimalRat(finalCash), canonicalDecimalRat(expectedCash))
+	}
+}
+
+func TestSimulatePortfolioRejectsCarryWithoutOpenPosition(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.FundingEvents = []PortfolioFundingEvent{{
+		ID: "funding-before-entry", Timeframe: "1h",
+		Input: FundingCarryInput{
+			InstrumentID: "BTCUSDT", PositionSide: OutcomeSideLong,
+			Quantity: "1", MarkPrice: "101", FundingRate: "0.01",
+			FundingAt: portfolioContractTime(1), RateAvailableAt: portfolioContractTime(1),
+			SourceID: "funding-provider",
+		},
+	}}
+	_, err := SimulatePortfolio(request)
+	if err == nil || !strings.Contains(err.Error(), "no matching open position") {
+		t.Fatalf("expected unmatched funding event rejection, got %v", err)
+	}
+}
