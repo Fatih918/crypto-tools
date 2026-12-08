@@ -238,28 +238,28 @@ func (p PortfolioPosition) Validate() error {
 }
 
 type TradeRecord struct {
-	TradeID              string             `json:"trade_id"`
-	RunID                string             `json:"run_id"`
-	InstrumentID         string             `json:"instrument_id"`
-	Timeframe            string             `json:"timeframe"`
-	Side                 PatternOutcomeSide `json:"side"`
-	Quantity             string             `json:"quantity"`
-	EntryPrice           string             `json:"entry_price"`
-	ExitPrice            string             `json:"exit_price"`
-	ExecutedEntryPrice   string             `json:"executed_entry_price"`
-	ExecutedExitPrice    string             `json:"executed_exit_price"`
-	EntryFee             string             `json:"entry_fee"`
-	ExitFee              string             `json:"exit_fee"`
-	EntrySpreadCost      string             `json:"entry_spread_cost"`
-	ExitSpreadCost       string             `json:"exit_spread_cost"`
-	EntrySlippageCost    string             `json:"entry_slippage_cost"`
-	ExitSlippageCost     string             `json:"exit_slippage_cost"`
-	TotalTradingCost     string             `json:"total_trading_cost"`
-	EntryAt              time.Time          `json:"entry_at"`
-	ExitAt               time.Time          `json:"exit_at"`
-	ExitReason           string             `json:"exit_reason"`
-	GrossPnL             string             `json:"gross_pnl"`
-	NetPnL               string             `json:"net_pnl"`
+	TradeID            string             `json:"trade_id"`
+	RunID              string             `json:"run_id"`
+	InstrumentID       string             `json:"instrument_id"`
+	Timeframe          string             `json:"timeframe"`
+	Side               PatternOutcomeSide `json:"side"`
+	Quantity           string             `json:"quantity"`
+	EntryPrice         string             `json:"entry_price"`
+	ExitPrice          string             `json:"exit_price"`
+	ExecutedEntryPrice string             `json:"executed_entry_price"`
+	ExecutedExitPrice  string             `json:"executed_exit_price"`
+	EntryFee           string             `json:"entry_fee"`
+	ExitFee            string             `json:"exit_fee"`
+	EntrySpreadCost    string             `json:"entry_spread_cost"`
+	ExitSpreadCost     string             `json:"exit_spread_cost"`
+	EntrySlippageCost  string             `json:"entry_slippage_cost"`
+	ExitSlippageCost   string             `json:"exit_slippage_cost"`
+	TotalTradingCost   string             `json:"total_trading_cost"`
+	EntryAt            time.Time          `json:"entry_at"`
+	ExitAt             time.Time          `json:"exit_at"`
+	ExitReason         string             `json:"exit_reason"`
+	GrossPnL           string             `json:"gross_pnl"`
+	NetPnL             string             `json:"net_pnl"`
 }
 
 func (t TradeRecord) Validate() error {
