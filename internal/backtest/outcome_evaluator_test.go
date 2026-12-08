@@ -70,7 +70,7 @@ func TestEvaluatePatternOutcomeOpeningGapPrecedesIntrabarRange(t *testing.T) {
 
 	// A target-crossing open is the first observable event, even if the
 	// later candle range also trades through the structural stop.
-	targetGap := []OutcomeCandle{outcomeCandle(start, 112, 115, 94, 108)}
+	targetGap := []OutcomeCandle{outcomeCandle(start, 150, 155, 94, 148)}
 	got, err := EvaluatePatternOutcome(request, targetGap, time.Hour)
 	if err != nil {
 		t.Fatal(err)
