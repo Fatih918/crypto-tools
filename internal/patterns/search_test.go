@@ -67,7 +67,7 @@ func TestFindPatternMatchesReturnsEmptyWhenNoWindowCanMatch(t *testing.T) {
 
 func TestFindPatternMatchesRejectsUnnormalizedSequence(t *testing.T) {
 	definition, points := searchFixture()
-	points[2].Type = SwingHigh
+	points[2].Type = SwingLow
 	if _, err := FindPatternMatches(definition, points); err == nil {
 		t.Fatal("FindPatternMatches() error = nil, want unnormalized sequence error")
 	}
