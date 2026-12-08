@@ -113,3 +113,11 @@ func TestPortfolioSimulationResultValidate(t *testing.T) {
 		t.Fatal("expected unordered equity points to be rejected")
 	}
 }
+
+func TestPortfolioSimulationRequestRequiresExplicitTradingCostPolicy(t *testing.T) {
+	request := validPortfolioSimulationRequest()
+	request.TradingCosts = TradingCostPolicy{}
+	if err := request.Validate(); err == nil || !strings.Contains(err.Error(), "trading cost policy") {
+		t.Fatalf("expected missing trading cost policy to be rejected, got %v", err)
+	}
+}
