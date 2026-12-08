@@ -2,7 +2,7 @@
 
 ## Scope
 
-This increment defines versioned conventions and pure exact-decimal calculators for discrete perpetual funding cash flows and time-based short borrow accrual. It does not yet connect carry events to the portfolio event engine or alter portfolio cash/equity/trade records.
+This increment defines versioned conventions and pure exact-decimal calculators for discrete perpetual funding cash flows and time-based short borrow accrual. Portfolio requests carry explicit funding events and borrow intervals. The portfolio engine applies eligible events to available cash and the matching trade ledger using the versioned policy. No event schedule or rate is inferred from candles.
 
 ## Versioned policy
 
@@ -43,5 +43,9 @@ Each input identifies its instrument and source. Funding input carries its event
 - No funding schedule is inferred from timeframe or candle boundaries.
 - No borrow rate is inferred from spot volume, OHLC, or funding rates.
 - No exchange-specific settlement schedule, compounding, tiering, rebates, or fee convention is assumed.
-- No carry event is yet applied to the portfolio cash/equity ledger or trade net P&L; that is the next integration increment.
+- Funding/borrow events without a matching open position, matching side, and exact position quantity are rejected.
+- Opening-gap exits are processed before carry settlement at the same candle timestamp; carry settlement occurs before new entries and intrabar barrier checks.
+- Funding credits are negative carry costs; borrow accruals are non-negative debits. Carry is included in trade net P&L and separately reported from execution trading costs.
+- Carry debits cannot make available cash negative; the simulator returns an explicit error rather than assuming margin, liquidation, or credit.
+- Applied carry records preserve event ID, trade ID, instrument, settlement timestamp, source ID, and signed amount. Result validation reconciles records to per-trade carry totals.
 - No actual asset borrowing, margin, liquidation, or exchange account behavior is implied.
