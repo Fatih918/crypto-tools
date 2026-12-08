@@ -50,7 +50,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 	cash, _ := decimalRat(request.Config.InitialCash)
 	collateral := new(big.Rat)
 	positions := make(map[string]*simulatedPosition)
-	result := PortfolioSimulationResult{RunID: request.RunID, TradingCosts: request.TradingCosts, Trades: []TradeRecord{}, Equity: []PortfolioEquityPoint{}, Rejections: []PortfolioOrderRejection{}}
+	result := PortfolioSimulationResult{RunID: request.RunID, TradingCosts: request.TradingCosts, CarryCosts: request.CarryCosts, CarryRecords: []PortfolioCarryRecord{}, Trades: []TradeRecord{}, Equity: []PortfolioEquityPoint{}, Rejections: []PortfolioOrderRejection{}}
 	lastClose := make(map[string]PortfolioCandle)
 	processedAt := make(map[string]struct{})
 
