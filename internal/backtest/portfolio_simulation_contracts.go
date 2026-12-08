@@ -247,6 +247,9 @@ func (r PortfolioSimulationResult) Validate() error {
 	if strings.TrimSpace(r.RunID) == "" {
 		return errors.New("portfolio simulation result run ID is required")
 	}
+	if err := r.TradingCosts.Validate(); err != nil {
+		return fmt.Errorf("result trading cost policy: %w", err)
+	}
 	for i, trade := range r.Trades {
 		if err := trade.Validate(); err != nil {
 			return fmt.Errorf("trade %d: %w", i, err)
