@@ -166,7 +166,7 @@ Swing-point extraction, configurable geometric definitions, candidate/confirmed/
 
 4. **M12.4 — Versioned geometric pattern definitions (complete):** add a declarative contract for ordered alternating swing types, per-leg bar and absolute percentage-movement bounds, and indexed signed relative-price constraints. Validate definition identity/version, sequence structure, bound consistency, finite numeric values, relation indexes, and duplicate directed relations. PR #93 merged.
 
-5. **M12.5 — Deterministic geometric definition matcher (in progress):** evaluate one exact-length normalized swing window against a validated definition; require exact swing-type order and enforce inclusive per-leg and indexed price-relation bounds. Invalid definitions or swing metadata return errors; valid non-matches return false. No sliding-window search, tolerance, scoring, confidence, lifecycle, statistics, persistence, API, or trade signals.
+5. **M12.5 — Deterministic geometric definition matcher (complete):** evaluate one exact-length normalized swing window against a validated definition; require exact swing-type order and enforce inclusive per-leg and indexed price-relation bounds. Invalid definitions or swing metadata return errors; valid non-matches return false. No sliding-window search, tolerance, scoring, confidence, lifecycle, statistics, persistence, API, or trade signals. PR #94 merged.
 
 ### M13 — Quantitative backtesting
 Event-driven simulation, execution assumptions, cost model, trade ledger, metrics, reproducibility, and XLSX report export.
