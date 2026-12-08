@@ -299,7 +299,8 @@ func (t TradeRecord) Validate() error {
 	totalCost.Add(totalCost, exitSpread)
 	totalCost.Add(totalCost, entrySlip)
 	totalCost.Add(totalCost, exitSlip)
-	expectedNet := new(big.Rat).Sub(mustDecimalRat(t.GrossPnL), totalCost)
+	gross, _ := decimalRat(t.GrossPnL)
+	expectedNet := new(big.Rat).Sub(gross, totalCost)
 	if canonicalDecimalRat(totalCost) != t.TotalTradingCost || canonicalDecimalRat(expectedNet) != t.NetPnL {
 		return errors.New("trade net PnL or total trading cost does not reconcile")
 	}
