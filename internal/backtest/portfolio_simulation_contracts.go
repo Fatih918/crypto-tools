@@ -96,6 +96,9 @@ type PortfolioSimulationRequest struct {
 	Config             PortfolioConfig   `json:"config"`
 	Execution          ExecutionPolicy   `json:"execution"`
 	TradingCosts       TradingCostPolicy `json:"trading_costs"`
+	CarryCosts         CarryCostPolicy    `json:"carry_costs"`
+	FundingEvents      []PortfolioFundingEvent `json:"funding_events"`
+	BorrowIntervals    []PortfolioBorrowInterval `json:"borrow_intervals"`
 	Signals            []PortfolioSignal `json:"signals"`
 	Candles            []PortfolioCandle `json:"candles"`
 }
@@ -118,6 +121,9 @@ func (r PortfolioSimulationRequest) Validate() error {
 	}
 	if err := r.TradingCosts.Validate(); err != nil {
 		return fmt.Errorf("trading cost policy: %w", err)
+	}
+	if err := r.CarryCosts.Validate(); err != nil {
+		return fmt.Errorf("carry cost policy: %w", err)
 	}
 	if len(r.Scopes) == 0 || len(r.Candles) == 0 {
 		return errors.New("at least one instrument scope and candle are required")
@@ -174,6 +180,41 @@ func (r PortfolioSimulationRequest) Validate() error {
 		if _, exists := candleLookup[portfolioCandleKey(key, signal.ConfirmedAt)]; !exists {
 			return fmt.Errorf("signal %d has no candle at its next-open execution timestamp", i)
 		}
+	}
+	carryIDs := make(map[string]struct{}, len(r.FundingEvents)+len(r.BorrowIntervals))
+	for i, event := range r.FundingEvents {
+		if err := event.Validate(r.CarryCosts); err != nil {
+			return fmt.Errorf("funding event %d: %w", i, err)
+		}
+		key := portfolioSeriesKey(event.Input.InstrumentID, event.Timeframe)
+		if _, ok := scopeKeys[key]; !ok {
+			return fmt.Errorf("funding event %d does not match a declared instrument scope", i)
+		}
+		if event.Input.FundingAt.Before(r.Range.Start) || !event.Input.FundingAt.Before(r.Range.End) {
+			return fmt.Errorf("funding event %d is outside the evaluation range", i)
+		}
+		if _, exists := candleLookup[portfolioCandleKey(key, event.Input.FundingAt)]; !exists {
+			return fmt.Errorf("funding event %d has no matching candle event timestamp", i)
+		}
+		if _, exists := carryIDs[event.ID]; exists { return errors.New("duplicate portfolio carry event ID") }
+		carryIDs[event.ID] = struct{}{}
+	}
+	for i, interval := range r.BorrowIntervals {
+		if err := interval.Validate(r.CarryCosts); err != nil {
+			return fmt.Errorf("borrow interval %d: %w", i, err)
+		}
+		key := portfolioSeriesKey(interval.Input.InstrumentID, interval.Timeframe)
+		if _, ok := scopeKeys[key]; !ok {
+			return fmt.Errorf("borrow interval %d does not match a declared instrument scope", i)
+		}
+		if interval.Input.StartAt.Before(r.Range.Start) || !interval.Input.EndAt.Before(r.Range.End) {
+			return fmt.Errorf("borrow interval %d is outside the evaluation range", i)
+		}
+		if _, exists := candleLookup[portfolioCandleKey(key, interval.Input.EndAt)]; !exists {
+			return fmt.Errorf("borrow interval %d has no matching end event timestamp", i)
+		}
+		if _, exists := carryIDs[interval.ID]; exists { return errors.New("duplicate portfolio carry event ID") }
+		carryIDs[interval.ID] = struct{}{}
 	}
 	return nil
 }
@@ -238,6 +279,8 @@ func (r PortfolioOrderRejection) Validate() error {
 type PortfolioSimulationResult struct {
 	RunID        string                    `json:"run_id"`
 	TradingCosts TradingCostPolicy         `json:"trading_costs"`
+	CarryCosts   CarryCostPolicy            `json:"carry_costs"`
+	CarryRecords []PortfolioCarryRecord     `json:"carry_records"`
 	Trades       []TradeRecord             `json:"trades"`
 	Equity       []PortfolioEquityPoint    `json:"equity"`
 	Rejections   []PortfolioOrderRejection `json:"rejections"`
@@ -249,6 +292,12 @@ func (r PortfolioSimulationResult) Validate() error {
 	}
 	if err := r.TradingCosts.Validate(); err != nil {
 		return fmt.Errorf("result trading cost policy: %w", err)
+	}
+	if err := r.CarryCosts.Validate(); err != nil {
+		return fmt.Errorf("result carry cost policy: %w", err)
+	}
+	for i, record := range r.CarryRecords {
+		if err := record.Validate(r.CarryCosts); err != nil { return fmt.Errorf("carry record %d: %w", i, err) }
 	}
 	for i, trade := range r.Trades {
 		if err := trade.Validate(); err != nil {
