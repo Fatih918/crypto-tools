@@ -20,6 +20,9 @@ func TestSimulatePortfolioLongTakeProfitAndLedger(t *testing.T) {
 		t.Fatalf("trade timeframe/timestamps not preserved: %+v", trade)
 	}
 	if trade.GrossPnL == "0" { t.Fatal("expected positive gross PnL") }
+	if len(result.Equity) == 0 || !result.Equity[len(result.Equity)-1].At.Equal(portfolioContractTime(3)) || result.Equity[len(result.Equity)-1].OpenPositions != 0 {
+		t.Fatalf("final equity snapshot must be timestamped at dataset close: %+v", result.Equity)
+	}
 	if err := result.Validate(); err != nil { t.Fatalf("invalid result: %v", err) }
 }
 
