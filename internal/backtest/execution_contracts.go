@@ -95,7 +95,7 @@ func (f ExecutionFill) Validate() error {
 		return fmt.Errorf("fill candle timestamp: %w", err)
 	}
 	if !f.FilledAt.Equal(f.CandleOpenTime) {
-		return errors.New("next-open fill timestamp must equal candle open time")
+		return errors.New("next-open fill timestamp must equal to candle open time")
 	}
 	if err := validateSHA256Fingerprint(f.DatasetFingerprint); err != nil {
 		return fmt.Errorf("fill dataset fingerprint: %w", err)
