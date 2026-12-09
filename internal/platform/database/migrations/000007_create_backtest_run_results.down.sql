@@ -1,0 +1,13 @@
+DROP TRIGGER IF EXISTS backtest_performance_metrics_append_only ON cip.backtest_performance_metrics;
+DROP TRIGGER IF EXISTS backtest_order_rejections_append_only ON cip.backtest_order_rejections;
+DROP TRIGGER IF EXISTS backtest_carry_records_append_only ON cip.backtest_carry_records;
+DROP TRIGGER IF EXISTS backtest_equity_points_append_only ON cip.backtest_equity_points;
+DROP TRIGGER IF EXISTS backtest_trade_records_append_only ON cip.backtest_trade_records;
+DROP TRIGGER IF EXISTS backtest_run_results_append_only ON cip.backtest_run_results;
+DROP FUNCTION IF EXISTS cip.reject_backtest_result_mutation();
+DROP TABLE IF EXISTS cip.backtest_performance_metrics;
+DROP TABLE IF EXISTS cip.backtest_order_rejections;
+DROP TABLE IF EXISTS cip.backtest_carry_records;
+DROP TABLE IF EXISTS cip.backtest_equity_points;
+DROP TABLE IF EXISTS cip.backtest_trade_records;
+DROP TABLE IF EXISTS cip.backtest_run_results;
