@@ -170,7 +170,9 @@ func TestSimulatePortfolioZeroCostPolicyPreservesGrossAsNet(t *testing.T) {
 func TestSimulatePortfolioAppliesFundingToCashEquityAndTradeNetPnL(t *testing.T) {
 	request := validPortfolioSimulationRequest()
 	baseline, err := SimulatePortfolio(request)
-	if err != nil { t.Fatalf("baseline simulation failed: %v", err) }
+	if err != nil {
+		t.Fatalf("baseline simulation failed: %v", err)
+	}
 	quantity := baseline.Trades[0].Quantity
 	request.FundingEvents = []PortfolioFundingEvent{{
 		ID: "funding-settlement-1", Timeframe: "1h",
@@ -182,7 +184,9 @@ func TestSimulatePortfolioAppliesFundingToCashEquityAndTradeNetPnL(t *testing.T)
 		},
 	}}
 	result, err := SimulatePortfolio(request)
-	if err != nil { t.Fatalf("simulation with funding failed: %v", err) }
+	if err != nil {
+		t.Fatalf("simulation with funding failed: %v", err)
+	}
 	if len(result.CarryRecords) != 1 || result.CarryRecords[0].Cost == "0" {
 		t.Fatalf("expected one non-zero funding ledger record, got %+v", result.CarryRecords)
 	}
@@ -200,7 +204,9 @@ func TestSimulatePortfolioAppliesFundingToCashEquityAndTradeNetPnL(t *testing.T)
 	if finalCash.Cmp(expectedCash) != 0 {
 		t.Fatalf("cash does not reconcile after funding: got %s want %s", canonicalDecimalRat(finalCash), canonicalDecimalRat(expectedCash))
 	}
-	if err := result.Validate(); err != nil { t.Fatalf("result invalid: %v", err) }
+	if err := result.Validate(); err != nil {
+		t.Fatalf("result invalid: %v", err)
+	}
 }
 
 func TestSimulatePortfolioAppliesBorrowToShortTrade(t *testing.T) {
@@ -209,7 +215,9 @@ func TestSimulatePortfolioAppliesBorrowToShortTrade(t *testing.T) {
 	request.Signals[0].Side = OutcomeSideShort
 	request.Signals[0].StructuralStop = "110"
 	baseline, err := SimulatePortfolio(request)
-	if err != nil { t.Fatalf("baseline short simulation failed: %v", err) }
+	if err != nil {
+		t.Fatalf("baseline short simulation failed: %v", err)
+	}
 	quantity := baseline.Trades[0].Quantity
 	request.BorrowIntervals = []PortfolioBorrowInterval{{
 		ID: "borrow-accrual-1", Timeframe: "1h",
@@ -221,7 +229,9 @@ func TestSimulatePortfolioAppliesBorrowToShortTrade(t *testing.T) {
 		},
 	}}
 	result, err := SimulatePortfolio(request)
-	if err != nil { t.Fatalf("simulation with borrow failed: %v", err) }
+	if err != nil {
+		t.Fatalf("simulation with borrow failed: %v", err)
+	}
 	if len(result.CarryRecords) != 1 || result.CarryRecords[0].Kind != PortfolioCarryBorrow {
 		t.Fatalf("expected borrow ledger record, got %+v", result.CarryRecords)
 	}
