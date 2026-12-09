@@ -257,3 +257,39 @@ func validateBacktestRunTransition(current, next backtest.BacktestRunStatus, occ
 	}
 	return nil
 }
+
+// CreateInTx inserts a queued manifest and its initial lifecycle event using a
+// caller-owned transaction. It never commits or rolls back that transaction.
+func (r *BacktestRunRepository) CreateInTx(ctx context.Context, tx pgx.Tx, manifest backtest.BacktestRunManifest) error {
+	if r == nil || r.db == nil || tx == nil {
+		return errors.New("repository and transaction are required")
+	}
+	if manifest.Status != backtest.BacktestRunQueued || manifest.StartedAt != nil || manifest.FinishedAt != nil {
+		return fmt.Errorf("%w: new run must start in queued state", ErrInvalidBacktestRun)
+	}
+	if err := manifest.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidBacktestRun, err)
+	}
+	if strings.TrimSpace(manifest.RunID) != manifest.RunID {
+		return fmt.Errorf("%w: run ID must be canonical", ErrInvalidBacktestRun)
+	}
+	manifest.CreatedAt = manifest.CreatedAt.UTC().Truncate(time.Microsecond)
+	serialized, err := json.Marshal(manifest)
+	if err != nil {
+		return fmt.Errorf("serialize backtest run manifest: %w", err)
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO cip.backtest_runs (run_id, manifest_schema_version, input_fingerprint, manifest, created_at) VALUES ($1, $2, $3, $4::jsonb, $5)",
+		manifest.RunID, manifest.SchemaVersion, manifest.InputFingerprint, string(serialized), manifest.CreatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %s", ErrBacktestRunConflict, manifest.RunID)
+		}
+		return fmt.Errorf("insert backtest run manifest: %w", err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO cip.backtest_run_events (run_id, status, occurred_at) VALUES ($1, $2, $3)",
+		manifest.RunID, string(backtest.BacktestRunQueued), manifest.CreatedAt); err != nil {
+		return fmt.Errorf("insert initial backtest run event: %w", err)
+	}
+	return nil
+}
