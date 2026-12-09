@@ -166,7 +166,6 @@ func TestSimulatePortfolioZeroCostPolicyPreservesGrossAsNet(t *testing.T) {
 	}
 }
 
-
 func TestSimulatePortfolioAppliesFundingToCashEquityAndTradeNetPnL(t *testing.T) {
 	request := validPortfolioSimulationRequest()
 	baseline, err := SimulatePortfolio(request)

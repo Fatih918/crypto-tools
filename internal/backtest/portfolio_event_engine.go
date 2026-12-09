@@ -279,7 +279,6 @@ type simulatedPosition struct {
 	openedAt                                                  time.Time
 }
 
-
 func applyPortfolioCarryAt(
 	result *PortfolioSimulationResult,
 	positions map[string]*simulatedPosition,
@@ -453,7 +452,7 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 		EntrySpreadCost: position.entryCosts.SpreadCost, ExitSpreadCost: exitCosts.SpreadCost,
 		EntrySlippageCost: position.entryCosts.SlippageCost, ExitSlippageCost: exitCosts.SlippageCost,
 		TotalTradingCost: canonicalDecimalRat(totalCost), TotalCarryCost: canonicalDecimalRat(carryCost),
-		EntryAt:          position.openedAt, ExitAt: exitAt, ExitReason: reason,
+		EntryAt: position.openedAt, ExitAt: exitAt, ExitReason: reason,
 		GrossPnL: canonicalDecimalRat(gross), NetPnL: canonicalDecimalRat(net),
 	})
 	delete(positions, key)
