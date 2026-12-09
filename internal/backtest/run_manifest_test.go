@@ -9,7 +9,7 @@ import (
 func validBacktestReproducibilityInput() BacktestReproducibilityInput {
 	return BacktestReproducibilityInput{
 		Strategy: StrategyConfiguration{
-			Identity: StrategyIdentity{ID: "mean-reversion", Version: 3},
+			Identity:   StrategyIdentity{ID: "mean-reversion", Version: 3},
 			Parameters: []byte(`{"period":20,"threshold":1.5}`),
 		},
 		Dataset: DatasetIdentity{
@@ -109,14 +109,19 @@ func TestBacktestRunManifestValidatesLifecycleAndFingerprint(t *testing.T) {
 	finished := started.Add(time.Hour)
 
 	manifest := BacktestRunManifest{
-		SchemaVersion: BacktestRunManifestSchemaVersion,
-		RunID: "run-001", Input: input, InputFingerprint: fingerprint,
-		Status: BacktestRunSucceeded, CreatedAt: created,
-		StartedAt: &started, FinishedAt: &finished,
+		SchemaVersion:    BacktestRunManifestSchemaVersion,
+		RunID:            "run-001",
+		Input:            input,
+		InputFingerprint: fingerprint,
+		Status:           BacktestRunSucceeded,
+		CreatedAt:        created,
+		StartedAt:        &started,
+		FinishedAt:       &finished,
 		Warnings: []string{"one source had limited coverage"},
 		MissingData: []BacktestMissingData{{
 			InstrumentID: "instrument-a", Timeframe: "1h",
-			Start: input.Range.Start.Add(time.Hour), End: input.Range.Start.Add(2 * time.Hour),
+			Start:  input.Range.Start.Add(time.Hour),
+			End:    input.Range.Start.Add(2 * time.Hour),
 			Reason: "provider returned no candle",
 		}},
 	}
