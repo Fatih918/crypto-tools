@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"sort"
 	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
@@ -127,7 +129,7 @@ func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backt
 	if err := json.Unmarshal([]byte(tradingPolicyJSON), &simulation.TradingCosts); err != nil { return simulation, backtest.PerformanceMetrics{}, err }
 	if err := json.Unmarshal([]byte(carryPolicyJSON), &simulation.CarryCosts); err != nil { return simulation, backtest.PerformanceMetrics{}, err }
 
-	rows, err := r.db.Query(ctx, "SELECT payload::text FROM cip.backtest_trade_records WHERE run_id=$1 ORDER BY entry_at, trade_id", runID)
+	rows, err := r.db.Query(ctx, "SELECT payload::text FROM cip.backtest_trade_records WHERE run_id=$1 ORDER BY trade_id", runID)
 	if err != nil { return simulation, backtest.PerformanceMetrics{}, err }
 	for rows.Next() { var payload string; var item backtest.TradeRecord; if err := rows.Scan(&payload); err != nil { rows.Close(); return simulation, backtest.PerformanceMetrics{}, err }; if err := strictJSON([]byte(payload), &item); err != nil { rows.Close(); return simulation, backtest.PerformanceMetrics{}, err }; simulation.Trades = append(simulation.Trades, item) }
 	if err := rows.Err(); err != nil { rows.Close(); return simulation, backtest.PerformanceMetrics{}, err }; rows.Close()
@@ -162,6 +164,16 @@ func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backt
 }
 
 func fingerprintBacktestResult(snapshot backtestResultSnapshot) (string, error) {
+	// Database reads use stable key order; normalize order-insensitive ledgers
+	// before hashing so persistence order cannot change the logical digest.
+	snapshot.Simulation.Trades = append([]backtest.TradeRecord(nil), snapshot.Simulation.Trades...)
+	sort.Slice(snapshot.Simulation.Trades, func(i, j int) bool {
+		return snapshot.Simulation.Trades[i].TradeID < snapshot.Simulation.Trades[j].TradeID
+	})
+	snapshot.Simulation.CarryRecords = append([]backtest.PortfolioCarryRecord(nil), snapshot.Simulation.CarryRecords...)
+	sort.Slice(snapshot.Simulation.CarryRecords, func(i, j int) bool {
+		return snapshot.Simulation.CarryRecords[i].ID < snapshot.Simulation.CarryRecords[j].ID
+	})
 	payload, err := json.Marshal(snapshot)
 	if err != nil { return "", err }
 	sum := sha256.Sum256(payload)
@@ -173,6 +185,9 @@ func strictJSON(payload []byte, target any) error {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil { return err }
 	var extra any
-	if err := decoder.Decode(&extra); err == nil { return errors.New("JSON payload contains multiple values") }
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil { return errors.New("JSON payload contains multiple values") }
+		return err
+	}
 	return nil
 }
