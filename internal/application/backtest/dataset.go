@@ -26,35 +26,35 @@ const (
 var ErrInvalidDataset = errors.New("invalid backtest dataset")
 
 type DatasetSnapshot struct {
-	Fingerprint       string
-	Observations      []marketdata.Candle
-	PortfolioCandles  []domain.PortfolioCandle
+	Fingerprint      string
+	Observations     []marketdata.Candle
+	PortfolioCandles []domain.PortfolioCandle
 }
 
 type canonicalDataset struct {
-	Version   string                  `json:"version"`
-	Provider  string                  `json:"provider_id"`
-	Range     domain.EvaluationRange  `json:"range"`
-	Scopes    []domain.InstrumentScope `json:"scopes"`
-	Observations []canonicalCandle    `json:"observations"`
+	Version      string                   `json:"version"`
+	Provider     string                   `json:"provider_id"`
+	Range        domain.EvaluationRange   `json:"range"`
+	Scopes       []domain.InstrumentScope `json:"scopes"`
+	Observations []canonicalCandle        `json:"observations"`
 }
 
 type canonicalCandle struct {
-	InstrumentID    string    `json:"instrument_id"`
-	Timeframe       string    `json:"timeframe"`
-	OpenTime        time.Time `json:"open_time"`
-	CloseTime       time.Time `json:"close_time"`
-	IntervalSeconds int64     `json:"interval_seconds"`
-	Open            string    `json:"open"`
-	High            string    `json:"high"`
-	Low             string    `json:"low"`
-	Close           string    `json:"close"`
-	Volume          string    `json:"volume"`
-	QuoteVolume     *string   `json:"quote_volume,omitempty"`
-	TradeCount      *int64    `json:"trade_count,omitempty"`
-	IsFinal         bool      `json:"is_final"`
-	QualityStatus   string    `json:"quality_status"`
-	SourcePayloadHash string  `json:"source_payload_hash,omitempty"`
+	InstrumentID      string    `json:"instrument_id"`
+	Timeframe         string    `json:"timeframe"`
+	OpenTime          time.Time `json:"open_time"`
+	CloseTime         time.Time `json:"close_time"`
+	IntervalSeconds   int64     `json:"interval_seconds"`
+	Open              string    `json:"open"`
+	High              string    `json:"high"`
+	Low               string    `json:"low"`
+	Close             string    `json:"close"`
+	Volume            string    `json:"volume"`
+	QuoteVolume       *string   `json:"quote_volume,omitempty"`
+	TradeCount        *int64    `json:"trade_count,omitempty"`
+	IsFinal           bool      `json:"is_final"`
+	QualityStatus     string    `json:"quality_status"`
+	SourcePayloadHash string    `json:"source_payload_hash,omitempty"`
 }
 
 // BuildDatasetSnapshot validates a complete, finalized candle set for the
@@ -227,8 +227,8 @@ func BuildDatasetSnapshot(
 		return DatasetSnapshot{}, fmt.Errorf("marshal canonical market dataset: %w", err)
 	}
 	return DatasetSnapshot{
-		Fingerprint: domain.FingerprintDataset(payload),
-		Observations: cloneMarketCandles(candles),
+		Fingerprint:      domain.FingerprintDataset(payload),
+		Observations:     cloneMarketCandles(candles),
 		PortfolioCandles: portfolioCandles,
 	}, nil
 }
