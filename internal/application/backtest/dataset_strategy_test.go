@@ -64,6 +64,8 @@ func TestBuildDatasetSnapshotRejectsIncompleteOrUntrustedData(t *testing.T) {
 		{name: "suspect candle", candles: []marketdata.Candle{valid[0], func() marketdata.Candle { c := valid[1]; c.QualityStatus = "suspect"; return c }()}, provider: "provider-1", wantErr: true},
 		{name: "provisional candle", candles: []marketdata.Candle{valid[0], func() marketdata.Candle { c := valid[1]; c.IsFinal = false; return c }()}, provider: "provider-1", wantErr: true},
 		{name: "duplicate timestamp", candles: []marketdata.Candle{valid[0], valid[0]}, provider: "provider-1", wantErr: true},
+		{name: "negative volume", candles: []marketdata.Candle{valid[0], func() marketdata.Candle { c := valid[1]; c.Volume = "-1"; return c }()}, provider: "provider-1", wantErr: true},
+		{name: "invalid OHLC geometry", candles: []marketdata.Candle{valid[0], func() marketdata.Candle { c := valid[1]; c.High = "8"; return c }()}, provider: "provider-1", wantErr: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
