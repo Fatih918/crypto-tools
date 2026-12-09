@@ -29,17 +29,17 @@ const (
 // algorithm versions. Runtime timestamps, status, warnings, and outputs are
 // deliberately excluded from its fingerprint.
 type BacktestReproducibilityInput struct {
-	Strategy       StrategyConfiguration \`json:"strategy"\`
-	Dataset        DatasetIdentity       \`json:"dataset"\`
-	Scopes         []InstrumentScope     \`json:"scopes"\`
-	Range          EvaluationRange       \`json:"range"\`
-	UniversePolicy string                \`json:"universe_policy"\`
-	Execution      ExecutionPolicy       \`json:"execution"\`
-	Portfolio      PortfolioConfig       \`json:"portfolio"\`
-	TradingCosts   TradingCostPolicy     \`json:"trading_costs"\`
-	CarryCosts     CarryCostPolicy       \`json:"carry_costs"\`
-	EngineVersion  string                \`json:"engine_version"\`
-	Performance    PerformancePolicy     \`json:"performance"\`
+	Strategy       StrategyConfiguration `json:"strategy"`
+	Dataset        DatasetIdentity       `json:"dataset"`
+	Scopes         []InstrumentScope     `json:"scopes"`
+	Range          EvaluationRange       `json:"range"`
+	UniversePolicy string                `json:"universe_policy"`
+	Execution      ExecutionPolicy       `json:"execution"`
+	Portfolio      PortfolioConfig       `json:"portfolio"`
+	TradingCosts   TradingCostPolicy     `json:"trading_costs"`
+	CarryCosts     CarryCostPolicy       `json:"carry_costs"`
+	EngineVersion  string                `json:"engine_version"`
+	Performance    PerformancePolicy     `json:"performance"`
 }
 
 func (i BacktestReproducibilityInput) Validate() error {
@@ -93,11 +93,11 @@ func (i BacktestReproducibilityInput) Validate() error {
 // BacktestMissingData records an explicit missing-data interval. It does not
 // claim that missing candles were repaired, interpolated, or safely skipped.
 type BacktestMissingData struct {
-	InstrumentID string    \`json:"instrument_id"\`
-	Timeframe    string    \`json:"timeframe"\`
-	Start        time.Time \`json:"start"\`
-	End          time.Time \`json:"end"\`
-	Reason       string    \`json:"reason"\`
+	InstrumentID string    `json:"instrument_id"`
+	Timeframe    string    `json:"timeframe"`
+	Start        time.Time `json:"start"`
+	End          time.Time `json:"end"`
+	Reason       string    `json:"reason"`
 }
 
 func (m BacktestMissingData) Validate(scopes []InstrumentScope, evaluation EvaluationRange) error {
@@ -130,16 +130,16 @@ func (m BacktestMissingData) Validate(scopes []InstrumentScope, evaluation Evalu
 // BacktestRunManifest is the append-only provenance envelope for one run.
 // Simulation rows and calculated metrics are persisted separately later.
 type BacktestRunManifest struct {
-	SchemaVersion    int                          \`json:"schema_version"\`
-	RunID            string                       \`json:"run_id"\`
-	Input            BacktestReproducibilityInput \`json:"input"\`
-	InputFingerprint string                       \`json:"input_fingerprint"\`
-	Status           BacktestRunStatus            \`json:"status"\`
-	CreatedAt        time.Time                    \`json:"created_at"\`
-	StartedAt        *time.Time                   \`json:"started_at,omitempty"\`
-	FinishedAt       *time.Time                   \`json:"finished_at,omitempty"\`
-	Warnings         []string                     \`json:"warnings"\`
-	MissingData      []BacktestMissingData        \`json:"missing_data"\`
+	SchemaVersion    int                          `json:"schema_version"`
+	RunID            string                       `json:"run_id"`
+	Input            BacktestReproducibilityInput `json:"input"`
+	InputFingerprint string                       `json:"input_fingerprint"`
+	Status           BacktestRunStatus            `json:"status"`
+	CreatedAt        time.Time                    `json:"created_at"`
+	StartedAt        *time.Time                   `json:"started_at,omitempty"`
+	FinishedAt       *time.Time                   `json:"finished_at,omitempty"`
+	Warnings         []string                     `json:"warnings"`
+	MissingData      []BacktestMissingData        `json:"missing_data"`
 }
 
 func (m BacktestRunManifest) Validate() error {
