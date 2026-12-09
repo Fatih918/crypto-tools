@@ -109,8 +109,8 @@ func BuildDatasetSnapshot(
 			return DatasetSnapshot{}, fmt.Errorf("%w: scope %d: %v", ErrInvalidDataset, i, err)
 		}
 		seconds := int64(interval / time.Second)
-		if evaluationRange.Start.Nanosecond() != 0 || evaluationRange.End.Nanosecond() != 0 ||
-			evaluationRange.Start.Unix()%seconds != 0 || evaluationRange.End.Unix()%seconds != 0 {
+		if !isTimeframeAligned(evaluationRange.Start, scope.Timeframe, seconds) ||
+			!isTimeframeAligned(evaluationRange.End, scope.Timeframe, seconds) {
 			return DatasetSnapshot{}, fmt.Errorf("%w: range boundaries must align to timeframe %s", ErrInvalidDataset, scope.Timeframe)
 		}
 		span := evaluationRange.End.Sub(evaluationRange.Start)
@@ -154,7 +154,7 @@ func BuildDatasetSnapshot(
 			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d interval does not match timeframe", ErrInvalidDataset, i)
 		}
 		if candle.OpenTime.Before(evaluationRange.Start) || !candle.OpenTime.Before(evaluationRange.End) ||
-			candle.OpenTime.Nanosecond() != 0 || candle.OpenTime.Unix()%candle.IntervalSeconds != 0 {
+			!isTimeframeAligned(candle.OpenTime, candle.Timeframe, candle.IntervalSeconds) {
 			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d open time is outside range or not interval-aligned", ErrInvalidDataset, i)
 		}
 		if candle.CloseTime.After(evaluationRange.End) {
@@ -247,4 +247,16 @@ func timeframeDuration(value string) (time.Duration, error) {
 		return 0, errors.New("timeframe must resolve to whole seconds")
 	}
 	return duration, nil
+}
+
+func isTimeframeAligned(value time.Time, timeframe string, intervalSeconds int64) bool {
+	value = value.UTC()
+	if value.Nanosecond() != 0 {
+		return false
+	}
+	if strings.HasSuffix(timeframe, "w") {
+		return value.Weekday() == time.Monday &&
+			value.Hour() == 0 && value.Minute() == 0 && value.Second() == 0
+	}
+	return value.Unix()%intervalSeconds == 0
 }
