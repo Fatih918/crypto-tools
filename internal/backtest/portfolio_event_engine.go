@@ -458,7 +458,7 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 		EntrySlippageCost: position.entryCosts.SlippageCost, ExitSlippageCost: exitCosts.SlippageCost,
 		TotalTradingCost: canonicalDecimalRat(totalCost), TotalCarryCost: canonicalDecimalRat(carryCost),
 		InitialRiskAmount: canonicalDecimalRat(initialRiskAmount),
-		EntryAt: position.openedAt, ExitAt: exitAt, ExitReason: reason,
+		EntryAt:           position.openedAt, ExitAt: exitAt, ExitReason: reason,
 		GrossPnL: canonicalDecimalRat(gross), NetPnL: canonicalDecimalRat(net),
 	})
 	delete(positions, key)
