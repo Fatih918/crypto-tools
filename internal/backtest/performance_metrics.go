@@ -264,23 +264,20 @@ func calculateDrawdown(initial *big.Rat, start, end time.Time, points []Portfoli
 	var maxDuration time.Duration
 	var maxPeakValue *big.Rat
 	var maxPeakAt time.Time
-	var maxTroughAt time.Time
-	active := false
+	maxDrawdownRecovered := false
 
 	for _, point := range points {
 		equity := mustRat(point.Equity)
 		if equity.Cmp(peak) >= 0 {
-			if !maxTroughAt.IsZero() && maxPeakValue != nil &&
-				equity.Cmp(maxPeakValue) >= 0 && maxDuration == end.Sub(maxPeakAt) {
+			if !maxDrawdownRecovered && maxPeakValue != nil && equity.Cmp(maxPeakValue) >= 0 {
 				maxDuration = point.At.Sub(maxPeakAt)
+				maxDrawdownRecovered = true
 			}
 			peak.Set(equity)
 			peakAt = point.At
-			active = false
 			continue
 		}
 
-		active = true
 		absolute := new(big.Rat).Sub(peak, equity)
 		pct := new(big.Rat).Quo(absolute, peak)
 		if absolute.Cmp(maxAbsolute) > 0 {
@@ -290,12 +287,12 @@ func calculateDrawdown(initial *big.Rat, start, end time.Time, points []Portfoli
 			maxPercent.Set(pct)
 			maxPeakValue = new(big.Rat).Set(peak)
 			maxPeakAt = peakAt
-			maxTroughAt = point.At
 			maxDuration = end.Sub(peakAt)
+			maxDrawdownRecovered = false
 		}
 	}
 
-	if active && !maxTroughAt.IsZero() && maxPeakValue != nil {
+	if !maxDrawdownRecovered && maxPeakValue != nil {
 		maxDuration = end.Sub(maxPeakAt)
 	}
 	return canonicalDecimalRat(maxAbsolute), percentage(maxPercent), int64(maxDuration / time.Second)
