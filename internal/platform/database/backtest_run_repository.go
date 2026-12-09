@@ -55,6 +55,7 @@ func (r *BacktestRunRepository) Create(ctx context.Context, manifest backtest.Ba
 	if strings.TrimSpace(manifest.RunID) != manifest.RunID {
 		return fmt.Errorf("%w: run ID must be canonical", ErrInvalidBacktestRun)
 	}
+	manifest.CreatedAt = manifest.CreatedAt.UTC().Truncate(time.Microsecond)
 	serialized, err := json.Marshal(manifest)
 	if err != nil {
 		return fmt.Errorf("serialize backtest run manifest: %w", err)
@@ -145,7 +146,8 @@ func (r *BacktestRunRepository) Get(ctx context.Context, runID string) (backtest
 		return backtest.BacktestRunManifest{}, errors.New("backtest run repository is not initialized")
 	}
 	var manifestJSON, fingerprint string
-	err := r.db.QueryRow(ctx, "SELECT manifest::text, input_fingerprint FROM cip.backtest_runs WHERE run_id = $1", runID).Scan(&manifestJSON, &fingerprint)
+	var schemaVersion int
+	err := r.db.QueryRow(ctx, "SELECT manifest::text, input_fingerprint, manifest_schema_version FROM cip.backtest_runs WHERE run_id = $1", runID).Scan(&manifestJSON, &fingerprint, &schemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return backtest.BacktestRunManifest{}, ErrBacktestRunNotFound
 	}
@@ -156,8 +158,8 @@ func (r *BacktestRunRepository) Get(ctx context.Context, runID string) (backtest
 	if err != nil {
 		return backtest.BacktestRunManifest{}, fmt.Errorf("decode backtest run manifest: %w", err)
 	}
-	if manifest.InputFingerprint != fingerprint {
-		return backtest.BacktestRunManifest{}, fmt.Errorf("%w: indexed input fingerprint differs from manifest", ErrInvalidBacktestRun)
+	if manifest.InputFingerprint != fingerprint || manifest.SchemaVersion != schemaVersion {
+		return backtest.BacktestRunManifest{}, fmt.Errorf("%w: indexed schema version or input fingerprint differs from manifest", ErrInvalidBacktestRun)
 	}
 
 	rows, err := r.db.Query(ctx, "SELECT status, occurred_at FROM cip.backtest_run_events WHERE run_id = $1 ORDER BY event_id", runID)
