@@ -292,7 +292,9 @@ func (t TradeRecord) Validate() error {
 			return err
 		}
 	}
-	if err := validateCanonicalSignedDecimal("total carry cost", t.TotalCarryCost); err != nil { return err }
+	if err := validateCanonicalSignedDecimal("total carry cost", t.TotalCarryCost); err != nil {
+		return err
+	}
 	if !signedDecimalPattern.MatchString(t.GrossPnL) || !signedDecimalPattern.MatchString(t.NetPnL) {
 		return errors.New("gross and net PnL must be canonical decimal strings")
 	}
