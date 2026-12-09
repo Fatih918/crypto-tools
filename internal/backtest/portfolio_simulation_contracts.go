@@ -341,7 +341,9 @@ func (r PortfolioSimulationResult) Validate() error {
 	}
 	for tradeID, trade := range tradesByID {
 		total := carryTotals[tradeID]
-		if total == nil { total = new(big.Rat) }
+		if total == nil {
+			total = new(big.Rat)
+		}
 		if canonicalDecimalRat(total) != trade.TotalCarryCost {
 			return fmt.Errorf("trade %q carry total does not reconcile with carry records", tradeID)
 		}
