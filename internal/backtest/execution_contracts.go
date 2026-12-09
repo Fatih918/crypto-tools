@@ -255,6 +255,7 @@ type TradeRecord struct {
 	EntrySlippageCost  string             `json:"entry_slippage_cost"`
 	ExitSlippageCost   string             `json:"exit_slippage_cost"`
 	TotalTradingCost   string             `json:"total_trading_cost"`
+	TotalCarryCost     string             `json:"total_carry_cost"`
 	EntryAt            time.Time          `json:"entry_at"`
 	ExitAt             time.Time          `json:"exit_at"`
 	ExitReason         string             `json:"exit_reason"`
@@ -291,6 +292,9 @@ func (t TradeRecord) Validate() error {
 			return err
 		}
 	}
+	if err := validateCanonicalSignedDecimal("total carry cost", t.TotalCarryCost); err != nil {
+		return err
+	}
 	if !signedDecimalPattern.MatchString(t.GrossPnL) || !signedDecimalPattern.MatchString(t.NetPnL) {
 		return errors.New("gross and net PnL must be canonical decimal strings")
 	}
@@ -306,7 +310,8 @@ func (t TradeRecord) Validate() error {
 	totalCost.Add(totalCost, entrySlip)
 	totalCost.Add(totalCost, exitSlip)
 	gross, _ := decimalRat(t.GrossPnL)
-	expectedNet := new(big.Rat).Sub(gross, totalCost)
+	carryCost, _ := decimalRat(t.TotalCarryCost)
+	expectedNet := new(big.Rat).Sub(new(big.Rat).Sub(gross, totalCost), carryCost)
 	if canonicalDecimalRat(totalCost) != t.TotalTradingCost || canonicalDecimalRat(expectedNet) != t.NetPnL {
 		return errors.New("trade net PnL or total trading cost does not reconcile")
 	}

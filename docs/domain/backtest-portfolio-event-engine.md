@@ -9,7 +9,8 @@ At each candle timestamp the engine:
 2. Processes confirmed signals at that exact candle open. No signal is shifted to a later candle.
 3. Applies all-or-none fixed-risk sizing and cash, short-permission, and open-position constraints. Rejected signals produce an explicit reason; quantities are never silently reduced.
 4. Evaluates intrabar barriers for positions, including positions opened at that candle's open. If stop and target are both touched, the stop wins.
-5. Updates close marks and appends an exact-decimal equity snapshot.
+5. Applies explicitly supplied funding settlements and borrow accruals after opening-gap exits but before new entries; same-time events are ordered by event ID.
+6. Evaluates intrabar barriers and updates close marks, then appends an exact-decimal equity snapshot.
 
 ## Accounting
 
@@ -18,10 +19,14 @@ At each candle timestamp the engine:
 - Long entries debit executed notional plus entry fee from available cash. Long exits credit executed proceeds less exit fee.
 - Enabled shorts reserve executed entry notional as cash collateral and debit entry fee separately. Short exits release collateral plus executed-price P&L less exit fee.
 - Equity marks open longs at latest close and shorts using executed entry basis plus unrealized P&L. Entry costs therefore affect equity immediately.
-- Trade `GrossPnL` uses reference OHLC prices; `NetPnL` deducts both fill fees, spread, and slippage. Executed prices and per-side cost breakdowns are retained. Cash movement reconciles to net P&L for a completed trade.
+- Trade `GrossPnL` uses reference OHLC prices; `NetPnL` deducts fill fees, spread, slippage, and signed carry cost. `TotalTradingCost` and `TotalCarryCost` are reported separately. Funding credits are represented as negative carry cost; borrow accrual is non-negative.
+- Funding events settle at their explicit timestamp only when a matching position is open. Borrow intervals are booked at their explicit end timestamp and must be fully contained in the matching short position lifetime. Instrument/timeframe, side, and exact quantity must match the open position.
+- Carry debit reduces available cash; a funding credit increases it. The simulator rejects a carry debit that would make available cash negative. Every applied event creates a source-attributed carry record linked to the resulting trade, and result validation reconciles record totals with each trade.
+- At a shared candle timestamp, opening-gap exits happen first, then funding events, then borrow intervals, then new entries. Thus a position closed by an opening gap is not charged at that timestamp, and a new position cannot receive an earlier settlement. Intrabar exits occur after settlement.
+- Cash movement reconciles to trade net P&L for a completed trade, including carry.
 - Short positions are not leveraged and do not borrow assets or quote currency.
 - Fixed-risk sizing uses portfolio equity at the decision timestamp, the cost-adjusted executed entry price, structural stop, risk budget, maximum notional, and quantity-step flooring.
-- Gross and net P&L are exact decimal arithmetic. Funding and borrow carry remain outside this increment and require explicit schedule/rate inputs.
+- Gross and net P&L are exact decimal arithmetic. Funding and borrow carry are applied only from explicit source-backed event/interval inputs; no settlement schedule or rate is inferred from OHLC candles.
 
 ## Barrier and data-quality rules
 

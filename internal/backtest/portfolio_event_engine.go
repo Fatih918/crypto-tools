@@ -41,6 +41,23 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 		return allCandles[i].OpenTime.Before(allCandles[j].OpenTime)
 	})
 
+	fundingAt := make(map[string][]PortfolioFundingEvent)
+	for _, event := range request.FundingEvents {
+		key := event.Input.FundingAt.UTC().Format(time.RFC3339Nano)
+		fundingAt[key] = append(fundingAt[key], event)
+	}
+	for key := range fundingAt {
+		sort.Slice(fundingAt[key], func(i, j int) bool { return fundingAt[key][i].ID < fundingAt[key][j].ID })
+	}
+	borrowAt := make(map[string][]PortfolioBorrowInterval)
+	for _, interval := range request.BorrowIntervals {
+		key := interval.Input.EndAt.UTC().Format(time.RFC3339Nano)
+		borrowAt[key] = append(borrowAt[key], interval)
+	}
+	for key := range borrowAt {
+		sort.Slice(borrowAt[key], func(i, j int) bool { return borrowAt[key][i].ID < borrowAt[key][j].ID })
+	}
+
 	signals := SortPortfolioSignals(request.Signals)
 	signalsAt := make(map[string][]PortfolioSignal)
 	for _, signal := range signals {
@@ -91,6 +108,13 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 					return PortfolioSimulationResult{}, fmt.Errorf("close position %s: %w", position.tradeID, err)
 				}
 			}
+		}
+
+		// Carry settlement follows opening-gap exits and precedes new entries.
+		// This prevents charging a position already closed at the open and avoids
+		// applying a prior settlement to a position opened at this timestamp.
+		if err := applyPortfolioCarryAt(&result, positions, batchBySeries, at, fundingAt, borrowAt, cash); err != nil {
+			return PortfolioSimulationResult{}, err
 		}
 
 		// Size new orders using the current event's opening marks for existing
@@ -182,7 +206,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 				tradeID: signal.CandidateID, candidateID: signal.CandidateID,
 				instrumentID: signal.InstrumentID, timeframe: signal.Timeframe, side: signal.Side,
 				quantity: quantity, entry: entry, entryReference: mustRat(candle.Open),
-				entryCosts: entryCosts, stop: stop, target: target, openedAt: at,
+				entryCosts: entryCosts, carryCost: new(big.Rat), stop: stop, target: target, openedAt: at,
 				collateral: new(big.Rat).Set(notional),
 			}
 		}
@@ -251,7 +275,83 @@ type simulatedPosition struct {
 	side                                                      PatternOutcomeSide
 	quantity, entry, entryReference, stop, target, collateral *big.Rat
 	entryCosts                                                FillCostBreakdown
+	carryCost                                                 *big.Rat
 	openedAt                                                  time.Time
+}
+
+func applyPortfolioCarryAt(
+	result *PortfolioSimulationResult,
+	positions map[string]*simulatedPosition,
+	batch map[string]PortfolioCandle,
+	at time.Time,
+	fundingAt map[string][]PortfolioFundingEvent,
+	borrowAt map[string][]PortfolioBorrowInterval,
+	cash *big.Rat,
+) error {
+	keyAt := at.UTC().Format(time.RFC3339Nano)
+	for _, event := range fundingAt[keyAt] {
+		key := portfolioSeriesKey(event.Input.InstrumentID, event.Timeframe)
+		position := positions[key]
+		if position == nil {
+			return fmt.Errorf("funding event %s has no matching open position at %s", event.ID, at)
+		}
+		if position.side != event.Input.PositionSide || position.quantity.Cmp(mustRat(event.Input.Quantity)) != 0 {
+			return fmt.Errorf("funding event %s position side or quantity does not match open trade %s", event.ID, position.tradeID)
+		}
+		if !position.openedAt.Before(at) {
+			return fmt.Errorf("funding event %s must occur after the position entry", event.ID)
+		}
+		calculated, err := CalculateFundingCarry(result.CarryCosts, event.Input)
+		if err != nil {
+			return fmt.Errorf("funding event %s: %w", event.ID, err)
+		}
+		cost := mustRat(calculated.Cost)
+		nextCash := new(big.Rat).Sub(cash, cost)
+		if nextCash.Sign() < 0 {
+			return fmt.Errorf("funding event %s exceeds available cash", event.ID)
+		}
+		cash.Set(nextCash)
+		position.carryCost.Add(position.carryCost, cost)
+		result.CarryRecords = append(result.CarryRecords, PortfolioCarryRecord{
+			ID: event.ID, Kind: PortfolioCarryFunding, TradeID: position.tradeID,
+			InstrumentID: position.instrumentID, At: at.UTC(), SourceID: event.Input.SourceID,
+			Cost: canonicalDecimalRat(cost),
+		})
+	}
+	for _, interval := range borrowAt[keyAt] {
+		key := portfolioSeriesKey(interval.Input.InstrumentID, interval.Timeframe)
+		position := positions[key]
+		if position == nil {
+			return fmt.Errorf("borrow interval %s has no matching open position at %s", interval.ID, at)
+		}
+		if position.side != OutcomeSideShort || interval.Input.PositionSide != position.side ||
+			position.quantity.Cmp(mustRat(interval.Input.Quantity)) != 0 {
+			return fmt.Errorf("borrow interval %s position side or quantity does not match open short trade %s", interval.ID, position.tradeID)
+		}
+		if interval.Input.StartAt.Before(position.openedAt) || !interval.Input.EndAt.Equal(at) {
+			return fmt.Errorf("borrow interval %s is not fully contained in the open position lifetime", interval.ID)
+		}
+		if _, exists := batch[key]; !exists {
+			return fmt.Errorf("borrow interval %s has no candle event at settlement", interval.ID)
+		}
+		calculated, err := CalculateBorrowCarry(result.CarryCosts, interval.Input)
+		if err != nil {
+			return fmt.Errorf("borrow interval %s: %w", interval.ID, err)
+		}
+		cost := mustRat(calculated.Cost)
+		nextCash := new(big.Rat).Sub(cash, cost)
+		if nextCash.Sign() < 0 {
+			return fmt.Errorf("borrow interval %s exceeds available cash", interval.ID)
+		}
+		cash.Set(nextCash)
+		position.carryCost.Add(position.carryCost, cost)
+		result.CarryRecords = append(result.CarryRecords, PortfolioCarryRecord{
+			ID: interval.ID, Kind: PortfolioCarryBorrow, TradeID: position.tradeID,
+			InstrumentID: position.instrumentID, At: at.UTC(), SourceID: interval.Input.SourceID,
+			Cost: canonicalDecimalRat(cost),
+		})
+	}
+	return nil
 }
 
 func openingBarrier(position *simulatedPosition, open string) (string, string) {
@@ -340,7 +440,8 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 	totalCost.Add(totalCost, exitSpread)
 	totalCost.Add(totalCost, entrySlippage)
 	totalCost.Add(totalCost, exitSlippage)
-	net := new(big.Rat).Sub(gross, totalCost)
+	carryCost := new(big.Rat).Set(position.carryCost)
+	net := new(big.Rat).Sub(new(big.Rat).Sub(gross, totalCost), carryCost)
 
 	result.Trades = append(result.Trades, TradeRecord{
 		TradeID: position.tradeID, RunID: result.RunID, InstrumentID: position.instrumentID,
@@ -350,8 +451,8 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 		EntryFee: position.entryCosts.Fee, ExitFee: exitCosts.Fee,
 		EntrySpreadCost: position.entryCosts.SpreadCost, ExitSpreadCost: exitCosts.SpreadCost,
 		EntrySlippageCost: position.entryCosts.SlippageCost, ExitSlippageCost: exitCosts.SlippageCost,
-		TotalTradingCost: canonicalDecimalRat(totalCost),
-		EntryAt:          position.openedAt, ExitAt: exitAt, ExitReason: reason,
+		TotalTradingCost: canonicalDecimalRat(totalCost), TotalCarryCost: canonicalDecimalRat(carryCost),
+		EntryAt: position.openedAt, ExitAt: exitAt, ExitReason: reason,
 		GrossPnL: canonicalDecimalRat(gross), NetPnL: canonicalDecimalRat(net),
 	})
 	delete(positions, key)

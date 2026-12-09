@@ -305,12 +305,47 @@ func (r PortfolioSimulationResult) Validate() error {
 			return fmt.Errorf("carry record %d: %w", i, err)
 		}
 	}
+	tradesByID := make(map[string]TradeRecord, len(r.Trades))
 	for i, trade := range r.Trades {
 		if err := trade.Validate(); err != nil {
 			return fmt.Errorf("trade %d: %w", i, err)
 		}
 		if trade.RunID != r.RunID {
 			return fmt.Errorf("trade %d run ID does not match result", i)
+		}
+		if _, exists := tradesByID[trade.TradeID]; exists {
+			return fmt.Errorf("duplicate trade ID %q in result", trade.TradeID)
+		}
+		tradesByID[trade.TradeID] = trade
+	}
+	carryTotals := make(map[string]*big.Rat)
+	carryIDs := make(map[string]struct{}, len(r.CarryRecords))
+	for i, record := range r.CarryRecords {
+		if err := record.Validate(r.CarryCosts); err != nil {
+			return fmt.Errorf("carry record %d: %w", i, err)
+		}
+		if _, exists := carryIDs[record.ID]; exists {
+			return fmt.Errorf("duplicate carry record ID %q", record.ID)
+		}
+		carryIDs[record.ID] = struct{}{}
+		if _, exists := tradesByID[record.TradeID]; !exists {
+			return fmt.Errorf("carry record %d references unknown trade %q", i, record.TradeID)
+		}
+		if !record.At.After(tradesByID[record.TradeID].EntryAt) || record.At.After(tradesByID[record.TradeID].ExitAt) {
+			return fmt.Errorf("carry record %d falls outside its trade lifetime", i)
+		}
+		if carryTotals[record.TradeID] == nil {
+			carryTotals[record.TradeID] = new(big.Rat)
+		}
+		carryTotals[record.TradeID].Add(carryTotals[record.TradeID], mustRat(record.Cost))
+	}
+	for tradeID, trade := range tradesByID {
+		total := carryTotals[tradeID]
+		if total == nil {
+			total = new(big.Rat)
+		}
+		if canonicalDecimalRat(total) != trade.TotalCarryCost {
+			return fmt.Errorf("trade %q carry total does not reconcile with carry records", tradeID)
 		}
 	}
 	var previous time.Time
