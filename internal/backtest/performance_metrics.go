@@ -42,7 +42,6 @@ func (p BenchmarkEquityPoint) Validate() error {
 }
 
 type PerformanceMetricsRequest struct {
-type PerformanceMetrics struct {
 	Policy	PerformancePolicy	`json:"policy"`
 	InitialEquity	string	`json:"initial_equity"`
 	EvaluationStart	time.Time	`json:"evaluation_start"`
@@ -59,6 +58,7 @@ const (
 	MetricUndefined   MetricAvailability = "undefined"
 )
 
+type PerformanceMetrics struct {
 	Policy	PerformancePolicy	`json:"policy"`
 	TradeMetricsStatus	MetricAvailability	`json:"trade_metrics_status"`
 	TradeCount	int	`json:"trade_count"`
