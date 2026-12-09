@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,12 +187,27 @@ func BuildDatasetSnapshot(
 			IsFinal: candle.IsFinal, QualityStatus: candle.QualityStatus,
 			SourcePayloadHash: hash,
 		})
-		portfolioCandles = append(portfolioCandles, domain.PortfolioCandle{
+		portfolioCandle := domain.PortfolioCandle{
 			InstrumentID: candle.InstrumentID, Timeframe: candle.Timeframe,
 			OpenTime: candle.OpenTime.UTC(), Open: candle.Open, High: candle.High,
 			Low: candle.Low, Close: candle.Close, IsFinal: candle.IsFinal,
 			QualityStatus: candle.QualityStatus,
-		})
+		}
+		if err := portfolioCandle.Validate(); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d portfolio validation: %v", ErrInvalidDataset, i, err)
+		}
+		if err := validateNonNegativeMarketDecimal("volume", candle.Volume); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		if candle.QuoteVolume != nil {
+			if err := validateNonNegativeMarketDecimal("quote volume", *candle.QuoteVolume); err != nil {
+				return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+			}
+		}
+		if candle.TradeCount != nil && *candle.TradeCount < 0 {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d trade count cannot be negative", ErrInvalidDataset, i)
+		}
+		portfolioCandles = append(portfolioCandles, portfolioCandle)
 	}
 	for key, expected := range expectedByKey {
 		if counts[key] != expected {
@@ -259,4 +275,15 @@ func isTimeframeAligned(value time.Time, timeframe string, intervalSeconds int64
 			value.Hour() == 0 && value.Minute() == 0 && value.Second() == 0
 	}
 	return value.Unix()%intervalSeconds == 0
+}
+
+func validateNonNegativeMarketDecimal(name, value string) error {
+	number, ok := new(big.Rat).SetString(strings.TrimSpace(value))
+	if !ok {
+		return fmt.Errorf("%s must be a valid decimal", name)
+	}
+	if number.Sign() < 0 {
+		return fmt.Errorf("%s cannot be negative", name)
+	}
+	return nil
 }
