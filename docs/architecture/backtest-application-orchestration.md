@@ -1,0 +1,93 @@
+# Backtest application and worker orchestration
+
+## Purpose
+
+M13.7 connects the existing backtest domain, immutable run records, PostgreSQL result repository, durable compute queue, and HTTP API. It must not move simulation rules into HTTP handlers or make the queue payload a second source of truth.
+
+This document records the implementation boundaries and the ordering constraints discovered during the M13.6 repository review. It is a design contract, not evidence that the workflow is already executable end to end.
+
+## Existing capabilities
+
+- `internal/backtest` contains deterministic pattern outcome evaluation, portfolio simulation, trading/carry accounting, and performance metrics.
+- `cip.backtest_runs` stores immutable run manifests; `cip.backtest_run_events` stores append-only run lifecycle events.
+- `BacktestResultRepository` persists the simulation and metrics as one immutable result snapshot and verifies its SHA-256 digest on read.
+- `internal/jobs` provides a durable PostgreSQL queue with idempotent enqueue, bounded payloads, leases, heartbeat, retries, cancellation, and result persistence.
+- `internal/workersupervisor` claims queue jobs and delegates execution to a bounded subprocess executor.
+- The current worker executable wires the generic queue supervisor to the Python JSONL worker protocol.
+- The portfolio engine is Go code. The current Python worker contract is generic and does not yet define a backtest execution handler.
+
+## Critical lifecycle constraint
+
+The current result repository accepts writes only when the parent backtest run is already `succeeded`. That is suitable for manually prepared results, but it creates a circular ordering problem for a real worker:
+
+1. A worker computes the simulation and metrics.
+2. The result must be durably stored.
+3. Only after the result is stored should the backtest run become `succeeded`.
+4. The compute job should become `succeeded` consistently with the backtest run.
+
+Marking the run succeeded before storing its result can leave a terminal run with no result if persistence fails. Storing first is currently rejected because the run is still running. Completing the queue independently introduces another split-brain failure window.
+
+**Required resolution:** introduce a transaction-aware finalization operation that commits the result envelope and all child rows, the backtest run's terminal lifecycle event, and the compute job's successful completion under one PostgreSQL transaction and current lease ownership. The transaction must be all-or-nothing. Do not weaken append-only constraints or mark a run successful before its result is durable.
+
+Failure finalization must likewise append the backtest run's failed/cancelled event and persist the queue terminal/retry state with explicit ownership checks. Retryable execution failures should return the run to a defined retryable state or keep its lifecycle non-terminal; the immutable run manifest itself must never be rewritten.
+
+## Required boundaries
+
+### Source of truth
+
+- The run manifest is the immutable definition of what was requested.
+- The run event stream is the authoritative public backtest lifecycle.
+- The queue row is the authoritative worker lease/retry/cancellation lifecycle.
+- A run's terminal state and corresponding queue transition must be committed together when the execution result is finalized.
+- Queue payloads contain references (at minimum `run_id` and manifest schema version), not candle arrays, trades, or full simulation output.
+- Queue idempotency is scoped to the backtest run identity.
+
+### Submission
+
+The submission application service validates the manifest, creates the queued run record, and enqueues one `backtest.execute` job. Run creation and queue admission must share one transaction; a successful API response must never represent a run that has no corresponding durable job, and a rejected queue admission must not leave an orphan run.
+
+Use transaction-aware repository methods or an equivalent single-transaction application boundary. Do not implement a best-effort sequence of independent commits.
+
+### Execution inputs
+
+The worker loads inputs by the immutable manifest's dataset identity, scopes, and evaluation range. It must:
+- resolve the exact finalized candle set from PostgreSQL;
+- validate quality, chronological continuity, and scope/range boundaries;
+- recompute the dataset fingerprint from the canonical input representation and compare it with the manifest;
+- reject missing, changed, or ambiguous data rather than silently substituting a different dataset;
+- pass validated candles and signals to the existing pure Go portfolio engine.
+
+The manifest currently stores strategy identity and JSON parameters, but there is not yet a production strategy registry/executor that turns candles into `PortfolioSignal` values. The orchestration layer must define a versioned strategy-executor interface and reject unknown strategy ID/version pairs. It must not invent pattern signals or infer structural stops. Production pattern strategy implementations belong to the strategy-research work in M14 unless explicitly scoped earlier.
+
+### Worker execution
+
+The worker must dispatch by a stable job type and schema version. Backtest simulation remains in the Go domain engine; the worker adapter coordinates data loading, strategy execution, simulation, metrics, and finalization. Python remains available for computation tasks that actually have a Python implementation (and later XLSX generation); do not serialize large OHLCV arrays through the generic 1 MiB queue payload or unnecessarily reimplement the Go simulator in Python.
+
+The worker must honor context cancellation and current queue lease ownership. A stale worker must not persist results or terminal lifecycle events.
+
+### Read API
+
+The API exposes:
+- submit run → `202 Accepted` with run ID and current queued status;
+- get run → manifest identity, lifecycle status, timestamps, warnings, and missing-data summary;
+- get result → typed persisted simulation and metrics only when a result exists;
+- cancel run → cooperative cancellation request, not an immediate claim that execution stopped.
+
+Handlers perform bounded parsing, validation, application-service calls, and response mapping only. They do not load full candle histories or run calculations.
+
+## Delivery sequence
+
+1. **M13.7.1 — Atomic run submission:** transaction-aware run and queue repository operations; validated submission service; idempotency; rollback and capacity tests.
+2. **M13.7.2 — Dataset and strategy execution contracts:** bounded PostgreSQL candle resolver with fingerprint verification; versioned strategy executor interface; deterministic test strategy/fixtures; explicit unsupported-strategy behavior.
+3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests.
+4. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
+5. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
+
+## Non-goals
+
+- No live exchange trading or exchange account credentials.
+- No strategy profitability claims or inferred confidence.
+- No strategy parameter search, walk-forward evaluation, or train/test orchestration (M14).
+- No XLSX generation in M13.7 (M13.8).
+- No Redis, Kafka, microservices, or separate backtest service.
+- No large market-data payloads inside queue messages.
