@@ -199,7 +199,9 @@ func CalculatePerformanceMetrics(request PerformanceMetricsRequest) (Performance
 		}
 		metrics.BenchmarkStatus = MetricAvailable
 		metrics.BenchmarkReturnPercent = percentage(benchmarkReturn)
-		metrics.ExcessReturnPercent = canonicalDecimalRat(new(big.Rat).Sub(mustRat(metrics.TotalReturnPercent), benchmarkReturn))
+		metrics.ExcessReturnPercent = canonicalDecimalRat(new(big.Rat).Sub(
+			mustRat(metrics.TotalReturnPercent), new(big.Rat).Mul(benchmarkReturn, big.NewRat(100, 1)),
+		))
 	}
 	return metrics, nil
 }
@@ -228,7 +230,7 @@ func calculateTradeMetrics(metrics *PerformanceMetrics, trades []TradeRecord) er
 		case -1:
 			metrics.LossCount++
 			netLoss.Sub(netLoss, net)
-			lossTotal.Add(lossTotal, net)
+			lossTotal.Sub(lossTotal, net)
 		default:
 			metrics.BreakevenCount++
 		}
