@@ -123,7 +123,7 @@ func TestCalculatePerformanceMetricsRejectsInvalidBenchmarkAlignment(t *testing.
 		Policy: DefaultPerformancePolicy(), InitialEquity: "100",
 		EvaluationStart: performanceTime(1), EvaluationEnd: performanceTime(3),
 		Simulation: performanceSimulation(nil, []PortfolioEquityPoint{{At: performanceTime(1), Cash: "100", Equity: "100"}}),
-		Benchmark: []BenchmarkEquityPoint{{At: performanceTime(1), Equity: "100"}, {At: performanceTime(2), Equity: "101"}},
+		Benchmark:  []BenchmarkEquityPoint{{At: performanceTime(1), Equity: "100"}, {At: performanceTime(2), Equity: "101"}},
 	}
 	_, err := CalculatePerformanceMetrics(request)
 	if err == nil || !strings.Contains(err.Error(), "exact evaluation start and end") {
