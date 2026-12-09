@@ -120,7 +120,7 @@ func integrationBacktestRunManifest(t *testing.T) backtest.BacktestRunManifest {
 	t.Helper()
 	input := backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
-			Identity: backtest.StrategyIdentity{ID: "integration-strategy", Version: 1},
+			Identity:   backtest.StrategyIdentity{ID: "integration-strategy", Version: 1},
 			Parameters: []byte("{\"lookback\":14}"),
 		},
 		Dataset: backtest.DatasetIdentity{
@@ -155,11 +155,10 @@ func integrationBacktestRunManifest(t *testing.T) backtest.BacktestRunManifest {
 	}
 	return backtest.BacktestRunManifest{
 		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-		RunID: "integration-run-m13-6-2", Input: input,
+		RunID:         "integration-run-m13-6-2", Input: input,
 		InputFingerprint: fingerprint, Status: backtest.BacktestRunQueued,
-		CreatedAt: time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC),
-		Warnings: []string{"integration fixture"},
+		CreatedAt:   time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC),
+		Warnings:    []string{"integration fixture"},
 		MissingData: []backtest.BacktestMissingData{},
 	}
 }
-
