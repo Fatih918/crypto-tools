@@ -456,3 +456,83 @@ func newUUID() (string, error) {
 	hex.Encode(encoded[24:36], value[10:16])
 	return string(encoded), nil
 }
+
+
+// EnqueueInTx admits a job using a caller-owned transaction. The caller owns
+// commit/rollback so queue admission can be atomic with related domain writes.
+func (r *Repository) EnqueueInTx(ctx context.Context, tx pgx.Tx, request EnqueueRequest) (Job, error) {
+	if r == nil || tx == nil {
+		return Job{}, fmt.Errorf("%w: repository and transaction are required", ErrInvalidRequest)
+	}
+	if strings.TrimSpace(request.JobType) == "" ||
+		strings.TrimSpace(request.SchemaVersion) == "" ||
+		strings.TrimSpace(request.CorrelationID) == "" ||
+		request.MaxAttempts < 0 {
+		return Job{}, fmt.Errorf("%w: job type, schema version, correlation ID and valid max attempts are required", ErrInvalidRequest)
+	}
+	if request.MaxAttempts == 0 {
+		request.MaxAttempts = 3
+	}
+	if request.MaxAttempts < 1 || request.MaxAttempts > 100 {
+		return Job{}, fmt.Errorf("%w: max attempts must be between 1 and 100", ErrInvalidRequest)
+	}
+	if request.Payload == nil {
+		request.Payload = map[string]any{}
+	}
+	payload, err := json.Marshal(request.Payload)
+	if err != nil {
+		return Job{}, fmt.Errorf("%w: encode payload: %v", ErrInvalidRequest, err)
+	}
+	if len(payload) > MaxJobPayloadBytes {
+		return Job{}, fmt.Errorf("%w: maximum is %d bytes", ErrPayloadTooLarge, MaxJobPayloadBytes)
+	}
+	id, err := newUUID()
+	if err != nil {
+		return Job{}, fmt.Errorf("generate job ID: %w", err)
+	}
+	if request.AvailableAt.IsZero() {
+		request.AvailableAt = time.Now().UTC()
+	}
+
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", queueAdmissionLockID); err != nil {
+		return Job{}, fmt.Errorf("lock queue admission: %w", err)
+	}
+	if request.IdempotencyKey != "" {
+		existing, lookupErr := scanJob(tx.QueryRow(ctx,
+			"SELECT "+jobColumns+" FROM cip.compute_jobs WHERE job_type=$1 AND idempotency_key=$2",
+			request.JobType, request.IdempotencyKey))
+		if lookupErr == nil {
+			return existing, nil
+		}
+		if !errors.Is(lookupErr, pgx.ErrNoRows) {
+			return Job{}, fmt.Errorf("lookup idempotent job: %w", lookupErr)
+		}
+	}
+	var pending int64
+	if err := tx.QueryRow(ctx,
+		"SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')",
+	).Scan(&pending); err != nil {
+		return Job{}, fmt.Errorf("count pending compute jobs: %w", err)
+	}
+	if pending >= r.maxPendingJobs {
+		return Job{}, fmt.Errorf("%w: limit is %d pending jobs", ErrQueueFull, r.maxPendingJobs)
+	}
+	row := tx.QueryRow(ctx, `
+		INSERT INTO cip.compute_jobs
+			(id, job_type, schema_version, payload, correlation_id, idempotency_key, priority, max_attempts, available_at)
+		VALUES ($1, $2, $3, $4::jsonb, $5, NULLIF($6, ''), $7, $8, $9)
+		ON CONFLICT (job_type, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+		RETURNING `+jobColumns,
+		id, request.JobType, request.SchemaVersion, payload, request.CorrelationID,
+		request.IdempotencyKey, request.Priority, request.MaxAttempts, request.AvailableAt)
+	job, err := scanJob(row)
+	if errors.Is(err, pgx.ErrNoRows) && request.IdempotencyKey != "" {
+		job, err = scanJob(tx.QueryRow(ctx,
+			"SELECT "+jobColumns+" FROM cip.compute_jobs WHERE job_type=$1 AND idempotency_key=$2",
+			request.JobType, request.IdempotencyKey))
+	}
+	if err != nil {
+		return Job{}, fmt.Errorf("insert compute job: %w", err)
+	}
+	return job, nil
+}
