@@ -91,11 +91,13 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 	}
 
 	resultRepository, err := NewBacktestResultRepository(outer)
-	if err != nil { t.Fatalf("create result repository: %v", err) }
+	if err != nil {
+		t.Fatalf("create result repository: %v", err)
+	}
 	simulation := backtest.PortfolioSimulationResult{
 		RunID: manifest.RunID, TradingCosts: backtest.DefaultTradingCostPolicy(),
 		CarryCosts: backtest.DefaultCarryCostPolicy(),
-		Trades: []backtest.TradeRecord{}, CarryRecords: []backtest.PortfolioCarryRecord{},
+		Trades:     []backtest.TradeRecord{}, CarryRecords: []backtest.PortfolioCarryRecord{},
 		Rejections: []backtest.PortfolioOrderRejection{},
 		Equity: []backtest.PortfolioEquityPoint{{
 			At: manifest.Input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0,
@@ -106,13 +108,19 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 		EvaluationStart: manifest.Input.Range.Start, EvaluationEnd: manifest.Input.Range.End,
 		Simulation: simulation,
 	})
-	if err != nil { t.Fatalf("calculate integration metrics: %v", err) }
-	if err := resultRepository.Store(ctx, simulation, metrics); err != nil { t.Fatalf("store result: %v", err) }
+	if err != nil {
+		t.Fatalf("calculate integration metrics: %v", err)
+	}
+	if err := resultRepository.Store(ctx, simulation, metrics); err != nil {
+		t.Fatalf("store result: %v", err)
+	}
 	if err := resultRepository.Store(ctx, simulation, metrics); !errors.Is(err, ErrBacktestResultConflict) {
 		t.Fatalf("duplicate result error = %v, want ErrBacktestResultConflict", err)
 	}
 	storedSimulation, storedMetrics, err := resultRepository.Get(ctx, manifest.RunID)
-	if err != nil { t.Fatalf("get stored result: %v", err) }
+	if err != nil {
+		t.Fatalf("get stored result: %v", err)
+	}
 	if storedSimulation.RunID != simulation.RunID || len(storedSimulation.Equity) != 1 ||
 		storedSimulation.Equity[0].Equity != "10000" ||
 		storedMetrics.TotalReturnPercent != metrics.TotalReturnPercent {
