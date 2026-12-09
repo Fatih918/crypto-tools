@@ -117,7 +117,7 @@ func TestBacktestRunManifestValidatesLifecycleAndFingerprint(t *testing.T) {
 		CreatedAt:        created,
 		StartedAt:        &started,
 		FinishedAt:       &finished,
-		Warnings: []string{"one source had limited coverage"},
+		Warnings:         []string{"one source had limited coverage"},
 		MissingData: []BacktestMissingData{{
 			InstrumentID: "instrument-a", Timeframe: "1h",
 			Start:  input.Range.Start.Add(time.Hour),
@@ -161,7 +161,7 @@ func TestBacktestRunManifestStatusTimestampRules(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			manifest := BacktestRunManifest{
 				SchemaVersion: BacktestRunManifestSchemaVersion,
-				RunID: "run-001", Input: input, InputFingerprint: fingerprint,
+				RunID:         "run-001", Input: input, InputFingerprint: fingerprint,
 				Status: test.status, CreatedAt: created,
 				StartedAt: test.started, FinishedAt: test.finished,
 			}
