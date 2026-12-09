@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
-	"github.com/jackc/pgx/v5"
 )
 
 func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
@@ -164,4 +163,3 @@ func integrationBacktestRunManifest(t *testing.T) backtest.BacktestRunManifest {
 	}
 }
 
-var _ = pgx.ErrNoRows
