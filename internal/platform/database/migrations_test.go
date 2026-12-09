@@ -10,8 +10,8 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 5 {
-		t.Fatalf("got %d migrations, want 5", len(migrations))
+	if len(migrations) != 6 {
+		t.Fatalf("got %d migrations, want 6", len(migrations))
 	}
 
 	want := []struct {
@@ -24,6 +24,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 3, name: "create_compute_jobs", filename: "000003_create_compute_jobs.up.sql"},
 		{version: 4, name: "market_candle_revision_history", filename: "000004_market_candle_revision_history.up.sql"},
 		{version: 5, name: "create_risk_assessment_snapshots", filename: "000005_create_risk_assessment_snapshots.up.sql"},
+		{version: 6, name: "create_backtest_run_records", filename: "000006_create_backtest_run_records.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]
