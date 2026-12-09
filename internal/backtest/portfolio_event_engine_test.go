@@ -27,6 +27,9 @@ func TestSimulatePortfolioLongTakeProfitAndLedger(t *testing.T) {
 	if trade.GrossPnL == "0" {
 		t.Fatal("expected positive gross PnL")
 	}
+	if trade.InitialRiskAmount == "0" {
+		t.Fatal("expected structural initial risk amount to be retained")
+	}
 	if len(result.Equity) == 0 || !result.Equity[len(result.Equity)-1].At.Equal(portfolioContractTime(3)) || result.Equity[len(result.Equity)-1].OpenPositions != 0 {
 		t.Fatalf("final equity snapshot must be timestamped at dataset close: %+v", result.Equity)
 	}

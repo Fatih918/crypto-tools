@@ -256,6 +256,7 @@ type TradeRecord struct {
 	ExitSlippageCost   string             `json:"exit_slippage_cost"`
 	TotalTradingCost   string             `json:"total_trading_cost"`
 	TotalCarryCost     string             `json:"total_carry_cost"`
+	InitialRiskAmount  string             `json:"initial_risk_amount"`
 	EntryAt            time.Time          `json:"entry_at"`
 	ExitAt             time.Time          `json:"exit_at"`
 	ExitReason         string             `json:"exit_reason"`
@@ -277,6 +278,7 @@ func (t TradeRecord) Validate() error {
 	for name, value := range map[string]string{
 		"trade quantity": t.Quantity, "entry price": t.EntryPrice, "exit price": t.ExitPrice,
 		"executed entry price": t.ExecutedEntryPrice, "executed exit price": t.ExecutedExitPrice,
+		"initial risk amount": t.InitialRiskAmount,
 	} {
 		if err := validatePositiveDecimal(name, value); err != nil {
 			return err

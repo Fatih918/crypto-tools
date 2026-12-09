@@ -108,13 +108,18 @@ func TestTradeRecordValidate(t *testing.T) {
 		EntryFee: "0", ExitFee: "0",
 		EntrySpreadCost: "0", ExitSpreadCost: "0",
 		EntrySlippageCost: "0", ExitSlippageCost: "0",
-		TotalTradingCost: "0", TotalCarryCost: "0", NetPnL: "1",
+		TotalTradingCost: "0", TotalCarryCost: "0", InitialRiskAmount: "0.5", NetPnL: "1",
 		EntryAt: executionTimestamp(2), ExitAt: executionTimestamp(3),
 		ExitReason: "take_profit", GrossPnL: "1",
 	}
 	if err := trade.Validate(); err != nil {
 		t.Fatalf("valid trade rejected: %v", err)
 	}
+	trade.InitialRiskAmount = "0"
+	if err := trade.Validate(); err == nil {
+		t.Fatal("expected zero initial risk amount to be rejected")
+	}
+	trade.InitialRiskAmount = "0.5"
 	trade.ExitAt = trade.EntryAt
 	if err := trade.Validate(); err == nil {
 		t.Fatal("expected non-positive trade duration to be rejected")
