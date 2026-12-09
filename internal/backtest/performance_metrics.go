@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	PortfolioPerformancePolicyID      = "portfolio-performance"
+	PortfolioPerformancePolicyID      = "portfolio-performance-v1"
 	PortfolioPerformancePolicyVersion = 1
 )
 
@@ -209,7 +209,7 @@ func calculateTradeMetrics(metrics *PerformanceMetrics, trades []TradeRecord) er
 	netProfit, netLoss := new(big.Rat), new(big.Rat)
 	netTotal, realizedRTotal := new(big.Rat), new(big.Rat)
 	winTotal, lossTotal := new(big.Rat), new(big.Rat)
-	for i, trade := range trades {
+	for _, trade := range trades {
 		gross := mustRat(trade.GrossPnL)
 		net := mustRat(trade.NetPnL)
 		risk := mustRat(trade.InitialRiskAmount)
@@ -232,7 +232,6 @@ func calculateTradeMetrics(metrics *PerformanceMetrics, trades []TradeRecord) er
 		default:
 			metrics.BreakevenCount++
 		}
-		_ = i
 	}
 	count := big.NewRat(int64(len(trades)), 1)
 	metrics.TradeMetricsStatus = MetricAvailable
@@ -263,25 +262,24 @@ func calculateDrawdown(initial *big.Rat, start, end time.Time, points []Portfoli
 	peakAt := start
 	maxAbsolute, maxPercent := new(big.Rat), new(big.Rat)
 	var maxDuration time.Duration
+	var maxPeakValue *big.Rat
+	var maxPeakAt time.Time
+	var maxTroughAt time.Time
 	active := false
-	var maxPeakAt, maxTroughAt time.Time
+
 	for _, point := range points {
 		equity := mustRat(point.Equity)
 		if equity.Cmp(peak) >= 0 {
-			if active {
-				duration := point.At.Sub(maxPeakAt)
-				if maxTroughAt.IsZero() {
-					duration = point.At.Sub(peakAt)
-				}
-				if duration > maxDuration && maxPercent.Sign() > 0 {
-					maxDuration = duration
-				}
+			if !maxTroughAt.IsZero() && maxPeakValue != nil &&
+				equity.Cmp(maxPeakValue) >= 0 && maxDuration == end.Sub(maxPeakAt) {
+				maxDuration = point.At.Sub(maxPeakAt)
 			}
 			peak.Set(equity)
 			peakAt = point.At
 			active = false
 			continue
 		}
+
 		active = true
 		absolute := new(big.Rat).Sub(peak, equity)
 		pct := new(big.Rat).Quo(absolute, peak)
@@ -290,12 +288,14 @@ func calculateDrawdown(initial *big.Rat, start, end time.Time, points []Portfoli
 		}
 		if pct.Cmp(maxPercent) > 0 {
 			maxPercent.Set(pct)
+			maxPeakValue = new(big.Rat).Set(peak)
 			maxPeakAt = peakAt
 			maxTroughAt = point.At
 			maxDuration = end.Sub(peakAt)
 		}
 	}
-	if active && !maxTroughAt.IsZero() {
+
+	if active && !maxTroughAt.IsZero() && maxPeakValue != nil {
 		maxDuration = end.Sub(maxPeakAt)
 	}
 	return canonicalDecimalRat(maxAbsolute), percentage(maxPercent), int64(maxDuration / time.Second)
