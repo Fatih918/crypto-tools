@@ -121,7 +121,7 @@ func integrationBacktestRunManifest(t *testing.T) backtest.BacktestRunManifest {
 	input := backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
 			Identity: backtest.StrategyIdentity{ID: "integration-strategy", Version: 1},
-			Parameters: []byte(\`{"lookback":14}\`),
+			Parameters: []byte("{\"lookback\":14}"),
 		},
 		Dataset: backtest.DatasetIdentity{
 			ID: "integration-dataset", Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
