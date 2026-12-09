@@ -55,6 +55,7 @@ jobs:
           cache: true
       - name: Verify formatting
         run: |
+          gofmt -d internal/application/backtest/dataset.go
           UNFORMATTED="$(gofmt -l apps internal)"
           if [ -n "$UNFORMATTED" ]; then
             printf 'Go files need gofmt:\n%s\n' "$UNFORMATTED"
