@@ -89,16 +89,85 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 		loaded.InputFingerprint != manifest.InputFingerprint {
 		t.Fatalf("unexpected reconstructed run: %+v", loaded)
 	}
+
+	resultRepository, err := NewBacktestResultRepository(outer)
+	if err != nil {
+		t.Fatalf("create result repository: %v", err)
+	}
+	simulation := backtest.PortfolioSimulationResult{
+		RunID: manifest.RunID, TradingCosts: backtest.DefaultTradingCostPolicy(),
+		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		Trades:     []backtest.TradeRecord{}, CarryRecords: []backtest.PortfolioCarryRecord{},
+		Rejections: []backtest.PortfolioOrderRejection{},
+		Equity: []backtest.PortfolioEquityPoint{{
+			At: manifest.Input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0,
+		}},
+	}
+	metrics, err := backtest.CalculatePerformanceMetrics(backtest.PerformanceMetricsRequest{
+		Policy: backtest.DefaultPerformancePolicy(), InitialEquity: "10000",
+		EvaluationStart: manifest.Input.Range.Start, EvaluationEnd: manifest.Input.Range.End,
+		Simulation: simulation,
+	})
+	if err != nil {
+		t.Fatalf("calculate integration metrics: %v", err)
+	}
+	if err := resultRepository.Store(ctx, simulation, metrics); err != nil {
+		t.Fatalf("store result: %v", err)
+	}
+	if err := resultRepository.Store(ctx, simulation, metrics); !errors.Is(err, ErrBacktestResultConflict) {
+		t.Fatalf("duplicate result error = %v, want ErrBacktestResultConflict", err)
+	}
+	storedSimulation, storedMetrics, err := resultRepository.Get(ctx, manifest.RunID)
+	if err != nil {
+		t.Fatalf("get stored result: %v", err)
+	}
+	if storedSimulation.RunID != simulation.RunID || len(storedSimulation.Equity) != 1 ||
+		storedSimulation.Equity[0].Equity != "10000" ||
+		storedMetrics.TotalReturnPercent != metrics.TotalReturnPercent {
+		t.Fatalf("unexpected stored result: simulation=%+v metrics=%+v", storedSimulation, storedMetrics)
+	}
+	if _, _, err := resultRepository.Get(ctx, "missing-result"); !errors.Is(err, ErrBacktestResultNotFound) {
+		t.Fatalf("missing result error = %v, want ErrBacktestResultNotFound", err)
+	}
+
+	// PostgreSQL marks the current transaction as aborted after a statement-level
+	// trigger error. Savepoints isolate these expected append-only violations so
+	// later repository assertions can continue in the fixture transaction.
+	assertAppendOnlyViolation := func(name, query string, args ...any) {
+		t.Helper()
+		if _, err := outer.Exec(ctx, "SAVEPOINT "+name); err != nil {
+			t.Fatalf("create savepoint %s: %v", name, err)
+		}
+		if _, err := outer.Exec(ctx, query, args...); err == nil {
+			t.Errorf("append-only operation %q was not rejected", name)
+		}
+		if _, err := outer.Exec(ctx, "ROLLBACK TO SAVEPOINT "+name); err != nil {
+			t.Fatalf("rollback savepoint %s: %v", name, err)
+		}
+		if _, err := outer.Exec(ctx, "RELEASE SAVEPOINT "+name); err != nil {
+			t.Fatalf("release savepoint %s: %v", name, err)
+		}
+	}
+	assertAppendOnlyViolation(
+		"result_envelope_update",
+		"UPDATE cip.backtest_run_results SET result_fingerprint = result_fingerprint WHERE run_id = $1",
+		manifest.RunID,
+	)
+
 	if _, err := repository.Get(ctx, "missing-run"); !errors.Is(err, ErrBacktestRunNotFound) {
 		t.Fatalf("missing run error = %v, want ErrBacktestRunNotFound", err)
 	}
 
-	if _, err := outer.Exec(ctx, "UPDATE cip.backtest_runs SET manifest = manifest WHERE run_id = $1", manifest.RunID); err == nil {
-		t.Fatal("backtest manifest update was not rejected by append-only trigger")
-	}
-	if _, err := outer.Exec(ctx, "DELETE FROM cip.backtest_run_events WHERE run_id = $1", manifest.RunID); err == nil {
-		t.Fatal("lifecycle event deletion was not rejected by append-only trigger")
-	}
+	assertAppendOnlyViolation(
+		"run_manifest_update",
+		"UPDATE cip.backtest_runs SET manifest = manifest WHERE run_id = $1",
+		manifest.RunID,
+	)
+	assertAppendOnlyViolation(
+		"run_event_delete",
+		"DELETE FROM cip.backtest_run_events WHERE run_id = $1",
+		manifest.RunID,
+	)
 }
 
 func TestValidateBacktestRunTransition(t *testing.T) {
