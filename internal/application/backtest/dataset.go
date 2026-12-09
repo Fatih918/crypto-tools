@@ -24,8 +24,9 @@ const (
 var ErrInvalidDataset = errors.New("invalid backtest dataset")
 
 type DatasetSnapshot struct {
-	Fingerprint string
-	Candles     []domain.PortfolioCandle
+	Fingerprint       string
+	Observations      []marketdata.Candle
+	PortfolioCandles  []domain.PortfolioCandle
 }
 
 type canonicalDataset struct {
@@ -225,7 +226,8 @@ func BuildDatasetSnapshot(
 	}
 	return DatasetSnapshot{
 		Fingerprint: domain.FingerprintDataset(payload),
-		Candles:     portfolioCandles,
+		Observations: cloneMarketCandles(candles),
+		PortfolioCandles: portfolioCandles,
 	}, nil
 }
 
@@ -286,4 +288,21 @@ func validateNonNegativeMarketDecimal(name, value string) error {
 		return fmt.Errorf("%s cannot be negative", name)
 	}
 	return nil
+}
+
+func cloneMarketCandles(candles []marketdata.Candle) []marketdata.Candle {
+	cloned := make([]marketdata.Candle, len(candles))
+	for i, candle := range candles {
+		cloned[i] = candle
+		if candle.QuoteVolume != nil {
+			value := *candle.QuoteVolume
+			cloned[i].QuoteVolume = &value
+		}
+		if candle.TradeCount != nil {
+			value := *candle.TradeCount
+			cloned[i].TradeCount = &value
+		}
+		cloned[i].SourcePayloadHash = append([]byte(nil), candle.SourcePayloadHash...)
+	}
+	return cloned
 }
