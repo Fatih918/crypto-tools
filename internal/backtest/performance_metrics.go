@@ -14,8 +14,8 @@ const (
 )
 
 type PerformancePolicy struct {
-	ID	string	`json:"id"`
-	Version	int	`json:"version"`
+	ID      string `json:"id"`
+	Version int    `json:"version"`
 }
 
 func DefaultPerformancePolicy() PerformancePolicy {
@@ -30,8 +30,8 @@ func (p PerformancePolicy) Validate() error {
 }
 
 type BenchmarkEquityPoint struct {
-	At	time.Time	`json:"at"`
-	Equity	string	`json:"equity"`
+	At     time.Time `json:"at"`
+	Equity string    `json:"equity"`
 }
 
 func (p BenchmarkEquityPoint) Validate() error {
@@ -42,12 +42,12 @@ func (p BenchmarkEquityPoint) Validate() error {
 }
 
 type PerformanceMetricsRequest struct {
-	Policy	PerformancePolicy	`json:"policy"`
-	InitialEquity	string	`json:"initial_equity"`
-	EvaluationStart	time.Time	`json:"evaluation_start"`
-	EvaluationEnd	time.Time	`json:"evaluation_end"`
-	Simulation	PortfolioSimulationResult	`json:"simulation"`
-	Benchmark	[]BenchmarkEquityPoint	`json:"benchmark,omitempty"`
+	Policy          PerformancePolicy         `json:"policy"`
+	InitialEquity   string                    `json:"initial_equity"`
+	EvaluationStart time.Time                 `json:"evaluation_start"`
+	EvaluationEnd   time.Time                 `json:"evaluation_end"`
+	Simulation      PortfolioSimulationResult `json:"simulation"`
+	Benchmark       []BenchmarkEquityPoint    `json:"benchmark,omitempty"`
 }
 
 type MetricAvailability string
@@ -59,45 +59,45 @@ const (
 )
 
 type PerformanceMetrics struct {
-	Policy	PerformancePolicy	`json:"policy"`
-	TradeMetricsStatus	MetricAvailability	`json:"trade_metrics_status"`
-	TradeCount	int	`json:"trade_count"`
-	WinCount	int	`json:"win_count"`
-	LossCount	int	`json:"loss_count"`
-	BreakevenCount	int	`json:"breakeven_count"`
-	WinRatePercent	string	`json:"win_rate_percent,omitempty"`
-	LossRatePercent	string	`json:"loss_rate_percent,omitempty"`
-	BreakevenRatePercent	string	`json:"breakeven_rate_percent,omitempty"`
-	GrossProfit	string	`json:"gross_profit,omitempty"`
-	GrossLoss	string	`json:"gross_loss,omitempty"`
-	NetProfit	string	`json:"net_profit,omitempty"`
-	NetLoss	string	`json:"net_loss,omitempty"`
-	ProfitFactorStatus	MetricAvailability	`json:"profit_factor_status"`
-	ProfitFactor	string	`json:"profit_factor,omitempty"`
-	NetExpectancyPerTrade	string	`json:"net_expectancy_per_trade,omitempty"`
-	AverageWin	string	`json:"average_win,omitempty"`
-	AverageLoss	string	`json:"average_loss,omitempty"`
-	AverageRealizedR	string	`json:"average_realized_r,omitempty"`
-	TotalReturnPercent	string	`json:"total_return_percent"`
-	PeriodReturns	[]PeriodReturn	`json:"period_returns"`
-	MaxDrawdownAbsolute	string	`json:"max_drawdown_absolute"`
-	MaxDrawdownPercent	string	`json:"max_drawdown_percent"`
-	MaxDrawdownDurationSeconds	int64	`json:"max_drawdown_duration_seconds"`
-	TimeInMarketSeconds	int64	`json:"time_in_market_seconds"`
-	ExposurePercent	string	`json:"exposure_percent"`
-	BenchmarkStatus	MetricAvailability	`json:"benchmark_status"`
-	BenchmarkReturnPercent	string	`json:"benchmark_return_percent,omitempty"`
-	ExcessReturnPercent	string	`json:"excess_return_percent,omitempty"`
+	Policy                     PerformancePolicy  `json:"policy"`
+	TradeMetricsStatus         MetricAvailability `json:"trade_metrics_status"`
+	TradeCount                 int                `json:"trade_count"`
+	WinCount                   int                `json:"win_count"`
+	LossCount                  int                `json:"loss_count"`
+	BreakevenCount             int                `json:"breakeven_count"`
+	WinRatePercent             string             `json:"win_rate_percent,omitempty"`
+	LossRatePercent            string             `json:"loss_rate_percent,omitempty"`
+	BreakevenRatePercent       string             `json:"breakeven_rate_percent,omitempty"`
+	GrossProfit                string             `json:"gross_profit,omitempty"`
+	GrossLoss                  string             `json:"gross_loss,omitempty"`
+	NetProfit                  string             `json:"net_profit,omitempty"`
+	NetLoss                    string             `json:"net_loss,omitempty"`
+	ProfitFactorStatus         MetricAvailability `json:"profit_factor_status"`
+	ProfitFactor               string             `json:"profit_factor,omitempty"`
+	NetExpectancyPerTrade      string             `json:"net_expectancy_per_trade,omitempty"`
+	AverageWin                 string             `json:"average_win,omitempty"`
+	AverageLoss                string             `json:"average_loss,omitempty"`
+	AverageRealizedR           string             `json:"average_realized_r,omitempty"`
+	TotalReturnPercent         string             `json:"total_return_percent"`
+	PeriodReturns              []PeriodReturn     `json:"period_returns"`
+	MaxDrawdownAbsolute        string             `json:"max_drawdown_absolute"`
+	MaxDrawdownPercent         string             `json:"max_drawdown_percent"`
+	MaxDrawdownDurationSeconds int64              `json:"max_drawdown_duration_seconds"`
+	TimeInMarketSeconds        int64              `json:"time_in_market_seconds"`
+	ExposurePercent            string             `json:"exposure_percent"`
+	BenchmarkStatus            MetricAvailability `json:"benchmark_status"`
+	BenchmarkReturnPercent     string             `json:"benchmark_return_percent,omitempty"`
+	ExcessReturnPercent        string             `json:"excess_return_percent,omitempty"`
 }
 
 type PeriodReturn struct {
-	At	time.Time	`json:"at"`
-	ReturnPercent	string	`json:"return_percent"`
+	At            time.Time `json:"at"`
+	ReturnPercent string    `json:"return_percent"`
 }
 
 type tradeInterval struct {
-	start	time.Time	
-	end	time.Time	
+	start time.Time
+	end   time.Time
 }
 
 // CalculatePerformanceMetrics derives descriptive metrics without mutating the
