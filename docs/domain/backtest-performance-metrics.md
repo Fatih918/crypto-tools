@@ -62,3 +62,19 @@ All ratios and monetary aggregates must use exact rational decimal arithmetic in
 ## Versioning and non-goals
 
 The first calculation policy will be `portfolio-performance-v1`. Formula changes require a new policy version. Metrics are descriptive historical statistics, not a prediction, confidence estimate, or investment recommendation. This increment does not add persistence, HTTP endpoints, benchmark ingestion, or strategy optimization.
+
+
+## M13.5.2 — Calculation engine
+
+The pure-Go `CalculatePerformanceMetrics` operation accepts the immutable simulation result, a positive initial-equity baseline, an explicit UTC evaluation window, the versioned `portfolio-performance-v1` policy, and an optional benchmark equity series.
+
+- Trade metrics are unavailable when there are no completed trades. When trades exist, classification uses net PnL and every trade contributes to realized-R averaging; an invalid risk basis fails the calculation.
+- Profit factor has an explicit undefined status when net losses total zero. It is never serialized as infinity or a fabricated numeric value.
+- Total return and period returns use exact rational arithmetic. The initial-equity baseline is used for the first period return; subsequent returns use consecutive equity observations.
+- Drawdown uses only supplied equity snapshots and the initial-equity baseline. Absolute and percentage maximum drawdown are reported separately; duration is measured peak-to-recovery, or through evaluation end when unrecovered.
+- Time in market is calculated as the union of completed trade intervals after clamping them to the evaluation window. Overlapping positions are counted once.
+- Benchmark comparison is unavailable when no series is supplied. A supplied series must be strictly chronological, positive, and contain exact observations at both evaluation boundaries; excess return is strategy total return minus benchmark total return in percentage points.
+- Equity observations must be positive, chronological, and inside the explicit window. The calculator rejects invalid inputs instead of silently skipping observations or trades.
+- Monetary values, ratios, percentages, and realized R are serialized as canonical decimal strings. No binary floating-point arithmetic is used.
+
+The calculator is descriptive only. It does not persist metrics, alter the simulation ledger, add HTTP endpoints, infer benchmark data, or make predictive/investment claims.
