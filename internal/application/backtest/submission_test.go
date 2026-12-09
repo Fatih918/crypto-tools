@@ -116,7 +116,7 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 	t.Helper()
 	input := domain.BacktestReproducibilityInput{
 		Strategy: domain.StrategyConfiguration{
-			Identity: domain.StrategyIdentity{ID: "test-strategy", Version: 1},
+			Identity:   domain.StrategyIdentity{ID: "test-strategy", Version: 1},
 			Parameters: []byte("{\"lookback\":14}"),
 		},
 		Dataset: domain.DatasetIdentity{
@@ -129,10 +129,10 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 		}},
 		Range: domain.EvaluationRange{
 			Start: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: domain.DefaultExecutionPolicy(),
+		Execution:      domain.DefaultExecutionPolicy(),
 		Portfolio: domain.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
 			Sizing: domain.PositionSizingPolicy{
@@ -140,10 +140,10 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 				QuantityStep: "0.001", MinimumQuantity: "0.001",
 			},
 		},
-		TradingCosts: domain.DefaultTradingCostPolicy(),
-		CarryCosts: domain.DefaultCarryCostPolicy(),
+		TradingCosts:  domain.DefaultTradingCostPolicy(),
+		CarryCosts:    domain.DefaultCarryCostPolicy(),
 		EngineVersion: "cip-backtest-test-v1",
-		Performance: domain.DefaultPerformancePolicy(),
+		Performance:   domain.DefaultPerformancePolicy(),
 	}
 	fingerprint, err := domain.FingerprintBacktestInput(input)
 	if err != nil {
@@ -151,7 +151,7 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 	}
 	return domain.BacktestRunManifest{
 		SchemaVersion: domain.BacktestRunManifestSchemaVersion,
-		RunID: runID, Input: input, InputFingerprint: fingerprint,
+		RunID:         runID, Input: input, InputFingerprint: fingerprint,
 		Status: domain.BacktestRunQueued, CreatedAt: time.Now().UTC(),
 		Warnings: []string{}, MissingData: []domain.BacktestMissingData{},
 	}

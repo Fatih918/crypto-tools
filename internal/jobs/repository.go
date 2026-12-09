@@ -457,7 +457,6 @@ func newUUID() (string, error) {
 	return string(encoded), nil
 }
 
-
 // EnqueueInTx admits a job using a caller-owned transaction. The caller owns
 // commit/rollback so queue admission can be atomic with related domain writes.
 func (r *Repository) EnqueueInTx(ctx context.Context, tx pgx.Tx, request EnqueueRequest) (Job, error) {

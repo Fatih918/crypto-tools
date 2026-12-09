@@ -44,9 +44,11 @@ type jobEnqueuer interface {
 }
 
 type SubmissionService struct {
-	beginner  interface{ Begin(context.Context) (pgx.Tx, error) }
-	runs      runCreator
-	jobs      jobEnqueuer
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	}
+	runs runCreator
+	jobs jobEnqueuer
 }
 
 func NewSubmissionService(pool *pgxpool.Pool, maxPendingJobs int64) (*SubmissionService, error) {
@@ -65,7 +67,9 @@ func NewSubmissionService(pool *pgxpool.Pool, maxPendingJobs int64) (*Submission
 }
 
 func NewSubmissionServiceWithRepositories(
-	beginner interface{ Begin(context.Context) (pgx.Tx, error) },
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
 	runs runCreator,
 	jobQueue jobEnqueuer,
 ) (*SubmissionService, error) {
@@ -107,12 +111,12 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 	job, err := s.jobs.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
 		JobType: BacktestExecuteJobType, SchemaVersion: BacktestExecuteJobSchema,
 		Payload: map[string]any{
-			"run_id": manifest.RunID,
+			"run_id":                  manifest.RunID,
 			"manifest_schema_version": manifest.SchemaVersion,
 		},
-		CorrelationID: request.CorrelationID,
+		CorrelationID:  request.CorrelationID,
 		IdempotencyKey: BacktestExecuteIdempotencyNS + manifest.RunID,
-		Priority: request.Priority, MaxAttempts: request.MaxAttempts,
+		Priority:       request.Priority, MaxAttempts: request.MaxAttempts,
 	})
 	if err != nil {
 		return Submission{}, fmt.Errorf("enqueue backtest execution: %w", err)

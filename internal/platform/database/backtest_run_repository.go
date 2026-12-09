@@ -258,7 +258,6 @@ func validateBacktestRunTransition(current, next backtest.BacktestRunStatus, occ
 	return nil
 }
 
-
 // CreateInTx inserts a queued manifest and its initial lifecycle event using a
 // caller-owned transaction. It never commits or rolls back that transaction.
 func (r *BacktestRunRepository) CreateInTx(ctx context.Context, tx pgx.Tx, manifest backtest.BacktestRunManifest) error {
