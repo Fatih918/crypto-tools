@@ -441,6 +441,11 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 	totalCost.Add(totalCost, entrySlippage)
 	totalCost.Add(totalCost, exitSlippage)
 	carryCost := new(big.Rat).Set(position.carryCost)
+	initialRiskDistance := new(big.Rat).Sub(position.entry, position.stop)
+	if initialRiskDistance.Sign() < 0 {
+		initialRiskDistance.Neg(initialRiskDistance)
+	}
+	initialRiskAmount := new(big.Rat).Mul(initialRiskDistance, position.quantity)
 	net := new(big.Rat).Sub(new(big.Rat).Sub(gross, totalCost), carryCost)
 
 	result.Trades = append(result.Trades, TradeRecord{
@@ -452,6 +457,7 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 		EntrySpreadCost: position.entryCosts.SpreadCost, ExitSpreadCost: exitCosts.SpreadCost,
 		EntrySlippageCost: position.entryCosts.SlippageCost, ExitSlippageCost: exitCosts.SlippageCost,
 		TotalTradingCost: canonicalDecimalRat(totalCost), TotalCarryCost: canonicalDecimalRat(carryCost),
+		InitialRiskAmount: canonicalDecimalRat(initialRiskAmount),
 		EntryAt: position.openedAt, ExitAt: exitAt, ExitReason: reason,
 		GrossPnL: canonicalDecimalRat(gross), NetPnL: canonicalDecimalRat(net),
 	})
