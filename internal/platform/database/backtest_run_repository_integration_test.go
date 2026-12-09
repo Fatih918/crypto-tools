@@ -28,6 +28,19 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 	if err := ApplyMigrations(ctx, pool); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
+	for _, table := range []string{
+		"cip.backtest_run_results", "cip.backtest_trade_records",
+		"cip.backtest_equity_points", "cip.backtest_carry_records",
+		"cip.backtest_order_rejections", "cip.backtest_performance_metrics",
+	} {
+		var relation string
+		if err := pool.QueryRow(ctx, "SELECT to_regclass($1)::text", table).Scan(&relation); err != nil {
+			t.Fatalf("check result table %s: %v", table, err)
+		}
+		if relation == "" {
+			t.Fatalf("result table %s was not created by migrations", table)
+		}
+	}
 
 	outer, err := pool.Begin(ctx)
 	if err != nil {
