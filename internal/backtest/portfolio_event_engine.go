@@ -293,16 +293,24 @@ func applyPortfolioCarryAt(
 	for _, event := range fundingAt[keyAt] {
 		key := portfolioSeriesKey(event.Input.InstrumentID, event.Timeframe)
 		position := positions[key]
-		if position == nil { return fmt.Errorf("funding event %s has no matching open position at %s", event.ID, at) }
+		if position == nil {
+			return fmt.Errorf("funding event %s has no matching open position at %s", event.ID, at)
+		}
 		if position.side != event.Input.PositionSide || position.quantity.Cmp(mustRat(event.Input.Quantity)) != 0 {
 			return fmt.Errorf("funding event %s position side or quantity does not match open trade %s", event.ID, position.tradeID)
 		}
-		if !position.openedAt.Before(at) { return fmt.Errorf("funding event %s must occur after the position entry", event.ID) }
+		if !position.openedAt.Before(at) {
+			return fmt.Errorf("funding event %s must occur after the position entry", event.ID)
+		}
 		calculated, err := CalculateFundingCarry(result.CarryCosts, event.Input)
-		if err != nil { return fmt.Errorf("funding event %s: %w", event.ID, err) }
+		if err != nil {
+			return fmt.Errorf("funding event %s: %w", event.ID, err)
+		}
 		cost := mustRat(calculated.Cost)
 		nextCash := new(big.Rat).Sub(cash, cost)
-		if nextCash.Sign() < 0 { return fmt.Errorf("funding event %s exceeds available cash", event.ID) }
+		if nextCash.Sign() < 0 {
+			return fmt.Errorf("funding event %s exceeds available cash", event.ID)
+		}
 		cash.Set(nextCash)
 		position.carryCost.Add(position.carryCost, cost)
 		result.CarryRecords = append(result.CarryRecords, PortfolioCarryRecord{
@@ -314,7 +322,9 @@ func applyPortfolioCarryAt(
 	for _, interval := range borrowAt[keyAt] {
 		key := portfolioSeriesKey(interval.Input.InstrumentID, interval.Timeframe)
 		position := positions[key]
-		if position == nil { return fmt.Errorf("borrow interval %s has no matching open position at %s", interval.ID, at) }
+		if position == nil {
+			return fmt.Errorf("borrow interval %s has no matching open position at %s", interval.ID, at)
+		}
 		if position.side != OutcomeSideShort || interval.Input.PositionSide != position.side ||
 			position.quantity.Cmp(mustRat(interval.Input.Quantity)) != 0 {
 			return fmt.Errorf("borrow interval %s position side or quantity does not match open short trade %s", interval.ID, position.tradeID)
@@ -322,12 +332,18 @@ func applyPortfolioCarryAt(
 		if interval.Input.StartAt.Before(position.openedAt) || !interval.Input.EndAt.Equal(at) {
 			return fmt.Errorf("borrow interval %s is not fully contained in the open position lifetime", interval.ID)
 		}
-		if _, exists := batch[key]; !exists { return fmt.Errorf("borrow interval %s has no candle event at settlement", interval.ID) }
+		if _, exists := batch[key]; !exists {
+			return fmt.Errorf("borrow interval %s has no candle event at settlement", interval.ID)
+		}
 		calculated, err := CalculateBorrowCarry(result.CarryCosts, interval.Input)
-		if err != nil { return fmt.Errorf("borrow interval %s: %w", interval.ID, err) }
+		if err != nil {
+			return fmt.Errorf("borrow interval %s: %w", interval.ID, err)
+		}
 		cost := mustRat(calculated.Cost)
 		nextCash := new(big.Rat).Sub(cash, cost)
-		if nextCash.Sign() < 0 { return fmt.Errorf("borrow interval %s exceeds available cash", interval.ID) }
+		if nextCash.Sign() < 0 {
+			return fmt.Errorf("borrow interval %s exceeds available cash", interval.ID)
+		}
 		cash.Set(nextCash)
 		position.carryCost.Add(position.carryCost, cost)
 		result.CarryRecords = append(result.CarryRecords, PortfolioCarryRecord{
