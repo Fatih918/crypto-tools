@@ -13,6 +13,7 @@ const (
 	PortfolioPerformancePolicyVersion = 1
 )
 
+type PerformancePolicy struct {
 	ID	string	`json:"id"`
 	Version	int	`json:"version"`
 }
@@ -28,6 +29,7 @@ func (p PerformancePolicy) Validate() error {
 	return nil
 }
 
+type BenchmarkEquityPoint struct {
 	At	time.Time	`json:"at"`
 	Equity	string	`json:"equity"`
 }
@@ -39,6 +41,8 @@ func (p BenchmarkEquityPoint) Validate() error {
 	return validatePositiveDecimal("benchmark equity", p.Equity)
 }
 
+type PerformanceMetricsRequest struct {
+type PerformanceMetrics struct {
 	Policy	PerformancePolicy	`json:"policy"`
 	InitialEquity	string	`json:"initial_equity"`
 	EvaluationStart	time.Time	`json:"evaluation_start"`
@@ -86,10 +90,12 @@ const (
 	ExcessReturnPercent	string	`json:"excess_return_percent,omitempty"`
 }
 
+type PeriodReturn struct {
 	At	time.Time	`json:"at"`
 	ReturnPercent	string	`json:"return_percent"`
 }
 
+type tradeInterval struct {
 	start	time.Time	
 	end	time.Time	
 }
