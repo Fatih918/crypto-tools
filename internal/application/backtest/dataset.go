@@ -1,0 +1,250 @@
+package backtest
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	domain "github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
+)
+
+const (
+	DatasetCanonicalizationVersion = "market-candle-dataset-v1"
+	MaxBacktestDatasetCandles      = 500000
+)
+
+var ErrInvalidDataset = errors.New("invalid backtest dataset")
+
+type DatasetSnapshot struct {
+	Fingerprint string
+	Candles     []domain.PortfolioCandle
+}
+
+type canonicalDataset struct {
+	Version   string                  `json:"version"`
+	Provider  string                  `json:"provider_id"`
+	Range     domain.EvaluationRange  `json:"range"`
+	Scopes    []domain.InstrumentScope `json:"scopes"`
+	Observations []canonicalCandle    `json:"observations"`
+}
+
+type canonicalCandle struct {
+	InstrumentID    string    `json:"instrument_id"`
+	Timeframe       string    `json:"timeframe"`
+	OpenTime        time.Time `json:"open_time"`
+	CloseTime       time.Time `json:"close_time"`
+	IntervalSeconds int64     `json:"interval_seconds"`
+	Open            string    `json:"open"`
+	High            string    `json:"high"`
+	Low             string    `json:"low"`
+	Close           string    `json:"close"`
+	Volume          string    `json:"volume"`
+	QuoteVolume     *string   `json:"quote_volume,omitempty"`
+	TradeCount      *int64    `json:"trade_count,omitempty"`
+	IsFinal         bool      `json:"is_final"`
+	QualityStatus   string    `json:"quality_status"`
+	SourcePayloadHash string  `json:"source_payload_hash,omitempty"`
+}
+
+// BuildDatasetSnapshot validates a complete, finalized candle set for the
+// manifest's exact half-open range and computes its versioned canonical digest.
+// Input order does not affect the fingerprint; missing bars and duplicate
+// observations are rejected rather than silently skipped or filled.
+func BuildDatasetSnapshot(
+	providerID string,
+	scopes []domain.InstrumentScope,
+	evaluationRange domain.EvaluationRange,
+	observations []marketdata.Candle,
+) (DatasetSnapshot, error) {
+	if strings.TrimSpace(providerID) == "" {
+		return DatasetSnapshot{}, fmt.Errorf("%w: provider ID is required", ErrInvalidDataset)
+	}
+	if err := evaluationRange.Validate(); err != nil {
+		return DatasetSnapshot{}, fmt.Errorf("%w: %v", ErrInvalidDataset, err)
+	}
+	if len(scopes) == 0 {
+		return DatasetSnapshot{}, fmt.Errorf("%w: at least one scope is required", ErrInvalidDataset)
+	}
+	if len(observations) == 0 {
+		return DatasetSnapshot{}, fmt.Errorf("%w: no candle observations supplied", ErrInvalidDataset)
+	}
+	if len(observations) > MaxBacktestDatasetCandles {
+		return DatasetSnapshot{}, fmt.Errorf("%w: candle count exceeds limit %d", ErrInvalidDataset, MaxBacktestDatasetCandles)
+	}
+
+	canonicalScopes := append([]domain.InstrumentScope(nil), scopes...)
+	sort.Slice(canonicalScopes, func(i, j int) bool {
+		left, right := canonicalScopes[i], canonicalScopes[j]
+		if left.InstrumentID != right.InstrumentID {
+			return left.InstrumentID < right.InstrumentID
+		}
+		if left.VenueID != right.VenueID {
+			return left.VenueID < right.VenueID
+		}
+		if left.MarketType != right.MarketType {
+			return left.MarketType < right.MarketType
+		}
+		return left.Timeframe < right.Timeframe
+	})
+
+	scopeByKey := make(map[string]domain.InstrumentScope, len(canonicalScopes))
+	expectedByKey := make(map[string]int64, len(canonicalScopes))
+	for i, scope := range canonicalScopes {
+		if err := scope.Validate(); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: scope %d: %v", ErrInvalidDataset, i, err)
+		}
+		key := datasetSeriesKey(scope.InstrumentID, scope.Timeframe)
+		if _, exists := scopeByKey[key]; exists {
+			return DatasetSnapshot{}, fmt.Errorf("%w: duplicate instrument/timeframe scope", ErrInvalidDataset)
+		}
+		interval, err := timeframeDuration(scope.Timeframe)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: scope %d: %v", ErrInvalidDataset, i, err)
+		}
+		seconds := int64(interval / time.Second)
+		if evaluationRange.Start.Nanosecond() != 0 || evaluationRange.End.Nanosecond() != 0 ||
+			evaluationRange.Start.Unix()%seconds != 0 || evaluationRange.End.Unix()%seconds != 0 {
+			return DatasetSnapshot{}, fmt.Errorf("%w: range boundaries must align to timeframe %s", ErrInvalidDataset, scope.Timeframe)
+		}
+		span := evaluationRange.End.Sub(evaluationRange.Start)
+		if span%interval != 0 {
+			return DatasetSnapshot{}, fmt.Errorf("%w: evaluation range is not an integer number of %s candles", ErrInvalidDataset, scope.Timeframe)
+		}
+		scopeByKey[key] = scope
+		expectedByKey[key] = int64(span / interval)
+	}
+
+	candles := append([]marketdata.Candle(nil), observations...)
+	sort.Slice(candles, func(i, j int) bool {
+		left, right := candles[i], candles[j]
+		leftKey, rightKey := datasetSeriesKey(left.InstrumentID, left.Timeframe), datasetSeriesKey(right.InstrumentID, right.Timeframe)
+		if leftKey != rightKey {
+			return leftKey < rightKey
+		}
+		return left.OpenTime.Before(right.OpenTime)
+	})
+
+	counts := make(map[string]int64, len(scopeByKey))
+	lastOpen := make(map[string]time.Time, len(scopeByKey))
+	canonicalCandles := make([]canonicalCandle, 0, len(candles))
+	portfolioCandles := make([]domain.PortfolioCandle, 0, len(candles))
+	for i, candle := range candles {
+		if err := marketdata.ValidateCandle(candle); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		if candle.ProviderID != providerID {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d belongs to provider %q, expected %q", ErrInvalidDataset, i, candle.ProviderID, providerID)
+		}
+		key := datasetSeriesKey(candle.InstrumentID, candle.Timeframe)
+		if _, exists := scopeByKey[key]; !exists {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d is outside declared scopes", ErrInvalidDataset, i)
+		}
+		if !candle.IsFinal || candle.QualityStatus != "valid" {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d is not finalized valid market data", ErrInvalidDataset, i)
+		}
+		interval, _ := timeframeDuration(candle.Timeframe)
+		if candle.IntervalSeconds != int64(interval/time.Second) {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d interval does not match timeframe", ErrInvalidDataset, i)
+		}
+		if candle.OpenTime.Before(evaluationRange.Start) || !candle.OpenTime.Before(evaluationRange.End) ||
+			candle.OpenTime.Nanosecond() != 0 || candle.OpenTime.Unix()%candle.IntervalSeconds != 0 {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d open time is outside range or not interval-aligned", ErrInvalidDataset, i)
+		}
+		if candle.CloseTime.After(evaluationRange.End) {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d closes after evaluation range", ErrInvalidDataset, i)
+		}
+		if previous, exists := lastOpen[key]; exists {
+			if !candle.OpenTime.After(previous) {
+				return DatasetSnapshot{}, fmt.Errorf("%w: duplicate or unordered candle timestamp in scope", ErrInvalidDataset)
+			}
+			if !candle.OpenTime.Equal(previous.Add(interval)) {
+				return DatasetSnapshot{}, fmt.Errorf("%w: missing candle interval in scope %s", ErrInvalidDataset, key)
+			}
+		} else if !candle.OpenTime.Equal(evaluationRange.Start) {
+			return DatasetSnapshot{}, fmt.Errorf("%w: first candle for scope %s does not start at range boundary", ErrInvalidDataset, key)
+		}
+		lastOpen[key] = candle.OpenTime
+		counts[key]++
+
+		hash := ""
+		if len(candle.SourcePayloadHash) > 0 {
+			hash = hex.EncodeToString(candle.SourcePayloadHash)
+		}
+		canonicalCandles = append(canonicalCandles, canonicalCandle{
+			InstrumentID: candle.InstrumentID, Timeframe: candle.Timeframe,
+			OpenTime: candle.OpenTime.UTC(), CloseTime: candle.CloseTime.UTC(),
+			IntervalSeconds: candle.IntervalSeconds, Open: candle.Open, High: candle.High,
+			Low: candle.Low, Close: candle.Close, Volume: candle.Volume,
+			QuoteVolume: candle.QuoteVolume, TradeCount: candle.TradeCount,
+			IsFinal: candle.IsFinal, QualityStatus: candle.QualityStatus,
+			SourcePayloadHash: hash,
+		})
+		portfolioCandles = append(portfolioCandles, domain.PortfolioCandle{
+			InstrumentID: candle.InstrumentID, Timeframe: candle.Timeframe,
+			OpenTime: candle.OpenTime.UTC(), Open: candle.Open, High: candle.High,
+			Low: candle.Low, Close: candle.Close, IsFinal: candle.IsFinal,
+			QualityStatus: candle.QualityStatus,
+		})
+	}
+	for key, expected := range expectedByKey {
+		if counts[key] != expected {
+			return DatasetSnapshot{}, fmt.Errorf("%w: scope %s has %d candles, expected %d", ErrInvalidDataset, key, counts[key], expected)
+		}
+	}
+
+	canonical := canonicalDataset{
+		Version: DatasetCanonicalizationVersion, Provider: providerID,
+		Range: evaluationRange, Scopes: canonicalScopes, Observations: canonicalCandles,
+	}
+	payload, err := json.Marshal(canonical)
+	if err != nil {
+		return DatasetSnapshot{}, fmt.Errorf("marshal canonical market dataset: %w", err)
+	}
+	return DatasetSnapshot{
+		Fingerprint: domain.FingerprintDataset(payload),
+		Candles:     portfolioCandles,
+	}, nil
+}
+
+func datasetSeriesKey(instrumentID, timeframe string) string {
+	return instrumentID + "\x00" + timeframe
+}
+
+func timeframeDuration(value string) (time.Duration, error) {
+	if len(value) < 2 {
+		return 0, errors.New("invalid timeframe")
+	}
+	unit := value[len(value)-1]
+	amount, err := strconv.ParseInt(value[:len(value)-1], 10, 64)
+	if err != nil || amount <= 0 {
+		return 0, errors.New("timeframe amount must be a positive integer")
+	}
+	var multiplier int64
+	switch unit {
+	case 'm':
+		multiplier = int64(time.Minute)
+	case 'h':
+		multiplier = int64(time.Hour)
+	case 'd':
+		multiplier = int64(24 * time.Hour)
+	case 'w':
+		multiplier = int64(7 * 24 * time.Hour)
+	default:
+		return 0, errors.New("unsupported timeframe unit")
+	}
+	if amount > math.MaxInt64/multiplier {
+		return 0, errors.New("timeframe duration overflows")
+	}
+	duration := time.Duration(amount * multiplier)
+	if duration%time.Second != 0 {
+		return 0, errors.New("timeframe must resolve to whole seconds")
+	}
+	return duration, nil
+}
