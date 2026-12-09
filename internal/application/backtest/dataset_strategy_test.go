@@ -31,8 +31,8 @@ func TestBuildDatasetSnapshotIsOrderIndependentAndContentSensitive(t *testing.T)
 	if first.Fingerprint != reversed.Fingerprint {
 		t.Fatalf("fingerprint changed with input order: %s != %s", first.Fingerprint, reversed.Fingerprint)
 	}
-	if len(first.Candles) != 2 || first.Candles[0].OpenTime != start {
-		t.Fatalf("unexpected portfolio candle conversion: %+v", first.Candles)
+	if len(first.PortfolioCandles) != 2 || first.PortfolioCandles[0].OpenTime != start || len(first.Observations) != 2 {
+		t.Fatalf("unexpected portfolio candle conversion: %+v", first.PortfolioCandles)
 	}
 
 	changed := []marketdata.Candle{candles[0], candles[1]}
