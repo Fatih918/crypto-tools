@@ -16,6 +16,8 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
 )
 
+// Dataset canonicalization is intentionally versioned because persisted run manifests
+// depend on the exact byte representation used for their dataset fingerprint.
 const (
 	DatasetCanonicalizationVersion = "market-candle-dataset-v1"
 	MaxBacktestDatasetCandles      = 500000
