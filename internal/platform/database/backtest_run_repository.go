@@ -127,6 +127,7 @@ func (r *BacktestRunRepository) AppendStatus(ctx context.Context, runID string, 
 	if err := tx.QueryRow(ctx, "SELECT status, occurred_at FROM cip.backtest_run_events WHERE run_id = $1 ORDER BY event_id DESC LIMIT 1", runID).Scan(&current, &previousAt); err != nil {
 		return fmt.Errorf("read current backtest run state: %w", err)
 	}
+	previousAt = previousAt.UTC()
 	if err := validateBacktestRunTransition(current, status, occurredAt, manifest.CreatedAt, previousAt); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidBacktestRun, err)
 	}
@@ -176,6 +177,9 @@ func (r *BacktestRunRepository) Get(ctx context.Context, runID string) (backtest
 		if err := rows.Scan(&next, &occurredAt); err != nil {
 			return backtest.BacktestRunManifest{}, fmt.Errorf("scan backtest run lifecycle: %w", err)
 		}
+		// PostgreSQL timestamptz preserves the instant, not Go's time.Location
+		// identity. Normalize database values before enforcing the UTC contract.
+		occurredAt = occurredAt.UTC()
 		if current == "" {
 			if next != backtest.BacktestRunQueued || !occurredAt.Equal(manifest.CreatedAt) {
 				return backtest.BacktestRunManifest{}, fmt.Errorf("%w: invalid initial lifecycle event", ErrInvalidBacktestRun)
