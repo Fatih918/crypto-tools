@@ -10,7 +10,7 @@ func validBacktestReproducibilityInput() BacktestReproducibilityInput {
 	return BacktestReproducibilityInput{
 		Strategy: StrategyConfiguration{
 			Identity: StrategyIdentity{ID: "mean-reversion", Version: 3},
-			Parameters: []byte(\`{"period":20,"threshold":1.5}\`),
+			Parameters: []byte(`{"period":20,"threshold":1.5}`),
 		},
 		Dataset: DatasetIdentity{
 			ID: "dataset-btc-1h", Fingerprint: strings.Repeat("a", 64), ProviderID: "binance_spot",
@@ -89,7 +89,7 @@ func TestFingerprintBacktestInputRejectsDuplicateScope(t *testing.T) {
 }
 
 func TestFingerprintBacktestInputRejectsNonObjectOrTrailingJSON(t *testing.T) {
-	for _, parameters := range []string{\`[]\`, \`{"period":20} {}\`} {
+	for _, parameters := range []string{`[]`, `{"period":20} {}`} {
 		input := validBacktestReproducibilityInput()
 		input.Strategy.Parameters = []byte(parameters)
 		if _, err := FingerprintBacktestInput(input); err == nil {
