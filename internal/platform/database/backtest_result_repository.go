@@ -54,11 +54,22 @@ func (r *BacktestResultRepository) Store(ctx context.Context, simulation backtes
 	tx, err := r.db.Begin(ctx); if err != nil { return fmt.Errorf("begin result persistence: %w", err) }
 	defer tx.Rollback(ctx)
 
-	var status string
-	err = tx.QueryRow(ctx, "SELECT status FROM cip.backtest_run_events WHERE run_id = $1 ORDER BY event_id DESC LIMIT 1 FOR UPDATE", simulation.RunID).Scan(&status)
+	var status, manifestJSON string
+	err = tx.QueryRow(ctx, `SELECT e.status, r.manifest::text
+		FROM cip.backtest_run_events e
+		JOIN cip.backtest_runs r ON r.run_id = e.run_id
+		WHERE e.run_id = $1 ORDER BY e.event_id DESC LIMIT 1 FOR UPDATE OF r`, simulation.RunID).Scan(&status, &manifestJSON)
 	if errors.Is(err, pgx.ErrNoRows) { return ErrBacktestRunNotFound }
-	if err != nil { return fmt.Errorf("read backtest run state: %w", err) }
+	if err != nil { return fmt.Errorf("read backtest run state and manifest: %w", err) }
 	if status != string(backtest.BacktestRunSucceeded) { return fmt.Errorf("%w: run must be succeeded before results can be stored", ErrInvalidBacktestResult) }
+	manifest, err := decodeBacktestRunManifest([]byte(manifestJSON))
+	if err != nil { return fmt.Errorf("%w: decode parent manifest: %v", ErrInvalidBacktestResult, err) }
+	if manifest.RunID != simulation.RunID ||
+		manifest.Input.TradingCosts != simulation.TradingCosts ||
+		manifest.Input.CarryCosts != simulation.CarryCosts ||
+		manifest.Input.Performance != metrics.Policy {
+		return fmt.Errorf("%w: result policies or run identity differ from immutable manifest", ErrInvalidBacktestResult)
+	}
 
 	_, err = tx.Exec(ctx, `INSERT INTO cip.backtest_run_results
 		(run_id, result_schema_version, result_fingerprint, trading_cost_policy, carry_cost_policy)
