@@ -129,20 +129,45 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 	if _, _, err := resultRepository.Get(ctx, "missing-result"); !errors.Is(err, ErrBacktestResultNotFound) {
 		t.Fatalf("missing result error = %v, want ErrBacktestResultNotFound", err)
 	}
-	if _, err := outer.Exec(ctx, "UPDATE cip.backtest_run_results SET result_fingerprint = result_fingerprint WHERE run_id = $1", manifest.RunID); err == nil {
-		t.Fatal("backtest result envelope update was not rejected by append-only trigger")
+
+	// PostgreSQL marks the current transaction as aborted after a statement-level
+	// trigger error. Savepoints isolate these expected append-only violations so
+	// later repository assertions can continue in the fixture transaction.
+	assertAppendOnlyViolation := func(name, query string, args ...any) {
+		t.Helper()
+		if _, err := outer.Exec(ctx, "SAVEPOINT "+name); err != nil {
+			t.Fatalf("create savepoint %s: %v", name, err)
+		}
+		if _, err := outer.Exec(ctx, query, args...); err == nil {
+			t.Errorf("append-only operation %q was not rejected", name)
+		}
+		if _, err := outer.Exec(ctx, "ROLLBACK TO SAVEPOINT "+name); err != nil {
+			t.Fatalf("rollback savepoint %s: %v", name, err)
+		}
+		if _, err := outer.Exec(ctx, "RELEASE SAVEPOINT "+name); err != nil {
+			t.Fatalf("release savepoint %s: %v", name, err)
+		}
 	}
+	assertAppendOnlyViolation(
+		"result_envelope_update",
+		"UPDATE cip.backtest_run_results SET result_fingerprint = result_fingerprint WHERE run_id = $1",
+		manifest.RunID,
+	)
 
 	if _, err := repository.Get(ctx, "missing-run"); !errors.Is(err, ErrBacktestRunNotFound) {
 		t.Fatalf("missing run error = %v, want ErrBacktestRunNotFound", err)
 	}
 
-	if _, err := outer.Exec(ctx, "UPDATE cip.backtest_runs SET manifest = manifest WHERE run_id = $1", manifest.RunID); err == nil {
-		t.Fatal("backtest manifest update was not rejected by append-only trigger")
-	}
-	if _, err := outer.Exec(ctx, "DELETE FROM cip.backtest_run_events WHERE run_id = $1", manifest.RunID); err == nil {
-		t.Fatal("lifecycle event deletion was not rejected by append-only trigger")
-	}
+	assertAppendOnlyViolation(
+		"run_manifest_update",
+		"UPDATE cip.backtest_runs SET manifest = manifest WHERE run_id = $1",
+		manifest.RunID,
+	)
+	assertAppendOnlyViolation(
+		"run_event_delete",
+		"DELETE FROM cip.backtest_run_events WHERE run_id = $1",
+		manifest.RunID,
+	)
 }
 
 func TestValidateBacktestRunTransition(t *testing.T) {
