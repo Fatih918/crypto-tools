@@ -185,6 +185,57 @@ func (r *BacktestRunRepository) AppendStatusInTx(ctx context.Context, tx pgx.Tx,
 	return nil
 }
 
+// EnsureRunningInTx transitions a queued run to running, or leaves an
+// already-running run unchanged when a retry obtains a fresh queue lease.
+// Retry attempts do not create duplicate running lifecycle events.
+func (r *BacktestRunRepository) EnsureRunningInTx(ctx context.Context, tx pgx.Tx, runID string, occurredAt time.Time) error {
+	if r == nil || r.db == nil || tx == nil {
+		return errors.New("backtest run repository and transaction are required")
+	}
+	if strings.TrimSpace(runID) == "" || strings.TrimSpace(runID) != runID {
+		return fmt.Errorf("%w: canonical run ID is required", ErrInvalidBacktestRun)
+	}
+	if err := validateBacktestRunStatusTimestamp(occurredAt); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidBacktestRun, err)
+	}
+
+	var manifestJSON string
+	if err := tx.QueryRow(ctx, "SELECT manifest::text FROM cip.backtest_runs WHERE run_id = $1 FOR UPDATE", runID).Scan(&manifestJSON); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrBacktestRunNotFound
+		}
+		return fmt.Errorf("lock backtest run manifest: %w", err)
+	}
+	manifest, err := decodeBacktestRunManifest([]byte(manifestJSON))
+	if err != nil {
+		return fmt.Errorf("decode backtest run manifest: %w", err)
+	}
+	var current backtest.BacktestRunStatus
+	var previousAt time.Time
+	if err := tx.QueryRow(ctx, "SELECT status, occurred_at FROM cip.backtest_run_events WHERE run_id = $1 ORDER BY event_id DESC LIMIT 1", runID).Scan(&current, &previousAt); err != nil {
+		return fmt.Errorf("read current backtest run state: %w", err)
+	}
+	previousAt = previousAt.UTC()
+
+	switch current {
+	case backtest.BacktestRunQueued:
+		if err := validateBacktestRunTransition(current, backtest.BacktestRunRunning, occurredAt, manifest.CreatedAt, previousAt); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidBacktestRun, err)
+		}
+		if _, err := tx.Exec(ctx, "INSERT INTO cip.backtest_run_events (run_id, status, occurred_at) VALUES ($1, $2, $3)", runID, string(backtest.BacktestRunRunning), occurredAt); err != nil {
+			return fmt.Errorf("append running backtest lifecycle event: %w", err)
+		}
+		return nil
+	case backtest.BacktestRunRunning:
+		if occurredAt.Before(previousAt) {
+			return fmt.Errorf("%w: retry start timestamp cannot precede the existing running event", ErrInvalidBacktestRun)
+		}
+		return nil
+	default:
+		return fmt.Errorf("%w: cannot start backtest run from terminal status %q", ErrInvalidBacktestRun, current)
+	}
+}
+
 // Get reconstructs lifecycle timestamps from the append-only event stream and
 // validates the resulting manifest before returning it.
 func (r *BacktestRunRepository) Get(ctx context.Context, runID string) (backtest.BacktestRunManifest, error) {
