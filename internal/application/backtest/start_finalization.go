@@ -87,14 +87,15 @@ func (s *StartFinalizationService) Finalize(ctx context.Context, request StartFi
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	// Keep lock ordering consistent with successful finalization: run first,
-	// queue second. A retry leaves an existing running event unchanged; a first
-	// attempt appends it. Either path rolls back if the lease is stale.
-	if err := s.runs.EnsureRunningInTx(ctx, tx, request.RunID, request.StartedAt); err != nil {
-		return fmt.Errorf("ensure running run state: %w", err)
-	}
+	// Acquire the queue lease row before the run row. Success and failure
+	// finalizers use the same queue -> run lock order.
 	if err := s.jobs.AssertLeaseInTx(ctx, tx, request.JobID, request.WorkerID); err != nil {
 		return fmt.Errorf("verify claimed backtest job lease: %w", err)
+	}
+	// A retry leaves an existing running event unchanged; a first attempt
+	// appends it. Any failure rolls back within this transaction.
+	if err := s.runs.EnsureRunningInTx(ctx, tx, request.RunID, request.StartedAt); err != nil {
+		return fmt.Errorf("ensure running run state: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit backtest start finalization: %w", err)
