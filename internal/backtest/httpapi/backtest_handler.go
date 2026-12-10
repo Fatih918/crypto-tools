@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -186,13 +185,7 @@ func writeBacktestDecodeError(w http.ResponseWriter, err error) {
 }
 
 func writeBacktestJSON(w http.ResponseWriter, status int, value any) {
-	var payload bytes.Buffer
-	if err := json.NewEncoder(&payload).Encode(value); err != nil {
-		http.Error(w, fmt.Sprintf("encode response: %v", err), http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_, _ = w.Write(payload.Bytes())
+	_ = json.NewEncoder(w).Encode(value)
 }
-
