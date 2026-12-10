@@ -53,7 +53,7 @@ func TestBacktestHandlerSubmitsValidatedManifest(t *testing.T) {
 	if recorder.Header().Get("Location") != "/api/v1/backtests/"+runID {
 		t.Fatalf("Location = %q", recorder.Header().Get("Location"))
 	}
-	if received.CorrelationID != "request-123" || received.Manifest.RunID != runID {
+	if received.CorrelationID != runID || received.Manifest.RunID != runID {
 		t.Fatalf("unexpected submission request: %+v", received)
 	}
 	if received.Manifest.Status != domain.BacktestRunQueued || received.Manifest.StartedAt != nil || received.Manifest.FinishedAt != nil {
