@@ -140,3 +140,19 @@ func TestBacktestRoutesAreRegistered(t *testing.T) {
 		}
 	}
 }
+
+func TestBacktestHTTPMetricsUseBoundedRouteLabel(t *testing.T) {
+	handler := NewWithBacktestHandler("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})).httpServer.Handler
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/backtests", nil))
+	metrics := httptest.NewRecorder()
+	handler.ServeHTTP(metrics, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if !strings.Contains(metrics.Body.String(), `route="backtests"`) {
+		t.Fatalf("metrics do not include bounded backtests route label: %s", metrics.Body.String())
+	}
+	if strings.Contains(metrics.Body.String(), "/api/v1/backtests/") {
+		t.Fatalf("metrics must not expose raw run IDs: %s", metrics.Body.String())
+	}
+}
