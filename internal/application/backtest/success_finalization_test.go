@@ -19,6 +19,8 @@ func TestSuccessFinalizationRejectsInvalidRequest(t *testing.T) {
 	}
 }
 
+const successFinalizationIntegrationLockID int64 = 0x43495054455354
+
 func TestSuccessFinalizationPostgresAtomicCommitAndLeaseGuard(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -33,8 +35,25 @@ func TestSuccessFinalizationPostgresAtomicCommitAndLeaseGuard(t *testing.T) {
 		t.Fatalf("open integration database: %v", err)
 	}
 	defer pool.Close()
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire integration lock connection: %v", err)
+	}
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", successFinalizationIntegrationLockID); err != nil {
+		conn.Release()
+		t.Fatalf("acquire integration test lock: %v", err)
+	}
+	defer func() {
+		unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer unlockCancel()
+		_, _ = conn.Exec(unlockCtx, "SELECT pg_advisory_unlock($1)", successFinalizationIntegrationLockID)
+		conn.Release()
+	}()
 	if err := database.ApplyMigrations(ctx, pool); err != nil {
 		t.Fatalf("apply migrations: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "TRUNCATE TABLE cip.compute_jobs"); err != nil {
+		t.Fatalf("reset compute queue: %v", err)
 	}
 
 	submissionService, err := NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
@@ -77,7 +96,7 @@ func TestSuccessFinalizationPostgresAtomicCommitAndLeaseGuard(t *testing.T) {
 	if claimed.ID != submission.JobID || claimed.Payload["run_id"] != runID {
 		t.Fatalf("claimed unexpected job: %+v", claimed)
 	}
-	startedAt := manifest.CreatedAt.Add(time.Second)
+	startedAt := manifest.CreatedAt.Add(time.Microsecond)
 	if err := runRepository.AppendStatus(ctx, runID, domain.BacktestRunRunning, startedAt); err != nil {
 		t.Fatalf("mark run running: %v", err)
 	}
