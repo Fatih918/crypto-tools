@@ -25,15 +25,29 @@ type datasetQueryer interface {
 // PostgresDatasetResolver reads provider-specific finalized observations from
 // PostgreSQL. The query contract is intentionally narrow so a pgx pool or
 // caller-owned transaction can provide a consistent database snapshot.
+type PostgresDatasetResolverConfig struct {
+	MaxCandles int
+}
+
 type PostgresDatasetResolver struct {
-	db datasetQueryer
+	db        datasetQueryer
+	maxCandles int
 }
 
 func NewPostgresDatasetResolver(db datasetQueryer) (*PostgresDatasetResolver, error) {
+	return NewPostgresDatasetResolverWithConfig(db, PostgresDatasetResolverConfig{
+		MaxCandles: DefaultBacktestDatasetCandles,
+	})
+}
+
+func NewPostgresDatasetResolverWithConfig(db datasetQueryer, config PostgresDatasetResolverConfig) (*PostgresDatasetResolver, error) {
 	if db == nil {
 		return nil, errors.New("PostgreSQL dataset queryer is required")
 	}
-	return &PostgresDatasetResolver{db: db}, nil
+	if config.MaxCandles < 1 || config.MaxCandles > MaxBacktestDatasetCandles {
+		return nil, fmt.Errorf("backtest dataset candle limit must be between 1 and %d", MaxBacktestDatasetCandles)
+	}
+	return &PostgresDatasetResolver{db: db, maxCandles: config.MaxCandles}, nil
 }
 
 // Resolve loads every candle in the manifest's exact half-open range, verifies
@@ -63,7 +77,7 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 		if !scopeExists {
 			return DatasetSnapshot{}, fmt.Errorf("%w: instrument=%s venue=%s market_type=%s", ErrDatasetScopeMismatch, scope.InstrumentID, scope.VenueID, scope.MarketType)
 		}
-		remaining := MaxBacktestDatasetCandles - len(observations)
+		remaining := r.maxCandles - len(observations)
 		if remaining <= 0 {
 			return DatasetSnapshot{}, ErrDatasetTooLarge
 		}
@@ -105,7 +119,7 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 
 		scopeCount := 0
 		for rows.Next() {
-			if len(observations) >= MaxBacktestDatasetCandles {
+			if len(observations) >= r.maxCandles {
 				rows.Close()
 				return DatasetSnapshot{}, ErrDatasetTooLarge
 			}
@@ -145,11 +159,12 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 		}
 	}
 
-	snapshot, err := BuildDatasetSnapshot(
+	snapshot, err := BuildDatasetSnapshotWithLimit(
 		input.Dataset.ProviderID,
 		input.Scopes,
 		input.Range,
 		observations,
+		r.maxCandles,
 	)
 	if err != nil {
 		return DatasetSnapshot{}, fmt.Errorf("validate resolved market dataset: %w", err)
