@@ -87,8 +87,9 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 1. **M13.7.1 — Atomic run submission:** transaction-aware run and queue repository operations; validated submission service; idempotency; rollback and capacity tests.
 2. **M13.7.2 — Dataset and strategy execution contracts:** bounded PostgreSQL candle resolver with fingerprint verification; versioned strategy executor interface; deterministic test strategy/fixtures; explicit unsupported-strategy behavior.
 3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions; M13.7.3.3 provides the in-memory Go computation pipeline; M13.7.3.4.1–M13.7.3.4.3 provide lease-guarded start, supervisor-managed delegation, and the concrete `backtest.execute` handler. PostgreSQL end-to-end acceptance remains outstanding.
-4. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
-5. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
+4. **M13.7.3.5 — Resource-aware dataset execution bounds:** enforce a conservative default candle budget, configurable worker override under a hard ceiling, and one-job-per-worker execution; document that candle count is not a RAM guarantee.
+5. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
+6. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
 
 ## Non-goals
 
@@ -118,3 +119,10 @@ The handler receives the complete claimed queue job, including its queue schema 
 The worker registers `backtest.execute` with `backtest.ManagedHandler`. The handler validates the queue schema and reference-only payload, starts the run under the current lease, invokes `ExecutionPipeline`, and delegates terminal transitions to the transaction-aware success/failure finalizers. It validates that the returned simulation belongs to the referenced run before allowing success persistence. See `docs/domain/backtest-managed-worker-handler.md` for the payload contract and failure classification.
 
 The production strategy registry is currently empty by design because concrete pattern strategies are M14 work. The worker therefore has the correct execution and lifecycle wiring, but any submitted strategy without an exact registered implementation is rejected permanently as `UNSUPPORTED_STRATEGY_VERSION`; this is not a successful production-strategy acceptance. External funding/borrow event inputs also remain unavailable in the run manifest and are not inferred from candles.
+
+
+### Low-resource execution envelope
+
+The supervisor processes one queue job at a time per worker process. Backtest dataset resolution has a global-per-run candle budget: 50,000 by default, configurable through `CIP_BACKTEST_MAX_DATASET_CANDLES`, with an absolute ceiling of 500,000. The resolver applies the limit while reading PostgreSQL rows and the canonical builder enforces the same limit before constructing intermediate dataset representations. A dataset over budget fails explicitly; the worker must not truncate or sample it.
+
+This is a deterministic input-size bound, not a promise of a particular RAM footprint. Running multiple worker processes multiplies concurrency. On low-memory machines, operate one worker process and retain the default budget. Hardware-specific minimum RAM claims require separate measured benchmarks on representative devices; no automatic host-memory detection or cross-process resource scheduler is implemented in this increment. See `docs/domain/backtest-resource-budgets.md`.
