@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrBacktestRunNotRunning = errors.New("backtest run is not running")
+	ErrBacktestRunNotRunning    = errors.New("backtest run is not running")
 	ErrExecutionDatasetMismatch = errors.New("resolved dataset does not match run manifest")
 )
 
@@ -30,8 +30,8 @@ type ExecutionOutput struct {
 // Go strategy, portfolio, and performance engines. It performs no persistence;
 // callers own lease-aware finalization.
 type ExecutionPipeline struct {
-	runs      runManifestReader
-	datasets  executionDatasetResolver
+	runs       runManifestReader
+	datasets   executionDatasetResolver
 	strategies *StrategyExecutorRegistry
 }
 
@@ -99,19 +99,19 @@ func (p *ExecutionPipeline) Execute(ctx context.Context, runID string) (Executio
 		Range: manifest.Input.Range, Scopes: append([]domain.InstrumentScope(nil), manifest.Input.Scopes...),
 		Config: manifest.Input.Portfolio, Execution: manifest.Input.Execution,
 		TradingCosts: manifest.Input.TradingCosts, CarryCosts: manifest.Input.CarryCosts,
-		FundingEvents: []domain.PortfolioFundingEvent{},
+		FundingEvents:   []domain.PortfolioFundingEvent{},
 		BorrowIntervals: []domain.PortfolioBorrowInterval{},
-		Signals: signals, Candles: append([]domain.PortfolioCandle(nil), snapshot.PortfolioCandles...),
+		Signals:         signals, Candles: append([]domain.PortfolioCandle(nil), snapshot.PortfolioCandles...),
 	})
 	if err != nil {
 		return ExecutionOutput{}, fmt.Errorf("simulate backtest portfolio: %w", err)
 	}
 	metrics, err := domain.CalculatePerformanceMetrics(domain.PerformanceMetricsRequest{
-		Policy: manifest.Input.Performance,
-		InitialEquity: manifest.Input.Portfolio.InitialCash,
+		Policy:          manifest.Input.Performance,
+		InitialEquity:   manifest.Input.Portfolio.InitialCash,
 		EvaluationStart: manifest.Input.Range.Start,
-		EvaluationEnd: manifest.Input.Range.End,
-		Simulation: simulation,
+		EvaluationEnd:   manifest.Input.Range.End,
+		Simulation:      simulation,
 	})
 	if err != nil {
 		return ExecutionOutput{}, fmt.Errorf("calculate backtest performance metrics: %w", err)
@@ -121,4 +121,3 @@ func (p *ExecutionPipeline) Execute(ctx context.Context, runID string) (Executio
 	}
 	return ExecutionOutput{Simulation: simulation, Metrics: metrics}, nil
 }
-
