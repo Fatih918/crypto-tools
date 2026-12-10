@@ -136,6 +136,14 @@ func TestPostgresDatasetResolverIntegration(t *testing.T) {
 		t.Fatalf("unexpected resolved dataset: %+v", resolved)
 	}
 
+	limitedResolver, err := NewPostgresDatasetResolverWithConfig(tx, PostgresDatasetResolverConfig{MaxCandles: 1})
+	if err != nil {
+		t.Fatalf("create limited resolver: %v", err)
+	}
+	if _, err := limitedResolver.Resolve(ctx, manifest); !errors.Is(err, ErrDatasetTooLarge) {
+		t.Fatalf("over-budget resolver error = %v, want ErrDatasetTooLarge", err)
+	}
+
 	if _, err := tx.Exec(ctx, "UPDATE cip.market_candles SET volume = 121 WHERE id = $1", observations[1].ID); err != nil {
 		t.Fatalf("mutate fixture candle: %v", err)
 	}
