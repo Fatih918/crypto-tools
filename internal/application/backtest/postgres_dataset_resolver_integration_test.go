@@ -123,10 +123,16 @@ func TestPostgresDatasetResolverIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve dataset: %v", err)
 	}
+	resolvedQuoteVolume := ""
+	if len(resolved.Observations) > 0 && resolved.Observations[0].QuoteVolume != nil {
+		resolvedQuoteVolume, err = canonicalMarketDecimal("quote volume", *resolved.Observations[0].QuoteVolume)
+		if err != nil {
+			t.Fatalf("canonicalize resolved quote volume: %v", err)
+		}
+	}
 	if resolved.Fingerprint != expected.Fingerprint || len(resolved.Observations) != 2 ||
-		len(resolved.PortfolioCandles) != 2 || resolved.Observations[0].QuoteVolume == nil ||
-		*resolved.Observations[0].QuoteVolume != "1100" || resolved.Observations[0].TradeCount == nil ||
-		*resolved.Observations[0].TradeCount != 10 {
+		len(resolved.PortfolioCandles) != 2 || resolvedQuoteVolume != "1100" ||
+		resolved.Observations[0].TradeCount == nil || *resolved.Observations[0].TradeCount != 10 {
 		t.Fatalf("unexpected resolved dataset: %+v", resolved)
 	}
 
