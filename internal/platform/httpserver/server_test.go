@@ -120,3 +120,23 @@ func TestRiskAssessmentRoutesAreRegistered(t *testing.T) {
 		}
 	}
 }
+
+func TestBacktestRoutesAreRegistered(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	server := NewWithBacktestHandler("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, handler)
+	for _, test := range []struct {
+		method string
+		path   string
+	}{
+		{method: http.MethodPost, path: "/api/v1/backtests"},
+		{method: http.MethodGet, path: "/api/v1/backtests/54000000-0000-4000-8000-000000000001"},
+	} {
+		recorder := httptest.NewRecorder()
+		server.httpServer.Handler.ServeHTTP(recorder, httptest.NewRequest(test.method, test.path, nil))
+		if recorder.Code != http.StatusAccepted {
+			t.Fatalf("%s %s status = %d, want 202", test.method, test.path, recorder.Code)
+		}
+	}
+}
