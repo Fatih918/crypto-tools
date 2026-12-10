@@ -104,7 +104,7 @@ func TestSuccessFinalizationPostgresAtomicCommitAndLeaseGuard(t *testing.T) {
 	simulation := domain.PortfolioSimulationResult{
 		RunID: runID, TradingCosts: domain.DefaultTradingCostPolicy(),
 		CarryCosts: domain.DefaultCarryCostPolicy(),
-		Trades: []domain.TradeRecord{}, CarryRecords: []domain.PortfolioCarryRecord{},
+		Trades:     []domain.TradeRecord{}, CarryRecords: []domain.PortfolioCarryRecord{},
 		Rejections: []domain.PortfolioOrderRejection{},
 		Equity: []domain.PortfolioEquityPoint{{
 			At: manifest.Input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0,

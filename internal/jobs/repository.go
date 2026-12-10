@@ -16,14 +16,14 @@ import (
 )
 
 var (
-	ErrNotFound        = errors.New("job not found")
-	ErrLeaseLost       = errors.New("job lease is no longer owned by worker")
+	ErrNotFound              = errors.New("job not found")
+	ErrLeaseLost             = errors.New("job lease is no longer owned by worker")
 	ErrCancellationRequested = errors.New("job cancellation was requested")
-	ErrInvalidRequest  = errors.New("invalid job request")
-	ErrResultConflict  = errors.New("job already completed with a different result")
-	ErrQueueFull       = errors.New("compute job queue is at capacity")
-	ErrPayloadTooLarge = errors.New("compute job payload exceeds size limit")
-	ErrResultTooLarge  = errors.New("compute job result exceeds size limit")
+	ErrInvalidRequest        = errors.New("invalid job request")
+	ErrResultConflict        = errors.New("job already completed with a different result")
+	ErrQueueFull             = errors.New("compute job queue is at capacity")
+	ErrPayloadTooLarge       = errors.New("compute job payload exceeds size limit")
+	ErrResultTooLarge        = errors.New("compute job result exceeds size limit")
 )
 
 const (
