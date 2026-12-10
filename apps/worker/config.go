@@ -81,7 +81,7 @@ func loadWorkerConfig() (workerConfig, error) {
 	if raw := strings.TrimSpace(os.Getenv("CIP_BACKTEST_MAX_DATASET_CANDLES")); raw != "" {
 		value, err := strconv.Atoi(raw)
 		if err != nil || value < 1 || value > backtestapp.MaxBacktestDatasetCandles {
-			return workerConfig{}, fmt.Errorf(fmt.Sprintf("CIP_BACKTEST_MAX_DATASET_CANDLES must be an integer between 1 and %d", backtestapp.MaxBacktestDatasetCandles))
+			return workerConfig{}, fmt.Errorf("CIP_BACKTEST_MAX_DATASET_CANDLES must be an integer between 1 and %d", backtestapp.MaxBacktestDatasetCandles)
 		}
 		cfg.BacktestMaxDatasetCandles = value
 	}
