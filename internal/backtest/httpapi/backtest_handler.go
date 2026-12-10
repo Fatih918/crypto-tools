@@ -40,7 +40,7 @@ func NewBacktestHandler(service submitter, reader runReader) http.Handler {
 }
 
 type submitBacktestRequest struct {
-	RunID string                          `json:"run_id"`
+	RunID string                             `json:"run_id"`
 	Input domain.BacktestReproducibilityInput `json:"input"`
 }
 
@@ -49,12 +49,12 @@ type submitBacktestResponse struct {
 }
 
 type submitBacktestData struct {
-	RunID            string                  `json:"run_id"`
-	JobID            string                  `json:"job_id"`
+	RunID            string                   `json:"run_id"`
+	JobID            string                   `json:"job_id"`
 	Status           domain.BacktestRunStatus `json:"status"`
-	JobStatus        string                  `json:"job_status"`
-	InputFingerprint string                  `json:"input_fingerprint"`
-	CreatedAt        time.Time               `json:"created_at"`
+	JobStatus        string                   `json:"job_status"`
+	InputFingerprint string                   `json:"input_fingerprint"`
+	CreatedAt        time.Time                `json:"created_at"`
 }
 
 type backtestRunResponse struct {
@@ -110,19 +110,19 @@ func (h *BacktestHandler) submitRun(w http.ResponseWriter, r *http.Request) {
 	}
 	createdAt := time.Now().UTC().Truncate(time.Microsecond)
 	manifest := domain.BacktestRunManifest{
-		SchemaVersion: domain.BacktestRunManifestSchemaVersion,
-		RunID: request.RunID,
-		Input: request.Input,
+		SchemaVersion:    domain.BacktestRunManifestSchemaVersion,
+		RunID:            request.RunID,
+		Input:            request.Input,
 		InputFingerprint: fingerprint,
-		Status: domain.BacktestRunQueued,
-		CreatedAt: createdAt,
-		Warnings: []string{},
-		MissingData: []domain.BacktestMissingData{},
+		Status:           domain.BacktestRunQueued,
+		CreatedAt:        createdAt,
+		Warnings:         []string{},
+		MissingData:      []domain.BacktestMissingData{},
 	}
 	// The queue correlation column is a UUID. Use the canonical run ID;
 	// request tracing remains available independently through X-Request-ID.
 	submission, err := h.submit.Submit(r.Context(), app.SubmissionRequest{
-		Manifest: manifest,
+		Manifest:      manifest,
 		CorrelationID: request.RunID,
 	})
 	if err != nil {
@@ -140,9 +140,12 @@ func (h *BacktestHandler) submitRun(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Location", "/api/v1/backtests/"+submission.RunID)
 	writeBacktestJSON(w, http.StatusAccepted, submitBacktestResponse{Data: submitBacktestData{
-		RunID: submission.RunID, JobID: submission.JobID,
-		Status: submission.Status, JobStatus: submission.JobState,
-		InputFingerprint: fingerprint, CreatedAt: createdAt,
+		RunID:            submission.RunID,
+		JobID:            submission.JobID,
+		Status:           submission.Status,
+		JobStatus:        submission.JobState,
+		InputFingerprint: fingerprint,
+		CreatedAt:        createdAt,
 	}})
 }
 
