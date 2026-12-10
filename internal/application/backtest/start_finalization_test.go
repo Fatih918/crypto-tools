@@ -111,6 +111,36 @@ func TestStartFinalizationPostgresRequiresActiveWorkerLease(t *testing.T) {
 		t.Fatalf("unexpected started run: %+v", startedRun)
 	}
 
+	// A retryable queue failure keeps the run lifecycle running. The next
+	// lease must be able to resume without appending a duplicate running event.
+	if err := jobRepository.Fail(ctx, valid.JobID, workerID, jobs.JobError{
+		Code: "TEMPORARY_TEST_FAILURE", Message: "retry the same backtest", Retryable: true,
+	}, 0); err != nil {
+		t.Fatalf("requeue backtest job for retry: %v", err)
+	}
+	reclaimed, err := jobRepository.Claim(ctx, jobs.ClaimOptions{
+		WorkerID: workerID, LeaseDuration: 30 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("reclaim backtest job: %v", err)
+	}
+	if reclaimed.ID != valid.JobID {
+		t.Fatalf("reclaimed job ID = %q, want %q", reclaimed.ID, valid.JobID)
+	}
+	retryStartedAt := startedAt.Add(2 * time.Second)
+	if err := finalizer.Finalize(ctx, StartFinalizationRequest{
+		RunID: valid.RunID, JobID: valid.JobID, WorkerID: workerID, StartedAt: retryStartedAt,
+	}); err != nil {
+		t.Fatalf("finalize retry start: %v", err)
+	}
+	retriedRun, err := runRepository.Get(ctx, valid.RunID)
+	if err != nil {
+		t.Fatalf("read run after retry start: %v", err)
+	}
+	if retriedRun.Status != "running" || retriedRun.StartedAt == nil || !retriedRun.StartedAt.Equal(startedAt) {
+		t.Fatalf("retry must preserve the original running event: %+v", retriedRun)
+	}
+
 	expired, expiredAt := submitAndClaim("expired")
 	if _, err := pool.Exec(ctx,
 		"UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", expired.JobID); err != nil {
