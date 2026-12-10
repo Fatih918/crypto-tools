@@ -30,7 +30,7 @@ type PostgresDatasetResolverConfig struct {
 }
 
 type PostgresDatasetResolver struct {
-	db        datasetQueryer
+	db         datasetQueryer
 	maxCandles int
 }
 
