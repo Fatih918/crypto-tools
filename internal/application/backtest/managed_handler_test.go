@@ -139,7 +139,7 @@ func TestManagedHandlerUnknownStrategyIsPermanent(t *testing.T) {
 		t.Fatalf("create handler: %v", err)
 	}
 	_, err = handler.Execute(context.Background(), validBacktestJob(manifest.RunID))
-	var classified workersupervisor.workersupervisor.ClassifiedManagedJobError
+	var classified workersupervisor.ClassifiedManagedJobError
 	if !errors.As(err, &classified) {
 		t.Fatalf("execute error = %v, want classified error", err)
 	}
