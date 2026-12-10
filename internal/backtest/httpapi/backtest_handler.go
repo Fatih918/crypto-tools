@@ -119,13 +119,11 @@ func (h *BacktestHandler) submitRun(w http.ResponseWriter, r *http.Request) {
 		Warnings: []string{},
 		MissingData: []domain.BacktestMissingData{},
 	}
-	correlationID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
-	if correlationID == "" {
-		correlationID = request.RunID
-	}
+	// The queue correlation column is a UUID. Use the canonical run ID;
+	// request tracing remains available independently through X-Request-ID.
 	submission, err := h.submit.Submit(r.Context(), app.SubmissionRequest{
 		Manifest: manifest,
-		CorrelationID: correlationID,
+		CorrelationID: request.RunID,
 	})
 	if err != nil {
 		switch {
