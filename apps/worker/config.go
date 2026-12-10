@@ -13,15 +13,15 @@ import (
 )
 
 type workerConfig struct {
-	WorkerID                 string
-	MetricsAddr              string
-	PythonExecutable         string
-	WorkingDir               string
-	PythonSourceDir          string
-	LeaseDuration            time.Duration
-	HeartbeatInterval        time.Duration
-	PollInterval             time.Duration
-	RetryDelay               time.Duration
+	WorkerID                  string
+	MetricsAddr               string
+	PythonExecutable          string
+	WorkingDir                string
+	PythonSourceDir           string
+	LeaseDuration             time.Duration
+	HeartbeatInterval         time.Duration
+	PollInterval              time.Duration
+	RetryDelay                time.Duration
 	BacktestMaxDatasetCandles int
 }
 
