@@ -643,7 +643,6 @@ func (r *Repository) FailInTx(ctx context.Context, tx pgx.Tx, jobID, workerID st
 	return nextStatus, nil
 }
 
-
 // AssertLeaseInTx verifies that the worker owns the active running lease.
 // It locks the queue row until the caller commits or rolls back. A persisted
 // cancellation request is intentionally not rejected here: the caller may
