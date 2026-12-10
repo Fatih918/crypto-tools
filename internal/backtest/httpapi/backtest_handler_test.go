@@ -236,7 +236,7 @@ func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 				RiskBudgetBPS:   100,
 				MaxNotionalBPS:  5000,
 				QuantityStep:    "0.001",
-				MinimumQuantity:  "0.001",
+				MinimumQuantity: "0.001",
 			},
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
