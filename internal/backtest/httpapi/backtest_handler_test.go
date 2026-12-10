@@ -212,7 +212,7 @@ func TestBacktestHandlerRejectsInvalidRunPath(t *testing.T) {
 func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 	return domain.BacktestReproducibilityInput{
 		Strategy: domain.StrategyConfiguration{
-			Identity: domain.StrategyIdentity{ID: "test-strategy", Version: 1},
+			Identity:   domain.StrategyIdentity{ID: "test-strategy", Version: 1},
 			Parameters: []byte(`{"lookback":14}`),
 		},
 		Dataset: domain.DatasetIdentity{
@@ -223,21 +223,26 @@ func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 		}},
 		Range: domain.EvaluationRange{
 			Start: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1",
 		Execution: domain.DefaultExecutionPolicy(),
 		Portfolio: domain.PortfolioConfig{
-			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
+			QuoteCurrency:    "USDT",
+			InitialCash:      "10000",
+			MaxOpenPositions: 1,
 			Sizing: domain.PositionSizingPolicy{
-				Method: "fixed_risk", RiskBudgetBPS: 100, MaxNotionalBPS: 5000,
-				QuantityStep: "0.001", MinimumQuantity: "0.001",
+				Method:           "fixed_risk",
+				RiskBudgetBPS:    100,
+				MaxNotionalBPS:   5000,
+				QuantityStep:     "0.001",
+				MinimumQuantity:  "0.001",
 			},
 		},
-		TradingCosts: domain.DefaultTradingCostPolicy(),
-		CarryCosts: domain.DefaultCarryCostPolicy(),
+		TradingCosts:  domain.DefaultTradingCostPolicy(),
+		CarryCosts:    domain.DefaultCarryCostPolicy(),
 		EngineVersion: "cip-backtest-test-v1",
-		Performance: domain.DefaultPerformancePolicy(),
+		Performance:   domain.DefaultPerformancePolicy(),
 	}
 }
 
@@ -256,8 +261,12 @@ func validHTTPManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 	fingerprint := mustHTTPFingerprint(t, input)
 	return domain.BacktestRunManifest{
 		SchemaVersion: domain.BacktestRunManifestSchemaVersion,
-		RunID: runID, Input: input, InputFingerprint: fingerprint,
-		Status: domain.BacktestRunQueued, CreatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
-		Warnings: []string{}, MissingData: []domain.BacktestMissingData{},
+		RunID:            runID,
+		Input:            input,
+		InputFingerprint: fingerprint,
+		Status:           domain.BacktestRunQueued,
+		CreatedAt:        time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		Warnings:         []string{},
+		MissingData:      []domain.BacktestMissingData{},
 	}
 }
