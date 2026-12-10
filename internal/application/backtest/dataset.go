@@ -20,7 +20,8 @@ import (
 // depend on the exact byte representation used for their dataset fingerprint.
 const (
 	DatasetCanonicalizationVersion = "market-candle-dataset-v1"
-	// DefaultBacktestDatasetCandles is the conservative local-worker default.
+	// DefaultBacktestDatasetCandles is the initial local-worker budget; hardware
+	// benchmarks must validate or revise this value before publishing minimum specs.
 	DefaultBacktestDatasetCandles = 50000
 	// MaxBacktestDatasetCandles is the absolute safety ceiling. Raising the
 	// default requires an explicit worker configuration override.
