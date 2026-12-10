@@ -192,16 +192,17 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				failure := jobs.JobError{
 					Code: "WORKER_EXECUTION_FAILED", Message: "managed job execution failed", Retryable: true,
 				}
+				var finalizeErr error
 				if managedHandler != nil {
-					outcome, err = s.finalizeManagedFailure(parent, managedHandler, job, failure)
+					outcome, finalizeErr = s.finalizeManagedFailure(parent, managedHandler, job, failure)
 				} else {
 					outcome = "failed"
-					err = s.repository.Fail(parent, job.ID, s.config.WorkerID, failure, s.config.RetryDelay)
-					if err != nil {
+					finalizeErr = s.repository.Fail(parent, job.ID, s.config.WorkerID, failure, s.config.RetryDelay)
+					if finalizeErr != nil {
 						outcome = "error"
 					}
 				}
-				return err
+				return finalizeErr
 			}
 			if managedHandler != nil {
 				if err := managedHandler.FinalizeSuccess(parent, job, s.config.WorkerID, completed.managedValue); err != nil {
