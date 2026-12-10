@@ -61,6 +61,11 @@ The manifest currently stores strategy identity and JSON parameters, but there i
 
 ### Worker execution
 
+`ExecutionPipeline` is the computation boundary for a running manifest. It loads the immutable run, requires the lifecycle to be `running`, resolves the exact registered strategy ID/version, resolves and rechecks the dataset fingerprint, passes source observations to the strategy, and then calls the pure Go portfolio simulator and performance metric calculator. It returns an in-memory simulation/metrics pair and does not persist or mutate run/queue state. Strategy absence, dataset mismatch, invalid execution inputs, and context cancellation fail closed. Funding and borrow inputs are currently empty because the manifest has no external carry-event dataset contract; the pipeline does not infer them from OHLCV.
+
+The queue supervisor still owns generic job persistence today. Do not wire this pipeline directly into the generic supervisor as a normal `JobExecutor` until the adapter can route successful and failed outcomes through the transaction-aware finalization services; otherwise the supervisor would independently complete/fail the queue row and split the backtest lifecycle from queue state.
+
+
 The worker must dispatch by a stable job type and schema version. Backtest simulation remains in the Go domain engine; the worker adapter coordinates data loading, strategy execution, simulation, metrics, and finalization. Python remains available for computation tasks that actually have a Python implementation (and later XLSX generation); do not serialize large OHLCV arrays through the generic 1 MiB queue payload or unnecessarily reimplement the Go simulator in Python.
 
 The worker must honor context cancellation and current queue lease ownership. A stale worker must not persist results or terminal lifecycle events.
@@ -79,7 +84,7 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 
 1. **M13.7.1 — Atomic run submission:** transaction-aware run and queue repository operations; validated submission service; idempotency; rollback and capacity tests.
 2. **M13.7.2 — Dataset and strategy execution contracts:** bounded PostgreSQL candle resolver with fingerprint verification; versioned strategy executor interface; deterministic test strategy/fixtures; explicit unsupported-strategy behavior.
-3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions. Execution dispatch remains outstanding.
+3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions; M13.7.3.3 provides the in-memory Go computation pipeline. Lease-aware supervisor dispatch and end-to-end acceptance remain outstanding.
 4. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
 5. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
 
