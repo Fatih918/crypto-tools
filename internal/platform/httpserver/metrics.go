@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"strconv"
 	"sync"
 	"time"
@@ -137,6 +138,9 @@ func metricRoute(path string) string {
 	case "/readyz":
 		return "readiness"
 	default:
+		if path == "/api/v1/backtests" || strings.HasPrefix(path, "/api/v1/backtests/") {
+			return "backtests"
+		}
 		return "other"
 	}
 }
