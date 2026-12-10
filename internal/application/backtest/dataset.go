@@ -177,6 +177,34 @@ func BuildDatasetSnapshot(
 		lastOpen[key] = candle.OpenTime
 		counts[key]++
 
+		openValue, err := canonicalMarketDecimal("open", candle.Open)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		highValue, err := canonicalMarketDecimal("high", candle.High)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		lowValue, err := canonicalMarketDecimal("low", candle.Low)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		closeValue, err := canonicalMarketDecimal("close", candle.Close)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: %v", ErrInvalidDataset, i, err)
+		}
+		volumeValue, err := canonicalMarketDecimal("volume", candle.Volume)
+		if err != nil || strings.HasPrefix(volumeValue, "-") {
+			return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: volume must be a non-negative decimal", ErrInvalidDataset, i)
+		}
+		var quoteVolumeValue *string
+		if candle.QuoteVolume != nil {
+			value, err := canonicalMarketDecimal("quote volume", *candle.QuoteVolume)
+			if err != nil || strings.HasPrefix(value, "-") {
+				return DatasetSnapshot{}, fmt.Errorf("%w: candle %d: quote volume must be a non-negative decimal", ErrInvalidDataset, i)
+			}
+			quoteVolumeValue = &value
+		}
 		hash := ""
 		if len(candle.SourcePayloadHash) > 0 {
 			hash = hex.EncodeToString(candle.SourcePayloadHash)
@@ -184,9 +212,9 @@ func BuildDatasetSnapshot(
 		canonicalCandles = append(canonicalCandles, canonicalCandle{
 			InstrumentID: candle.InstrumentID, Timeframe: candle.Timeframe,
 			OpenTime: candle.OpenTime.UTC(), CloseTime: candle.CloseTime.UTC(),
-			IntervalSeconds: candle.IntervalSeconds, Open: candle.Open, High: candle.High,
-			Low: candle.Low, Close: candle.Close, Volume: candle.Volume,
-			QuoteVolume: candle.QuoteVolume, TradeCount: candle.TradeCount,
+			IntervalSeconds: candle.IntervalSeconds, Open: openValue, High: highValue,
+			Low: lowValue, Close: closeValue, Volume: volumeValue,
+			QuoteVolume: quoteVolumeValue, TradeCount: candle.TradeCount,
 			IsFinal: candle.IsFinal, QualityStatus: candle.QualityStatus,
 			SourcePayloadHash: hash,
 		})
@@ -307,4 +335,52 @@ func cloneMarketCandles(candles []marketdata.Candle) []marketdata.Candle {
 		cloned[i].SourcePayloadHash = append([]byte(nil), candle.SourcePayloadHash...)
 	}
 	return cloned
+}
+
+func canonicalMarketDecimal(name, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" || strings.ContainsAny(value, "eE/") {
+		return "", fmt.Errorf("%s must be a plain base-10 decimal", name)
+	}
+	number, ok := new(big.Rat).SetString(value)
+	if !ok {
+		return "", fmt.Errorf("%s must be a valid decimal", name)
+	}
+	negative := number.Sign() < 0
+	unsigned := strings.TrimPrefix(strings.TrimPrefix(value, "-"), "+")
+	parts := strings.Split(unsigned, ".")
+	if len(parts) > 2 {
+		return "", fmt.Errorf("%s must be a valid decimal", name)
+	}
+	integer := parts[0]
+	fraction := ""
+	if len(parts) == 2 {
+		fraction = parts[1]
+	}
+	if integer == "" {
+		integer = "0"
+	}
+	for _, digit := range integer {
+		if digit < '0' || digit > '9' {
+			return "", fmt.Errorf("%s must be a valid decimal", name)
+		}
+	}
+	for _, digit := range fraction {
+		if digit < '0' || digit > '9' {
+			return "", fmt.Errorf("%s must be a valid decimal", name)
+		}
+	}
+	integer = strings.TrimLeft(integer, "0")
+	if integer == "" {
+		integer = "0"
+	}
+	fraction = strings.TrimRight(fraction, "0")
+	result := integer
+	if fraction != "" {
+		result += "." + fraction
+	}
+	if negative && number.Sign() != 0 {
+		result = "-" + result
+	}
+	return result, nil
 }
