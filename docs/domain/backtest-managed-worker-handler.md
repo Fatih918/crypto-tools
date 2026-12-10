@@ -41,3 +41,8 @@ A lease-loss error during start/finalization is not converted into a queue failu
 The worker executable registers the managed handler with an initially empty strategy registry. This is intentional: production strategy implementations are M14 scope and no placeholder strategy is fabricated. Until an exact strategy ID/version is registered, the job fails closed with `UNSUPPORTED_STRATEGY_VERSION`. This increment wires the real computation and lifecycle path; it does not claim that a production pattern strategy is available yet.
 
 Funding and borrow events also remain explicit inputs. The current run manifest has no source-backed carry-event dataset, so the execution pipeline passes empty event lists rather than inferring funding or borrow costs from OHLCV candles.
+
+
+## Transaction lock ordering
+
+Every managed finalization transaction locks/verifies the queue job row before locking the backtest run/result rows. Start, success, and failure finalization therefore share queue-then-run ordering. Success checks lease ownership before inserting result rows; its later completion call revalidates the lease/cancellation state in the same transaction. This prevents a stale worker holding the run lock while a reclaimed worker holds the queue lock.
