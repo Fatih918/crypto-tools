@@ -12,9 +12,9 @@ This document records the implementation boundaries and the ordering constraints
 - `cip.backtest_runs` stores immutable run manifests; `cip.backtest_run_events` stores append-only run lifecycle events.
 - `BacktestResultRepository` persists the simulation and metrics as one immutable result snapshot and verifies its SHA-256 digest on read.
 - `internal/jobs` provides a durable PostgreSQL queue with idempotent enqueue, bounded payloads, leases, heartbeat, retries, cancellation, and result persistence.
-- `internal/workersupervisor` claims queue jobs and delegates execution to a bounded subprocess executor.
-- The current worker executable wires the generic queue supervisor to the Python JSONL worker protocol.
-- The portfolio engine is Go code. The current Python worker contract is generic and does not yet define a backtest execution handler.
+- `internal/workersupervisor` claims queue jobs, maintains leases, and delegates managed lifecycle execution or bounded subprocess work by job type.
+- The worker executable registers `backtest.execute` with the Go backtest managed handler; other computation jobs continue through the Python JSONL worker protocol.
+- Backtest portfolio simulation and performance metrics execute in Go. Unknown `backtest.*` job types fail closed and never fall through to Python.
 
 ## Critical lifecycle constraint
 
@@ -63,7 +63,7 @@ The manifest currently stores strategy identity and JSON parameters, but there i
 
 `ExecutionPipeline` is the computation boundary for a running manifest. It loads the immutable run, requires the lifecycle to be `running`, resolves the exact registered strategy ID/version, resolves and rechecks the dataset fingerprint, passes source observations to the strategy, and then calls the pure Go portfolio simulator and performance metric calculator. It returns an in-memory simulation/metrics pair and does not persist or mutate run/queue state. Strategy absence, dataset mismatch, invalid execution inputs, and context cancellation fail closed. Funding and borrow inputs are currently empty because the manifest has no external carry-event dataset contract; the pipeline does not infer them from OHLCV.
 
-The queue supervisor still owns generic job persistence today. Do not wire this pipeline directly into the generic supervisor as a normal `JobExecutor` until the adapter can route successful and failed outcomes through the transaction-aware finalization services; otherwise the supervisor would independently complete/fail the queue row and split the backtest lifecycle from queue state.
+`backtest.ManagedHandler` adapts this pipeline to `workersupervisor.ManagedJobHandler`. It delegates start, success, failure/retry, and cancellation transitions to the lease-aware application finalizers. The supervisor must not independently complete/fail/acknowledge a managed backtest job; doing so would split the backtest lifecycle from queue state.
 
 
 The worker must dispatch by a stable job type and schema version. Backtest simulation remains in the Go domain engine; the worker adapter coordinates data loading, strategy execution, simulation, metrics, and finalization. Python remains available for computation tasks that actually have a Python implementation (and later XLSX generation); do not serialize large OHLCV arrays through the generic 1 MiB queue payload or unnecessarily reimplement the Go simulator in Python.
@@ -86,7 +86,7 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 
 1. **M13.7.1 — Atomic run submission:** transaction-aware run and queue repository operations; validated submission service; idempotency; rollback and capacity tests.
 2. **M13.7.2 — Dataset and strategy execution contracts:** bounded PostgreSQL candle resolver with fingerprint verification; versioned strategy executor interface; deterministic test strategy/fixtures; explicit unsupported-strategy behavior.
-3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions; M13.7.3.3 provides the in-memory Go computation pipeline. Lease-aware supervisor dispatch and end-to-end acceptance remain outstanding.
+3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions; M13.7.3.3 provides the in-memory Go computation pipeline; M13.7.3.4.1–M13.7.3.4.3 provide lease-guarded start, supervisor-managed delegation, and the concrete `backtest.execute` handler. PostgreSQL end-to-end acceptance remains outstanding.
 4. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
 5. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
 
@@ -110,4 +110,11 @@ For a registered managed job type, the supervisor:
 3. Delegates successful, failed, and requested-cancellation finalization to the handler.
 4. Never calls generic queue `Complete`, `Fail`, or `AcknowledgeCancellation` for that job.
 
-The handler receives the complete claimed queue job, including its queue schema version and reference-only payload. It must use the existing lease-aware finalization services and must not persist terminal state after lease loss. Unregistered job types continue through the existing generic Python worker path. On shutdown or lease loss, the supervisor cancels execution and leaves the lease to expire; it does not ask the handler to finalize.
+The handler receives the complete claimed queue job, including its queue schema version and reference-only payload. It must use the existing lease-aware finalization services and must not persist terminal state after lease loss. Unregistered non-backtest job types continue through the generic Python worker path; unregistered `backtest.*` types are permanently rejected rather than sent to Python. On shutdown or lease loss, the supervisor cancels execution and leaves the lease to expire; it does not ask the handler to finalize.
+
+
+### Concrete backtest handler
+
+The worker registers `backtest.execute` with `backtest.ManagedHandler`. The handler validates the queue schema and reference-only payload, starts the run under the current lease, invokes `ExecutionPipeline`, and delegates terminal transitions to the transaction-aware success/failure finalizers. It validates that the returned simulation belongs to the referenced run before allowing success persistence. See `docs/domain/backtest-managed-worker-handler.md` for the payload contract and failure classification.
+
+The production strategy registry is currently empty by design because concrete pattern strategies are M14 work. The worker therefore has the correct execution and lifecycle wiring, but any submitted strategy without an exact registered implementation is rejected permanently as `UNSUPPORTED_STRATEGY_VERSION`; this is not a successful production-strategy acceptance. External funding/borrow event inputs also remain unavailable in the run manifest and are not inferred from candles.
