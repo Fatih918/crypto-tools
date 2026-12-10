@@ -156,6 +156,21 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 		Payload:       job.Payload,
 	}
 	managedHandler := s.config.ManagedHandlers[job.JobType]
+	if managedHandler == nil && strings.HasPrefix(job.JobType, "backtest.") {
+		// Backtest jobs must never fall through to the generic Python worker.
+		// A missing managed handler is a permanent worker deployment/configuration
+		// error; fail the queue item without pretending a run was executed.
+		outcome = "failed"
+		if err := s.repository.Fail(parent, job.ID, s.config.WorkerID, jobs.JobError{
+			Code:      "UNSUPPORTED_BACKTEST_JOB_TYPE",
+			Message:   "no managed handler is registered for this backtest job type",
+			Retryable: false,
+		}, 0); err != nil {
+			outcome = "error"
+			return fmt.Errorf("fail unsupported backtest job type: %w", err)
+		}
+		return nil
+	}
 	if managedHandler != nil {
 		if err := managedHandler.Start(parent, job, s.config.WorkerID); err != nil {
 			return fmt.Errorf("start managed job lifecycle: %w", err)

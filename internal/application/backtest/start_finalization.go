@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -27,13 +26,18 @@ type jobLeaseVerifier interface {
 	AssertLeaseInTx(context.Context, pgx.Tx, string, string) error
 }
 
-// StartFinalizationService changes a queued run to running only when the
-// corresponding queue job is still leased by the current worker.
+type runStartWriter interface {
+	EnsureRunningInTx(context.Context, pgx.Tx, string, time.Time) error
+}
+
+// StartFinalizationService ensures the run is running only when the
+// corresponding queue job is still leased by the current worker. It is
+// idempotent for retries that already have a running lifecycle event.
 type StartFinalizationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	runs runStatusWriter
+	runs runStartWriter
 	jobs jobLeaseVerifier
 }
 
@@ -56,7 +60,7 @@ func NewStartFinalizationServiceWithRepositories(
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	},
-	runs runStatusWriter,
+	runs runStartWriter,
 	jobQueue jobLeaseVerifier,
 ) (*StartFinalizationService, error) {
 	if beginner == nil || runs == nil || jobQueue == nil {
@@ -83,13 +87,15 @@ func (s *StartFinalizationService) Finalize(ctx context.Context, request StartFi
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	// Keep lock ordering consistent with successful finalization: run first,
-	// queue second. The lifecycle insert is rolled back if the lease is stale.
-	if err := s.runs.AppendStatusInTx(ctx, tx, request.RunID, domain.BacktestRunRunning, request.StartedAt); err != nil {
-		return fmt.Errorf("append running run event: %w", err)
-	}
+	// Acquire the queue lease row before the run row. Success and failure
+	// finalizers use the same queue -> run lock order.
 	if err := s.jobs.AssertLeaseInTx(ctx, tx, request.JobID, request.WorkerID); err != nil {
 		return fmt.Errorf("verify claimed backtest job lease: %w", err)
+	}
+	// A retry leaves an existing running event unchanged; a first attempt
+	// appends it. Any failure rolls back within this transaction.
+	if err := s.runs.EnsureRunningInTx(ctx, tx, request.RunID, request.StartedAt); err != nil {
+		return fmt.Errorf("ensure running run state: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit backtest start finalization: %w", err)

@@ -474,3 +474,20 @@ func TestManagedSuccessCancellationRaceUsesCancellationFinalizer(t *testing.T) {
 		t.Fatalf("generic finalizer ran: %+v", repository)
 	}
 }
+
+func TestUnregisteredBacktestJobNeverFallsThroughToGenericExecutor(t *testing.T) {
+	repository := &fakeRepository{}
+	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		t.Fatal("unregistered backtest job must not reach generic Python executor")
+		return workerprotocol.JobResult{}, nil
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	job := testJob()
+	job.JobType = "backtest.future"
+	if err := supervisor.executeJob(context.Background(), job); err != nil {
+		t.Fatalf("execute unsupported backtest job: %v", err)
+	}
+	if repository.failure.Code != "UNSUPPORTED_BACKTEST_JOB_TYPE" || repository.failure.Retryable || repository.failureDelay != 0 {
+		t.Fatalf("unexpected unsupported backtest failure: %+v delay=%s", repository.failure, repository.failureDelay)
+	}
+}
