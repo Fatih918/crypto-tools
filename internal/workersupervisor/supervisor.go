@@ -162,8 +162,8 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 		// error; fail the queue item without pretending a run was executed.
 		outcome = "failed"
 		if err := s.repository.Fail(parent, job.ID, s.config.WorkerID, jobs.JobError{
-			Code: "UNSUPPORTED_BACKTEST_JOB_TYPE",
-			Message: "no managed handler is registered for this backtest job type",
+			Code:      "UNSUPPORTED_BACKTEST_JOB_TYPE",
+			Message:   "no managed handler is registered for this backtest job type",
 			Retryable: false,
 		}, 0); err != nil {
 			outcome = "error"
