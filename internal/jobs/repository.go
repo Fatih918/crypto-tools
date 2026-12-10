@@ -590,7 +590,6 @@ func (r *Repository) EnqueueInTx(ctx context.Context, tx pgx.Tx, request Enqueue
 	return job, nil
 }
 
-
 // FailInTx persists a worker failure under the caller-owned transaction.
 // Retryable failures with attempts remaining return the job to queued; a
 // requested cancellation takes precedence; otherwise the job becomes failed.

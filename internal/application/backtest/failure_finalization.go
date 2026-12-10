@@ -17,12 +17,12 @@ import (
 var ErrInvalidFailureFinalization = errors.New("invalid backtest failure finalization")
 
 type FailureFinalizationRequest struct {
-	RunID       string
-	JobID       string
-	WorkerID    string
-	OccurredAt  time.Time
-	Failure     jobs.JobError
-	RetryDelay  time.Duration
+	RunID      string
+	JobID      string
+	WorkerID   string
+	OccurredAt time.Time
+	Failure    jobs.JobError
+	RetryDelay time.Duration
 }
 
 type jobFailureWriter interface {
@@ -33,17 +33,25 @@ type jobFailureWriter interface {
 // run lifecycle event in one transaction. Retryable failures keep the run
 // non-terminal while the queue job is requeued.
 type FailureFinalizationService struct {
-	beginner interface { Begin(context.Context) (pgx.Tx, error) }
-	runs     runStatusWriter
-	jobs     jobFailureWriter
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	}
+	runs runStatusWriter
+	jobs jobFailureWriter
 }
 
 func NewFailureFinalizationService(pool *pgxpool.Pool) (*FailureFinalizationService, error) {
-	if pool == nil { return nil, errors.New("PostgreSQL pool is required") }
+	if pool == nil {
+		return nil, errors.New("PostgreSQL pool is required")
+	}
 	runRepository, err := databaseRunRepository(pool)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	jobRepository, err := jobs.NewRepository(pool)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return NewFailureFinalizationServiceWithRepositories(pool, runRepository, jobRepository)
 }
 
@@ -51,12 +59,16 @@ func NewFailureFinalizationService(pool *pgxpool.Pool) (*FailureFinalizationServ
 // finalization dependent on the lifecycle contract rather than SQL details.
 func databaseRunRepository(pool *pgxpool.Pool) (runStatusWriter, error) {
 	repository, err := database.NewBacktestRunRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize backtest run repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize backtest run repository: %w", err)
+	}
 	return repository, nil
 }
 
 func NewFailureFinalizationServiceWithRepositories(
-	beginner interface { Begin(context.Context) (pgx.Tx, error) },
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
 	runs runStatusWriter,
 	jobQueue jobFailureWriter,
 ) (*FailureFinalizationService, error) {
@@ -80,11 +92,15 @@ func (s *FailureFinalizationService) Finalize(ctx context.Context, request Failu
 		return "", fmt.Errorf("%w: canonical IDs, UTC timestamp and valid failure details are required", ErrInvalidFailureFinalization)
 	}
 	tx, err := s.beginner.Begin(ctx)
-	if err != nil { return "", fmt.Errorf("begin backtest failure finalization: %w", err) }
+	if err != nil {
+		return "", fmt.Errorf("begin backtest failure finalization: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
 	nextStatus, err := s.jobs.FailInTx(ctx, tx, request.JobID, request.WorkerID, request.Failure, request.RetryDelay)
-	if err != nil { return "", fmt.Errorf("persist backtest queue failure: %w", err) }
+	if err != nil {
+		return "", fmt.Errorf("persist backtest queue failure: %w", err)
+	}
 	switch nextStatus {
 	case "queued":
 		// The queue will retry under a fresh lease. Keep the run lifecycle
@@ -100,6 +116,8 @@ func (s *FailureFinalizationService) Finalize(ctx context.Context, request Failu
 	default:
 		return "", fmt.Errorf("%w: unexpected queue status %q", ErrInvalidFailureFinalization, nextStatus)
 	}
-	if err := tx.Commit(ctx); err != nil { return "", fmt.Errorf("commit backtest failure finalization: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("commit backtest failure finalization: %w", err)
+	}
 	return nextStatus, nil
 }
