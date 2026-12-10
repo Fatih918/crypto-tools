@@ -13,8 +13,8 @@ import (
 
 var (
 	ErrDatasetFingerprintMismatch = errors.New("backtest dataset fingerprint mismatch")
-	ErrDatasetScopeMismatch      = errors.New("backtest dataset scope does not match canonical instrument")
-	ErrDatasetTooLarge           = errors.New("backtest dataset exceeds configured candle limit")
+	ErrDatasetScopeMismatch       = errors.New("backtest dataset scope does not match canonical instrument")
+	ErrDatasetTooLarge            = errors.New("backtest dataset exceeds configured candle limit")
 )
 
 type datasetQueryer interface {

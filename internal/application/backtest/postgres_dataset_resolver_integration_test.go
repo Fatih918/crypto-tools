@@ -149,16 +149,16 @@ func datasetResolverManifest(t *testing.T, providerID, datasetFingerprint string
 	t.Helper()
 	input := domain.BacktestReproducibilityInput{
 		Strategy: domain.StrategyConfiguration{
-			Identity: domain.StrategyIdentity{ID: "resolver-test-strategy", Version: 1},
+			Identity:   domain.StrategyIdentity{ID: "resolver-test-strategy", Version: 1},
 			Parameters: []byte("{\"lookback\":14}"),
 		},
 		Dataset: domain.DatasetIdentity{
 			ID: "resolver-test-dataset", Fingerprint: datasetFingerprint, ProviderID: providerID,
 		},
-		Scopes: []domain.InstrumentScope{scope},
-		Range: domain.EvaluationRange{Start: start, End: end},
+		Scopes:         []domain.InstrumentScope{scope},
+		Range:          domain.EvaluationRange{Start: start, End: end},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: domain.DefaultExecutionPolicy(),
+		Execution:      domain.DefaultExecutionPolicy(),
 		Portfolio: domain.PortfolioConfig{
 			QuoteCurrency: "RQUOTE", InitialCash: "10000", MaxOpenPositions: 1,
 			Sizing: domain.PositionSizingPolicy{
@@ -166,10 +166,10 @@ func datasetResolverManifest(t *testing.T, providerID, datasetFingerprint string
 				QuantityStep: "0.001", MinimumQuantity: "0.001",
 			},
 		},
-		TradingCosts: domain.DefaultTradingCostPolicy(),
-		CarryCosts: domain.DefaultCarryCostPolicy(),
+		TradingCosts:  domain.DefaultTradingCostPolicy(),
+		CarryCosts:    domain.DefaultCarryCostPolicy(),
 		EngineVersion: "cip-dataset-resolver-test-v1",
-		Performance: domain.DefaultPerformancePolicy(),
+		Performance:   domain.DefaultPerformancePolicy(),
 	}
 	inputFingerprint, err := domain.FingerprintBacktestInput(input)
 	if err != nil {
@@ -177,11 +177,11 @@ func datasetResolverManifest(t *testing.T, providerID, datasetFingerprint string
 	}
 	return domain.BacktestRunManifest{
 		SchemaVersion: domain.BacktestRunManifestSchemaVersion,
-		RunID: "resolver-test-run", Input: input, InputFingerprint: inputFingerprint,
+		RunID:         "resolver-test-run", Input: input, InputFingerprint: inputFingerprint,
 		Status: domain.BacktestRunQueued, CreatedAt: time.Now().UTC(),
 		Warnings: []string{}, MissingData: []domain.BacktestMissingData{},
 	}
 }
 
 func stringPointer(value string) *string { return &value }
-func int64Pointer(value int64) *int64 { return &value }
+func int64Pointer(value int64) *int64    { return &value }
