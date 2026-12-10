@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -31,8 +30,9 @@ type runStartWriter interface {
 	EnsureRunningInTx(context.Context, pgx.Tx, string, time.Time) error
 }
 
-// StartFinalizationService changes a queued run to running only when the
-// corresponding queue job is still leased by the current worker.
+// StartFinalizationService ensures the run is running only when the
+// corresponding queue job is still leased by the current worker. It is
+// idempotent for retries that already have a running lifecycle event.
 type StartFinalizationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
@@ -91,7 +91,7 @@ func (s *StartFinalizationService) Finalize(ctx context.Context, request StartFi
 	// queue second. A retry leaves an existing running event unchanged; a first
 	// attempt appends it. Either path rolls back if the lease is stale.
 	if err := s.runs.EnsureRunningInTx(ctx, tx, request.RunID, request.StartedAt); err != nil {
-		return fmt.Errorf("append running run event: %w", err)
+		return fmt.Errorf("ensure running run state: %w", err)
 	}
 	if err := s.jobs.AssertLeaseInTx(ctx, tx, request.JobID, request.WorkerID); err != nil {
 		return fmt.Errorf("verify claimed backtest job lease: %w", err)
