@@ -287,6 +287,7 @@ type fakeManagedHandler struct {
 	startErr error
 	executeValue any
 	executeErr error
+	waitForCancel bool
 	finalizeErr error
 	finalizeStatus string
 	started bool
@@ -298,7 +299,7 @@ type fakeManagedHandler struct {
 }
 
 func (h *fakeManagedHandler) Start(context.Context, jobs.Job, string) error { h.started = true; return h.startErr }
-func (h *fakeManagedHandler) Execute(context.Context, jobs.Job) (any, error) { h.executed = true; return h.executeValue, h.executeErr }
+func (h *fakeManagedHandler) Execute(ctx context.Context, _ jobs.Job) (any, error) { h.executed = true; if h.waitForCancel { <-ctx.Done(); return nil, ctx.Err() }; return h.executeValue, h.executeErr }
 func (h *fakeManagedHandler) FinalizeSuccess(_ context.Context, _ jobs.Job, _ string, value any) error { h.successValue = value; return h.finalizeErr }
 func (h *fakeManagedHandler) FinalizeFailure(_ context.Context, _ jobs.Job, _ string, failure jobs.JobError, delay time.Duration) (string, error) { h.failure, h.failureDelay = failure, delay; if h.finalizeErr != nil { return "", h.finalizeErr }; return h.finalizeStatus, nil }
 func (h *fakeManagedHandler) FinalizeCancellation(context.Context, jobs.Job, string) error { h.cancelled = true; return h.finalizeErr }
@@ -335,7 +336,7 @@ func TestManagedJobFailureDelegatesAtomicFailureFinalization(t *testing.T) {
 
 func TestManagedJobCancellationDelegatesDomainFinalization(t *testing.T) {
 	repository := &fakeRepository{heartbeatCancel: true}
-	handler := &fakeManagedHandler{executeErr: errors.New("execution interrupted")}
+	handler := &fakeManagedHandler{waitForCancel: true}
 	supervisor, err := New(repository, fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) { t.Fatal("generic executor must not run"); return workerprotocol.JobResult{}, nil }}, Config{
 		WorkerID: "worker-test", LeaseDuration: 3*time.Second, HeartbeatInterval: 10*time.Millisecond, PollInterval: 10*time.Millisecond,
 		ManagedHandlers: map[string]ManagedJobHandler{"backtest.execute": handler},
