@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	domain "github.com/Fatih918/crypto-tools/internal/backtest"
-	"github.com/Fatih918/crypto-tools/internal/marketdata"
 )
 
 var (
@@ -123,6 +122,3 @@ func (p *ExecutionPipeline) Execute(ctx context.Context, runID string) (Executio
 	return ExecutionOutput{Simulation: simulation, Metrics: metrics}, nil
 }
 
-// Strategy implementations receive source observations, not transformed
-// accounting candles, so they can use indicators and provenance fields.
-var _ = []marketdata.Candle{}
