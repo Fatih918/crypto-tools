@@ -27,13 +27,17 @@ type jobLeaseVerifier interface {
 	AssertLeaseInTx(context.Context, pgx.Tx, string, string) error
 }
 
+type runStartWriter interface {
+	EnsureRunningInTx(context.Context, pgx.Tx, string, time.Time) error
+}
+
 // StartFinalizationService changes a queued run to running only when the
 // corresponding queue job is still leased by the current worker.
 type StartFinalizationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	runs runStatusWriter
+	runs runStartWriter
 	jobs jobLeaseVerifier
 }
 
@@ -56,7 +60,7 @@ func NewStartFinalizationServiceWithRepositories(
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	},
-	runs runStatusWriter,
+	runs runStartWriter,
 	jobQueue jobLeaseVerifier,
 ) (*StartFinalizationService, error) {
 	if beginner == nil || runs == nil || jobQueue == nil {
@@ -84,8 +88,9 @@ func (s *StartFinalizationService) Finalize(ctx context.Context, request StartFi
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
 	// Keep lock ordering consistent with successful finalization: run first,
-	// queue second. The lifecycle insert is rolled back if the lease is stale.
-	if err := s.runs.AppendStatusInTx(ctx, tx, request.RunID, domain.BacktestRunRunning, request.StartedAt); err != nil {
+	// queue second. A retry leaves an existing running event unchanged; a first
+	// attempt appends it. Either path rolls back if the lease is stale.
+	if err := s.runs.EnsureRunningInTx(ctx, tx, request.RunID, request.StartedAt); err != nil {
 		return fmt.Errorf("append running run event: %w", err)
 	}
 	if err := s.jobs.AssertLeaseInTx(ctx, tx, request.JobID, request.WorkerID); err != nil {
