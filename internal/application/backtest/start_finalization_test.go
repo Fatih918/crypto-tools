@@ -94,7 +94,7 @@ func TestStartFinalizationPostgresRequiresActiveWorkerLease(t *testing.T) {
 		if claimed.ID != submission.JobID {
 			t.Fatalf("claimed job ID = %q, want %q", claimed.ID, submission.JobID)
 		}
-		return submission, manifest.CreatedAt.Add(time.Microsecond)
+		return submission, manifest.CreatedAt.UTC().Truncate(time.Microsecond).Add(time.Microsecond)
 	}
 
 	valid, startedAt := submitAndClaim("valid")
