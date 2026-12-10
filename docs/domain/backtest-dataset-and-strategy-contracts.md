@@ -17,7 +17,7 @@ The canonicalization identifier is `market-candle-dataset-v1`.
 
 - sorts scopes and observations deterministically, so input slice order does not change the digest;
 - requires one or more valid scopes and at least one candle;
-- enforces a maximum of 500,000 observations before allocating canonical output;
+- defaults to a 50,000-observation budget before allocating canonical output; callers may use `BuildDatasetSnapshotWithLimit` to select another explicit limit up to the hard ceiling of 500,000;
 - requires every observation to belong to the selected provider and exactly one declared instrument/timeframe scope;
 - accepts only finalized candles with `quality_status=valid`;
 - validates OHLCV structure and requires the candle interval to match the declared timeframe;
@@ -51,3 +51,6 @@ No production pattern strategy is registered by this increment. Geometric patter
 - Compare the recomputed snapshot fingerprint with the manifest fingerprint and fail closed on mismatch.
 - Add a versioned strategy implementation only after its signal semantics, stop resolver, and no-lookahead behavior are explicitly specified.
 - Add PostgreSQL integration tests for gaps, changed source observations, mixed providers, non-final candles, and multiple scopes.
+
+
+The 50,000 default is intended as a conservative local-first execution budget, not a measured RAM guarantee. The worker applies its configured limit again while resolving PostgreSQL rows. See `docs/domain/backtest-resource-budgets.md`.

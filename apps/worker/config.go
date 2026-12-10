@@ -5,20 +5,24 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
+
+	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
 )
 
 type workerConfig struct {
-	WorkerID          string
-	MetricsAddr       string
-	PythonExecutable  string
-	WorkingDir        string
-	PythonSourceDir   string
-	LeaseDuration     time.Duration
-	HeartbeatInterval time.Duration
-	PollInterval      time.Duration
-	RetryDelay        time.Duration
+	WorkerID                  string
+	MetricsAddr               string
+	PythonExecutable          string
+	WorkingDir                string
+	PythonSourceDir           string
+	LeaseDuration             time.Duration
+	HeartbeatInterval         time.Duration
+	PollInterval              time.Duration
+	RetryDelay                time.Duration
+	BacktestMaxDatasetCandles int
 }
 
 func loadWorkerConfig() (workerConfig, error) {
@@ -51,6 +55,7 @@ func loadWorkerConfig() (workerConfig, error) {
 		WorkingDir: absoluteWorkingDir, PythonSourceDir: pythonSourceDir,
 		LeaseDuration: 30 * time.Second, HeartbeatInterval: 10 * time.Second,
 		PollInterval: time.Second, RetryDelay: 5 * time.Second,
+		BacktestMaxDatasetCandles: backtestapp.DefaultBacktestDatasetCandles,
 	}
 	durations := []struct {
 		key      string
@@ -72,6 +77,13 @@ func loadWorkerConfig() (workerConfig, error) {
 			return workerConfig{}, fmt.Errorf("%s must be a valid positive duration", item.key)
 		}
 		*item.target = value
+	}
+	if raw := strings.TrimSpace(os.Getenv("CIP_BACKTEST_MAX_DATASET_CANDLES")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > backtestapp.MaxBacktestDatasetCandles {
+			return workerConfig{}, fmt.Errorf("CIP_BACKTEST_MAX_DATASET_CANDLES must be an integer between 1 and %d", backtestapp.MaxBacktestDatasetCandles)
+		}
+		cfg.BacktestMaxDatasetCandles = value
 	}
 	if cfg.LeaseDuration < 3*time.Second || cfg.LeaseDuration > 24*time.Hour {
 		return workerConfig{}, fmt.Errorf("CIP_WORKER_LEASE_DURATION must be between 3s and 24h")

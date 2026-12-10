@@ -56,6 +56,7 @@ func run() error {
 		"python_executable", workerConfig.PythonExecutable,
 		"python_working_dir", workerConfig.WorkingDir,
 		"lease_duration", workerConfig.LeaseDuration,
+		"backtest_max_dataset_candles", workerConfig.BacktestMaxDatasetCandles,
 		"heartbeat_interval", workerConfig.HeartbeatInterval,
 		"poll_interval", workerConfig.PollInterval,
 	)
@@ -88,7 +89,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize backtest run repository: %w", err)
 	}
-	datasetResolver, err := backtest.NewPostgresDatasetResolver(pool)
+	datasetResolver, err := backtest.NewPostgresDatasetResolverWithConfig(pool, backtest.PostgresDatasetResolverConfig{
+		MaxCandles: workerConfig.BacktestMaxDatasetCandles,
+	})
 	if err != nil {
 		return fmt.Errorf("initialize backtest dataset resolver: %w", err)
 	}

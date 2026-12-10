@@ -160,3 +160,33 @@ func TestStrategyExecutorRegistryRejectsInvalidExecutor(t *testing.T) {
 		t.Fatal("expected invalid identity to be rejected")
 	}
 }
+
+func TestBuildDatasetSnapshotEnforcesConfiguredCandleBudget(t *testing.T) {
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	scopes := []domain.InstrumentScope{{
+		InstrumentID: "instrument-1", VenueID: "venue-1", MarketType: "spot", Timeframe: "1h",
+	}}
+	candles := []marketdata.Candle{
+		testDatasetCandle(start, "1.0"),
+		testDatasetCandle(start.Add(time.Hour), "2.0"),
+	}
+	_, err := BuildDatasetSnapshotWithLimit(
+		"provider-1", scopes, domain.EvaluationRange{Start: start, End: start.Add(2 * time.Hour)}, candles, 1,
+	)
+	if !errors.Is(err, ErrInvalidDataset) {
+		t.Fatalf("over-budget dataset error = %v, want ErrInvalidDataset", err)
+	}
+	for _, limit := range []int{0, MaxBacktestDatasetCandles + 1} {
+		_, err := BuildDatasetSnapshotWithLimit(
+			"provider-1", scopes, domain.EvaluationRange{Start: start, End: start.Add(2 * time.Hour)}, candles, limit,
+		)
+		if !errors.Is(err, ErrInvalidDataset) {
+			t.Fatalf("invalid limit %d error = %v, want ErrInvalidDataset", limit, err)
+		}
+	}
+	if _, err := BuildDatasetSnapshotWithLimit(
+		"provider-1", scopes, domain.EvaluationRange{Start: start, End: start.Add(2 * time.Hour)}, candles, 2,
+	); err != nil {
+		t.Fatalf("dataset at exact configured budget should pass: %v", err)
+	}
+}
