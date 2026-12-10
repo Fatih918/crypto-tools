@@ -49,6 +49,19 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 	input := manifest.Input
 	observations := make([]marketdata.Candle, 0)
 	for _, scope := range input.Scopes {
+		var scopeExists bool
+		if err := r.db.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1
+				FROM cip.instruments
+				WHERE id = $1 AND venue_id = $2 AND market_type = $3
+			)
+		`, scope.InstrumentID, scope.VenueID, scope.MarketType).Scan(&scopeExists); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("verify canonical instrument scope %s: %w", scope.InstrumentID, err)
+		}
+		if !scopeExists {
+			return DatasetSnapshot{}, fmt.Errorf("%w: instrument=%s venue=%s market_type=%s", ErrDatasetScopeMismatch, scope.InstrumentID, scope.VenueID, scope.MarketType)
+		}
 		remaining := MaxBacktestDatasetCandles - len(observations)
 		if remaining <= 0 {
 			return DatasetSnapshot{}, ErrDatasetTooLarge
