@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
 )
 
 type workerConfig struct {
@@ -53,7 +55,7 @@ func loadWorkerConfig() (workerConfig, error) {
 		WorkingDir: absoluteWorkingDir, PythonSourceDir: pythonSourceDir,
 		LeaseDuration: 30 * time.Second, HeartbeatInterval: 10 * time.Second,
 		PollInterval: time.Second, RetryDelay: 5 * time.Second,
-		BacktestMaxDatasetCandles: 50000,
+		BacktestMaxDatasetCandles: backtestapp.DefaultBacktestDatasetCandles,
 	}
 	durations := []struct {
 		key      string
@@ -78,8 +80,8 @@ func loadWorkerConfig() (workerConfig, error) {
 	}
 	if raw := strings.TrimSpace(os.Getenv("CIP_BACKTEST_MAX_DATASET_CANDLES")); raw != "" {
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 1 || value > 500000 {
-			return workerConfig{}, fmt.Errorf("CIP_BACKTEST_MAX_DATASET_CANDLES must be an integer between 1 and 500000")
+		if err != nil || value < 1 || value > backtestapp.MaxBacktestDatasetCandles {
+			return workerConfig{}, fmt.Errorf(fmt.Sprintf("CIP_BACKTEST_MAX_DATASET_CANDLES must be an integer between 1 and %d", backtestapp.MaxBacktestDatasetCandles))
 		}
 		cfg.BacktestMaxDatasetCandles = value
 	}
