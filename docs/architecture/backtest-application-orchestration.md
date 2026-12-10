@@ -70,7 +70,7 @@ The worker must dispatch by a stable job type and schema version. Backtest simul
 
 The worker must honor context cancellation and current queue lease ownership. A stale worker must not persist results or terminal lifecycle events.
 
-Before `ExecutionPipeline.Execute` can run, the queue claim must be reflected in the public run lifecycle. `StartFinalizationService` ensures the run is running and verifies the current unexpired queue lease under one caller-owned transaction. The first claim appends queued-to-running; a retry whose latest run event is already running does not append a duplicate event. It locks the queue lease and run state in one transaction; if lease verification fails, any first-start event rolls back and the run remains queued. The lease check deliberately permits an already-persisted cancellation request: the supervisor can observe it on heartbeat and route it through `FailureFinalizationService`, which gives cancellation precedence and atomically finalizes both records. This start transition must not be implemented as an unguarded `AppendStatus` call.
+Before `ExecutionPipeline.Execute` can run, the queue claim must be reflected in the public run lifecycle. `StartFinalizationService` ensures the run is running and verifies the current unexpired queue lease under one caller-owned transaction. The first claim appends queued-to-running; a retry whose latest run event is already running does not append a duplicate event. It locks and verifies the queue lease first, then locks the run state in the same transaction; if lease verification fails, no run event is written and the run remains queued. The lease check deliberately permits an already-persisted cancellation request: the supervisor can observe it on heartbeat and route it through `FailureFinalizationService`, which gives cancellation precedence and atomically finalizes both records. This start transition must not be implemented as an unguarded `AppendStatus` call.
 
 ### Read API
 
@@ -110,7 +110,7 @@ For a registered managed job type, the supervisor:
 3. Delegates successful, failed, and requested-cancellation finalization to the handler.
 4. Never calls generic queue `Complete`, `Fail`, or `AcknowledgeCancellation` for that job.
 
-The handler receives the complete claimed queue job, including its queue schema version and reference-only payload. It must use the existing lease-aware finalization services and must not persist terminal state after lease loss. Unregistered non-backtest job types continue through the generic Python worker path; unregistered `backtest.*` types are permanently rejected rather than sent to Python. On shutdown or lease loss, the supervisor cancels execution and leaves the lease to expire; it does not ask the handler to finalize.
+The handler receives the complete claimed queue job, including its queue schema version and reference-only payload. It must use the existing lease-aware finalization services and must not persist terminal state after lease loss. Start, success, and failure finalizers acquire locks in queue-then-run order to avoid deadlocks between stale and reclaimed worker attempts. Unregistered non-backtest job types continue through the generic Python worker path; unregistered `backtest.*` types are permanently rejected rather than sent to Python. On shutdown or lease loss, the supervisor cancels execution and leaves the lease to expire; it does not ask the handler to finalize.
 
 
 ### Concrete backtest handler
