@@ -18,6 +18,7 @@ import (
 var (
 	ErrNotFound        = errors.New("job not found")
 	ErrLeaseLost       = errors.New("job lease is no longer owned by worker")
+	ErrCancellationRequested = errors.New("job cancellation was requested")
 	ErrInvalidRequest  = errors.New("invalid job request")
 	ErrResultConflict  = errors.New("job already completed with a different result")
 	ErrQueueFull       = errors.New("compute job queue is at capacity")
@@ -324,6 +325,59 @@ func (r *Repository) Complete(ctx context.Context, jobID, workerID string, resul
 			}
 			return ErrResultConflict
 		}
+		return ErrLeaseLost
+	}
+	return nil
+}
+
+// CompleteInTx marks a job successful under the caller's transaction and
+// verifies that the worker still owns an unexpired lease. The caller controls
+// commit/rollback so queue completion can be atomic with domain finalization.
+func (r *Repository) CompleteInTx(ctx context.Context, tx pgx.Tx, jobID, workerID string, result map[string]any) error {
+	if r == nil || tx == nil || strings.TrimSpace(jobID) == "" || strings.TrimSpace(workerID) == "" {
+		return fmt.Errorf("%w: repository, transaction, job ID and worker ID are required", ErrInvalidRequest)
+	}
+	if result == nil {
+		result = map[string]any{}
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("%w: encode result: %v", ErrInvalidRequest, err)
+	}
+	if len(encoded) > MaxJobResultBytes {
+		return fmt.Errorf("%w: maximum is %d bytes", ErrResultTooLarge, MaxJobResultBytes)
+	}
+
+	var status, leaseOwner string
+	var leaseActive, cancelRequested bool
+	err = tx.QueryRow(ctx, `
+		SELECT status, COALESCE(lease_owner,''), lease_expires_at > NOW(),
+			cancel_requested_at IS NOT NULL
+		FROM cip.compute_jobs WHERE id=$1 FOR UPDATE
+	`, jobID).Scan(&status, &leaseOwner, &leaseActive, &cancelRequested)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("lock job for transactional completion: %w", err)
+	}
+	if status != "running" || leaseOwner != workerID || !leaseActive {
+		return ErrLeaseLost
+	}
+	if cancelRequested {
+		return ErrCancellationRequested
+	}
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE cip.compute_jobs SET status='succeeded', result=$3::jsonb,
+			lease_owner=NULL, lease_expires_at=NULL, completed_at=NOW(), updated_at=NOW()
+		WHERE id=$1 AND status='running' AND lease_owner=$2
+			AND lease_expires_at > NOW() AND cancel_requested_at IS NULL
+	`, jobID, workerID, encoded)
+	if err != nil {
+		return fmt.Errorf("complete job in transaction: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
 		return ErrLeaseLost
 	}
 	return nil
