@@ -40,7 +40,7 @@ func NewBacktestHandler(service submitter, reader runReader) http.Handler {
 }
 
 type submitBacktestRequest struct {
-	RunID string                             `json:"run_id"`
+	RunID string                              `json:"run_id"`
 	Input domain.BacktestReproducibilityInput `json:"input"`
 }
 
