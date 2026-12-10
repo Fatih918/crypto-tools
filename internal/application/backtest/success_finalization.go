@@ -34,6 +34,7 @@ type runStatusWriter interface {
 }
 
 type jobSuccessWriter interface {
+	AssertLeaseInTx(context.Context, pgx.Tx, string, string) error
 	CompleteInTx(context.Context, pgx.Tx, string, string, map[string]any) error
 }
 
@@ -104,6 +105,12 @@ func (s *SuccessFinalizationService) Finalize(ctx context.Context, request Succe
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
+	// Lock and validate the queue lease before locking the run/result rows.
+	// All finalizers use queue -> run lock order to avoid retry/finalization
+	// deadlocks between an expired worker and a newly claimed attempt.
+	if err := s.jobs.AssertLeaseInTx(ctx, tx, request.JobID, request.WorkerID); err != nil {
+		return fmt.Errorf("verify backtest queue lease: %w", err)
+	}
 	if err := s.results.StoreInTx(ctx, tx, request.Simulation, request.Metrics); err != nil {
 		return fmt.Errorf("persist backtest result: %w", err)
 	}
