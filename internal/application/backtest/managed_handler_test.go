@@ -139,7 +139,7 @@ func TestManagedHandlerUnknownStrategyIsPermanent(t *testing.T) {
 		t.Fatalf("create handler: %v", err)
 	}
 	_, err = handler.Execute(context.Background(), validBacktestJob(manifest.RunID))
-	var classified workersupervisor.ClassifiedManagedJobError
+	var classified workersupervisor.workersupervisor.ClassifiedManagedJobError
 	if !errors.As(err, &classified) {
 		t.Fatalf("execute error = %v, want classified error", err)
 	}
@@ -154,7 +154,7 @@ func TestManagedHandlerRejectsMalformedQueuePayload(t *testing.T) {
 	job := validBacktestJob(manifest.RunID)
 	job.Payload["unexpected"] = true
 	_, err := handler.Execute(context.Background(), job)
-	var classified ClassifiedManagedJobError
+	var classified workersupervisor.ClassifiedManagedJobError
 	if !errors.As(err, &classified) || classified.JobFailure().Retryable {
 		t.Fatalf("malformed payload error = %v, want permanent classified error", err)
 	}
@@ -180,7 +180,7 @@ func TestManagedHandlerRejectsOutputForDifferentRun(t *testing.T) {
 	output.Simulation.RunID = "different-run"
 	success := handler.success.(*managedSuccessFinalizerStub)
 	err := handler.FinalizeSuccess(context.Background(), validBacktestJob(manifest.RunID), "worker-1", output)
-	var classified ClassifiedManagedJobError
+	var classified workersupervisor.ClassifiedManagedJobError
 	if !errors.As(err, &classified) || classified.JobFailure().Retryable || success.calls != 0 {
 		t.Fatalf("mismatched output error = %v, finalizer calls = %d", err, success.calls)
 	}
