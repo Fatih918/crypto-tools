@@ -282,7 +282,6 @@ func TestOversizedSuccessfulResultBecomesTerminalJobFailure(t *testing.T) {
 	}
 }
 
-
 type fakeManagedHandler struct {
 	startErr       error
 	executeValue   any
