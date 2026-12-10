@@ -20,7 +20,11 @@ import (
 // depend on the exact byte representation used for their dataset fingerprint.
 const (
 	DatasetCanonicalizationVersion = "market-candle-dataset-v1"
-	MaxBacktestDatasetCandles      = 500000
+	// DefaultBacktestDatasetCandles is the conservative local-worker default.
+	DefaultBacktestDatasetCandles = 50000
+	// MaxBacktestDatasetCandles is the absolute safety ceiling. Raising the
+	// default requires an explicit worker configuration override.
+	MaxBacktestDatasetCandles = 500000
 )
 
 var ErrInvalidDataset = errors.New("invalid backtest dataset")
@@ -67,6 +71,24 @@ func BuildDatasetSnapshot(
 	evaluationRange domain.EvaluationRange,
 	observations []marketdata.Candle,
 ) (DatasetSnapshot, error) {
+	return BuildDatasetSnapshotWithLimit(
+		providerID, scopes, evaluationRange, observations, DefaultBacktestDatasetCandles,
+	)
+}
+
+// BuildDatasetSnapshotWithLimit validates and fingerprints a dataset under an
+// explicit candle-count budget. The configured limit can be lowered for small
+// devices but cannot exceed the package's absolute safety ceiling.
+func BuildDatasetSnapshotWithLimit(
+	providerID string,
+	scopes []domain.InstrumentScope,
+	evaluationRange domain.EvaluationRange,
+	observations []marketdata.Candle,
+	maxCandles int,
+) (DatasetSnapshot, error) {
+	if maxCandles < 1 || maxCandles > MaxBacktestDatasetCandles {
+		return DatasetSnapshot{}, fmt.Errorf("%w: max candle limit must be between 1 and %d", ErrInvalidDataset, MaxBacktestDatasetCandles)
+	}
 	if strings.TrimSpace(providerID) == "" {
 		return DatasetSnapshot{}, fmt.Errorf("%w: provider ID is required", ErrInvalidDataset)
 	}
@@ -79,8 +101,8 @@ func BuildDatasetSnapshot(
 	if len(observations) == 0 {
 		return DatasetSnapshot{}, fmt.Errorf("%w: no candle observations supplied", ErrInvalidDataset)
 	}
-	if len(observations) > MaxBacktestDatasetCandles {
-		return DatasetSnapshot{}, fmt.Errorf("%w: candle count exceeds limit %d", ErrInvalidDataset, MaxBacktestDatasetCandles)
+	if len(observations) > maxCandles {
+		return DatasetSnapshot{}, fmt.Errorf("%w: candle count %d exceeds configured limit %d", ErrInvalidDataset, len(observations), maxCandles)
 	}
 
 	canonicalScopes := append([]domain.InstrumentScope(nil), scopes...)
