@@ -1,0 +1,166 @@
+package backtest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	domain "github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
+	"github.com/jackc/pgx/v5"
+)
+
+var (
+	ErrDatasetFingerprintMismatch = errors.New("backtest dataset fingerprint mismatch")
+	ErrDatasetScopeMismatch       = errors.New("backtest dataset scope does not match canonical instrument")
+	ErrDatasetTooLarge            = errors.New("backtest dataset exceeds configured candle limit")
+)
+
+type datasetQueryer interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+// PostgresDatasetResolver reads provider-specific finalized observations from
+// PostgreSQL. The query contract is intentionally narrow so a pgx pool or
+// caller-owned transaction can provide a consistent database snapshot.
+type PostgresDatasetResolver struct {
+	db datasetQueryer
+}
+
+func NewPostgresDatasetResolver(db datasetQueryer) (*PostgresDatasetResolver, error) {
+	if db == nil {
+		return nil, errors.New("PostgreSQL dataset queryer is required")
+	}
+	return &PostgresDatasetResolver{db: db}, nil
+}
+
+// Resolve loads every candle in the manifest's exact half-open range, verifies
+// canonical venue/market identity, recomputes the versioned dataset digest, and
+// compares it with the immutable manifest before returning executable candles.
+func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.BacktestRunManifest) (DatasetSnapshot, error) {
+	if r == nil || r.db == nil {
+		return DatasetSnapshot{}, errors.New("PostgreSQL dataset resolver is not initialized")
+	}
+	if err := manifest.Validate(); err != nil {
+		return DatasetSnapshot{}, fmt.Errorf("validate backtest manifest: %w", err)
+	}
+
+	input := manifest.Input
+	observations := make([]marketdata.Candle, 0)
+	for _, scope := range input.Scopes {
+		var scopeExists bool
+		if err := r.db.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1
+				FROM cip.instruments
+				WHERE id = $1 AND venue_id = $2 AND market_type = $3
+			)
+		`, scope.InstrumentID, scope.VenueID, scope.MarketType).Scan(&scopeExists); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("verify canonical instrument scope %s: %w", scope.InstrumentID, err)
+		}
+		if !scopeExists {
+			return DatasetSnapshot{}, fmt.Errorf("%w: instrument=%s venue=%s market_type=%s", ErrDatasetScopeMismatch, scope.InstrumentID, scope.VenueID, scope.MarketType)
+		}
+		remaining := MaxBacktestDatasetCandles - len(observations)
+		if remaining <= 0 {
+			return DatasetSnapshot{}, ErrDatasetTooLarge
+		}
+		rows, err := r.db.Query(ctx, `
+			SELECT
+				c.id::text,
+				c.instrument_id::text,
+				c.provider_id,
+				c.timeframe,
+				c.interval_seconds,
+				c.open_time,
+				c.close_time,
+				c.open::text,
+				c.high::text,
+				c.low::text,
+				c.close::text,
+				c.volume::text,
+				COALESCE(c.quote_volume::text, ''),
+				COALESCE(c.trade_count, -1),
+				c.is_final,
+				c.quality_status,
+				COALESCE(c.source_payload_hash, ''::bytea)
+			FROM cip.market_candles c
+			JOIN cip.instruments i ON i.id = c.instrument_id
+			WHERE c.provider_id = $1
+				AND c.instrument_id = $2
+				AND c.timeframe = $3
+				AND i.venue_id = $4
+				AND i.market_type = $5
+				AND c.open_time >= $6
+				AND c.open_time < $7
+			ORDER BY c.open_time ASC
+			LIMIT $8
+		`, input.Dataset.ProviderID, scope.InstrumentID, scope.Timeframe,
+			scope.VenueID, scope.MarketType, input.Range.Start, input.Range.End, remaining+1)
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("query dataset scope %s/%s: %w", scope.InstrumentID, scope.Timeframe, err)
+		}
+
+		scopeCount := 0
+		for rows.Next() {
+			if len(observations) >= MaxBacktestDatasetCandles {
+				rows.Close()
+				return DatasetSnapshot{}, ErrDatasetTooLarge
+			}
+			var candle marketdata.Candle
+			var quoteVolume string
+			var tradeCount int64
+			if err := rows.Scan(
+				&candle.ID, &candle.InstrumentID, &candle.ProviderID,
+				&candle.Timeframe, &candle.IntervalSeconds, &candle.OpenTime,
+				&candle.CloseTime, &candle.Open, &candle.High, &candle.Low,
+				&candle.Close, &candle.Volume, &quoteVolume, &tradeCount,
+				&candle.IsFinal, &candle.QualityStatus, &candle.SourcePayloadHash,
+			); err != nil {
+				rows.Close()
+				return DatasetSnapshot{}, fmt.Errorf("scan dataset candle: %w", err)
+			}
+			if candle.InstrumentID != scope.InstrumentID {
+				rows.Close()
+				return DatasetSnapshot{}, fmt.Errorf("%w: requested %s, received %s", ErrDatasetScopeMismatch, scope.InstrumentID, candle.InstrumentID)
+			}
+			if quoteVolume != "" {
+				candle.QuoteVolume = &quoteVolume
+			}
+			if tradeCount >= 0 {
+				candle.TradeCount = &tradeCount
+			}
+			observations = append(observations, candle)
+			scopeCount++
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return DatasetSnapshot{}, fmt.Errorf("iterate dataset candles: %w", err)
+		}
+		rows.Close()
+		if scopeCount > remaining {
+			return DatasetSnapshot{}, ErrDatasetTooLarge
+		}
+	}
+
+	snapshot, err := BuildDatasetSnapshot(
+		input.Dataset.ProviderID,
+		input.Scopes,
+		input.Range,
+		observations,
+	)
+	if err != nil {
+		return DatasetSnapshot{}, fmt.Errorf("validate resolved market dataset: %w", err)
+	}
+	if !strings.EqualFold(snapshot.Fingerprint, input.Dataset.Fingerprint) {
+		return DatasetSnapshot{}, fmt.Errorf(
+			"%w: manifest=%s resolved=%s",
+			ErrDatasetFingerprintMismatch,
+			input.Dataset.Fingerprint,
+			snapshot.Fingerprint,
+		)
+	}
+	return snapshot, nil
+}
