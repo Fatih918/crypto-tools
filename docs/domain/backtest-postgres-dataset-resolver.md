@@ -17,7 +17,7 @@ For every manifest scope, the resolver:
 1. Validates the complete manifest and its immutable input fingerprint.
 2. Verifies the canonical instrument exists with the exact instrument ID, venue ID, and market type.
 3. Queries only the manifest provider, instrument, timeframe, and half-open evaluation range `[start, end)`.
-4. Orders observations by candle open time and enforces the global 500,000-candle bound.
+4. Orders observations by candle open time and enforces the configured global candle budget. The default resolver budget is 50,000; the absolute implementation ceiling is 500,000.
 5. Reads exact PostgreSQL numeric text, optional quote volume/trade count, finality, quality, and source payload hash.
 6. Passes the complete observations to `BuildDatasetSnapshot`, which rejects non-final or non-valid data, duplicates, gaps, range misalignment, and invalid OHLCV values.
 7. Recomputes the `market-candle-dataset-v1` SHA-256 fingerprint and compares it with `manifest.Input.Dataset.Fingerprint`.
@@ -46,7 +46,9 @@ The PostgreSQL integration test inserts canonical asset, venue, instrument, and 
 - changing a stored candle after manifest creation causes a fingerprint mismatch;
 - a venue/market identity mismatch is rejected before candle execution.
 
-The CI PostgreSQL service executes this integration test through `CIP_TEST_DATABASE_URL`.
+The CI PostgreSQL service executes this integration test through `CIP_TEST_DATABASE_URL`. The integration test also verifies that a resolver configured below the persisted candle count returns `ErrDatasetTooLarge` without returning a partial snapshot.
+
+See `docs/domain/backtest-resource-budgets.md` for the local-worker default, explicit override, concurrency behavior, and hardware-validation limitations.
 
 ## Dataset identity note
 
