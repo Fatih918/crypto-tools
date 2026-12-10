@@ -22,10 +22,10 @@ Unknown `backtest.*` job types must not be sent to the generic Python worker. Th
 
 ## Lifecycle
 
-1. `Start` validates the queue contract and invokes `StartFinalizationService`. The queued-to-running run event is committed only while the current worker owns an active queue lease.
+1. `Start` validates the queue contract and invokes `StartFinalizationService`. The first attempt appends queued-to-running only while the current worker owns an active queue lease; a retry with an already-running run preserves the original event and verifies the new lease without appending a duplicate transition.
 2. `Execute` loads the immutable running manifest, resolves the exact strategy ID/version and fingerprint-verified finalized candle dataset, then executes the Go portfolio simulator and performance metric engine.
 3. `FinalizeSuccess` accepts only an `ExecutionOutput` for the same run ID and delegates to `SuccessFinalizationService`. Result rows, the succeeded run event, and queue completion commit in one transaction under the lease.
-4. `FinalizeFailure` delegates the structured error and retry delay to `FailureFinalizationService`. Retryable failures may requeue the queue job while the run remains running; exhausted/permanent failures terminate both lifecycles atomically.
+4. `FinalizeFailure` delegates the structured error and retry delay to `FailureFinalizationService`. Retryable failures may requeue the queue job while the run remains running; the next claim can resume that run without attempting an illegal running-to-running transition. Exhausted/permanent failures terminate both lifecycles atomically.
 5. `FinalizeCancellation` delegates a non-retryable cancellation reason. The queue repository gives a persisted cancellation request precedence and the handler requires the resulting queue state to be `cancelled`.
 
 No handler method writes queue rows or run lifecycle events directly.
