@@ -98,3 +98,16 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 - No XLSX generation in M13.7 (M13.8).
 - No Redis, Kafka, microservices, or separate backtest service.
 - No large market-data payloads inside queue messages.
+
+
+### Supervisor-managed job lifecycle delegation
+
+The generic worker supervisor retains polling, lease heartbeat, cancellation observation, shutdown behavior, and metrics. A job type may be registered with a `ManagedJobHandler` when its domain lifecycle cannot use the generic worker-result persistence path.
+
+For a registered managed job type, the supervisor:
+1. Calls the handler start transition before computation.
+2. Runs domain execution under the supervisor-owned cancellable context.
+3. Delegates successful, failed, and requested-cancellation finalization to the handler.
+4. Never calls generic queue `Complete`, `Fail`, or `AcknowledgeCancellation` for that job.
+
+The handler receives the complete claimed queue job, including its queue schema version and reference-only payload. It must use the existing lease-aware finalization services and must not persist terminal state after lease loss. Unregistered job types continue through the existing generic Python worker path. On shutdown or lease loss, the supervisor cancels execution and leaves the lease to expire; it does not ask the handler to finalize.

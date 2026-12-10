@@ -24,6 +24,23 @@ type JobExecutor interface {
 	Execute(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error)
 }
 
+// ClassifiedManagedJobError lets a handler mark permanent validation errors.
+type ClassifiedManagedJobError interface {
+	JobFailure() jobs.JobError
+}
+
+// ManagedJobHandler owns domain execution and transactional lifecycle
+// finalization for a specific queue job type. The supervisor still owns lease
+// heartbeats and shutdown, but never independently completes/fails a managed
+// job or acknowledges its cancellation.
+type ManagedJobHandler interface {
+	Start(context.Context, jobs.Job, string) error
+	Execute(context.Context, jobs.Job) (any, error)
+	FinalizeSuccess(context.Context, jobs.Job, string, any) error
+	FinalizeFailure(context.Context, jobs.Job, string, jobs.JobError, time.Duration) (string, error)
+	FinalizeCancellation(context.Context, jobs.Job, string) error
+}
+
 type Observer interface {
 	ObservePoll(result string)
 	ObserveClaimed()
@@ -39,6 +56,7 @@ type Config struct {
 	PollInterval      time.Duration
 	RetryDelay        time.Duration
 	Observer          Observer
+	ManagedHandlers   map[string]ManagedJobHandler
 }
 
 type Supervisor struct {
@@ -66,6 +84,14 @@ func New(repository JobRepository, executor JobExecutor, config Config) (*Superv
 	if config.RetryDelay < 0 {
 		return nil, errors.New("retry delay must not be negative")
 	}
+	managedHandlers := make(map[string]ManagedJobHandler, len(config.ManagedHandlers))
+	for jobType, handler := range config.ManagedHandlers {
+		if strings.TrimSpace(jobType) == "" || strings.TrimSpace(jobType) != jobType || handler == nil {
+			return nil, errors.New("managed job handlers require canonical job types and non-nil handlers")
+		}
+		managedHandlers[jobType] = handler
+	}
+	config.ManagedHandlers = managedHandlers
 	return &Supervisor{repository: repository, executor: executor, config: config}, nil
 }
 
@@ -129,11 +155,23 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 		CorrelationID: job.CorrelationID,
 		Payload:       job.Payload,
 	}
+	managedHandler := s.config.ManagedHandlers[job.JobType]
+	if managedHandler != nil {
+		if err := managedHandler.Start(parent, job, s.config.WorkerID); err != nil {
+			return fmt.Errorf("start managed job lifecycle: %w", err)
+		}
+	}
+
 	executionCtx, cancelExecution := context.WithCancel(parent)
 	defer cancelExecution()
 
 	resultCh := make(chan executionResult, 1)
 	go func() {
+		if managedHandler != nil {
+			value, err := managedHandler.Execute(executionCtx, job)
+			resultCh <- executionResult{managedValue: value, err: err}
+			return
+		}
 		result, err := s.executor.Execute(executionCtx, envelope)
 		resultCh <- executionResult{result: result, err: err}
 	}()
@@ -156,14 +194,46 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				return nil
 			}
 			if completed.err != nil {
-				outcome = "failed"
-				err := s.repository.Fail(parent, job.ID, s.config.WorkerID, jobs.JobError{
+				failure := jobs.JobError{
 					Code: "WORKER_PROCESS_FAILED", Message: "worker process failed", Retryable: true,
-				}, s.config.RetryDelay)
-				if err != nil {
-					outcome = "error"
 				}
-				return err
+				if managedHandler != nil {
+					failure.Code = "WORKER_EXECUTION_FAILED"
+					failure.Message = "managed job execution failed"
+				}
+				var classified ClassifiedManagedJobError
+				if errors.As(completed.err, &classified) {
+					if candidate := classified.JobFailure(); strings.TrimSpace(candidate.Code) != "" && strings.TrimSpace(candidate.Message) != "" {
+						failure = candidate
+					}
+				}
+				var finalizeErr error
+				if managedHandler != nil {
+					outcome, finalizeErr = s.finalizeManagedFailure(parent, managedHandler, job, failure)
+				} else {
+					outcome = "failed"
+					finalizeErr = s.repository.Fail(parent, job.ID, s.config.WorkerID, failure, s.config.RetryDelay)
+					if finalizeErr != nil {
+						outcome = "error"
+					}
+				}
+				return finalizeErr
+			}
+			if managedHandler != nil {
+				if err := managedHandler.FinalizeSuccess(parent, job, s.config.WorkerID, completed.managedValue); err != nil {
+					if errors.Is(err, jobs.ErrCancellationRequested) {
+						outcome = "cancelled"
+						if cancelErr := managedHandler.FinalizeCancellation(parent, job, s.config.WorkerID); cancelErr != nil {
+							outcome = "error"
+							return fmt.Errorf("finalize managed cancellation after success race: %w", cancelErr)
+						}
+						return nil
+					}
+					outcome = "error"
+					return fmt.Errorf("finalize managed job success: %w", err)
+				}
+				outcome = "succeeded"
+				return nil
 			}
 			jobOutcome, err := s.persistResult(parent, job.ID, completed.result)
 			outcome = jobOutcome
@@ -197,7 +267,12 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				outcome = "cancelled"
 				cancelExecution()
 				<-resultCh
-				if err := s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID); err != nil {
+				if managedHandler != nil {
+					if err := managedHandler.FinalizeCancellation(parent, job, s.config.WorkerID); err != nil {
+						outcome = "error"
+						return fmt.Errorf("finalize managed job cancellation: %w", err)
+					}
+				} else if err := s.repository.AcknowledgeCancellation(parent, job.ID, s.config.WorkerID); err != nil {
 					outcome = "error"
 					return err
 				}
@@ -208,8 +283,26 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 }
 
 type executionResult struct {
-	result workerprotocol.JobResult
-	err    error
+	result       workerprotocol.JobResult
+	managedValue any
+	err          error
+}
+
+func (s *Supervisor) finalizeManagedFailure(ctx context.Context, handler ManagedJobHandler, job jobs.Job, failure jobs.JobError) (string, error) {
+	status, err := handler.FinalizeFailure(ctx, job, s.config.WorkerID, failure, s.config.RetryDelay)
+	if err != nil {
+		return "error", fmt.Errorf("finalize managed job failure: %w", err)
+	}
+	switch status {
+	case "queued":
+		return "retrying", nil
+	case "failed":
+		return "failed", nil
+	case "cancelled":
+		return "cancelled", nil
+	default:
+		return "error", fmt.Errorf("managed job finalizer returned unsupported queue status %q", status)
+	}
 }
 
 func (s *Supervisor) persistResult(ctx context.Context, jobID string, result workerprotocol.JobResult) (string, error) {
