@@ -8,6 +8,7 @@ import (
 
 	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
+	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
 
 type managedStartFinalizerStub struct {
@@ -138,7 +139,7 @@ func TestManagedHandlerUnknownStrategyIsPermanent(t *testing.T) {
 		t.Fatalf("create handler: %v", err)
 	}
 	_, err = handler.Execute(context.Background(), validBacktestJob(manifest.RunID))
-	var classified ClassifiedManagedJobError
+	var classified workersupervisor.ClassifiedManagedJobError
 	if !errors.As(err, &classified) {
 		t.Fatalf("execute error = %v, want classified error", err)
 	}
