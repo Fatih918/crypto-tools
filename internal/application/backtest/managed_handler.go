@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	ErrInvalidBacktestJob = errors.New("invalid backtest execution job")
+	ErrInvalidBacktestJob    = errors.New("invalid backtest execution job")
 	ErrInvalidBacktestOutput = errors.New("invalid backtest execution output")
 )
 
@@ -211,13 +211,13 @@ func (e classifiedBacktestJobError) Error() string {
 	return e.failure.Code + ": " + e.failure.Message + ": " + e.cause.Error()
 }
 
-func (e classifiedBacktestJobError) Unwrap() error { return e.cause }
+func (e classifiedBacktestJobError) Unwrap() error             { return e.cause }
 func (e classifiedBacktestJobError) JobFailure() jobs.JobError { return e.failure }
 
 func permanentBacktestJobError(code string, cause error) error {
 	return classifiedBacktestJobError{
 		failure: jobs.JobError{Code: code, Message: cause.Error(), Retryable: false},
-		cause: cause,
+		cause:   cause,
 	}
 }
 
@@ -235,7 +235,7 @@ func classifyBacktestExecutionError(err error) error {
 	default:
 		return classifiedBacktestJobError{
 			failure: jobs.JobError{Code: "BACKTEST_EXECUTION_FAILED", Message: err.Error(), Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	}
 }
