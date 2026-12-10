@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Fatih918/crypto-tools/internal/application/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -83,6 +84,38 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize Python executor: %w", err)
 	}
+	runRepository, err := database.NewBacktestRunRepository(pool)
+	if err != nil {
+		return fmt.Errorf("initialize backtest run repository: %w", err)
+	}
+	datasetResolver, err := backtest.NewPostgresDatasetResolver(pool)
+	if err != nil {
+		return fmt.Errorf("initialize backtest dataset resolver: %w", err)
+	}
+	// Production strategy executors are registered by the M14 strategy module.
+	// Until then, unknown strategy IDs/versions fail closed as permanent errors.
+	strategies := backtest.NewStrategyExecutorRegistry()
+	executionPipeline, err := backtest.NewExecutionPipeline(runRepository, datasetResolver, strategies)
+	if err != nil {
+		return fmt.Errorf("initialize backtest execution pipeline: %w", err)
+	}
+	startFinalizer, err := backtest.NewStartFinalizationService(pool)
+	if err != nil {
+		return fmt.Errorf("initialize backtest start finalizer: %w", err)
+	}
+	successFinalizer, err := backtest.NewSuccessFinalizationService(pool)
+	if err != nil {
+		return fmt.Errorf("initialize backtest success finalizer: %w", err)
+	}
+	failureFinalizer, err := backtest.NewFailureFinalizationService(pool)
+	if err != nil {
+		return fmt.Errorf("initialize backtest failure finalizer: %w", err)
+	}
+	backtestHandler, err := backtest.NewManagedHandler(executionPipeline, startFinalizer, successFinalizer, failureFinalizer)
+	if err != nil {
+		return fmt.Errorf("initialize backtest managed handler: %w", err)
+	}
+
 	metrics := workermetrics.New()
 	supervisor, err := workersupervisor.New(repository, executor, workersupervisor.Config{
 		WorkerID:          workerConfig.WorkerID,
@@ -91,6 +124,9 @@ func run() error {
 		PollInterval:      workerConfig.PollInterval,
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
+		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
+			backtest.BacktestExecuteJobType: backtestHandler,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("initialize worker supervisor: %w", err)
