@@ -24,6 +24,11 @@ type JobExecutor interface {
 	Execute(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error)
 }
 
+// ClassifiedManagedJobError lets a handler mark permanent validation errors.
+type ClassifiedManagedJobError interface {
+	JobFailure() jobs.JobError
+}
+
 // ManagedJobHandler owns domain execution and transactional lifecycle
 // finalization for a specific queue job type. The supervisor still owns lease
 // heartbeats and shutdown, but never independently completes/fails a managed
@@ -192,6 +197,12 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 				failure := jobs.JobError{
 					Code: "WORKER_EXECUTION_FAILED", Message: "managed job execution failed", Retryable: true,
 				}
+				var classified ClassifiedManagedJobError
+				if errors.As(completed.err, &classified) {
+					if candidate := classified.JobFailure(); strings.TrimSpace(candidate.Code) != "" && strings.TrimSpace(candidate.Message) != "" {
+						failure = candidate
+					}
+				}
 				var finalizeErr error
 				if managedHandler != nil {
 					outcome, finalizeErr = s.finalizeManagedFailure(parent, managedHandler, job, failure)
@@ -206,6 +217,14 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 			}
 			if managedHandler != nil {
 				if err := managedHandler.FinalizeSuccess(parent, job, s.config.WorkerID, completed.managedValue); err != nil {
+					if errors.Is(err, jobs.ErrCancellationRequested) {
+						outcome = "cancelled"
+						if cancelErr := managedHandler.FinalizeCancellation(parent, job, s.config.WorkerID); cancelErr != nil {
+							outcome = "error"
+							return fmt.Errorf("finalize managed cancellation after success race: %w", cancelErr)
+						}
+						return nil
+					}
 					outcome = "error"
 					return fmt.Errorf("finalize managed job success: %w", err)
 				}
