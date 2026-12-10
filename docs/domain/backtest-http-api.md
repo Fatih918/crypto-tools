@@ -35,7 +35,7 @@ Request:
 
 The abbreviated nested objects above are illustrative only; every field required by the versioned domain contracts must be supplied. The server rejects unknown JSON fields, trailing JSON values, non-canonical UUID run IDs, invalid reproducibility inputs, and oversized bodies.
 
-The client supplies `run_id` as the idempotency identity for retries. The server computes the canonical SHA-256 input fingerprint; clients cannot submit or override it. The server creates the immutable queued manifest and queue job in one database transaction. Queue payloads contain references only.
+The client supplies a unique canonical UUID `run_id` for each new run. The server uses it as the queue correlation identity and computes the canonical SHA-256 input fingerprint; clients cannot submit or override the fingerprint. The server creates the immutable queued manifest and queue job in one database transaction. Queue payloads contain references only. Repeating a submission with an existing run ID returns `409`; after an uncertain network outcome, clients should first read the run by ID rather than assume POST replay is idempotent.
 
 Success: `202 Accepted`
 
