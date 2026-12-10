@@ -215,19 +215,19 @@ func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 			Identity:   domain.StrategyIdentity{ID: "test-strategy", Version: 1},
 			Parameters: []byte(`{"lookback":14}`),
 		},
-		Dataset:  domain.DatasetIdentity{
+		Dataset: domain.DatasetIdentity{
 			ID: "test-dataset", Fingerprint: strings.Repeat("a", 64), ProviderID: "binance_spot",
 		},
-		Scopes:   []domain.InstrumentScope{{
+		Scopes: []domain.InstrumentScope{{
 			InstrumentID: "test-instrument", VenueID: "binance_spot", MarketType: "spot", Timeframe: "1h",
 		}},
-		Range:    domain.EvaluationRange{
+		Range: domain.EvaluationRange{
 			Start: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
 			End:   time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1",
 		Execution:      domain.DefaultExecutionPolicy(),
-		Portfolio:      domain.PortfolioConfig{
+		Portfolio: domain.PortfolioConfig{
 			QuoteCurrency:    "USDT",
 			InitialCash:      "10000",
 			MaxOpenPositions: 1,
@@ -260,7 +260,7 @@ func validHTTPManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 	input := validHTTPBacktestInput()
 	fingerprint := mustHTTPFingerprint(t, input)
 	return domain.BacktestRunManifest{
-		SchemaVersion: domain.BacktestRunManifestSchemaVersion,
+		SchemaVersion:    domain.BacktestRunManifestSchemaVersion,
 		RunID:            runID,
 		Input:            input,
 		InputFingerprint: fingerprint,
