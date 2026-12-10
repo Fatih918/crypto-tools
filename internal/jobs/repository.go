@@ -642,3 +642,31 @@ func (r *Repository) FailInTx(ctx context.Context, tx pgx.Tx, jobID, workerID st
 	}
 	return nextStatus, nil
 }
+
+
+// AssertLeaseInTx verifies that the worker owns the active running lease.
+// It locks the queue row until the caller commits or rolls back. A persisted
+// cancellation request is intentionally not rejected here: the caller may
+// need to append the run's running event before routing cancellation through
+// FailureFinalizationService, which commits both lifecycle states atomically.
+func (r *Repository) AssertLeaseInTx(ctx context.Context, tx pgx.Tx, jobID, workerID string) error {
+	if r == nil || tx == nil || strings.TrimSpace(jobID) == "" || strings.TrimSpace(workerID) == "" {
+		return fmt.Errorf("%w: repository, transaction, job ID and worker ID are required", ErrInvalidRequest)
+	}
+	var status, leaseOwner string
+	var leaseActive bool
+	err := tx.QueryRow(ctx, `
+		SELECT status, COALESCE(lease_owner,''), lease_expires_at > NOW()
+		FROM cip.compute_jobs WHERE id=$1 FOR UPDATE
+	`, jobID).Scan(&status, &leaseOwner, &leaseActive)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("verify job lease: %w", err)
+	}
+	if status != "running" || leaseOwner != workerID || !leaseActive {
+		return ErrLeaseLost
+	}
+	return nil
+}
