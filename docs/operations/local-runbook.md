@@ -68,8 +68,11 @@ Relevant worker settings:
 | `CIP_WORKER_POLL_INTERVAL` | `1s` | Empty-queue polling cadence |
 | `CIP_WORKER_RETRY_DELAY` | `5s` | Retry availability delay |
 | `CIP_WORKER_METRICS_ADDR` | `127.0.0.1:9091` | Worker metrics bind address |
+| `CIP_BACKTEST_MAX_DATASET_CANDLES` | `50000` | Maximum total candles resolved for one backtest run (hard ceiling: `500000`) |
 
 Heartbeat interval must remain less than half the lease duration. The application validates this relationship.
+
+For low-memory local machines, keep one worker process running and retain the default `CIP_BACKTEST_MAX_DATASET_CANDLES=50000`. The candle limit is global across every scope in a run. Raising it increases peak-memory pressure and must be validated on the target machine; it is not a direct RAM guarantee. See `docs/domain/backtest-resource-budgets.md`.
 
 ### Jobs remain queued
 
