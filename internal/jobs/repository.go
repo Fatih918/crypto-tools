@@ -589,3 +589,57 @@ func (r *Repository) EnqueueInTx(ctx context.Context, tx pgx.Tx, request Enqueue
 	}
 	return job, nil
 }
+
+
+// FailInTx persists a worker failure under the caller-owned transaction.
+// Retryable failures with attempts remaining return the job to queued; a
+// requested cancellation takes precedence; otherwise the job becomes failed.
+// The returned status lets the application append a matching terminal run
+// event only when the queue transition is terminal.
+func (r *Repository) FailInTx(ctx context.Context, tx pgx.Tx, jobID, workerID string, failure JobError, retryDelay time.Duration) (string, error) {
+	if r == nil || tx == nil || strings.TrimSpace(jobID) == "" || strings.TrimSpace(workerID) == "" ||
+		strings.TrimSpace(failure.Code) == "" || strings.TrimSpace(failure.Message) == "" || retryDelay < 0 {
+		return "", fmt.Errorf("%w: repository, transaction, job, worker, failure and non-negative retry delay are required", ErrInvalidRequest)
+	}
+	encoded, err := json.Marshal(map[string]any{
+		"code": failure.Code, "message": failure.Message, "retryable": failure.Retryable,
+	})
+	if err != nil {
+		return "", fmt.Errorf("%w: encode job error: %v", ErrInvalidRequest, err)
+	}
+	var status, leaseOwner string
+	var leaseActive, cancelRequested bool
+	var attempts, maxAttempts int
+	err = tx.QueryRow(ctx, `
+		SELECT status, COALESCE(lease_owner,''), lease_expires_at > NOW(),
+			cancel_requested_at IS NOT NULL, attempts, max_attempts
+		FROM cip.compute_jobs WHERE id=$1 FOR UPDATE
+	`, jobID).Scan(&status, &leaseOwner, &leaseActive, &cancelRequested, &attempts, &maxAttempts)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("lock job for transactional failure: %w", err)
+	}
+	if status != "running" || leaseOwner != workerID || !leaseActive {
+		return "", ErrLeaseLost
+	}
+	nextStatus := "failed"
+	if cancelRequested {
+		nextStatus = "cancelled"
+	} else if failure.Retryable && attempts < maxAttempts {
+		nextStatus = "queued"
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE cip.compute_jobs SET status=$3, error=$4::jsonb,
+			available_at=CASE WHEN $3='queued' THEN NOW()+($5 * INTERVAL '1 second') ELSE available_at END,
+			lease_owner=NULL, lease_expires_at=NULL,
+			completed_at=CASE WHEN $3='queued' THEN NULL ELSE NOW() END,
+			updated_at=NOW()
+		WHERE id=$1 AND status='running' AND lease_owner=$2
+	`, jobID, workerID, nextStatus, encoded, retryDelay.Seconds())
+	if err != nil {
+		return "", fmt.Errorf("persist transactional job failure: %w", err)
+	}
+	return nextStatus, nil
+}
