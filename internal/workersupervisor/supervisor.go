@@ -195,7 +195,11 @@ func (s *Supervisor) executeJob(parent context.Context, job jobs.Job) (returnErr
 			}
 			if completed.err != nil {
 				failure := jobs.JobError{
-					Code: "WORKER_EXECUTION_FAILED", Message: "managed job execution failed", Retryable: true,
+					Code: "WORKER_PROCESS_FAILED", Message: "worker process failed", Retryable: true,
+				}
+				if managedHandler != nil {
+					failure.Code = "WORKER_EXECUTION_FAILED"
+					failure.Message = "managed job execution failed"
 				}
 				var classified ClassifiedManagedJobError
 				if errors.As(completed.err, &classified) {
