@@ -289,6 +289,7 @@ type fakeManagedHandler struct {
 	executeErr error
 	waitForCancel bool
 	finalizeErr error
+	cancelErr error
 	finalizeStatus string
 	started bool
 	executed bool
@@ -302,7 +303,7 @@ func (h *fakeManagedHandler) Start(context.Context, jobs.Job, string) error { h.
 func (h *fakeManagedHandler) Execute(ctx context.Context, _ jobs.Job) (any, error) { h.executed = true; if h.waitForCancel { <-ctx.Done(); return nil, ctx.Err() }; return h.executeValue, h.executeErr }
 func (h *fakeManagedHandler) FinalizeSuccess(_ context.Context, _ jobs.Job, _ string, value any) error { h.successValue = value; return h.finalizeErr }
 func (h *fakeManagedHandler) FinalizeFailure(_ context.Context, _ jobs.Job, _ string, failure jobs.JobError, delay time.Duration) (string, error) { h.failure, h.failureDelay = failure, delay; if h.finalizeErr != nil { return "", h.finalizeErr }; return h.finalizeStatus, nil }
-func (h *fakeManagedHandler) FinalizeCancellation(context.Context, jobs.Job, string) error { h.cancelled = true; return h.finalizeErr }
+func (h *fakeManagedHandler) FinalizeCancellation(context.Context, jobs.Job, string) error { h.cancelled = true; return h.cancelErr }
 
 func managedSupervisor(t *testing.T, repository *fakeRepository, handler *fakeManagedHandler) *Supervisor {
 	t.Helper()
@@ -354,4 +355,30 @@ func TestManagedJobStartFailureDoesNotExecuteOrFinalize(t *testing.T) {
 	if err := supervisor.executeJob(context.Background(), managedTestJob()); !errors.Is(err, jobs.ErrLeaseLost) { t.Fatalf("start error = %v, want lease lost", err) }
 	if handler.executed || handler.successValue != nil || handler.failure.Code != "" || handler.cancelled { t.Fatalf("handler continued after failed start: %+v", handler) }
 	if repository.completed != nil || repository.failure.Code != "" || repository.acknowledged { t.Fatalf("generic finalization ran: %+v", repository) }
+}
+
+
+type classifiedManagedError struct { failure jobs.JobError }
+func (e classifiedManagedError) Error() string { return e.failure.Message }
+func (e classifiedManagedError) JobFailure() jobs.JobError { return e.failure }
+
+func TestManagedJobUsesPermanentFailureClassification(t *testing.T) {
+	repository := &fakeRepository{}
+	handler := &fakeManagedHandler{
+		executeErr: classifiedManagedError{failure: jobs.JobError{Code: "UNKNOWN_STRATEGY_VERSION", Message: "strategy version is not registered", Retryable: false}},
+		finalizeStatus: "failed",
+	}
+	supervisor := managedSupervisor(t, repository, handler)
+	if err := supervisor.executeJob(context.Background(), managedTestJob()); err != nil { t.Fatal(err) }
+	if handler.failure.Code != "UNKNOWN_STRATEGY_VERSION" || handler.failure.Retryable { t.Fatalf("permanent failure classification lost: %+v", handler.failure) }
+}
+
+func TestManagedSuccessCancellationRaceUsesCancellationFinalizer(t *testing.T) {
+	repository := &fakeRepository{}
+	handler := &fakeManagedHandler{finalizeErr: jobs.ErrCancellationRequested}
+	handler.cancelErr = nil
+	supervisor := managedSupervisor(t, repository, handler)
+	if err := supervisor.executeJob(context.Background(), managedTestJob()); err != nil { t.Fatal(err) }
+	if !handler.cancelled { t.Fatal("cancellation finalizer must resolve success/cancel race") }
+	if repository.completed != nil || repository.acknowledged { t.Fatalf("generic finalizer ran: %+v", repository) }
 }
