@@ -18,7 +18,7 @@ This document records the implementation boundaries and the ordering constraints
 
 ## Critical lifecycle constraint
 
-The current result repository accepts writes only when the parent backtest run is already `succeeded`. That is suitable for manually prepared results, but it creates a circular ordering problem for a real worker:
+The existing `Store` method accepts writes only when the parent backtest run is already `succeeded`, while the transaction-aware `StoreInTx` method accepts a `running` run so a worker can persist output before appending the terminal event. The latter is coordinated with run-event and queue completion writes in one caller-owned transaction:
 
 1. A worker computes the simulation and metrics.
 2. The result must be durably stored.
@@ -27,7 +27,7 @@ The current result repository accepts writes only when the parent backtest run i
 
 Marking the run succeeded before storing its result can leave a terminal run with no result if persistence fails. Storing first is currently rejected because the run is still running. Completing the queue independently introduces another split-brain failure window.
 
-**Required resolution:** introduce a transaction-aware finalization operation that commits the result envelope and all child rows, the backtest run's terminal lifecycle event, and the compute job's successful completion under one PostgreSQL transaction and current lease ownership. The transaction must be all-or-nothing. Do not weaken append-only constraints or mark a run successful before its result is durable.
+**Required resolution:** use `SuccessFinalizationService` to commit the result envelope and all child rows, the backtest run's terminal lifecycle event, and the compute job's successful completion under one PostgreSQL transaction and current lease ownership. `CompleteInTx` rejects an expired/mismatched lease or a persisted cancellation request. The transaction is all-or-nothing. Do not weaken append-only constraints or mark a run successful before its result is durable. Failure/cancellation finalization remains a follow-up increment.
 
 Failure finalization must likewise append the backtest run's failed/cancelled event and persist the queue terminal/retry state with explicit ownership checks. Retryable execution failures should return the run to a defined retryable state or keep its lifecycle non-terminal; the immutable run manifest itself must never be rewritten.
 
@@ -79,7 +79,7 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 
 1. **M13.7.1 — Atomic run submission:** transaction-aware run and queue repository operations; validated submission service; idempotency; rollback and capacity tests.
 2. **M13.7.2 — Dataset and strategy execution contracts:** bounded PostgreSQL candle resolver with fingerprint verification; versioned strategy executor interface; deterministic test strategy/fixtures; explicit unsupported-strategy behavior.
-3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests.
+3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 establishes the successful finalization transaction; execution dispatch and failure/cancellation finalization follow.
 4. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
 5. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
 

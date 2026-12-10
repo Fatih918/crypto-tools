@@ -168,6 +168,127 @@ func (r *BacktestResultRepository) Store(ctx context.Context, simulation backtes
 	return nil
 }
 
+// StoreInTx persists a complete result for a running run without taking
+// ownership of the transaction. It is intended for atomic worker finalization.
+func (r *BacktestResultRepository) StoreInTx(ctx context.Context, tx pgx.Tx, simulation backtest.PortfolioSimulationResult, metrics backtest.PerformanceMetrics) error {
+	if r == nil || r.db == nil || tx == nil {
+		return errors.New("backtest result repository and transaction are required")
+	}
+	if err := simulation.Validate(); err != nil {
+		return fmt.Errorf("%w: simulation: %v", ErrInvalidBacktestResult, err)
+	}
+	if err := metrics.Policy.Validate(); err != nil {
+		return fmt.Errorf("%w: metrics policy: %v", ErrInvalidBacktestResult, err)
+	}
+	if metrics.TradeCount != len(simulation.Trades) {
+		return fmt.Errorf("%w: metric trade count does not match simulation", ErrInvalidBacktestResult)
+	}
+	if strings.TrimSpace(simulation.RunID) != simulation.RunID {
+		return fmt.Errorf("%w: canonical run ID is required", ErrInvalidBacktestResult)
+	}
+
+	snapshot := backtestResultSnapshot{Simulation: simulation, Metrics: metrics}
+	fingerprint, err := fingerprintBacktestResult(snapshot)
+	if err != nil {
+		return fmt.Errorf("%w: fingerprint: %v", ErrInvalidBacktestResult, err)
+	}
+	tradingPolicy, err := json.Marshal(simulation.TradingCosts)
+	if err != nil {
+		return err
+	}
+	carryPolicy, err := json.Marshal(simulation.CarryCosts)
+	if err != nil {
+		return err
+	}
+
+	var status, manifestJSON string
+	err = tx.QueryRow(ctx, `SELECT e.status, r.manifest::text
+		FROM cip.backtest_run_events e
+		JOIN cip.backtest_runs r ON r.run_id = e.run_id
+		WHERE e.run_id = $1 ORDER BY e.event_id DESC LIMIT 1 FOR UPDATE OF r`, simulation.RunID).Scan(&status, &manifestJSON)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrBacktestRunNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read backtest run state and manifest: %w", err)
+	}
+	if status != string(backtest.BacktestRunRunning) {
+		return fmt.Errorf("%w: run must be running before transactional results can be stored", ErrInvalidBacktestResult)
+	}
+	manifest, err := decodeBacktestRunManifest([]byte(manifestJSON))
+	if err != nil {
+		return fmt.Errorf("%w: decode parent manifest: %v", ErrInvalidBacktestResult, err)
+	}
+	if manifest.RunID != simulation.RunID ||
+		manifest.Input.TradingCosts != simulation.TradingCosts ||
+		manifest.Input.CarryCosts != simulation.CarryCosts ||
+		manifest.Input.Performance != metrics.Policy {
+		return fmt.Errorf("%w: result policies or run identity differ from immutable manifest", ErrInvalidBacktestResult)
+	}
+
+	_, err = tx.Exec(ctx, `INSERT INTO cip.backtest_run_results
+		(run_id, result_schema_version, result_fingerprint, trading_cost_policy, carry_cost_policy)
+		VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)`,
+		simulation.RunID, backtestResultSchemaVersion, fingerprint, string(tradingPolicy), string(carryPolicy))
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %s", ErrBacktestResultConflict, simulation.RunID)
+		}
+		return fmt.Errorf("insert result envelope: %w", err)
+	}
+
+	for _, trade := range simulation.Trades {
+		payload, marshalErr := json.Marshal(trade)
+		if marshalErr != nil {
+			return marshalErr
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO cip.backtest_trade_records
+			(run_id, trade_id, instrument_id, timeframe, side, entry_at, exit_at, gross_pnl, net_pnl, payload)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+			simulation.RunID, trade.TradeID, trade.InstrumentID, trade.Timeframe, string(trade.Side),
+			trade.EntryAt, trade.ExitAt, trade.GrossPnL, trade.NetPnL, string(payload)); err != nil {
+			return fmt.Errorf("insert trade %s: %w", trade.TradeID, err)
+		}
+	}
+	for i, point := range simulation.Equity {
+		if _, err = tx.Exec(ctx, `INSERT INTO cip.backtest_equity_points
+			(run_id, point_index, observed_at, cash, equity, open_positions) VALUES ($1,$2,$3,$4,$5,$6)`,
+			simulation.RunID, i, point.At, point.Cash, point.Equity, point.OpenPositions); err != nil {
+			return fmt.Errorf("insert equity point %d: %w", i, err)
+		}
+	}
+	for _, record := range simulation.CarryRecords {
+		payload, marshalErr := json.Marshal(record)
+		if marshalErr != nil {
+			return marshalErr
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO cip.backtest_carry_records
+			(run_id, record_id, trade_id, kind, instrument_id, occurred_at, source_id, cost, payload)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
+			simulation.RunID, record.ID, record.TradeID, record.Kind, record.InstrumentID, record.At, record.SourceID, record.Cost, string(payload)); err != nil {
+			return fmt.Errorf("insert carry record %s: %w", record.ID, err)
+		}
+	}
+	for i, rejection := range simulation.Rejections {
+		if _, err = tx.Exec(ctx, `INSERT INTO cip.backtest_order_rejections
+			(run_id, rejection_index, candidate_id, occurred_at, reason) VALUES ($1,$2,$3,$4,$5)`,
+			simulation.RunID, i, rejection.CandidateID, rejection.At, rejection.Reason); err != nil {
+			return fmt.Errorf("insert order rejection %d: %w", i, err)
+		}
+	}
+	metricPayload, err := json.Marshal(metrics)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO cip.backtest_performance_metrics
+		(run_id, policy_id, policy_version, payload) VALUES ($1,$2,$3,$4::jsonb)`,
+		simulation.RunID, metrics.Policy.ID, metrics.Policy.Version, string(metricPayload)); err != nil {
+		return fmt.Errorf("insert performance metrics: %w", err)
+	}
+	return nil
+}
+
 // Get reconstructs the complete output and verifies its deterministic digest.
 func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backtest.PortfolioSimulationResult, backtest.PerformanceMetrics, error) {
 	if r == nil || r.db == nil {
