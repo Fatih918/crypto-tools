@@ -77,7 +77,7 @@ func TestSuccessFinalizationPostgresAtomicCommitAndLeaseGuard(t *testing.T) {
 	if claimed.ID != submission.JobID || claimed.Payload["run_id"] != runID {
 		t.Fatalf("claimed unexpected job: %+v", claimed)
 	}
-	startedAt := time.Now().UTC().Add(-time.Second)
+	startedAt := manifest.CreatedAt.Add(time.Second)
 	if err := runRepository.AppendStatus(ctx, runID, domain.BacktestRunRunning, startedAt); err != nil {
 		t.Fatalf("mark run running: %v", err)
 	}
