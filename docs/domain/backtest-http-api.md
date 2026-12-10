@@ -1,0 +1,85 @@
+# Backtest HTTP API — submission and status
+
+## Scope
+
+This increment exposes only run submission and lifecycle reads. Result retrieval and cancellation are separate follow-up increments because they need bounded result pagination and a cancellation lifecycle that can represent queued cancellation without fabricating a worker start.
+
+## Submit a run
+
+`POST /api/v1/backtests`
+
+Content type: `application/json`
+
+Maximum request body: 1 MiB.
+
+Request:
+
+```json
+{
+  "run_id": "54000000-0000-4000-8000-000000000001",
+  "input": {
+    "strategy": {},
+    "dataset": {},
+    "scopes": [],
+    "range": {},
+    "universe_policy": "fixed-universe-v1",
+    "execution": {},
+    "portfolio": {},
+    "trading_costs": {},
+    "carry_costs": {},
+    "engine_version": "cip-backtest-v1",
+    "performance": {}
+  }
+}
+```
+
+The abbreviated nested objects above are illustrative only; every field required by the versioned domain contracts must be supplied. The server rejects unknown JSON fields, trailing JSON values, non-canonical UUID run IDs, invalid reproducibility inputs, and oversized bodies.
+
+The client supplies `run_id` as the idempotency identity for retries. The server computes the canonical SHA-256 input fingerprint; clients cannot submit or override it. The server creates the immutable queued manifest and queue job in one database transaction. Queue payloads contain references only.
+
+Success: `202 Accepted`
+
+```json
+{
+  "data": {
+    "run_id": "54000000-0000-4000-8000-000000000001",
+    "job_id": "queue-job-uuid",
+    "status": "queued",
+    "job_status": "queued",
+    "input_fingerprint": "sha256-hex",
+    "created_at": "2026-12-10T12:00:00Z"
+  }
+}
+```
+
+The response includes a `Location` header pointing to `/api/v1/backtests/{run_id}`.
+
+Error mapping:
+- `400 invalid_backtest_run_id` or `invalid_backtest_input`: request validation failed.
+- `409 backtest_run_already_exists`: the run identity already exists.
+- `413 request_body_too_large`: request exceeds 1 MiB.
+- `415 content_type_must_be_application_json`: unsupported content type.
+- `503 backtest_queue_full`: durable queue admission is at capacity.
+- `503 backtest_submission_unavailable`: database-backed submission is not configured.
+
+## Read run status
+
+`GET /api/v1/backtests/{run_id}`
+
+The response returns the validated immutable manifest plus lifecycle status and timestamps reconstructed from the append-only run event stream. It does not include candle history, simulation results, or worker internals.
+
+- `200`: run manifest and current lifecycle.
+- `400 invalid_backtest_run_id`: path ID is not a canonical UUID.
+- `404 backtest_run_not_found`: no run exists for that ID.
+- `503 backtest_read_unavailable`: database-backed read is not configured.
+
+## Resource and execution boundaries
+
+HTTP handlers perform bounded JSON decoding, domain validation, submission/read service calls, and response mapping only. They never resolve candles, load result ledgers, or execute simulation. The worker owns computation.
+
+The 1 MiB body limit bounds request parsing; the worker's 50,000-candle default dataset budget independently bounds the input snapshot. Neither is a claim about exact process RAM.
+
+## Deferred API capabilities
+
+- Result endpoint: add a summary plus paginated trades, equity points, carry records, and rejections. Do not use the existing all-rows repository `Get` method as an unbounded HTTP response.
+- Cancellation endpoint: first make queued cancellation a valid run lifecycle transition and commit queue/run state atomically. A running cancellation remains cooperative and is not an immediate assertion that execution has stopped.
