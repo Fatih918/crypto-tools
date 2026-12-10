@@ -70,6 +70,8 @@ The worker must dispatch by a stable job type and schema version. Backtest simul
 
 The worker must honor context cancellation and current queue lease ownership. A stale worker must not persist results or terminal lifecycle events.
 
+Before `ExecutionPipeline.Execute` can run, the queue claim must be reflected in the public run lifecycle. `StartFinalizationService` performs the queued-to-running event append and verifies the current unexpired queue lease under one caller-owned transaction. It appends the run event first and then locks/verifies the queue row; if lease verification fails, the transaction rolls back and the run remains queued. The lease check deliberately permits an already-persisted cancellation request: the supervisor can observe it on heartbeat and route it through `FailureFinalizationService`, which gives cancellation precedence and atomically finalizes both records. This start transition must not be implemented as an unguarded `AppendStatus` call.
+
 ### Read API
 
 The API exposes:
