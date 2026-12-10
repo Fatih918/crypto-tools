@@ -81,7 +81,7 @@ For low-memory local machines, keep one worker process running and retain the de
    - `cip_worker_queue_poll_total{result="empty"}` increasing means the worker is polling but sees no eligible job.
    - `cip_worker_queue_poll_total{result="error"}` increasing indicates queue polling errors; inspect worker logs.
    - `cip_worker_jobs_claimed_total` should increase when eligible work is claimed.
-3. Confirm jobs are registered for a handler supported by the current worker build. The current foundation does not yet include indicator, strategy, or backtest computation handlers; unknown job types are terminal non-retryable failures.
+3. Confirm jobs are registered for a handler supported by the current worker build. The `backtest.execute` lifecycle handler is wired, but the production strategy registry remains empty until M14; submitted strategy IDs/versions without an exact registered executor fail permanently. Indicator and pattern strategy computation handlers are not yet available. Unknown `backtest.*` job types are terminal non-retryable failures and never fall through to Python.
 4. Check whether `available_at`, priority, or attempt limits make a job temporarily or permanently ineligible.
 
 Do not repeatedly enqueue duplicates to force progress. Use an idempotency key where the producer supports one.
@@ -143,7 +143,8 @@ Metrics are process-local and reset on restart. Use a Prometheus-compatible scra
 
 ## Current limitations
 
-- There are no indicator, pattern, backtest, or strategy computation handlers yet.
+- The `backtest.execute` managed lifecycle handler is wired, but its production strategy registry remains empty until M14. Indicator computation and production pattern strategy executors are not yet available.
+- Backtest worker dataset resolution defaults to 50,000 candles per run; see `docs/domain/backtest-resource-budgets.md`. This is an input bound, not a hardware RAM guarantee.
 - Metrics are local in-process counters/histograms; durable retention requires an external scraper.
 - Metrics endpoints are unauthenticated and must remain on trusted interfaces.
 - The current readiness check covers PostgreSQL only when a database URL is configured; it is not a full end-to-end worker health check.
