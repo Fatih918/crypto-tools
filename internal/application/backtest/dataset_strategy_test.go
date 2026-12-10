@@ -44,6 +44,25 @@ func TestBuildDatasetSnapshotIsOrderIndependentAndContentSensitive(t *testing.T)
 	if changedSnapshot.Fingerprint == first.Fingerprint {
 		t.Fatal("fingerprint did not change after market data changed")
 	}
+
+	scaleVariant := []marketdata.Candle{
+		candles[0],
+		{
+			ID: candles[1].ID, InstrumentID: candles[1].InstrumentID,
+			ProviderID: candles[1].ProviderID, Timeframe: candles[1].Timeframe,
+			IntervalSeconds: candles[1].IntervalSeconds, OpenTime: candles[1].OpenTime,
+			CloseTime: candles[1].CloseTime, Open: "10.000000000000000000",
+			High: "12.0000", Low: "9.0", Close: "11.000",
+			Volume: "2.000000000000000000", IsFinal: true, QualityStatus: "valid",
+		},
+	}
+	scaleSnapshot, err := BuildDatasetSnapshot("provider-1", scopes, domain.EvaluationRange{Start: start, End: end}, scaleVariant)
+	if err != nil {
+		t.Fatalf("build decimal scale variant: %v", err)
+	}
+	if scaleSnapshot.Fingerprint != first.Fingerprint {
+		t.Fatalf("numeric scale changed canonical fingerprint: %s != %s", scaleSnapshot.Fingerprint, first.Fingerprint)
+	}
 }
 
 func TestBuildDatasetSnapshotRejectsIncompleteOrUntrustedData(t *testing.T) {
