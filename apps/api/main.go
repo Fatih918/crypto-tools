@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
 	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
+	exportstorage "github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
 	"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
@@ -105,9 +107,22 @@ func run() error {
 		}
 		runHandler := backtesthttpapi.NewBacktestHandler(backtestSubmissionService, backtestRunRepository, backtestCancellationService)
 		resultHandler := backtesthttpapi.NewBacktestResultsHandler(backtestResultRepository)
-		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler)
+		exportRepository, exportRepositoryErr := database.NewBacktestExportRepository(pool)
+		if exportRepositoryErr != nil {
+			return fmt.Errorf("initialize backtest export repository: %w", exportRepositoryErr)
+		}
+		exportStorageRoot := os.Getenv("CIP_EXPORT_STORAGE_DIR")
+		if exportStorageRoot == "" {
+			exportStorageRoot = filepath.Join("data", "exports")
+		}
+		exportStore, exportStoreErr := exportstorage.NewLocalFS(exportStorageRoot)
+		if exportStoreErr != nil {
+			return fmt.Errorf("initialize backtest export storage: %w", exportStoreErr)
+		}
+		exportDownloadHandler := backtesthttpapi.NewBacktestExportDownloadHandler(exportRepository, exportStore)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler)
 	} else {
-		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil))
+		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler)
