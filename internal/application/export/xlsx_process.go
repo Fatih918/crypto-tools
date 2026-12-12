@@ -133,7 +133,11 @@ func (p *XLSXProcess) Generate(ctx context.Context, runID string, headers XLSXHe
 	if err := os.MkdirAll(filepath.Dir(p.config.OutputPath), 0o700); err != nil {
 		return "", fmt.Errorf("%w: prepare output directory: %v", ErrXLSXProcess, err)
 	}
-	_ = os.Remove(p.config.OutputPath)
+	if _, err := os.Lstat(p.config.OutputPath); err == nil {
+		return "", fmt.Errorf("%w: staging output path already exists", ErrXLSXProcess)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("%w: inspect staging output path: %v", ErrXLSXProcess, err)
+	}
 
 	reader, writer := io.Pipe()
 	command := exec.CommandContext(ctx, p.config.PythonExecutable,
@@ -184,7 +188,7 @@ func (p *XLSXProcess) Generate(ctx context.Context, runID string, headers XLSXHe
 		_ = os.Remove(p.config.OutputPath)
 		return "", fmt.Errorf("%w: trailing process output: %v", ErrXLSXProcess, err)
 	}
-	info, err := os.Stat(p.config.OutputPath)
+	info, err := os.Lstat(p.config.OutputPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 		_ = os.Remove(p.config.OutputPath)
 		return "", fmt.Errorf("%w: Python process did not create a non-empty regular workbook", ErrXLSXProcess)
