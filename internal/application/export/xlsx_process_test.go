@@ -57,7 +57,7 @@ func testReportSource(t *testing.T) *ReportSource {
 
 func validXLSXHeaders() XLSXHeaders {
 	return XLSXHeaders{
-		Metadata:      json.RawMessage(`{"run_id":"run-1","result_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_schema_version":1,"export_schema_version":1}`),
+		Metadata:      json.RawMessage(`{"run_id":"run-1","result_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_schema_version":1,"export_schema_version":1,"generated_at":"2026-01-01T00:00:00Z"}`),
 		Metrics:       json.RawMessage(`{"total_return":0.1}`),
 		Configuration: json.RawMessage(`{"strategy":"fixture"}`),
 		Provenance:    json.RawMessage(`{"provider":"fixture"}`),
