@@ -142,7 +142,7 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
 		CarryCosts:    domain.DefaultCarryCostPolicy(),
-		EngineVersion: "cip-backtest-test-v1",
+		EngineVersion: domain.BacktestEngineVersionV1,
 		Performance:   domain.DefaultPerformancePolicy(),
 	}
 	fingerprint, err := domain.FingerprintBacktestInput(input)
