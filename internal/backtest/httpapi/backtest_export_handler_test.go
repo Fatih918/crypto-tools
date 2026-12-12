@@ -135,7 +135,7 @@ func TestBacktestExportHandlerValidatesSubmissionPayload(t *testing.T) {
 		want        int
 	}{
 		{name: "unsupported schema", path: "/api/v1/backtests/" + exportHandlerRunID + "/exports", contentType: "application/json", body: `{"export_schema_version":2}`, want: http.StatusBadRequest},
-		{name: "unknown field", path: "/api/v1/backtests/" + exportHandlerRunID + "/exports", contentType: "application/json", body: `{"export_schema_version":1,"path":"C:\\secret"}`, want: http.StatusBadRequest},
+		{name: "unknown field", path: "/api/v1/backtests/" + exportHandlerRunID + "/exports", contentType: "application/json", body: `{"export_schema_version":1,"unexpected":"value"}`, want: http.StatusBadRequest},
 		{name: "wrong content type", path: "/api/v1/backtests/" + exportHandlerRunID + "/exports", contentType: "text/plain", body: `{"export_schema_version":1}`, want: http.StatusUnsupportedMediaType},
 		{name: "invalid run ID", path: "/api/v1/backtests/not-a-uuid/exports", contentType: "application/json", body: `{"export_schema_version":1}`, want: http.StatusNotFound},
 	}
