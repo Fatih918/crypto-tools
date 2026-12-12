@@ -44,16 +44,25 @@ func TestReportSourceStreamsBoundedPagesInOrder(t *testing.T) {
 }
 
 func TestReportSourceRejectsCursorStallAndInvalidRows(t *testing.T) {
-	for name, page := range map[string]ResultPage{
-		"invalid": {Items: []json.RawMessage{json.RawMessage(`{`) }},
-	} {
-		t.Run(name, func(t *testing.T) {
-			reader := &fakeReader{pages: map[string][]ResultPage{TradeLedger: {page}}}
-			source, _ := NewReportSource(reader, 2, 10)
-			_, err := source.StreamLedger(context.Background(), "run-1", TradeLedger, func(json.RawMessage) error { return nil })
-			if name == "invalid" && !errors.Is(err, ErrInvalidReportSource) { t.Fatalf("error=%v", err) }
-		})
-	}
+	t.Run("invalid row", func(t *testing.T) {
+		reader := &fakeReader{pages: map[string][]ResultPage{
+			TradeLedger: {{Items: []json.RawMessage{json.RawMessage(`{`)}}},
+		}}
+		source, _ := NewReportSource(reader, 2, 10)
+		_, err := source.StreamLedger(context.Background(), "run-1", TradeLedger, func(json.RawMessage) error { return nil })
+		if !errors.Is(err, ErrInvalidReportSource) { t.Fatalf("error=%v", err) }
+	})
+	t.Run("stalled cursor", func(t *testing.T) {
+		reader := &fakeReader{pages: map[string][]ResultPage{
+			TradeLedger: {
+				{Items: []json.RawMessage{json.RawMessage(`{}`)}, NextCursor: "same"},
+				{Items: []json.RawMessage{json.RawMessage(`{}`)}, NextCursor: "same"},
+			},
+		}}
+		source, _ := NewReportSource(reader, 2, 10)
+		_, err := source.StreamLedger(context.Background(), "run-1", TradeLedger, func(json.RawMessage) error { return nil })
+		if !errors.Is(err, ErrInvalidReportSource) { t.Fatalf("error=%v", err) }
+	})
 }
 
 func TestReportSourceEnforcesAggregateRowLimit(t *testing.T) {
