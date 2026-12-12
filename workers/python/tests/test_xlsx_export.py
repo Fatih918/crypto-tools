@@ -68,8 +68,10 @@ class XLSXExportTests(unittest.TestCase):
             workbook = load_workbook(destination, read_only=True, data_only=True)
             try:
                 self.assertEqual(tuple(workbook.sheetnames), REQUIRED_SHEETS)
-                self.assertEqual(workbook["Trades"].max_row, 2)
-                self.assertEqual(workbook["Equity Curve"].max_row, 4)
+                trade_rows = list(workbook["Trades"].iter_rows(values_only=True))
+                equity_rows = list(workbook["Equity Curve"].iter_rows(values_only=True))
+                self.assertEqual(len(trade_rows), 2)
+                self.assertEqual(len(equity_rows), 4)
                 summary_rows = list(workbook["Summary"].iter_rows(values_only=True))
                 self.assertIn(("run_id", RUN_ID), summary_rows)
                 # >15 significant digits are kept as exact text, not rounded.
