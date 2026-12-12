@@ -77,8 +77,8 @@ Before `ExecutionPipeline.Execute` can run, the queue claim must be reflected in
 The API exposes:
 - submit run → `202 Accepted` with run ID and current queued status;
 - get run → manifest identity, lifecycle status, timestamps, warnings, and missing-data summary;
-- get result → typed persisted simulation and metrics only when a result exists;
-- cancel run → cooperative cancellation request, not an immediate claim that execution stopped.
+- get result → summary plus keyset-paginated persisted ledgers; HTTP never uses the unbounded full-result reconstruction path;
+- cancel run → queued cancellation commits the queue terminal state and `queued → cancelled` run event atomically; running cancellation persists a request and returns `202` until the worker acknowledges it. The API never claims that a running computation has stopped merely because the request was accepted.
 
 Handlers perform bounded parsing, validation, application-service calls, and response mapping only. They do not load full candle histories or run calculations.
 
@@ -132,4 +132,4 @@ This is a deterministic input-size bound, not a promise of a particular RAM foot
 
 The first HTTP API increment exposes `POST /api/v1/backtests` and `GET /api/v1/backtests/{run_id}`. Submission accepts a canonical UUID and the immutable reproducibility input; the API computes the canonical input fingerprint and creates the queued manifest plus reference-only queue job through the existing atomic `SubmissionService`. The request body is capped at 1 MiB and unknown fields/trailing JSON are rejected. The supplied run ID is unique; a repeated POST returns conflict rather than claiming idempotent replay. The status endpoint reads and validates the immutable manifest and append-only lifecycle stream. Neither handler reads candles or runs computation.
 
-Result retrieval is deliberately deferred until a bounded pagination contract is available. The current repository `Get` reconstructs all trades, equity points, carry records, and rejections in memory; it must not be exposed directly as a potentially unbounded HTTP response. Cancellation is also deferred until queued cancellation can be represented as a valid run lifecycle transition and committed atomically with the queue row.
+Result retrieval is deliberately deferred until a bounded pagination contract is available. The current repository `Get` reconstructs all trades, equity points, carry records, and rejections in memory; it must not be exposed directly as a potentially unbounded HTTP response. The cancellation API uses queue-row-first locking, then locks the run row when a queued lifecycle event must be appended. This matches worker start and terminal finalization lock order. A queued cancellation does not fabricate a running event. A running cancellation only sets the durable queue request flag; the existing worker heartbeat/supervisor path and `FailureFinalizationService` remain responsible for acknowledgement.
