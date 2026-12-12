@@ -11,8 +11,8 @@ import json
 import sys
 import tempfile
 from collections.abc import Iterator
-from typing import Any, TextIO
 from pathlib import Path
+from typing import Any, TextIO
 from .xlsx_export import EXPORT_SCHEMA_VERSION, ExportValidationError, generate_xlsx
 
 DEFAULT_MAX_LINE_BYTES = 1024 * 1024
