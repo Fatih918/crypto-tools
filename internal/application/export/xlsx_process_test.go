@@ -21,7 +21,11 @@ type streamReaderStub struct {
 }
 
 func (s *streamReaderStub) ReadSummary(context.Context, string) (database.BacktestResultSummary, error) {
-	return database.BacktestResultSummary{}, errors.New("not used")
+	return database.BacktestResultSummary{
+		RunID: "run-1", ResultFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResultSchemaVersion: 1, TradeCount: 2, EquityPointCount: 1,
+		Metrics: json.RawMessage(`{"total_return":0.1}`),
+	}, nil
 }
 
 func (s *streamReaderStub) ReadPage(_ context.Context, _, ledger, cursor string, _ int) (database.BacktestResultPage, error) {
@@ -53,7 +57,7 @@ func testReportSource(t *testing.T) *ReportSource {
 
 func validXLSXHeaders() XLSXHeaders {
 	return XLSXHeaders{
-		Metadata:      json.RawMessage(`{"run_id":"run-1","export_schema_version":1}`),
+		Metadata:      json.RawMessage(`{"run_id":"run-1","result_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_schema_version":1,"export_schema_version":1}`),
 		Metrics:       json.RawMessage(`{"total_return":0.1}`),
 		Configuration: json.RawMessage(`{"strategy":"fixture"}`),
 		Provenance:    json.RawMessage(`{"provider":"fixture"}`),
