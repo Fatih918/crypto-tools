@@ -1,10 +1,13 @@
 package export
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -48,32 +51,44 @@ func testReportSource(t *testing.T) *ReportSource {
 	return source
 }
 
-func TestXLSXProcessWritesOrderedNDJSONStream(t *testing.T) {
-	source := testReportSource(t)
-	process, err := NewXLSXProcess(XLSXProcessConfig{
-		PythonExecutable: "python",
-		OutputPath:       filepath.Join(t.TempDir(), "report.xlsx"),
-	}, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := XLSXHeaders{
+func validXLSXHeaders() XLSXHeaders {
+	return XLSXHeaders{
 		Metadata:      json.RawMessage(`{"run_id":"run-1","export_schema_version":1}`),
 		Metrics:       json.RawMessage(`{"total_return":0.1}`),
 		Configuration: json.RawMessage(`{"strategy":"fixture"}`),
 		Provenance:    json.RawMessage(`{"provider":"fixture"}`),
 	}
-	reader, writer := newPipe()
-	writeErr := process.writeStream(context.Background(), writer, "run-1", input)
+}
+
+func TestXLSXProcessWritesOrderedNDJSONStream(t *testing.T) {
+	process, err := NewXLSXProcess(XLSXProcessConfig{
+		OutputPath: filepath.Join(t.TempDir(), "report.xlsx"),
+	}, testReportSource(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, writer := io.Pipe()
+	readDone := make(chan []byte, 1)
+	go func() {
+		var output bytes.Buffer
+		_, _ = io.Copy(&output, reader)
+		readDone <- output.Bytes()
+	}()
+	writeErr := process.writeStream(context.Background(), writer, "run-1", validXLSXHeaders())
+	_ = writer.Close()
 	if writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	_ = writer.Close()
-	decoder := json.NewDecoder(reader)
+	output := <-readDone
+	decoder := json.NewDecoder(bytes.NewReader(output))
 	var records []map[string]json.RawMessage
-	for decoder.More() {
+	for {
 		var record map[string]json.RawMessage
-		if err := decoder.Decode(&record); err != nil {
+		err := decoder.Decode(&record)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
 			t.Fatal(err)
 		}
 		records = append(records, record)
@@ -93,12 +108,18 @@ func TestXLSXProcessWritesOrderedNDJSONStream(t *testing.T) {
 	}
 }
 
-func TestXLSXProcessRejectsNonObjectHeaders(t *testing.T) {
-	_, err := NewXLSXProcess(XLSXProcessConfig{
-		OutputPath: filepath.Join(t.TempDir(), "report.xlsx"),
+func TestXLSXProcessRejectsNonObjectHeadersBeforeStartingProcess(t *testing.T) {
+	process, err := NewXLSXProcess(XLSXProcessConfig{
+		PythonExecutable: "executable-that-must-not-run",
+		OutputPath:       filepath.Join(t.TempDir(), "report.xlsx"),
 	}, testReportSource(t))
 	if err != nil {
 		t.Fatal(err)
+	}
+	headers := validXLSXHeaders()
+	headers.Metrics = json.RawMessage(`[]`)
+	if _, err := process.Generate(context.Background(), "run-1", headers); !errors.Is(err, ErrXLSXProcess) {
+		t.Fatalf("Generate error = %v, want ErrXLSXProcess", err)
 	}
 }
 
@@ -139,12 +160,7 @@ print(json.dumps({"status": "succeeded", "artifact": path.name}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = process.Generate(context.Background(), "run-1", XLSXHeaders{
-		Metadata:      json.RawMessage(`{"export_schema_version":1}`),
-		Metrics:       json.RawMessage(`{}`),
-		Configuration: json.RawMessage(`{}`),
-		Provenance:    json.RawMessage(`{}`),
-	})
+	_, err = process.Generate(context.Background(), "run-1", validXLSXHeaders())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +179,7 @@ func findPython() (string, error) {
 		names = []string{"python"}
 	}
 	for _, name := range names {
-		if path, err := execLookPath(name); err == nil {
+		if path, err := exec.LookPath(name); err == nil {
 			return path, nil
 		}
 	}
