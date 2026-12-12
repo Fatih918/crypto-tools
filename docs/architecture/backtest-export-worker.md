@@ -43,3 +43,14 @@ Worker configuration:
 - The combined trade/equity row ceiling remains 500,000 by default and cannot be raised above that hard cap by this handler.
 
 This increment registers and executes the managed lifecycle. Download API, stale staging/orphan reconciliation, operational retention, and end-to-end PostgreSQL acceptance of the export worker remain separate work; M13.8.6 is not complete until those are verified.
+
+
+## PostgreSQL end-to-end export-worker acceptance (M13.8.6.7)
+
+The dedicated PostgreSQL acceptance test extends the existing deterministic backtest worker fixture. It first produces a succeeded run and persisted result through the actual Go backtest worker. It then submits an XLSX export through the application submission service and processes the durable queue entry through a real supervisor and managed export handler.
+
+The export handler invokes the dedicated Python NDJSON streaming process, writes the workbook to a private staging directory, publishes it through the local opaque-key artifact store, and commits the available export metadata together with queue completion. Acceptance verifies the queue is succeeded, export metadata is available, the stored bytes pass the persisted SHA-256 and byte-count verification, the OOXML package reopens with all seven required worksheets, and the staging directory is empty after success.
+
+The integration test requires CIP_TEST_DATABASE_URL and the pinned Python worker package (openpyxl 3.1.5). CI installs that package before running Go tests. It uses the dedicated CI PostgreSQL database and temporary artifact directories; it does not mutate developer or production data.
+
+This acceptance proves the successful end-to-end path. Failure-injection for ambiguous commit recovery, orphan reconciliation, stale staging cleanup, and retention remain separate operational-hardening work.

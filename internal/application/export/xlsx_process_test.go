@@ -57,7 +57,7 @@ func testReportSource(t *testing.T) *ReportSource {
 
 func validXLSXHeaders() XLSXHeaders {
 	return XLSXHeaders{
-		Metadata:      json.RawMessage(`{"run_id":"run-1","result_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_schema_version":1,"export_schema_version":1}`),
+		Metadata:      json.RawMessage(`{"run_id":"run-1","result_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_schema_version":1,"export_schema_version":1,"generated_at":"2026-01-01T00:00:00Z","initial_equity":"100"}`),
 		Metrics:       json.RawMessage(`{"total_return":0.1}`),
 		Configuration: json.RawMessage(`{"strategy":"fixture"}`),
 		Provenance:    json.RawMessage(`{"provider":"fixture"}`),
@@ -135,6 +135,11 @@ func TestXLSXProcessInvokesDedicatedPythonCommand(t *testing.T) {
 	root := t.TempDir()
 	moduleDir := filepath.Join(root, "cip_compute")
 	if err := os.MkdirAll(moduleDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Make this a regular package so it takes precedence over any installed
+	// cip_compute package in the test environment.
+	if err := os.WriteFile(filepath.Join(moduleDir, "__init__.py"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	module := `import argparse, json, pathlib, sys
