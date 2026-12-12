@@ -20,6 +20,7 @@ const (
 	XLSXExportJobType           = "backtest.export.xlsx"
 	XLSXExportJobSchema         = "cip.backtest.export.xlsx.v1"
 	XLSXExportIdempotencyPrefix = "backtest-export:"
+	XLSXExportSchemaVersion = 1
 )
 
 var ErrInvalidSubmission = errors.New("invalid backtest export submission")
@@ -90,9 +91,9 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 		return Submission{}, errors.New("export submission service is not initialized")
 	}
 	if strings.TrimSpace(request.RunID) == "" || strings.TrimSpace(request.RunID) != request.RunID ||
-		strings.TrimSpace(request.CorrelationID) == "" || request.ExportSchemaVersion <= 0 ||
+		strings.TrimSpace(request.CorrelationID) == "" || request.ExportSchemaVersion != XLSXExportSchemaVersion ||
 		request.MaxAttempts < 0 || request.MaxAttempts > 100 {
-		return Submission{}, fmt.Errorf("%w: canonical run ID, correlation ID, positive schema version and valid attempts are required", ErrInvalidSubmission)
+		return Submission{}, fmt.Errorf("%w: canonical run ID, correlation ID, supported schema version and valid attempts are required", ErrInvalidSubmission)
 	}
 	if request.CreatedAt.IsZero() {
 		request.CreatedAt = time.Now().UTC()
