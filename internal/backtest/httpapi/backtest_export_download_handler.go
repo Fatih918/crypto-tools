@@ -95,4 +95,3 @@ func (h *BacktestExportDownloadHandler) ServeHTTP(w http.ResponseWriter, r *http
 		_ = file.Close()
 	}
 }
-
