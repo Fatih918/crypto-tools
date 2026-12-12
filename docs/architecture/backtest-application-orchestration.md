@@ -4,7 +4,7 @@
 
 M13.7 connects the existing backtest domain, immutable run records, PostgreSQL result repository, durable compute queue, and HTTP API. It must not move simulation rules into HTTP handlers or make the queue payload a second source of truth.
 
-This document records the implementation boundaries and the ordering constraints discovered during the M13.6 repository review. It is a design contract, not evidence that the workflow is already executable end to end.
+This document records the implementation boundaries, ordering constraints, and acceptance evidence for the M13.7 workflow. The PostgreSQL-backed application/queue/supervisor/managed-handler path is exercised by the M13.7.5 acceptance test; production strategy registration remains M14 scope.
 
 ## Existing capabilities
 
@@ -89,7 +89,7 @@ Handlers perform bounded parsing, validation, application-service calls, and res
 3. **M13.7.3 — Worker orchestration and atomic finalization:** Go backtest job executor; metrics calculation; transaction-aware result persistence plus run/queue lifecycle finalization; cancellation, retry, lease-loss, and crash-window tests. M13.7.3.1 provides atomic successful finalization; M13.7.3.2 provides atomic failure/cancellation and retry transitions; M13.7.3.3 provides the in-memory Go computation pipeline; M13.7.3.4.1–M13.7.3.4.3 provide lease-guarded start, supervisor-managed delegation, and the concrete `backtest.execute` handler. PostgreSQL end-to-end acceptance remains outstanding.
 4. **M13.7.3.5 — Resource-aware dataset execution bounds:** enforce a conservative default candle budget, configurable worker override under a hard ceiling, and one-job-per-worker execution; document that candle count is not a RAM guarantee.
 5. **M13.7.4 — Backtest HTTP API:** submit, status, result, and cancellation endpoints with strict DTOs, bounded JSON, stable errors, and handler tests.
-6. **M13.7.5 — PostgreSQL end-to-end acceptance:** submit a run, execute through the real queue/worker path against a deterministic fixture dataset, verify manifest/input fingerprint, lifecycle, result digest, duplicate idempotency, failure recovery, and cancellation.
+6. **M13.7.5 — PostgreSQL end-to-end acceptance:** exercise atomic submission, the real PostgreSQL queue, worker supervisor, managed handler, dataset resolver, Go simulator/metrics, and atomic result finalizer against deterministic fixture data. Verify successful digest reconstruction, duplicate rejection, retry-then-success without duplicate run-start events, permanent unsupported-strategy failure, and queue/run lifecycle agreement. The cancellation integration suite verifies cooperative acknowledgement and lease-recovery reconciliation. See `docs/domain/backtest-postgres-end-to-end-acceptance.md`.
 
 ## Non-goals
 
@@ -133,3 +133,8 @@ This is a deterministic input-size bound, not a promise of a particular RAM foot
 The first HTTP API increment exposes `POST /api/v1/backtests` and `GET /api/v1/backtests/{run_id}`. Submission accepts a canonical UUID and the immutable reproducibility input; the API computes the canonical input fingerprint and creates the queued manifest plus reference-only queue job through the existing atomic `SubmissionService`. The request body is capped at 1 MiB and unknown fields/trailing JSON are rejected. The supplied run ID is unique; a repeated POST returns conflict rather than claiming idempotent replay. The status endpoint reads and validates the immutable manifest and append-only lifecycle stream. Neither handler reads candles or runs computation.
 
 Result retrieval uses a bounded summary and keyset-paginated trade, equity, carry, and rejection ledgers; the current repository `Get` still reconstructs all child records in memory and must not be exposed directly as a potentially unbounded HTTP response. The cancellation API uses queue-row-first locking, then locks the run row. This matches worker start and terminal finalization lock order. A queued cancellation does not fabricate a running event. A running cancellation only sets the durable queue request flag; the existing worker heartbeat/supervisor path and `FailureFinalizationService` remain responsible for acknowledgement. If lease recovery terminalizes a cancelled queue row after a worker disappears, repeating the cancellation request invokes an idempotent run-state reconciliation so the public lifecycle does not remain stuck at running.
+
+
+### PostgreSQL end-to-end acceptance evidence
+
+M13.7.5 adds a CI PostgreSQL integration test that starts the actual `workersupervisor.Supervisor` against the real queue repository and dispatches `backtest.execute` through the concrete managed handler. A deterministic fixture instrument and finalized candles are persisted in PostgreSQL; the manifest is fingerprinted from the canonical dataset snapshot. The test covers a successful run, a retryable first-attempt strategy error followed by success, a permanently unsupported strategy, and duplicate run submission. It verifies queue attempt counts, run lifecycle event counts, matching terminal states, and result SHA-256 reconstruction. Cancellation acceptance remains in the dedicated M13.7.4.3 PostgreSQL integration test. This evidence validates orchestration, not production strategy behavior, performance, or hardware resource targets.
