@@ -22,6 +22,24 @@ func TestSubmissionServiceRejectsInvalidRequest(t *testing.T) {
 	}
 }
 
+func TestSubmissionServiceRejectsUnsupportedCarryConfigurationBeforeAdmission(t *testing.T) {
+	manifest := submissionManifest(t, "unsupported-carry-submission")
+	manifest.Input.Portfolio.AllowShort = true
+	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
+	if err != nil {
+		t.Fatalf("fingerprint unsupported fixture: %v", err)
+	}
+	manifest.InputFingerprint = fingerprint
+
+	var service *SubmissionService
+	_, err = service.Submit(context.Background(), SubmissionRequest{
+		Manifest: manifest, CorrelationID: "correlation",
+	})
+	if !errors.Is(err, ErrInvalidSubmission) {
+		t.Fatalf("submission error = %v, want ErrInvalidSubmission", err)
+	}
+}
+
 func TestSubmissionServicePostgresAtomicAdmission(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
 	if databaseURL == "" {
