@@ -52,17 +52,19 @@ type processOutput struct {
 }
 
 type cappedBuffer struct {
-	data  []byte
-	limit int
+	data     []byte
+	limit    int
+	overflow bool
 }
 
 func (b *cappedBuffer) Write(p []byte) (int, error) {
 	n := len(p)
 	remaining := b.limit - len(b.data)
-	if remaining > 0 {
-		if len(p) > remaining {
-			p = p[:remaining]
-		}
+	if len(p) > remaining {
+		b.overflow = true
+		p = p[:max(remaining, 0)]
+	}
+	if len(p) > 0 {
 		b.data = append(b.data, p...)
 	}
 	return n, nil
@@ -169,6 +171,10 @@ func (p *XLSXProcess) Generate(ctx context.Context, runID string, headers XLSXHe
 	waitErr := command.Wait()
 	_ = reader.Close()
 	writeErr := <-writeDone
+	if stdout.overflow || stderr.overflow {
+		_ = os.Remove(p.config.OutputPath)
+		return "", fmt.Errorf("%w: Python process output exceeded %d bytes", ErrXLSXProcess, p.config.MaxOutputBytes)
+	}
 	if waitErr != nil || writeErr != nil {
 		_ = os.Remove(p.config.OutputPath)
 		return "", fmt.Errorf("%w: process=%v stream=%v stderr=%q", ErrXLSXProcess, waitErr, writeErr, strings.TrimSpace(string(stderr.data)))
