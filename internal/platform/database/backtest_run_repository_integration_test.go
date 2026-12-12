@@ -99,9 +99,10 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 		CarryCosts: backtest.DefaultCarryCostPolicy(),
 		Trades:     []backtest.TradeRecord{}, CarryRecords: []backtest.PortfolioCarryRecord{},
 		Rejections: []backtest.PortfolioOrderRejection{},
-		Equity: []backtest.PortfolioEquityPoint{{
-			At: manifest.Input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0,
-		}},
+		Equity: []backtest.PortfolioEquityPoint{
+			{At: manifest.Input.Range.End.Add(-time.Hour), Cash: "10000", Equity: "10000", OpenPositions: 0},
+			{At: manifest.Input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0},
+		},
 	}
 	metrics, err := backtest.CalculatePerformanceMetrics(backtest.PerformanceMetricsRequest{
 		Policy: backtest.DefaultPerformancePolicy(), InitialEquity: "10000",
@@ -125,6 +126,31 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 		storedSimulation.Equity[0].Equity != "10000" ||
 		storedMetrics.TotalReturnPercent != metrics.TotalReturnPercent {
 		t.Fatalf("unexpected stored result: simulation=%+v metrics=%+v", storedSimulation, storedMetrics)
+	}
+
+	summary, err := resultRepository.ReadSummary(ctx, manifest.RunID)
+	if err != nil {
+		t.Fatalf("read result summary: %v", err)
+	}
+	if summary.TradeCount != 0 || summary.EquityPointCount != 2 || summary.CarryRecordCount != 0 || summary.RejectionCount != 0 {
+		t.Fatalf("unexpected result summary counts: %+v", summary)
+	}
+	firstPage, err := resultRepository.ReadPage(ctx, manifest.RunID, "equity", "", 1)
+	if err != nil {
+		t.Fatalf("read first equity page: %v", err)
+	}
+	if len(firstPage.Items) != 1 || firstPage.NextCursor == "" {
+		t.Fatalf("unexpected first equity page: %+v", firstPage)
+	}
+	secondPage, err := resultRepository.ReadPage(ctx, manifest.RunID, "equity", firstPage.NextCursor, 1)
+	if err != nil {
+		t.Fatalf("read second equity page: %v", err)
+	}
+	if len(secondPage.Items) != 1 || secondPage.NextCursor != "" {
+		t.Fatalf("unexpected second equity page: %+v", secondPage)
+	}
+	if _, err := resultRepository.ReadPage(ctx, "missing-result", "equity", "", 1); !errors.Is(err, ErrBacktestResultNotFound) {
+		t.Fatalf("missing paged result error = %v, want ErrBacktestResultNotFound", err)
 	}
 	if _, _, err := resultRepository.Get(ctx, "missing-result"); !errors.Is(err, ErrBacktestResultNotFound) {
 		t.Fatalf("missing result error = %v, want ErrBacktestResultNotFound", err)
