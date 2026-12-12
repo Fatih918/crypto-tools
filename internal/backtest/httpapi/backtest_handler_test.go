@@ -71,6 +71,33 @@ func TestBacktestHandlerSubmitsValidatedManifest(t *testing.T) {
 	}
 }
 
+func TestBacktestHandlerRejectsUnsupportedEngineVersion(t *testing.T) {
+	called := false
+	handler := NewBacktestHandler(submitterFunc(func(context.Context, app.SubmissionRequest) (app.Submission, error) {
+		called = true
+		return app.Submission{}, nil
+	}), nil)
+	input := validHTTPBacktestInput()
+	input.EngineVersion = "cip-backtest-engine-v999"
+	body, err := json.Marshal(submitBacktestRequest{
+		RunID: "54000000-0000-4000-8000-000000000001",
+		Input: input,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/backtests", strings.NewReader(string(body)))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "unsupported_backtest_engine_version") {
+		t.Fatalf("response = %d %s, want unsupported engine 400", recorder.Code, recorder.Body.String())
+	}
+	if called {
+		t.Fatal("submission service must not be called for unsupported engine version")
+	}
+}
+
 func TestBacktestHandlerRejectsMalformedSubmission(t *testing.T) {
 	called := false
 	handler := NewBacktestHandler(submitterFunc(func(context.Context, app.SubmissionRequest) (app.Submission, error) {
@@ -241,7 +268,7 @@ func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
 		CarryCosts:    domain.DefaultCarryCostPolicy(),
-		EngineVersion: "cip-backtest-test-v1",
+		EngineVersion: domain.BacktestEngineVersionV1,
 		Performance:   domain.DefaultPerformancePolicy(),
 	}
 }

@@ -193,7 +193,7 @@ func datasetResolverManifest(t *testing.T, providerID, datasetFingerprint string
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
 		CarryCosts:    domain.DefaultCarryCostPolicy(),
-		EngineVersion: "cip-dataset-resolver-test-v1",
+		EngineVersion: domain.BacktestEngineVersionV1,
 		Performance:   domain.DefaultPerformancePolicy(),
 	}
 	inputFingerprint, err := domain.FingerprintBacktestInput(input)
