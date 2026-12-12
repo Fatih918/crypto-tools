@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
 )
 
 func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
@@ -136,6 +138,31 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 	if published.Status != exportdomain.StatusAvailable || published.ArtifactBytes != 4096 ||
 		published.ArtifactSHA256 != strings.Repeat("b", 64) || published.AvailableAt == nil {
 		t.Fatalf("unexpected published export metadata: %+v", published)
+	}
+
+	cancelExportID := "f6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
+	if _, created, err := repository.CreateQueuedInTx(ctx, outer, exportdomain.Metadata{
+		ExportID: cancelExportID, RunID: manifest.RunID, ExportSchemaVersion: 3,
+		Status: exportdomain.StatusQueued, CreatedAt: createdAt, UpdatedAt: createdAt,
+	}); err != nil || !created {
+		t.Fatalf("create cancellation fixture: created=%v err=%v", created, err)
+	}
+	cancelJobID := "a6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
+	if _, err := outer.Exec(ctx, `INSERT INTO cip.compute_jobs
+		(id, job_type, schema_version, payload, status, attempts, max_attempts, available_at,
+		 lease_owner, lease_expires_at, cancel_requested_at, correlation_id, created_at, updated_at, started_at)
+		VALUES ($1, 'backtest.export.xlsx', 'cip.backtest.export.xlsx.v1',
+		 jsonb_build_object('export_id',$2::text), 'running', 1, 3, NOW(), $3, NOW()+INTERVAL '5 minutes',
+		 NOW(), 'b6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234', NOW(), NOW(), NOW())`,
+		cancelJobID, cancelExportID, workerID); err != nil {
+		t.Fatalf("insert cancellation-requested export job: %v", err)
+	}
+	if err := repository.StartInTx(ctx, outer, cancelExportID, cancelJobID, workerID, startedAt); err != nil {
+		t.Fatalf("start export before cooperative cancellation: %v", err)
+	}
+	if err := repository.PublishAvailableInTx(ctx, outer, cancelExportID, cancelJobID, workerID,
+		"opaque/cancelled-export-key", strings.Repeat("c", 64), 1024, availableAt); !errors.Is(err, jobs.ErrCancellationRequested) {
+		t.Fatalf("publish after cancellation request error = %v, want ErrCancellationRequested", err)
 	}
 }
 
