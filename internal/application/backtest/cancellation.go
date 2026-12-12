@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -125,4 +124,3 @@ func (s *CancellationService) Cancel(ctx context.Context, runID string, occurred
 	return result, nil
 }
 
-var _ = domain.BacktestRunCancelled
