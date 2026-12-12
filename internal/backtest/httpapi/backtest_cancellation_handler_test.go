@@ -51,10 +51,10 @@ func TestBacktestHandlerReturnsAcceptedForRunningCancellation(t *testing.T) {
 
 func TestBacktestHandlerMapsCancellationErrors(t *testing.T) {
 	tests := []struct {
-		name string
-		err error
+		name   string
+		err    error
 		status int
-		code string
+		code   string
 	}{
 		{name: "missing", err: app.ErrBacktestCancellationNotFound, status: http.StatusNotFound, code: "backtest_run_not_found"},
 		{name: "terminal", err: app.ErrBacktestCancellationConflict, status: http.StatusConflict, code: "backtest_run_terminal"},
