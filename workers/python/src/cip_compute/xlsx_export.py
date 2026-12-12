@@ -250,12 +250,25 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         try:
             if tuple(check.sheetnames) != REQUIRED_SHEETS:
                 raise ExportValidationError("generated workbook sheet contract mismatch")
-            if check["Trades"].max_row != None and check["Trades"].max_row - 1 > max_rows:
+            # Write-only worksheets may omit the optional worksheet dimension
+            # metadata, so read_only max_row can legitimately be None. Count
+            # rows through the streaming reader instead of trusting dimensions.
+            trade_rows = sum(1 for _ in check["Trades"].iter_rows(min_row=2, values_only=True))
+            equity_rows = sum(1 for _ in check["Equity Curve"].iter_rows(min_row=2, values_only=True))
+            if trade_rows + equity_rows > max_rows:
                 raise ExportValidationError("generated workbook exceeds row limit")
         finally:
             check.close()
         temporary.replace(target)
     except Exception:
+        # openpyxl write-only worksheets hold suspended XML generators until
+        # Workbook.save(). Finalize them before discarding a rejected workbook
+        # to avoid generator cleanup touching already-closed temporary streams.
+        try:
+            if not temporary.exists():
+                workbook.save(temporary)
+        except Exception:
+            pass
         temporary.unlink(missing_ok=True)
         raise
     return target
