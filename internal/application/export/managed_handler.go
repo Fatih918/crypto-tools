@@ -219,8 +219,8 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 		"result_fingerprint":    summary.ResultFingerprint,
 		"result_schema_version": summary.ResultSchemaVersion,
 		"export_schema_version": metadata.ExportSchemaVersion,
-		"generated_at": h.timestamp().Format(time.RFC3339Nano),
-		"initial_equity": manifest.Input.Portfolio.InitialCash,
+		"generated_at":          h.timestamp().Format(time.RFC3339Nano),
+		"initial_equity":        manifest.Input.Portfolio.InitialCash,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode export metadata: %w", err)
@@ -405,8 +405,8 @@ type classifiedExportError struct {
 	cause   error
 }
 
-func (e classifiedExportError) Error() string { return e.failure.Code + ": " + e.failure.Message }
-func (e classifiedExportError) Unwrap() error { return e.cause }
+func (e classifiedExportError) Error() string             { return e.failure.Code + ": " + e.failure.Message }
+func (e classifiedExportError) Unwrap() error             { return e.cause }
 func (e classifiedExportError) JobFailure() jobs.JobError { return e.failure }
 
 func (h *ManagedHandler) timestamp() time.Time { return h.now().UTC() }
