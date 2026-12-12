@@ -84,11 +84,12 @@ func (h *backtestResultsHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		}
 		limit = value
 	}
-	if _, err := h.reader.ReadSummary(r.Context(), runID); err != nil {
-		writeResultError(w, err)
+	cursor := query.Get("cursor")
+	if len(cursor) > 512 {
+		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_result_pagination"})
 		return
 	}
-	page, err := h.reader.ReadPage(r.Context(), runID, ledger, query.Get("cursor"), limit)
+	page, err := h.reader.ReadPage(r.Context(), runID, ledger, cursor, limit)
 	if err != nil {
 		writeResultError(w, err)
 		return
