@@ -105,7 +105,7 @@ Response when a running cancellation is requested: `202 Accepted`
 }
 ```
 
-Repeating a cancellation request is safe: an already-cancelled run returns `200`, and an already-requested running cancellation remains `202`.
+Repeating a cancellation request is safe: an already-cancelled run returns `200`, and an already-requested running cancellation remains `202`. If a worker lease expires after a cancellation request and queue recovery terminalizes the queue row before the worker can acknowledge it, repeating `DELETE` reconciles the run event stream to `cancelled` in the same transaction. This retry is idempotent and does not add a synthetic start.
 
 Error mapping:
 - `400 invalid_backtest_run_id`: path ID is not a canonical UUID.
