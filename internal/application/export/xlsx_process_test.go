@@ -189,3 +189,16 @@ func findPython() (string, error) {
 	}
 	return "", errors.New("python not found")
 }
+
+func TestCappedBufferReportsOverflowWithoutRetainingExtraBytes(t *testing.T) {
+	buffer := &cappedBuffer{limit: 4}
+	if n, err := buffer.Write([]byte("1234")); err != nil || n != 4 {
+		t.Fatalf("first write = (%d, %v)", n, err)
+	}
+	if n, err := buffer.Write([]byte("567")); err != nil || n != 3 {
+		t.Fatalf("overflow write = (%d, %v)", n, err)
+	}
+	if !buffer.overflow || string(buffer.data) != "1234" {
+		t.Fatalf("buffer state after overflow = %+v", buffer)
+	}
+}

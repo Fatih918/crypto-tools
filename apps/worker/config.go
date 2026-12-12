@@ -23,6 +23,9 @@ type workerConfig struct {
 	PollInterval              time.Duration
 	RetryDelay                time.Duration
 	BacktestMaxDatasetCandles int
+	ExportStagingDir          string
+	ExportStorageDir          string
+	ExportMaxArtifactBytes    int64
 }
 
 func loadWorkerConfig() (workerConfig, error) {
@@ -56,6 +59,9 @@ func loadWorkerConfig() (workerConfig, error) {
 		LeaseDuration: 30 * time.Second, HeartbeatInterval: 10 * time.Second,
 		PollInterval: time.Second, RetryDelay: 5 * time.Second,
 		BacktestMaxDatasetCandles: backtestapp.DefaultBacktestDatasetCandles,
+		ExportStagingDir:          filepath.Join(os.TempDir(), "cip", "xlsx-staging"),
+		ExportStorageDir:          filepath.Join("data", "exports"),
+		ExportMaxArtifactBytes:    128 * 1024 * 1024,
 	}
 	durations := []struct {
 		key      string
@@ -78,6 +84,28 @@ func loadWorkerConfig() (workerConfig, error) {
 		}
 		*item.target = value
 	}
+	if raw := strings.TrimSpace(os.Getenv("CIP_EXPORT_STAGING_DIR")); raw != "" {
+		cfg.ExportStagingDir = raw
+	}
+	if raw := strings.TrimSpace(os.Getenv("CIP_EXPORT_STORAGE_DIR")); raw != "" {
+		cfg.ExportStorageDir = raw
+	}
+	if raw := strings.TrimSpace(os.Getenv("CIP_EXPORT_MAX_ARTIFACT_BYTES")); raw != "" {
+		value, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || value < 1 {
+			return workerConfig{}, fmt.Errorf("CIP_EXPORT_MAX_ARTIFACT_BYTES must be a positive integer")
+		}
+		cfg.ExportMaxArtifactBytes = value
+	}
+	cfg.ExportStagingDir, err = filepath.Abs(cfg.ExportStagingDir)
+	if err != nil {
+		return workerConfig{}, fmt.Errorf("resolve export staging directory: %w", err)
+	}
+	cfg.ExportStorageDir, err = filepath.Abs(cfg.ExportStorageDir)
+	if err != nil {
+		return workerConfig{}, fmt.Errorf("resolve export storage directory: %w", err)
+	}
+
 	if raw := strings.TrimSpace(os.Getenv("CIP_BACKTEST_MAX_DATASET_CANDLES")); raw != "" {
 		value, err := strconv.Atoi(raw)
 		if err != nil || value < 1 || value > backtestapp.MaxBacktestDatasetCandles {

@@ -12,10 +12,11 @@ import (
 )
 
 var (
-	ErrBacktestExportNotFound       = errors.New("backtest export not found")
-	ErrBacktestExportConflict       = errors.New("backtest export already exists")
-	ErrInvalidBacktestExport        = errors.New("invalid backtest export")
-	ErrBacktestExportRunUnavailable = errors.New("backtest run result is not available for export")
+	ErrBacktestExportCancellationRequested = errors.New("backtest export cancellation was requested")
+	ErrBacktestExportNotFound              = errors.New("backtest export not found")
+	ErrBacktestExportConflict              = errors.New("backtest export already exists")
+	ErrInvalidBacktestExport               = errors.New("invalid backtest export")
+	ErrBacktestExportRunUnavailable        = errors.New("backtest run result is not available for export")
 )
 
 type BacktestExportRepository struct {
@@ -135,7 +136,7 @@ func scanBacktestExport(row pgx.Row) (exportdomain.Metadata, error) {
 // StartInTx records a worker attempt only while the queue lease is active.
 // Reclaimed attempts update the count without duplicating a running event.
 func (r *BacktestExportRepository) StartInTx(ctx context.Context, tx pgx.Tx, exportID, jobID, workerID string, startedAt time.Time) error {
-	if err := assertExportLease(ctx, tx, jobID, workerID); err != nil {
+	if err := assertExportLease(ctx, tx, jobID, workerID, true); err != nil {
 		return err
 	}
 	var status string
@@ -208,7 +209,7 @@ func (r *BacktestExportRepository) RetryInTx(ctx context.Context, tx pgx.Tx, exp
 // PublishAvailableInTx publishes only a durable artifact while the worker
 // still owns its queue lease. The caller must commit this with queue completion.
 func (r *BacktestExportRepository) PublishAvailableInTx(ctx context.Context, tx pgx.Tx, exportID, jobID, workerID, storageKey, digest string, size int64, availableAt time.Time) error {
-	if err := assertExportLease(ctx, tx, jobID, workerID); err != nil {
+	if err := assertExportLease(ctx, tx, jobID, workerID, false); err != nil {
 		return err
 	}
 	var status string
@@ -246,7 +247,7 @@ func (r *BacktestExportRepository) PublishAvailableInTx(ctx context.Context, tx 
 	return nil
 }
 
-func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string) error {
+func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string, allowCancellation bool) error {
 	if tx == nil || strings.TrimSpace(jobID) == "" || strings.TrimSpace(workerID) == "" {
 		return fmt.Errorf("%w: transaction, job ID and worker ID are required", ErrInvalidBacktestExport)
 	}
@@ -259,7 +260,10 @@ func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string) e
 	if err != nil {
 		return fmt.Errorf("verify export queue lease: %w", err)
 	}
-	if status != "running" || owner != workerID || !active || cancelled {
+	if cancelled && !allowCancellation {
+		return ErrBacktestExportCancellationRequested
+	}
+	if status != "running" || owner != workerID || !active {
 		return errors.New("export queue lease is not active")
 	}
 	return nil
