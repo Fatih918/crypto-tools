@@ -20,6 +20,9 @@ func TestLoadWorkerConfigDefaults(t *testing.T) {
 	t.Setenv("CIP_WORKER_POLL_INTERVAL", "")
 	t.Setenv("CIP_WORKER_RETRY_DELAY", "")
 	t.Setenv("CIP_BACKTEST_MAX_DATASET_CANDLES", "")
+	t.Setenv("CIP_EXPORT_STAGING_DIR", "")
+	t.Setenv("CIP_EXPORT_STORAGE_DIR", "")
+	t.Setenv("CIP_EXPORT_MAX_ARTIFACT_BYTES", "")
 
 	cfg, err := loadWorkerConfig()
 	if err != nil {
@@ -32,6 +35,9 @@ func TestLoadWorkerConfigDefaults(t *testing.T) {
 	}
 	if cfg.PythonSourceDir != source {
 		t.Fatalf("unexpected Python source directory: %s", cfg.PythonSourceDir)
+	}
+	if cfg.ExportMaxArtifactBytes != 128*1024*1024 || !filepath.IsAbs(cfg.ExportStagingDir) || !filepath.IsAbs(cfg.ExportStorageDir) {
+		t.Fatalf("unexpected export worker config: %+v", cfg)
 	}
 }
 
@@ -86,5 +92,31 @@ func TestLoadWorkerConfigRejectsInvalidDatasetBudget(t *testing.T) {
 				t.Fatalf("expected invalid dataset budget %q to fail", value)
 			}
 		})
+	}
+}
+
+func TestLoadWorkerConfigRejectsInvalidExportArtifactLimit(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil { t.Fatal(err) }
+	t.Setenv("CIP_PYTHON_WORKING_DIR", root)
+	t.Setenv("CIP_EXPORT_MAX_ARTIFACT_BYTES", "0")
+	if _, err := loadWorkerConfig(); err == nil {
+		t.Fatal("expected invalid export artifact limit")
+	}
+}
+
+func TestLoadWorkerConfigAcceptsExportDirectoriesAndLimit(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil { t.Fatal(err) }
+	staging := filepath.Join(root, "staging")
+	storage := filepath.Join(root, "artifacts")
+	t.Setenv("CIP_PYTHON_WORKING_DIR", root)
+	t.Setenv("CIP_EXPORT_STAGING_DIR", staging)
+	t.Setenv("CIP_EXPORT_STORAGE_DIR", storage)
+	t.Setenv("CIP_EXPORT_MAX_ARTIFACT_BYTES", "67108864")
+	cfg, err := loadWorkerConfig()
+	if err != nil { t.Fatal(err) }
+	if cfg.ExportStagingDir != staging || cfg.ExportStorageDir != storage || cfg.ExportMaxArtifactBytes != 67108864 {
+		t.Fatalf("unexpected export settings: %+v", cfg)
 	}
 }
