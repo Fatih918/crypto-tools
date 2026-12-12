@@ -382,14 +382,14 @@ func (h *ManagedHandler) cleanupStaging(exportID, jobID string) {
 }
 
 func parseExportJob(job jobs.Job) (exportJobRef, error) {
-	if job.JobType != XLSXExportJobType || job.SchemaVersion != XLSXExportJobSchema || strings.TrimSpace(job.ID) == "" {
+	if job.JobType != XLSXExportJobType || job.SchemaVersion != XLSXExportJobSchema || !isCanonicalExportUUID(job.ID) {
 		return exportJobRef{}, errors.New("unsupported XLSX export queue job identity or schema")
 	}
 	if len(job.Payload) != 2 {
 		return exportJobRef{}, errors.New("XLSX export payload must contain exactly export_id and export_schema_version")
 	}
 	id, ok := job.Payload["export_id"].(string)
-	if !ok || strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id {
+	if !ok || !isCanonicalExportUUID(id) {
 		return exportJobRef{}, errors.New("export_id must be a canonical string")
 	}
 	version, ok := exportIntegerPayload(job.Payload["export_schema_version"])
@@ -435,4 +435,23 @@ func exportIntegerPayload(value any) (int, bool) {
 	default:
 		return 0, false
 	}
+}
+
+func isCanonicalExportUUID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	for index, char := range value {
+		switch index {
+		case 8, 13, 18, 23:
+			if char != '-' {
+				return false
+			}
+		default:
+			if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) {
+				return false
+			}
+		}
+	}
+	return true
 }
