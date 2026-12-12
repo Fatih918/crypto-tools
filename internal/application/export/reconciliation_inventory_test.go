@@ -66,6 +66,7 @@ func TestArtifactInventoryClassifiesOldTemporaryAndStagingFiles(t *testing.T) {
 func TestArtifactInventoryFailsClosedOnBoundsAndDatabaseErrors(t *testing.T) {
 	root, staging := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "unrecognized"), []byte("x"), 0o600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "another-unrecognized"), []byte("y"), 0o600); err != nil { t.Fatal(err) }
 	for _, tc := range []struct{name string; refs inventoryReferences; max int; want error}{
 		{name: "database", refs: inventoryReferences{err: errors.New("database unavailable")}, max: 10, want: ErrInventoryIncomplete},
 		{name: "bound", refs: inventoryReferences{}, max: 1, want: ErrInventoryIncomplete},
