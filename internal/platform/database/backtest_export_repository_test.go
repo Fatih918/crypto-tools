@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +76,39 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("count export events: %v", err)
 	}
 	if eventCount != 1 { t.Fatalf("initial event count = %d, want 1", eventCount) }
+
+	secondExportID := "c6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
+	secondExport, created, err := repository.CreateQueuedInTx(ctx, outer, exportdomain.Metadata{
+		ExportID: secondExportID, RunID: manifest.RunID, ExportSchemaVersion: 2,
+		Status: exportdomain.StatusQueued, CreatedAt: createdAt, UpdatedAt: createdAt,
+	})
+	if err != nil || !created { t.Fatalf("create lifecycle fixture: metadata=%+v created=%v err=%v", secondExport, created, err) }
+	jobID := "d6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
+	workerID := "export-integration-worker"
+	if _, err := outer.Exec(ctx, `INSERT INTO cip.compute_jobs
+		(id, job_type, schema_version, payload, status, attempts, max_attempts, available_at,
+		 lease_owner, lease_expires_at, correlation_id, created_at, updated_at, started_at)
+		VALUES ($1, 'backtest.export.xlsx', 'cip.backtest.export.xlsx.v1',
+		 jsonb_build_object('export_id',$2), 'running', 1, 3, NOW(), $3, NOW()+INTERVAL '5 minutes',
+		 'e6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234', NOW(), NOW(), NOW())`,
+		jobID, secondExportID, workerID); err != nil {
+		t.Fatalf("insert leased export job: %v", err)
+	}
+	startedAt := createdAt.Add(time.Minute)
+	if err := repository.StartInTx(ctx, outer, secondExportID, jobID, workerID, startedAt); err != nil {
+		t.Fatalf("start export under lease: %v", err)
+	}
+	availableAt := startedAt.Add(time.Minute)
+	if err := repository.PublishAvailableInTx(ctx, outer, secondExportID, jobID, workerID,
+		"opaque/export-key", strings.Repeat("b", 64), 4096, availableAt); err != nil {
+		t.Fatalf("publish export under lease: %v", err)
+	}
+	published, err := repository.Get(ctx, secondExportID)
+	if err != nil { t.Fatalf("get published export: %v", err) }
+	if published.Status != exportdomain.StatusAvailable || published.ArtifactBytes != 4096 ||
+		published.ArtifactSHA256 != strings.Repeat("b", 64) || published.AvailableAt == nil {
+		t.Fatalf("unexpected published export metadata: %+v", published)
+	}
 }
 
 func TestBacktestExportRepositoryRejectsMissingSource(t *testing.T) {
