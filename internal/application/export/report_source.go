@@ -81,6 +81,24 @@ func (s *ReportSource) StreamLedger(ctx context.Context, runID, ledger string, w
 	}
 }
 
+// ReadAndValidateSummary verifies that the persisted result exists and fits the export row bound.
+func (s *ReportSource) ReadAndValidateSummary(ctx context.Context, runID string) (database.BacktestResultSummary, error) {
+	if s == nil || s.reader == nil || runID == "" {
+		return database.BacktestResultSummary{}, fmt.Errorf("%w: initialized source and run ID are required", ErrInvalidReportSource)
+	}
+	summary, err := s.reader.ReadSummary(ctx, runID)
+	if err != nil {
+		return database.BacktestResultSummary{}, fmt.Errorf("read persisted result summary: %w", err)
+	}
+	if err := s.ValidateSummary(summary); err != nil {
+		return database.BacktestResultSummary{}, err
+	}
+	if summary.RunID != runID {
+		return database.BacktestResultSummary{}, fmt.Errorf("%w: summary run ID mismatch", ErrInvalidReportSource)
+	}
+	return summary, nil
+}
+
 // ValidateSummary enforces the aggregate export bound before opening ledgers.
 func (s *ReportSource) ValidateSummary(summary database.BacktestResultSummary) error {
 	if s == nil || summary.RunID == "" || summary.ResultSchemaVersion <= 0 || summary.TradeCount < 0 || summary.EquityPointCount < 1 || !json.Valid(summary.Metrics) {
