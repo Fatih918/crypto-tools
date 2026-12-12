@@ -166,7 +166,7 @@ func TestCancellationServicePostgresAtomicQueuedAndCooperativeRunning(t *testing
 	_, err = failureFinalizer.Finalize(ctx, FailureFinalizationRequest{
 		RunID: runningRunID, JobID: runningJobID, WorkerID: "cancellation-worker",
 		OccurredAt: time.Now().UTC().Add(time.Second).Truncate(time.Microsecond),
-		Failure: jobs.JobError{Code: "CANCELLED", Message: "worker acknowledged cancellation"},
+		Failure:    jobs.JobError{Code: "CANCELLED", Message: "worker acknowledged cancellation"},
 	})
 	if err != nil {
 		t.Fatalf("finalize worker cancellation: %v", err)
@@ -210,7 +210,7 @@ func TestCancellationServicePostgresAtomicQueuedAndCooperativeRunning(t *testing
 	if _, err := failureFinalizer.Finalize(ctx, FailureFinalizationRequest{
 		RunID: retryRunID, JobID: retryJobID, WorkerID: "retry-cancellation-worker",
 		OccurredAt: retryStartedAt.Add(time.Second),
-		Failure: jobs.JobError{Code: "TEMPORARY", Message: "retry fixture", Retryable: true},
+		Failure:    jobs.JobError{Code: "TEMPORARY", Message: "retry fixture", Retryable: true},
 	}); err != nil {
 		t.Fatalf("requeue retry fixture: %v", err)
 	}
