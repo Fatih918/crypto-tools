@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/application/backtest"
+	backtestExport "github.com/Fatih918/crypto-tools/internal/application/export"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -119,6 +120,18 @@ func run() error {
 		return fmt.Errorf("initialize backtest managed handler: %w", err)
 	}
 
+	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
+		PythonExecutable: workerConfig.PythonExecutable,
+		WorkingDir: workerConfig.WorkingDir,
+		PythonSourceDir: workerConfig.PythonSourceDir,
+		StagingDir: workerConfig.ExportStagingDir,
+		StorageRoot: workerConfig.ExportStorageDir,
+		MaxArtifactBytes: workerConfig.ExportMaxArtifactBytes,
+	})
+	if err != nil {
+		return fmt.Errorf("initialize XLSX export managed handler: %w", err)
+	}
+
 	metrics := workermetrics.New()
 	supervisor, err := workersupervisor.New(repository, executor, workersupervisor.Config{
 		WorkerID:          workerConfig.WorkerID,
@@ -129,6 +142,7 @@ func run() error {
 		Observer:          metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
 			backtest.BacktestExecuteJobType: backtestHandler,
+			backtestExport.XLSXExportJobType: exportHandler,
 		},
 	})
 	if err != nil {
