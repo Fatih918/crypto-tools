@@ -53,6 +53,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Python worker dependencies
+        working-directory: workers/python
+        run: python -m pip install --disable-pip-version-check -e .
       - name: Verify formatting
         run: |
           UNFORMATTED="$(gofmt -l apps internal)"
@@ -69,10 +76,6 @@ jobs:
         run: go test -race ./...
       - name: Run vet
         run: go vet ./...
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -92,9 +95,6 @@ jobs:
       - name: Build frontend
         working-directory: apps/web
         run: npm run build
-      - name: Install Python worker dependencies
-        working-directory: workers/python
-        run: python -m pip install --disable-pip-version-check -e .
       - name: Run Python contract tests
         working-directory: workers/python
         env:
