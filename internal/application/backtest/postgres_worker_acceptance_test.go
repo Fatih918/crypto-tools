@@ -13,6 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
@@ -307,7 +308,7 @@ func TestPostgresBacktestWorkerEndToEndAcceptance(t *testing.T) {
 func insertAcceptanceMarketFixture(
 	t *testing.T,
 	ctx context.Context,
-	pool *database.Pool,
+	pool *pgxpool.Pool,
 ) (string, domain.InstrumentScope, time.Time, time.Time, []marketdata.Candle) {
 	t.Helper()
 	// This fixture uses unique canonical IDs and persists only in the dedicated
