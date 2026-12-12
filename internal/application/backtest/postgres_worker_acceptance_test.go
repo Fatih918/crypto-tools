@@ -13,9 +13,9 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type acceptanceUnusedExecutor struct{}
@@ -345,7 +345,7 @@ func insertAcceptanceMarketFixture(
 			ID: newID(5), InstrumentID: instrumentID, ProviderID: providerID,
 			Timeframe: "1h", IntervalSeconds: 3600, OpenTime: start,
 			CloseTime: start.Add(time.Hour - time.Millisecond),
-			Open: "10", High: "12", Low: "9", Close: "11", Volume: "100",
+			Open:      "10", High: "12", Low: "9", Close: "11", Volume: "100",
 			QuoteVolume: stringPointer("1100"), TradeCount: int64Pointer(10),
 			IsFinal: true, QualityStatus: "valid",
 		},
@@ -353,7 +353,7 @@ func insertAcceptanceMarketFixture(
 			ID: newID(6), InstrumentID: instrumentID, ProviderID: providerID,
 			Timeframe: "1h", IntervalSeconds: 3600, OpenTime: start.Add(time.Hour),
 			CloseTime: end.Add(-time.Millisecond),
-			Open: "11", High: "13", Low: "10", Close: "12", Volume: "120",
+			Open:      "11", High: "13", Low: "10", Close: "12", Volume: "120",
 			IsFinal: true, QualityStatus: "valid",
 		},
 	}
