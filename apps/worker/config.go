@@ -23,9 +23,9 @@ type workerConfig struct {
 	PollInterval              time.Duration
 	RetryDelay                time.Duration
 	BacktestMaxDatasetCandles int
-	ExportStagingDir         string
-	ExportStorageDir         string
-	ExportMaxArtifactBytes   int64
+	ExportStagingDir          string
+	ExportStorageDir          string
+	ExportMaxArtifactBytes    int64
 }
 
 func loadWorkerConfig() (workerConfig, error) {
@@ -59,9 +59,9 @@ func loadWorkerConfig() (workerConfig, error) {
 		LeaseDuration: 30 * time.Second, HeartbeatInterval: 10 * time.Second,
 		PollInterval: time.Second, RetryDelay: 5 * time.Second,
 		BacktestMaxDatasetCandles: backtestapp.DefaultBacktestDatasetCandles,
-		ExportStagingDir: filepath.Join(os.TempDir(), "cip", "xlsx-staging"),
-		ExportStorageDir: filepath.Join("data", "exports"),
-		ExportMaxArtifactBytes: 128 * 1024 * 1024,
+		ExportStagingDir:          filepath.Join(os.TempDir(), "cip", "xlsx-staging"),
+		ExportStorageDir:          filepath.Join("data", "exports"),
+		ExportMaxArtifactBytes:    128 * 1024 * 1024,
 	}
 	durations := []struct {
 		key      string
@@ -98,9 +98,13 @@ func loadWorkerConfig() (workerConfig, error) {
 		cfg.ExportMaxArtifactBytes = value
 	}
 	cfg.ExportStagingDir, err = filepath.Abs(cfg.ExportStagingDir)
-	if err != nil { return workerConfig{}, fmt.Errorf("resolve export staging directory: %w", err) }
+	if err != nil {
+		return workerConfig{}, fmt.Errorf("resolve export staging directory: %w", err)
+	}
 	cfg.ExportStorageDir, err = filepath.Abs(cfg.ExportStorageDir)
-	if err != nil { return workerConfig{}, fmt.Errorf("resolve export storage directory: %w", err) }
+	if err != nil {
+		return workerConfig{}, fmt.Errorf("resolve export storage directory: %w", err)
+	}
 
 	if raw := strings.TrimSpace(os.Getenv("CIP_BACKTEST_MAX_DATASET_CANDLES")); raw != "" {
 		value, err := strconv.Atoi(raw)
