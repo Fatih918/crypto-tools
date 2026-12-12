@@ -168,3 +168,34 @@ func TestExportDownloadValidatesMethodAndIdentifiers(t *testing.T) {
 		}
 	}
 }
+
+func TestBacktestAPIDispatchesExportDownloadRoute(t *testing.T) {
+	download := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	api := NewBacktestAPI(nil, nil, download)
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/backtests/"+testExportRunID+"/exports/"+testExportID+"/download",
+		nil,
+	)
+	response := httptest.NewRecorder()
+	api.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusNoContent)
+	}
+}
+
+func TestBacktestAPIReportsUnavailableWithoutExportDownloadHandler(t *testing.T) {
+	api := NewBacktestAPI(nil, nil)
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/backtests/"+testExportRunID+"/exports/"+testExportID+"/download",
+		nil,
+	)
+	response := httptest.NewRecorder()
+	api.ServeHTTP(response, request)
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusServiceUnavailable)
+	}
+}
