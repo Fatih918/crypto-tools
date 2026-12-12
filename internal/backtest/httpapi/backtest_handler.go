@@ -28,15 +28,24 @@ type runReader interface {
 	Get(context.Context, string) (domain.BacktestRunManifest, error)
 }
 
+type backtestCanceller interface {
+	Cancel(context.Context, string, time.Time) (app.CancellationResult, error)
+}
+
 // BacktestHandler exposes bounded submission and lifecycle-read operations.
 // It never reads candle history or executes a simulation.
 type BacktestHandler struct {
 	submit submitter
 	runs   runReader
+	cancel backtestCanceller
 }
 
-func NewBacktestHandler(service submitter, reader runReader) http.Handler {
-	return &BacktestHandler{submit: service, runs: reader}
+func NewBacktestHandler(service submitter, reader runReader, cancellation ...backtestCanceller) http.Handler {
+	handler := &BacktestHandler{submit: service, runs: reader}
+	if len(cancellation) > 0 {
+		handler.cancel = cancellation[0]
+	}
+	return handler
 }
 
 type submitBacktestRequest struct {
@@ -70,8 +79,12 @@ func (h *BacktestHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && r.URL.Path == collectionPath:
 		h.submitRun(w, r)
-	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, collectionPath+"/"):
-		h.getRun(w, r, collectionPath)
+	case (r.Method == http.MethodGet || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, collectionPath+"/"):
+		if r.Method == http.MethodDelete {
+			h.cancelRun(w, r, collectionPath)
+		} else {
+			h.getRun(w, r, collectionPath)
+		}
 	default:
 		writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "not_found"})
 	}
@@ -147,6 +160,47 @@ func (h *BacktestHandler) submitRun(w http.ResponseWriter, r *http.Request) {
 		InputFingerprint: fingerprint,
 		CreatedAt:        createdAt,
 	}})
+}
+
+type cancelBacktestResponse struct {
+	Data struct {
+		RunID string `json:"run_id"`
+		State string `json:"state"`
+	} `json:"data"`
+}
+
+func (h *BacktestHandler) cancelRun(w http.ResponseWriter, r *http.Request, collectionPath string) {
+	if h == nil || h.cancel == nil {
+		writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "backtest_cancellation_unavailable"})
+		return
+	}
+	runID := strings.TrimPrefix(r.URL.Path, collectionPath+"/")
+	if strings.Contains(runID, "/") || !canonicalRunID.MatchString(runID) {
+		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_backtest_run_id"})
+		return
+	}
+	result, err := h.cancel.Cancel(r.Context(), runID, time.Now().UTC().Truncate(time.Microsecond))
+	if err != nil {
+		switch {
+		case errors.Is(err, app.ErrBacktestCancellationNotFound):
+			writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "backtest_run_not_found"})
+		case errors.Is(err, app.ErrBacktestCancellationConflict):
+			writeBacktestJSON(w, http.StatusConflict, backtestAPIError{Error: "backtest_run_terminal"})
+		case errors.Is(err, app.ErrInvalidBacktestCancellation):
+			writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_backtest_cancellation"})
+		default:
+			writeBacktestJSON(w, http.StatusInternalServerError, backtestAPIError{Error: "backtest_cancellation_failed"})
+		}
+		return
+	}
+	status := http.StatusAccepted
+	if result.State == "cancelled" {
+		status = http.StatusOK
+	}
+	response := cancelBacktestResponse{}
+	response.Data.RunID = result.RunID
+	response.Data.State = result.State
+	writeBacktestJSON(w, status, response)
 }
 
 func (h *BacktestHandler) getRun(w http.ResponseWriter, r *http.Request, collectionPath string) {
