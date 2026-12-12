@@ -30,6 +30,7 @@ func TestParseExportJobRejectsUnknownOrMalformedPayload(t *testing.T) {
 		"non canonical export ID": func(job *jobs.Job) { job.Payload["export_id"] = " export-123 " },
 		"fractional version": func(job *jobs.Job) { job.Payload["export_schema_version"] = float64(1.5) },
 		"unsupported job schema": func(job *jobs.Job) { job.SchemaVersion = "cip.backtest.export.xlsx.v2" },
+		"unsupported export version": func(job *jobs.Job) { job.Payload["export_schema_version"] = float64(2) },
 		"unsupported job type": func(job *jobs.Job) { job.JobType = "backtest.export.other" },
 	}
 	for name, mutate := range tests {
