@@ -53,13 +53,13 @@ type ManagedHandler struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	queue    exportQueue
-	exports  exportRepository
-	runs     exportRunReader
-	results  ResultReader
-	store    storage.Store
-	config   ManagedHandlerConfig
-	now      func() time.Time
+	queue exportQueue
+	exports exportRepository
+	runs exportRunReader
+	results ResultReader
+	store storage.Store
+	config ManagedHandlerConfig
+	now func() time.Time
 }
 
 type exportJobRef struct {
