@@ -2,6 +2,7 @@ package export
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -100,6 +101,26 @@ func NewXLSXProcess(config XLSXProcessConfig, source *ReportSource) (*XLSXProces
 func (p *XLSXProcess) Generate(ctx context.Context, runID string, headers XLSXHeaders) (string, error) {
 	if p == nil || p.source == nil {
 		return "", fmt.Errorf("%w: process is not initialized", ErrXLSXProcess)
+	}
+	summary, err := p.source.ReadAndValidateSummary(ctx, runID)
+	if err != nil {
+		return "", err
+	}
+	var metadata struct {
+		RunID               string `json:"run_id"`
+		ResultFingerprint   string `json:"result_fingerprint"`
+		ResultSchemaVersion int    `json:"result_schema_version"`
+		ExportSchemaVersion int    `json:"export_schema_version"`
+	}
+	if err := json.Unmarshal(headers.Metadata, &metadata); err != nil ||
+		metadata.RunID != summary.RunID ||
+		metadata.ResultFingerprint != summary.ResultFingerprint ||
+		metadata.ResultSchemaVersion != summary.ResultSchemaVersion ||
+		metadata.ExportSchemaVersion <= 0 {
+		return "", fmt.Errorf("%w: metadata header does not match persisted result summary", ErrXLSXProcess)
+	}
+	if !jsonEqual(headers.Metrics, summary.Metrics) {
+		return "", fmt.Errorf("%w: metrics header does not match persisted result", ErrXLSXProcess)
 	}
 	for name, raw := range map[string]json.RawMessage{
 		"metadata": headers.Metadata, "metrics": headers.Metrics,
@@ -225,6 +246,17 @@ func (p *XLSXProcess) writeStream(ctx context.Context, destination *io.PipeWrite
 		return err
 	}
 	return buffer.Flush()
+}
+
+func jsonEqual(left, right json.RawMessage) bool {
+	var leftValue any
+	var rightValue any
+	if json.Unmarshal(left, &leftValue) != nil || json.Unmarshal(right, &rightValue) != nil {
+		return false
+	}
+	leftJSON, leftErr := json.Marshal(leftValue)
+	rightJSON, rightErr := json.Marshal(rightValue)
+	return leftErr == nil && rightErr == nil && bytes.Equal(leftJSON, rightJSON)
 }
 
 func isJSONObject(raw json.RawMessage) bool {
