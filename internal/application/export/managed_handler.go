@@ -207,7 +207,10 @@ func (h *ManagedHandler) FinalizeSuccess(ctx context.Context, job jobs.Job, work
 		return permanentExportError("INVALID_EXPORT_OUTPUT", errors.New("export output does not match queue job"))
 	}
 	file, err := os.Open(output.staging)
-	if err != nil { return fmt.Errorf("open generated XLSX: %w", err) }
+	if err != nil {
+		_ = os.Remove(output.staging)
+		return fmt.Errorf("open generated XLSX: %w", err)
+	}
 	artifact, putErr := h.store.Put(ctx, file, h.config.MaxArtifactBytes)
 	closeErr := file.Close()
 	_ = os.Remove(output.staging)
@@ -288,7 +291,7 @@ func parseExportJob(job jobs.Job) (exportJobRef, error) {
 	id, ok := job.Payload["export_id"].(string)
 	if !ok || strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id { return exportJobRef{}, errors.New("export_id must be a canonical string") }
 	version, ok := exportIntegerPayload(job.Payload["export_schema_version"])
-	if !ok || version < 1 { return exportJobRef{}, errors.New("export_schema_version must be a positive integer") }
+	if !ok || version != XLSXExportSchemaVersion { return exportJobRef{}, fmt.Errorf("unsupported export schema version %d", version) }
 	return exportJobRef{exportID: id, version: version}, nil
 }
 
