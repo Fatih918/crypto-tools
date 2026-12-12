@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import gc
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,14 +86,22 @@ class XLSXExportTests(unittest.TestCase):
             finally:
                 workbook.close()
 
-    def test_rejects_row_limit_without_publishing_destination(self) -> None:
+    def test_rejects_row_limit_without_publishing_destination_or_leaking_generators(self) -> None:
         data = report()
-        with tempfile.TemporaryDirectory() as directory:
-            destination = Path(directory) / "report.xlsx"
-            with self.assertRaises(ExportValidationError):
-                generate_xlsx(data, destination, max_rows=2)
-            self.assertFalse(destination.exists())
-            self.assertFalse((Path(directory) / ".report.tmp.xlsx").exists())
+        unraisable: list[object] = []
+        previous_hook = sys.unraisablehook
+        sys.unraisablehook = lambda error: unraisable.append(error)
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                destination = Path(directory) / "report.xlsx"
+                with self.assertRaises(ExportValidationError):
+                    generate_xlsx(data, destination, max_rows=2)
+                self.assertFalse(destination.exists())
+                self.assertFalse((Path(directory) / ".report.tmp.xlsx").exists())
+            gc.collect()
+        finally:
+            sys.unraisablehook = previous_hook
+        self.assertEqual(unraisable, [])
 
     def test_rejects_missing_metadata_and_invalid_fingerprint(self) -> None:
         for mutate in (

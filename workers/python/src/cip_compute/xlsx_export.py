@@ -121,6 +121,16 @@ def _validate_report(report: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]
     return metadata, metrics, configuration, provenance
 
 
+def _close_unfinished_workbook(workbook: Workbook) -> None:
+    """Close suspended write-only row generators before their XML streams."""
+    for worksheet in workbook.worksheets:
+        try:
+            worksheet.close()
+        except Exception:
+            # Cleanup must not replace the validation/serialization exception.
+            pass
+
+
 def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_rows: int = 500_000) -> Path:
     """Write a valid XLSX workbook using write-only worksheets.
 
@@ -144,105 +154,106 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
     config_sheet = workbook.create_sheet("Configuration")
     provenance_sheet = workbook.create_sheet("Data Provenance")
 
-    summary_values = {
-        "run_id": metadata["run_id"],
-        "generated_at_utc": _timestamp(metadata["generated_at"], "metadata.generated_at").isoformat(),
-        "result_fingerprint": metadata["result_fingerprint"],
-        "result_schema_version": metadata["result_schema_version"],
-        "export_schema_version": metadata["export_schema_version"],
-        "initial_equity": metadata["initial_equity"],
-    }
-    summary_values.update({f"metric.{key}": value for key, value in metrics.items()})
-    _append_key_values(summary, summary_values)
-    _append_key_values(metric_sheet, metrics)
-
-    header_fill = PatternFill("solid", fgColor="1F2937")
-    header_font = Font(color="FFFFFF", bold=True)
-    for ws, headers in ((trades_sheet, TRADE_COLUMNS), (equity_sheet, EQUITY_COLUMNS), (monthly_sheet, MONTHLY_COLUMNS)):
-        cells = []
-        for header in headers:
-            cell = _cell(ws, header)
-            cell.fill = header_fill
-            cell.font = header_font
-            cells.append(cell)
-        ws.append(cells)
-        ws.freeze_panes = "A2"
-        ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
-
-    row_count = 0
-    for trade in report["trades"]:
-        row = _mapping(trade, "trade")
-        values = []
-        for field in TRADE_COLUMNS:
-            value = row.get(field)
-            if field in ("entry_at", "exit_at") and value is not None:
-                value = _cell(trades_sheet, _excel_datetime(value, f"trade.{field}"), "yyyy-mm-dd hh:mm:ss")
-            elif field in {
-                "quantity", "entry_price", "exit_price", "executed_entry_price", "executed_exit_price",
-                "entry_fee", "exit_fee", "entry_spread_cost", "exit_spread_cost", "entry_slippage_cost",
-                "exit_slippage_cost", "total_trading_cost", "total_carry_cost", "initial_risk_amount",
-                "gross_pnl", "net_pnl",
-            }:
-                value = _decimal_cell(value, f"trade.{field}")
-            values.append(value)
-        trades_sheet.append(values)
-        row_count += 1
-        if row_count > max_rows:
-            raise ExportValidationError("export row limit exceeded")
-
-    monthly: dict[str, dict[str, Any]] = {}
-    previous_equity = Decimal(str(metadata["initial_equity"]))
-    if not previous_equity.is_finite() or previous_equity <= 0:
-        raise ExportValidationError("metadata.initial_equity must be finite and positive")
-    previous_at: datetime | None = None
-    equity_count = 0
-    for point in report["equity"]:
-        row = _mapping(point, "equity point")
-        at = _timestamp(row.get("at"), "equity.at")
-        if previous_at is not None and at <= previous_at:
-            raise ExportValidationError("equity observations must be strictly chronological")
-        try:
-            equity = Decimal(str(row.get("equity")))
-        except (InvalidOperation, ValueError) as exc:
-            raise ExportValidationError("equity values must be decimal strings") from exc
-        if not equity.is_finite() or equity <= 0:
-            raise ExportValidationError("equity values must be finite and positive")
-        equity_sheet.append((
-            _cell(equity_sheet, at.replace(tzinfo=None), "yyyy-mm-dd hh:mm:ss"),
-            _decimal_cell(row.get("cash"), "equity.cash"),
-            _decimal_cell(row.get("equity"), "equity.equity"),
-            row.get("open_positions"),
-        ))
-        month = at.strftime("%Y-%m")
-        if month not in monthly:
-            monthly[month] = {"start": previous_equity, "end": equity, "count": 0}
-        monthly[month]["end"] = equity
-        monthly[month]["count"] += 1
-        previous_equity = equity
-        previous_at = at
-        equity_count += 1
-        row_count += 1
-        if row_count > max_rows:
-            raise ExportValidationError("export row limit exceeded")
-
-    if equity_count == 0:
-        raise ExportValidationError("at least one equity observation is required")
-    for month in sorted(monthly):
-        values = monthly[month]
-        start = values["start"]
-        end = values["end"]
-        change = (end / start - Decimal(1)) * Decimal(100) if start else Decimal(0)
-        monthly_sheet.append((month, _decimal_cell(start, "monthly.start_equity"),
-                              _decimal_cell(end, "monthly.end_equity"),
-                              _decimal_cell(change, "monthly.return_percent"), values["count"]))
-
-    _append_key_values(config_sheet, configuration)
-    _append_key_values(provenance_sheet, provenance)
-
-    # Write to a private sibling temporary path; caller hands the completed
-    # bytes to the storage adapter only after this function returns.
+    # Write to a private sibling temporary path; never publish partial output.
     temporary = target.with_name(f".{target.stem}.tmp.xlsx")
     try:
+        summary_values = {
+            "run_id": metadata["run_id"],
+            "generated_at_utc": _timestamp(metadata["generated_at"], "metadata.generated_at").isoformat(),
+            "result_fingerprint": metadata["result_fingerprint"],
+            "result_schema_version": metadata["result_schema_version"],
+            "export_schema_version": metadata["export_schema_version"],
+            "initial_equity": metadata["initial_equity"],
+        }
+        summary_values.update({f"metric.{key}": value for key, value in metrics.items()})
+        _append_key_values(summary, summary_values)
+        _append_key_values(metric_sheet, metrics)
+    
+        header_fill = PatternFill("solid", fgColor="1F2937")
+        header_font = Font(color="FFFFFF", bold=True)
+        for ws, headers in ((trades_sheet, TRADE_COLUMNS), (equity_sheet, EQUITY_COLUMNS), (monthly_sheet, MONTHLY_COLUMNS)):
+            cells = []
+            for header in headers:
+                cell = _cell(ws, header)
+                cell.fill = header_fill
+                cell.font = header_font
+                cells.append(cell)
+            ws.append(cells)
+            ws.freeze_panes = "A2"
+            ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
+    
+        row_count = 0
+        for trade in report["trades"]:
+            row = _mapping(trade, "trade")
+            values = []
+            for field in TRADE_COLUMNS:
+                value = row.get(field)
+                if field in ("entry_at", "exit_at") and value is not None:
+                    value = _cell(trades_sheet, _excel_datetime(value, f"trade.{field}"), "yyyy-mm-dd hh:mm:ss")
+                elif field in {
+                    "quantity", "entry_price", "exit_price", "executed_entry_price", "executed_exit_price",
+                    "entry_fee", "exit_fee", "entry_spread_cost", "exit_spread_cost", "entry_slippage_cost",
+                    "exit_slippage_cost", "total_trading_cost", "total_carry_cost", "initial_risk_amount",
+                    "gross_pnl", "net_pnl",
+                }:
+                    value = _decimal_cell(value, f"trade.{field}")
+                values.append(value)
+            trades_sheet.append(values)
+            row_count += 1
+            if row_count > max_rows:
+                raise ExportValidationError("export row limit exceeded")
+    
+        monthly: dict[str, dict[str, Any]] = {}
+        previous_equity = Decimal(str(metadata["initial_equity"]))
+        if not previous_equity.is_finite() or previous_equity <= 0:
+            raise ExportValidationError("metadata.initial_equity must be finite and positive")
+        previous_at: datetime | None = None
+        equity_count = 0
+        for point in report["equity"]:
+            row = _mapping(point, "equity point")
+            at = _timestamp(row.get("at"), "equity.at")
+            if previous_at is not None and at <= previous_at:
+                raise ExportValidationError("equity observations must be strictly chronological")
+            try:
+                equity = Decimal(str(row.get("equity")))
+            except (InvalidOperation, ValueError) as exc:
+                raise ExportValidationError("equity values must be decimal strings") from exc
+            if not equity.is_finite() or equity <= 0:
+                raise ExportValidationError("equity values must be finite and positive")
+            equity_sheet.append((
+                _cell(equity_sheet, at.replace(tzinfo=None), "yyyy-mm-dd hh:mm:ss"),
+                _decimal_cell(row.get("cash"), "equity.cash"),
+                _decimal_cell(row.get("equity"), "equity.equity"),
+                row.get("open_positions"),
+            ))
+            month = at.strftime("%Y-%m")
+            if month not in monthly:
+                monthly[month] = {"start": previous_equity, "end": equity, "count": 0}
+            monthly[month]["end"] = equity
+            monthly[month]["count"] += 1
+            previous_equity = equity
+            previous_at = at
+            equity_count += 1
+            row_count += 1
+            if row_count > max_rows:
+                    raise ExportValidationError("export row limit exceeded")
+    
+        if equity_count == 0:
+            raise ExportValidationError("at least one equity observation is required")
+        for month in sorted(monthly):
+            values = monthly[month]
+            start = values["start"]
+            end = values["end"]
+            change = (end / start - Decimal(1)) * Decimal(100) if start else Decimal(0)
+            monthly_sheet.append((month, _decimal_cell(start, "monthly.start_equity"),
+                                  _decimal_cell(end, "monthly.end_equity"),
+                                  _decimal_cell(change, "monthly.return_percent"), values["count"]))
+    
+        _append_key_values(config_sheet, configuration)
+        _append_key_values(provenance_sheet, provenance)
+    
+        # Write to a private sibling temporary path; caller hands the completed
+        # bytes to the storage adapter only after this function returns.
         workbook.save(temporary)
         _validate_ooxml(temporary)
         # Independent openpyxl reader verifies package readability and sheet set.
@@ -250,9 +261,6 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         try:
             if tuple(check.sheetnames) != REQUIRED_SHEETS:
                 raise ExportValidationError("generated workbook sheet contract mismatch")
-            # Write-only worksheets may omit the optional worksheet dimension
-            # metadata, so read_only max_row can legitimately be None. Count
-            # rows through the streaming reader instead of trusting dimensions.
             trade_rows = sum(1 for _ in check["Trades"].iter_rows(min_row=2, values_only=True))
             equity_rows = sum(1 for _ in check["Equity Curve"].iter_rows(min_row=2, values_only=True))
             if trade_rows + equity_rows > max_rows:
@@ -261,14 +269,7 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
             check.close()
         temporary.replace(target)
     except Exception:
-        # openpyxl write-only worksheets hold suspended XML generators until
-        # Workbook.save(). Finalize them before discarding a rejected workbook
-        # to avoid generator cleanup touching already-closed temporary streams.
-        try:
-            if not temporary.exists():
-                workbook.save(temporary)
-        except Exception:
-            pass
+        _close_unfinished_workbook(workbook)
         temporary.unlink(missing_ok=True)
         raise
     return target

@@ -5,3 +5,14 @@ The export worker must not call the full backtest result reconstruction API: tha
 The application export source reads the persisted result summary, validates aggregate trade/equity row counts against the configured total row ceiling, then streams each required ledger using the existing keyset-paginated result repository. It retains at most one page (maximum 100 rows), validates each row as JSON, preserves repository order, propagates cancellation and writer errors, and rejects pagination cursor stalls. It does not rerun a strategy or read market candles.
 
 This increment is a data-source primitive only. It does not start or finalize queue jobs, spawn Python, publish artifacts, or expose download routes. The next increment will connect this bounded source to a dedicated streaming Python export process and the lease-guarded export lifecycle.
+
+
+## Dedicated Python streaming process (M13.8.6.2)
+
+The dedicated `cip-xlsx-export` command consumes a versioned NDJSON stream on stdin and writes the completed workbook to a caller-selected private output path. It is deliberately separate from the generic compute worker's 8 MiB job/result frame: the workbook bytes never travel through JSON or stdout.
+
+The stream begins with exactly four object records, in order: `metadata`, `metrics`, `configuration`, and `provenance`. They are followed by zero or more `row` records for the `trades` ledger, then zero or more `row` records for `equity`, and one terminal `end` record. Every record is one newline-terminated JSON object. Trade rows after the first equity row, missing/duplicate headers, malformed JSON, oversized lines, rows beyond the configured aggregate ceiling, and trailing records are rejected.
+
+The process spools each ledger to a private temporary JSONL file and passes file-backed iterators to the existing openpyxl write-only generator. This bounds Python row memory independently of total trade/equity count. Defaults cap each line at 1 MiB, the aggregate input stream at 512 MiB, and combined ledger rows at 500,000; all three limits are configurable and enforced before workbook publication. Diagnostics go to stderr; stdout contains only a small success envelope. The process accepts no database credentials, candles, or strategy instructions.
+
+This increment supplies and tests the Python-side stream consumer and command entry point. Go-side process invocation/stream production, managed worker registration, artifact publication, and atomic queue/export finalization remain separate work; M13.8.6 is not complete until those are integrated.
