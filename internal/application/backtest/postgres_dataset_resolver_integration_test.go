@@ -115,7 +115,18 @@ func TestPostgresDatasetResolverIntegration(t *testing.T) {
 		t.Fatalf("build expected dataset: %v", err)
 	}
 	manifest := datasetResolverManifest(t, providerID, expected.Fingerprint, scope, start, end)
-	resolver, err := NewPostgresDatasetResolver(tx)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit resolver fixtures: %v", err)
+	}
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM cip.market_candles WHERE instrument_id = $1", instrumentID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM cip.instruments WHERE id = $1", instrumentID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM cip.assets WHERE id IN ($1, $2)", baseAssetID, quoteAssetID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM cip.venues WHERE id = $1", venueID)
+	}()
+	resolver, err := NewPostgresDatasetResolver(pool)
 	if err != nil {
 		t.Fatalf("create resolver: %v", err)
 	}
@@ -136,7 +147,7 @@ func TestPostgresDatasetResolverIntegration(t *testing.T) {
 		t.Fatalf("unexpected resolved dataset: %+v", resolved)
 	}
 
-	limitedResolver, err := NewPostgresDatasetResolverWithConfig(tx, PostgresDatasetResolverConfig{MaxCandles: 1})
+	limitedResolver, err := NewPostgresDatasetResolverWithConfig(pool, PostgresDatasetResolverConfig{MaxCandles: 1})
 	if err != nil {
 		t.Fatalf("create limited resolver: %v", err)
 	}
@@ -144,7 +155,7 @@ func TestPostgresDatasetResolverIntegration(t *testing.T) {
 		t.Fatalf("over-budget resolver error = %v, want ErrDatasetTooLarge", err)
 	}
 
-	if _, err := tx.Exec(ctx, "UPDATE cip.market_candles SET volume = 121 WHERE id = $1", observations[1].ID); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE cip.market_candles SET volume = 121 WHERE id = $1", observations[1].ID); err != nil {
 		t.Fatalf("mutate fixture candle: %v", err)
 	}
 	if _, err := resolver.Resolve(ctx, manifest); !errors.Is(err, ErrDatasetFingerprintMismatch) {
