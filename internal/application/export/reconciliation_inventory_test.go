@@ -83,7 +83,9 @@ func TestArtifactInventoryClassifiesOldTemporaryAndStagingFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	classes := map[string]int{}
-	for _, entry := range got.Entries { classes[entry.Class]++ }
+	for _, entry := range got.Entries {
+		classes[entry.Class]++
+	}
 	if classes[InventoryStaleTempCandidate] != 1 || classes[InventoryStagingCandidate] != 1 {
 		t.Fatalf("unexpected candidate classifications: %#v", classes)
 	}
