@@ -96,7 +96,9 @@ func run() error {
 			return fmt.Errorf("initialize backtest submission service: %w", submissionServiceErr)
 		}
 		backtestResultRepository, resultRepositoryErr := database.NewBacktestResultRepository(pool)
-		if resultRepositoryErr != nil { return fmt.Errorf("initialize backtest result repository: %w", resultRepositoryErr) }
+		if resultRepositoryErr != nil {
+			return fmt.Errorf("initialize backtest result repository: %w", resultRepositoryErr)
+		}
 		runHandler := backtesthttpapi.NewBacktestHandler(backtestSubmissionService, backtestRunRepository)
 		resultHandler := backtesthttpapi.NewBacktestResultsHandler(backtestResultRepository)
 		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler)
