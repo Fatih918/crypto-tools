@@ -9,7 +9,9 @@ func TestValidateCarryMarketSupportAllowsSpotLongOnly(t *testing.T) {
 	err := ValidateCarryMarketSupport([]InstrumentScope{
 		{InstrumentID: "BTCUSDT", VenueID: "binance_spot", MarketType: "spot", Timeframe: "1h"},
 	}, PortfolioConfig{AllowShort: false})
-	if err != nil { t.Fatalf("spot long-only rejected: %v", err) }
+	if err != nil {
+		t.Fatalf("spot long-only rejected: %v", err)
+	}
 }
 
 func TestValidateCarryMarketSupportRejectsSpotShortWithoutBorrowSource(t *testing.T) {
