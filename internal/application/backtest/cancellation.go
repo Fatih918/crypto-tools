@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -19,6 +18,10 @@ var (
 	ErrBacktestCancellationConflict = errors.New("backtest run is already terminal")
 	ErrInvalidBacktestCancellation = errors.New("invalid backtest cancellation")
 )
+
+type runCancellationWriter interface {
+	EnsureCancelledInTx(context.Context, pgx.Tx, string, time.Time) error
+}
 
 type CancellationResult struct {
 	RunID string
@@ -36,7 +39,7 @@ type CancellationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	runs runStatusWriter
+	runs runCancellationWriter
 	jobs backtestCancellationRequester
 }
 
@@ -59,7 +62,7 @@ func NewCancellationServiceWithRepositories(
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	},
-	runs runStatusWriter,
+	runs runCancellationWriter,
 	jobQueue backtestCancellationRequester,
 ) (*CancellationService, error) {
 	if beginner == nil || runs == nil || jobQueue == nil {
@@ -88,7 +91,7 @@ func (s *CancellationService) Cancel(ctx context.Context, runID string, occurred
 
 	// Always lock the queue row before the run row. Worker start and terminal
 	// finalizers use the same lock order, preventing queue/run deadlocks.
-	queueStatus, changed, err := s.jobs.RequestBacktestCancellationInTx(
+	queueStatus, _, err := s.jobs.RequestBacktestCancellationInTx(
 		ctx, tx, BacktestExecuteJobType, runID,
 	)
 	if err != nil {
@@ -101,10 +104,8 @@ func (s *CancellationService) Cancel(ctx context.Context, runID string, occurred
 	result := CancellationResult{RunID: runID}
 	switch queueStatus {
 	case "cancelled":
-		if changed {
-			if err := s.runs.AppendStatusInTx(ctx, tx, runID, domain.BacktestRunCancelled, occurredAt); err != nil {
-				return CancellationResult{}, fmt.Errorf("append cancelled run event: %w", err)
-			}
+		if err := s.runs.EnsureCancelledInTx(ctx, tx, runID, occurredAt); err != nil {
+			return CancellationResult{}, fmt.Errorf("ensure cancelled run state: %w", err)
 		}
 		result.State = "cancelled"
 	case "running":
