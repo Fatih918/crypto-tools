@@ -1,7 +1,108 @@
 package httpapi
-import("context";"errors";"net/http";"strconv";"strings";"github.com/Fatih918/crypto-tools/internal/platform/database")
-type backtestResultReader interface{ReadSummary(context.Context,string)(database.BacktestResultSummary,error);ReadPage(context.Context,string,string,string,int)(database.BacktestResultPage,error)}
-type backtestResultsHandler struct{reader backtestResultReader}
-func NewBacktestResultsHandler(r backtestResultReader)http.Handler{return &backtestResultsHandler{r}}
-func(h *backtestResultsHandler)ServeHTTP(w http.ResponseWriter,r *http.Request){const prefix="/api/v1/backtests/";p:=strings.Split(strings.TrimPrefix(r.URL.Path,prefix),"/");if len(p)<2||p[0]==""||p[1]!="results"{writeBacktestJSON(w,404,backtestAPIError{Error:"not_found"});return};run:=p[0];if !canonicalRunID.MatchString(run){writeBacktestJSON(w,400,backtestAPIError{Error:"invalid_backtest_run_id"});return};if r.Method!="GET"{w.Header().Set("Allow","GET");writeBacktestJSON(w,405,backtestAPIError{Error:"method_not_allowed"});return};if h==nil||h.reader==nil{writeBacktestJSON(w,503,backtestAPIError{Error:"backtest_result_read_unavailable"});return};if len(p)==2{if r.URL.RawQuery!=""{writeBacktestJSON(w,400,backtestAPIError{Error:"unexpected_query_parameters"});return};v,e:=h.reader.ReadSummary(r.Context(),run);if e!=nil{writeResultError(w,e);return};writeBacktestJSON(w,200,map[string]any{"data":v});return};if len(p)!=3{writeBacktestJSON(w,404,backtestAPIError{Error:"not_found"});return};ledger:=p[2];switch ledger{case "trades","equity","carry","rejections":default:writeBacktestJSON(w,404,backtestAPIError{Error:"not_found"});return};q:=r.URL.Query();for k:=range q{if k!="limit"&&k!="cursor"{writeBacktestJSON(w,400,backtestAPIError{Error:"unexpected_query_parameters"});return}};limit:=0;if s:=q.Get("limit");s!=""{v,e:=strconv.Atoi(s);if e!=nil||v<1||v>database.MaxBacktestResultPageSize{writeBacktestJSON(w,400,backtestAPIError{Error:"invalid_page_limit"});return};limit=v};if _,e:=h.reader.ReadSummary(r.Context(),run);e!=nil{writeResultError(w,e);return};v,e:=h.reader.ReadPage(r.Context(),run,ledger,q.Get("cursor"),limit);if e!=nil{writeResultError(w,e);return};writeBacktestJSON(w,200,map[string]any{"data":v})}
-func writeResultError(w http.ResponseWriter,e error){switch{case errors.Is(e,database.ErrBacktestResultNotFound):writeBacktestJSON(w,404,backtestAPIError{Error:"backtest_result_not_found"});case errors.Is(e,database.ErrInvalidBacktestResult):writeBacktestJSON(w,400,backtestAPIError{Error:"invalid_result_pagination"});default:writeBacktestJSON(w,500,backtestAPIError{Error:"backtest_result_read_failed"})}}
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
+)
+
+type backtestResultReader interface {
+	ReadSummary(context.Context, string) (database.BacktestResultSummary, error)
+	ReadPage(context.Context, string, string, string, int) (database.BacktestResultPage, error)
+}
+
+type backtestResultsHandler struct {
+	reader backtestResultReader
+}
+
+func NewBacktestResultsHandler(reader backtestResultReader) http.Handler {
+	return &backtestResultsHandler{reader: reader}
+}
+
+func (h *backtestResultsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	const prefix = "/api/v1/backtests/"
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, prefix), "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] != "results" {
+		writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "not_found"})
+		return
+	}
+	runID := parts[0]
+	if !canonicalRunID.MatchString(runID) {
+		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_backtest_run_id"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeBacktestJSON(w, http.StatusMethodNotAllowed, backtestAPIError{Error: "method_not_allowed"})
+		return
+	}
+	if h == nil || h.reader == nil {
+		writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "backtest_result_read_unavailable"})
+		return
+	}
+	if len(parts) == 2 {
+		if r.URL.RawQuery != "" {
+			writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "unexpected_query_parameters"})
+			return
+		}
+		summary, err := h.reader.ReadSummary(r.Context(), runID)
+		if err != nil {
+			writeResultError(w, err)
+			return
+		}
+		writeBacktestJSON(w, http.StatusOK, map[string]any{"data": summary})
+		return
+	}
+	if len(parts) != 3 {
+		writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "not_found"})
+		return
+	}
+	ledger := parts[2]
+	switch ledger {
+	case "trades", "equity", "carry", "rejections":
+	default:
+		writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "not_found"})
+		return
+	}
+	query := r.URL.Query()
+	for key := range query {
+		if key != "limit" && key != "cursor" {
+			writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "unexpected_query_parameters"})
+			return
+		}
+	}
+	limit := 0
+	if raw := query.Get("limit"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > database.MaxBacktestResultPageSize {
+			writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_page_limit"})
+			return
+		}
+		limit = value
+	}
+	if _, err := h.reader.ReadSummary(r.Context(), runID); err != nil {
+		writeResultError(w, err)
+		return
+	}
+	page, err := h.reader.ReadPage(r.Context(), runID, ledger, query.Get("cursor"), limit)
+	if err != nil {
+		writeResultError(w, err)
+		return
+	}
+	writeBacktestJSON(w, http.StatusOK, map[string]any{"data": page})
+}
+
+func writeResultError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, database.ErrBacktestResultNotFound):
+		writeBacktestJSON(w, http.StatusNotFound, backtestAPIError{Error: "backtest_result_not_found"})
+	case errors.Is(err, database.ErrInvalidBacktestResult):
+		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_result_pagination"})
+	default:
+		writeBacktestJSON(w, http.StatusInternalServerError, backtestAPIError{Error: "backtest_result_read_failed"})
+	}
+}
