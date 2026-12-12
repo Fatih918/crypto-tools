@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -28,10 +29,6 @@ type backtestCancellationRequester interface {
 	RequestBacktestCancellationInTx(context.Context, pgx.Tx, string, string) (string, bool, error)
 }
 
-type queuedRunCancellationWriter interface {
-	AppendQueuedCancellationInTx(context.Context, pgx.Tx, string, time.Time) error
-}
-
 // CancellationService commits queue cancellation and the corresponding queued
 // run lifecycle event together. Running jobs receive only a durable cooperative
 // request; the worker remains responsible for acknowledging cancellation.
@@ -39,7 +36,7 @@ type CancellationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	runs queuedRunCancellationWriter
+	runs runStatusWriter
 	jobs backtestCancellationRequester
 }
 
@@ -62,7 +59,7 @@ func NewCancellationServiceWithRepositories(
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	},
-	runs queuedRunCancellationWriter,
+	runs runStatusWriter,
 	jobQueue backtestCancellationRequester,
 ) (*CancellationService, error) {
 	if beginner == nil || runs == nil || jobQueue == nil {
@@ -105,8 +102,8 @@ func (s *CancellationService) Cancel(ctx context.Context, runID string, occurred
 	switch queueStatus {
 	case "cancelled":
 		if changed {
-			if err := s.runs.AppendQueuedCancellationInTx(ctx, tx, runID, occurredAt); err != nil {
-				return CancellationResult{}, fmt.Errorf("append queued run cancellation: %w", err)
+			if err := s.runs.AppendStatusInTx(ctx, tx, runID, domain.BacktestRunCancelled, occurredAt); err != nil {
+				return CancellationResult{}, fmt.Errorf("append cancelled run event: %w", err)
 			}
 		}
 		result.State = "cancelled"
