@@ -111,11 +111,15 @@ func TestExecutionPipelineRejectsUnsupportedCarryConfigurationBeforeResolution(t
 	manifest.StartedAt = &start
 	manifest.Input.Portfolio.AllowShort = true
 	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
-	if err != nil { t.Fatalf("fingerprint unsupported fixture: %v", err) }
+	if err != nil {
+		t.Fatalf("fingerprint unsupported fixture: %v", err)
+	}
 	manifest.InputFingerprint = fingerprint
 	registry := NewStrategyExecutorRegistry()
 	pipeline, err := NewExecutionPipeline(executionRunReaderStub{manifest: manifest}, executionDatasetStub{}, registry)
-	if err != nil { t.Fatalf("construct pipeline: %v", err) }
+	if err != nil {
+		t.Fatalf("construct pipeline: %v", err)
+	}
 	_, err = pipeline.Execute(context.Background(), manifest.RunID)
 	if !errors.Is(err, domain.ErrUnsupportedCarryMarketConfiguration) {
 		t.Fatalf("execute error = %v, want ErrUnsupportedCarryMarketConfiguration", err)
@@ -129,11 +133,15 @@ func TestExecutionPipelineRejectsUnsupportedCarryMarketType(t *testing.T) {
 	manifest.StartedAt = &start
 	manifest.Input.Scopes[0].MarketType = "perpetual"
 	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
-	if err != nil { t.Fatalf("fingerprint unsupported fixture: %v", err) }
+	if err != nil {
+		t.Fatalf("fingerprint unsupported fixture: %v", err)
+	}
 	manifest.InputFingerprint = fingerprint
 	registry := NewStrategyExecutorRegistry()
 	pipeline, err := NewExecutionPipeline(executionRunReaderStub{manifest: manifest}, executionDatasetStub{}, registry)
-	if err != nil { t.Fatalf("construct pipeline: %v", err) }
+	if err != nil {
+		t.Fatalf("construct pipeline: %v", err)
+	}
 	_, err = pipeline.Execute(context.Background(), manifest.RunID)
 	if !errors.Is(err, domain.ErrUnsupportedCarryMarketConfiguration) {
 		t.Fatalf("execute error = %v, want ErrUnsupportedCarryMarketConfiguration", err)
