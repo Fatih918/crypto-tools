@@ -10,8 +10,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
+	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -67,6 +70,7 @@ func run() error {
 	var check httpserver.ReadinessCheck
 	var scannerRepository *marketdata.Repository
 	var riskAssessmentHandler http.Handler
+	var backtestHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -82,9 +86,21 @@ func run() error {
 			return fmt.Errorf("initialize risk assessment service: %w", serviceErr)
 		}
 		riskAssessmentHandler = httpapi.NewRiskAssessmentHandler(riskAssessmentService, snapshotRepository)
+
+		backtestRunRepository, runRepositoryErr := database.NewBacktestRunRepository(pool)
+		if runRepositoryErr != nil {
+			return fmt.Errorf("initialize backtest run repository: %w", runRepositoryErr)
+		}
+		backtestSubmissionService, submissionServiceErr := backtestapp.NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
+		if submissionServiceErr != nil {
+			return fmt.Errorf("initialize backtest submission service: %w", submissionServiceErr)
+		}
+		backtestHandler = backtesthttpapi.NewBacktestHandler(backtestSubmissionService, backtestRunRepository)
+	} else {
+		backtestHandler = backtesthttpapi.NewBacktestHandler(nil, nil)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
-	server := httpserver.NewWithHandlers(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler)
+	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)

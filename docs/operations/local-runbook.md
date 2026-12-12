@@ -26,6 +26,15 @@ Do not expose metrics listeners publicly. They have no authentication layer.
    - API: `http://127.0.0.1:8080/metrics`
    - Worker: `http://127.0.0.1:9091/metrics`
 
+## Backtest API smoke checks
+
+The first backtest HTTP increment exposes submission and lifecycle status only:
+
+- `POST http://127.0.0.1:8080/api/v1/backtests` with a canonical UUID `run_id` and a complete versioned `input` object.
+- `GET http://127.0.0.1:8080/api/v1/backtests/{run_id}` to inspect the immutable manifest and append-only lifecycle status.
+
+Submission returns `202 Accepted` only after the run manifest and durable queue job commit together. A repeated run ID returns `409`; on an uncertain POST outcome, query the run ID before retrying. The API body limit is 1 MiB. Result retrieval and cancellation are not exposed in this increment. See `docs/domain/backtest-http-api.md` for request/response and error contracts.
+
 The API defaults to `127.0.0.1:8080`; the worker metrics listener defaults to `127.0.0.1:9091`. Configure the worker metrics bind address with `CIP_WORKER_METRICS_ADDR`.
 
 ## Diagnosis by symptom

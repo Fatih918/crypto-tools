@@ -120,3 +120,39 @@ func TestRiskAssessmentRoutesAreRegistered(t *testing.T) {
 		}
 	}
 }
+
+func TestBacktestRoutesAreRegistered(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	server := NewWithBacktestHandler("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, handler)
+	for _, test := range []struct {
+		method string
+		path   string
+	}{
+		{method: http.MethodPost, path: "/api/v1/backtests"},
+		{method: http.MethodGet, path: "/api/v1/backtests/54000000-0000-4000-8000-000000000001"},
+	} {
+		recorder := httptest.NewRecorder()
+		server.httpServer.Handler.ServeHTTP(recorder, httptest.NewRequest(test.method, test.path, nil))
+		if recorder.Code != http.StatusAccepted {
+			t.Fatalf("%s %s status = %d, want 202", test.method, test.path, recorder.Code)
+		}
+	}
+}
+
+func TestBacktestHTTPMetricsUseBoundedRouteLabel(t *testing.T) {
+	handler := NewWithBacktestHandler("127.0.0.1:0", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})).httpServer.Handler
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/backtests", nil))
+	metrics := httptest.NewRecorder()
+	handler.ServeHTTP(metrics, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if !strings.Contains(metrics.Body.String(), `route="backtests"`) {
+		t.Fatalf("metrics do not include bounded backtests route label: %s", metrics.Body.String())
+	}
+	if strings.Contains(metrics.Body.String(), "/api/v1/backtests/") {
+		t.Fatalf("metrics must not expose raw run IDs: %s", metrics.Body.String())
+	}
+}
