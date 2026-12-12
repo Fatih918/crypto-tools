@@ -121,4 +121,3 @@ func (s *CancellationService) Cancel(ctx context.Context, runID string, occurred
 	}
 	return result, nil
 }
-
