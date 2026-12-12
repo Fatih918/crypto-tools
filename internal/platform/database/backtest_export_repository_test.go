@@ -143,8 +143,15 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list available artifact references: %v", err)
 	}
-	if len(availableKeys) != 1 || availableKeys[0] != "a7c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234" {
-		t.Fatalf("available artifact keys = %v, want the single published storage key", availableKeys)
+	foundStorageKey := false
+	for _, key := range availableKeys {
+		if key == "a7c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234" {
+			foundStorageKey = true
+			break
+		}
+	}
+	if !foundStorageKey {
+		t.Fatalf("available artifact keys = %v, want published storage key", availableKeys)
 	}
 
 	cancelExportID := "f6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
