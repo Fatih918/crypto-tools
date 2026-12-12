@@ -261,14 +261,16 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
             check.close()
         temporary.replace(target)
     except Exception:
-        # openpyxl write-only worksheets hold suspended XML generators until
-        # Workbook.save(). Finalize them before discarding a rejected workbook
-        # to avoid generator cleanup touching already-closed temporary streams.
-        try:
-            if not temporary.exists():
-                workbook.save(temporary)
-        except Exception:
-            pass
+        # Write-only worksheets retain suspended XML row generators. Closing
+        # each worksheet explicitly finalizes its generator and releases its
+        # XML writer; attempting Workbook.save() on a rejected workbook can
+        # instead leave generators referencing streams that are already closed.
+        for worksheet in workbook.worksheets:
+            try:
+                worksheet.close()
+            except Exception:
+                # Preserve the original export failure; cleanup is best-effort.
+                pass
         temporary.unlink(missing_ok=True)
         raise
     return target
