@@ -40,3 +40,16 @@ From this directory:
 ```sh
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
+
+
+## XLSX export generator
+
+The export generator is in `cip_compute.xlsx_export` and uses the pinned `openpyxl` dependency. It writes a versioned seven-sheet workbook in write-only mode from caller-supplied persisted report data. It does not access PostgreSQL, market data, or the strategy engine.
+
+The report mapping contains:
+- `metadata`: `run_id`, `generated_at`, `result_fingerprint`, `result_schema_version`, `export_schema_version`, and `initial_equity`.
+- `metrics`, `configuration`, and `provenance`: JSON-compatible mappings.
+- `trades`: iterable of persisted trade objects using the Go `TradeRecord` JSON field names.
+- `equity`: chronological iterable of persisted equity points (`at`, `cash`, `equity`, `open_positions`).
+
+The generator rejects row-limit overflow rather than truncating. Excel numeric cells are limited to 15 significant decimal digits; values with greater precision remain exact decimal text. UTC timestamps are stored as timezone-naive Excel datetimes representing UTC. The generator validates OOXML and reopens the workbook before returning.
