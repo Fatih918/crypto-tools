@@ -97,7 +97,9 @@ func TestLoadWorkerConfigRejectsInvalidDatasetBudget(t *testing.T) {
 
 func TestLoadWorkerConfigRejectsInvalidExportArtifactLimit(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("CIP_PYTHON_WORKING_DIR", root)
 	t.Setenv("CIP_EXPORT_MAX_ARTIFACT_BYTES", "0")
 	if _, err := loadWorkerConfig(); err == nil {
@@ -115,7 +117,9 @@ func TestLoadWorkerConfigAcceptsExportDirectoriesAndLimit(t *testing.T) {
 	t.Setenv("CIP_EXPORT_STORAGE_DIR", storage)
 	t.Setenv("CIP_EXPORT_MAX_ARTIFACT_BYTES", "67108864")
 	cfg, err := loadWorkerConfig()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cfg.ExportStagingDir != staging || cfg.ExportStorageDir != storage || cfg.ExportMaxArtifactBytes != 67108864 {
 		t.Fatalf("unexpected export settings: %+v", cfg)
 	}
