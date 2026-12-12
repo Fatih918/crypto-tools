@@ -150,6 +150,7 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         "result_fingerprint": metadata["result_fingerprint"],
         "result_schema_version": metadata["result_schema_version"],
         "export_schema_version": metadata["export_schema_version"],
+        "initial_equity": metadata["initial_equity"],
     }
     summary_values.update({f"metric.{key}": value for key, value in metrics.items()})
     _append_key_values(summary, summary_values)
