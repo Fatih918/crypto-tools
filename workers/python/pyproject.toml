@@ -7,7 +7,7 @@ name = "cip-compute-worker"
 version = "0.1.0"
 description = "Python computation worker contracts for Crypto Intelligence Platform"
 requires-python = ">=3.12,<3.15"
-dependencies = []
+dependencies = ["openpyxl==3.1.5"]
 
 [project.scripts]
 cip-compute-worker = "cip_compute.worker:main"

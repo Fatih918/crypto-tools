@@ -136,3 +136,12 @@ The approved version-1 pattern outcome rules are specified in docs/domain/backte
 The local filesystem implementation lives behind the export storage interface. It generates an opaque UUID key rather than accepting caller-selected paths, streams bytes into a private temporary file under a hard byte limit, calculates SHA-256 over the exact bytes written, flushes and closes the file, and atomically publishes the completed file without replacing an existing key. Failed writes remove temporary files. Reads require the expected byte size and lowercase SHA-256 and verify both before returning a rewound reader. Deletion is idempotent. The configured storage root is trusted application configuration; storage keys are never filesystem paths and must not be exposed through HTTP responses.
 
 This increment does not generate workbooks, connect storage to the export worker lifecycle, or expose downloads. Those are subsequent increments.
+
+
+### M13.8.5 XLSX generator contract
+
+The Python generator is a pure report transformation: the caller supplies export metadata, persisted metrics, configuration, provenance, and bounded iterables of persisted trades and equity points. The generator has no database connection and must not query candles or execute a strategy. It creates the seven required worksheets in openpyxl write-only mode.
+
+The metadata input requires run ID, generated-at timestamp, result fingerprint, result schema version, export schema version, and initial equity. UTC timestamps are written as timezone-naive Excel datetimes explicitly representing UTC because Excel cells do not support timezone-aware values. Decimal values with at most 15 significant digits may be emitted as numeric cells; higher-precision values are preserved as exact decimal text rather than silently rounded to Excel's 15-digit precision. Monthly returns are derived from the initial-equity baseline and the last persisted equity observation in each UTC month; no market data or strategy calculations are introduced.
+
+The generator enforces a total row bound across trade and equity ledgers, rejects malformed metadata/equity ordering and invalid numeric values, writes to a sibling temporary file, validates the ZIP/OOXML package, reopens the workbook with an independent reader, and only then replaces the requested destination. The caller is responsible for handing the completed bytes to the artifact storage adapter and calculating the final-file checksum. The generator does not implement queue handling, lease checks, retry orchestration, or HTTP endpoints.
