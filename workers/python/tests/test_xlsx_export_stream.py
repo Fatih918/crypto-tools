@@ -76,6 +76,9 @@ class XLSXStreamProcessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ExportValidationError):
                 consume_stream(io.StringIO(records()), Path(directory) / "small-line.xlsx", max_line_bytes=32)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ExportValidationError):
+                consume_stream(io.StringIO(records()), Path(directory) / "small-total.xlsx", max_input_bytes=128)
 
     def test_rejects_trailing_data_and_invalid_json(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
