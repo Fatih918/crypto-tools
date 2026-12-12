@@ -58,4 +58,4 @@ No deletion is allowed when the database is unavailable, the scan is incomplete,
 
 ## Operational boundary
 
-The initial implementation is an internal maintenance capability, not a public endpoint and not an automatically scheduled task. It must not run on application startup. Operators invoke it deliberately against the configured local storage and staging roots. Retention of valid available exports is a separate policy and must not be conflated with orphan reconciliation.
+The read-only inventory is an internal maintenance capability, not a public endpoint and not an automatically scheduled task. It must not run on application startup. Operators invoke it deliberately through `go run ./apps/export-inventory --storage-dir <path> --staging-dir <path>` with `CIP_DATABASE_URL` configured. The command emits JSON and exits non-zero when the scan is incomplete. It never deletes, renames, chmods, or updates metadata. Retention of valid available exports and any destructive orphan cleanup are deferred to M19 operational hardening; neither is required to close M13.
