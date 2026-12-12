@@ -15,18 +15,18 @@ import (
 
 var (
 	ErrInventoryIncomplete = errors.New("export artifact inventory is incomplete")
-	inventoryUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	inventoryUUID          = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 	stagingName = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.xlsx$`)
 )
 
 const (
-	InventoryReferencedAvailable = "referenced_available"
-	InventoryOrphanCandidate = "orphan_candidate"
+	InventoryReferencedAvailable       = "referenced_available"
+	InventoryOrphanCandidate           = "orphan_candidate"
 	InventoryMissingReferencedArtifact = "missing_referenced_artifact"
-	InventoryStaleTempCandidate = "stale_temp_candidate"
-	InventoryStagingCandidate = "staging_candidate"
-	InventoryIgnoredEntry = "ignored_entry"
-	inventoryPageSize = 128
+	InventoryStaleTempCandidate        = "stale_temp_candidate"
+	InventoryStagingCandidate          = "staging_candidate"
+	InventoryIgnoredEntry              = "ignored_entry"
+	inventoryPageSize                  = 128
 )
 
 type AvailableReferenceReader interface {
@@ -34,12 +34,12 @@ type AvailableReferenceReader interface {
 }
 
 type InventoryConfig struct {
-	StorageDir string
-	StagingDir string
-	MaxEntries int
+	StorageDir  string
+	StagingDir  string
+	MaxEntries  int
 	MaxDuration time.Duration
 	GracePeriod time.Duration
-	Now func() time.Time
+	Now         func() time.Time
 }
 
 type InventoryEntry struct {
@@ -60,20 +60,30 @@ type Inventory struct {
 
 type ArtifactInventory struct {
 	references AvailableReferenceReader
-	config InventoryConfig
+	config     InventoryConfig
 }
 
 func NewArtifactInventory(references AvailableReferenceReader, config InventoryConfig) (*ArtifactInventory, error) {
 	if references == nil || strings.TrimSpace(config.StorageDir) == "" || strings.TrimSpace(config.StagingDir) == "" {
 		return nil, errors.New("reference reader, storage directory and staging directory are required")
 	}
-	if config.MaxEntries == 0 { config.MaxEntries = 10000 }
-	if config.MaxDuration == 0 { config.MaxDuration = 10 * time.Second }
-	if config.GracePeriod == 0 { config.GracePeriod = 24 * time.Hour }
+	if config.MaxEntries == 0 {
+		config.MaxEntries = 10000
+	}
+	if config.MaxDuration == 0 {
+		config.MaxDuration = 10 * time.Second
+	}
+	if config.GracePeriod == 0 {
+		config.GracePeriod = 24 * time.Hour
+	}
 	if config.MaxEntries < 1 || config.MaxEntries > 100000 || config.MaxDuration <= 0 || config.GracePeriod < 0 {
 		return nil, errors.New("inventory entry limit must be 1..100000, duration must be positive, and grace period cannot be negative")
 	}
-	if config.Now == nil { config.Now = func() time.Time { return time.Now().UTC() } }
+	if config.Now == nil {
+		config.Now = func() time.Time {
+			return time.Now().UTC()
+		}
+	}
 	return &ArtifactInventory{references: references, config: config}, nil
 }
 
@@ -90,8 +100,12 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 	defer cancel()
 	started := time.Now()
 	check := func() error {
-		if err := ctx.Err(); err != nil { return err }
-		if time.Since(started) > i.config.MaxDuration { return context.DeadlineExceeded }
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if time.Since(started) > i.config.MaxDuration {
+			return context.DeadlineExceeded
+		}
 		return nil
 	}
 
@@ -113,7 +127,9 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 	sort.Strings(keys)
 	result.AvailableReferences = len(keys)
 	referenced := make(map[string]struct{}, len(keys))
-	for _, key := range keys { referenced[key] = struct{}{} }
+	for _, key := range keys {
+		referenced[key] = struct{}{}
+	}
 
 	seen := make(map[string]struct{}, len(keys))
 	if err := i.scanDirectory(ctx, i.config.StorageDir, false, referenced, seen, &result, check); err != nil {
@@ -123,7 +139,9 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 		return result, fmt.Errorf("%w: staging scan: %v", ErrInventoryIncomplete, err)
 	}
 	for _, key := range keys {
-		if err := check(); err != nil { return result, fmt.Errorf("%w: missing-reference scan: %v", ErrInventoryIncomplete, err) }
+		if err := check(); err != nil {
+			return result, fmt.Errorf("%w: missing-reference scan: %v", ErrInventoryIncomplete, err)
+		}
 		if _, ok := seen[key]; !ok {
 			result.Entries = append(result.Entries, InventoryEntry{Name: key + ".xlsx", Class: InventoryMissingReferencedArtifact, Reason: "available_reference_missing_from_storage"})
 		}
@@ -140,27 +158,43 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 
 func (i *ArtifactInventory) scanDirectory(ctx context.Context, root string, staging bool, references, seen map[string]struct{}, result *Inventory, check func() error) error {
 	rootInfo, err := os.Lstat(root)
-	if err != nil { return fmt.Errorf("inspect configured directory: %w", err) }
-	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 { return errors.New("configured directory must be a real directory, not a symlink") }
+	if err != nil {
+		return fmt.Errorf("inspect configured directory: %w", err)
+	}
+	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		return errors.New("configured directory must be a real directory, not a symlink")
+	}
 	dir, err := os.Open(root)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer dir.Close()
 	openedInfo, err := dir.Stat()
-	if err != nil { return fmt.Errorf("inspect opened directory: %w", err) }
+	if err != nil {
+		return fmt.Errorf("inspect opened directory: %w", err)
+	}
 	if !openedInfo.IsDir() || !os.SameFile(rootInfo, openedInfo) {
 		return errors.New("configured directory changed during inspection")
 	}
 	for {
-		if err := check(); err != nil { return err }
+		if err := check(); err != nil {
+			return err
+		}
 		entries, readErr := dir.ReadDir(inventoryPageSize)
 		for _, entry := range entries {
-			if err := check(); err != nil { return err }
+			if err := check(); err != nil {
+				return err
+			}
 			result.ScannedEntries++
-			if result.ScannedEntries+len(references) > i.config.MaxEntries { return ErrInventoryIncomplete }
+			if result.ScannedEntries+len(references) > i.config.MaxEntries {
+				return ErrInventoryIncomplete
+			}
 			name := entry.Name()
 			path := filepath.Join(root, name)
 			info, statErr := os.Lstat(path)
-			if statErr != nil { return fmt.Errorf("inspect entry %q: %w", name, statErr) }
+			if statErr != nil {
+				return fmt.Errorf("inspect entry %q: %w", name, statErr)
+			}
 			item := InventoryEntry{Name: name, Class: InventoryIgnoredEntry, Reason: "unsupported_name_or_file_type"}
 			if info.Mode().IsRegular() {
 				item.Size = info.Size()
@@ -199,7 +233,9 @@ func (i *ArtifactInventory) scanDirectory(ctx context.Context, root string, stag
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
 			return readErr
 		}
-		if errors.Is(readErr, io.EOF) || len(entries) == 0 { break }
+		if errors.Is(readErr, io.EOF) || len(entries) == 0 {
+			break
+		}
 	}
 	return nil
 }
