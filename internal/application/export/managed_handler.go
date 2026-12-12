@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -265,7 +264,7 @@ func parseExportJob(job jobs.Job) (exportJobRef, error) {
 	if len(job.Payload) != 2 { return exportJobRef{}, errors.New("XLSX export payload must contain exactly export_id and export_schema_version") }
 	id, ok := job.Payload["export_id"].(string)
 	if !ok || strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id { return exportJobRef{}, errors.New("export_id must be a canonical string") }
-	version, ok := integerPayload(job.Payload["export_schema_version"])
+	version, ok := exportIntegerPayload(job.Payload["export_schema_version"])
 	if !ok || version < 1 { return exportJobRef{}, errors.New("export_schema_version must be a positive integer") }
 	return exportJobRef{exportID: id, version: version}, nil
 }
@@ -283,4 +282,19 @@ func (h *ManagedHandler) timestamp() time.Time { return h.now().UTC() }
 
 var _ workersupervisor.ManagedJobHandler = (*ManagedHandler)(nil)
 
-var _ io.Reader = (*os.File)(nil)
+func exportIntegerPayload(value any) (int, bool) {
+	switch typed := value.(type) {
+	case int:
+		return typed, true
+	case int32:
+		return int(typed), true
+	case int64:
+		if int64(int(typed)) != typed { return 0, false }
+		return int(typed), true
+	case float64:
+		if typed != float64(int(typed)) { return 0, false }
+		return int(typed), true
+	default:
+		return 0, false
+	}
+}
