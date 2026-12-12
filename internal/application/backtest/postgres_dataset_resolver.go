@@ -22,9 +22,14 @@ type datasetQueryer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+type datasetSnapshotBeginner interface {
+	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
+}
+
 // PostgresDatasetResolver reads provider-specific finalized observations from
-// PostgreSQL. The query contract is intentionally narrow so a pgx pool or
-// caller-owned transaction can provide a consistent database snapshot.
+// PostgreSQL. A pool is wrapped in a read-only REPEATABLE READ transaction so
+// every scope is resolved from one MVCC snapshot. A caller-owned transaction
+// remains caller-controlled and must provide equivalent snapshot isolation.
 type PostgresDatasetResolverConfig struct {
 	MaxCandles int
 }
@@ -61,11 +66,33 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 		return DatasetSnapshot{}, fmt.Errorf("validate backtest manifest: %w", err)
 	}
 
+	if beginner, ok := r.db.(datasetSnapshotBeginner); ok {
+		tx, err := beginner.BeginTx(ctx, pgx.TxOptions{
+			IsoLevel:   pgx.RepeatableRead,
+			AccessMode: pgx.ReadOnly,
+		})
+		if err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("begin repeatable-read dataset snapshot: %w", err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		snapshot, err := r.resolveWithQueryer(ctx, tx, manifest)
+		if err != nil {
+			return DatasetSnapshot{}, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return DatasetSnapshot{}, fmt.Errorf("commit read-only dataset snapshot: %w", err)
+		}
+		return snapshot, nil
+	}
+	return r.resolveWithQueryer(ctx, r.db, manifest)
+}
+
+func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db datasetQueryer, manifest domain.BacktestRunManifest) (DatasetSnapshot, error) {
 	input := manifest.Input
 	observations := make([]marketdata.Candle, 0)
 	for _, scope := range input.Scopes {
 		var scopeExists bool
-		if err := r.db.QueryRow(ctx, `
+		if err := db.QueryRow(ctx, `
 			SELECT EXISTS (
 				SELECT 1
 				FROM cip.instruments
@@ -81,7 +108,7 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 		if remaining <= 0 {
 			return DatasetSnapshot{}, ErrDatasetTooLarge
 		}
-		rows, err := r.db.Query(ctx, `
+		rows, err := db.Query(ctx, `
 			SELECT
 				c.id::text,
 				c.instrument_id::text,
