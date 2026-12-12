@@ -157,6 +157,25 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 	}
 }
 
+func TestSubmissionServiceRejectsUnsupportedEngineVersion(t *testing.T) {
+	manifest := submissionManifest(t, "unsupported-engine-version")
+	manifest.Input.EngineVersion = "cip-backtest-engine-v999"
+	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
+	if err != nil {
+		t.Fatalf("fingerprint unsupported engine fixture: %v", err)
+	}
+	manifest.InputFingerprint = fingerprint
+	service := &SubmissionService{
+		beginner: nil,
+		runs:     nil,
+		jobs:     nil,
+	}
+	_, err = service.Submit(context.Background(), SubmissionRequest{Manifest: manifest, CorrelationID: manifest.RunID})
+	if !errors.Is(err, ErrInvalidSubmission) {
+		t.Fatalf("submission error = %v, want ErrInvalidSubmission", err)
+	}
+}
+
 func TestSubmissionPayloadContainsReferencesOnly(t *testing.T) {
 	if BacktestExecuteJobType != "backtest.execute" || BacktestExecuteJobSchema != "cip.backtest.execute.v1" {
 		t.Fatal(fmt.Sprintf("unexpected backtest job contract: %q %q", BacktestExecuteJobType, BacktestExecuteJobSchema))
