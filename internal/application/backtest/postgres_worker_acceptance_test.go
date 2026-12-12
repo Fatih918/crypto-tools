@@ -25,6 +25,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
 type acceptanceUnusedExecutor struct{}
 
 func (acceptanceUnusedExecutor) Execute(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
