@@ -11,13 +11,10 @@ import (
 )
 
 type inventoryReferences struct { keys []string; err error }
-func (r inventoryReferences) ListAvailableStorageKeys(_ context.Context, after string, limit int) ([]string, error) {
+func (r inventoryReferences) ReadAvailableStorageKeys(_ context.Context, max int) ([]string, error) {
 	if r.err != nil { return nil, r.err }
-	out := make([]string, 0, limit)
-	for _, key := range r.keys {
-		if key > after && len(out) < limit { out = append(out, key) }
-	}
-	return out, nil
+	if len(r.keys) > max { return nil, errors.New("reference limit exceeded") }
+	return append([]string(nil), r.keys...), nil
 }
 
 func TestArtifactInventoryClassifiesPublishedAndMissingArtifactsReadOnly(t *testing.T) {
