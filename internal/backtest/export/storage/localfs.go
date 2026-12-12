@@ -17,13 +17,13 @@ import (
 )
 
 var (
-	ErrInvalidConfig  = errors.New("invalid export artifact storage configuration")
-	ErrInvalidKey     = errors.New("invalid export artifact storage key")
-	ErrTooLarge       = errors.New("export artifact exceeds configured size limit")
-	ErrIntegrity      = errors.New("export artifact integrity check failed")
-	ErrEmptyArtifact  = errors.New("export artifact is empty")
-	keyPattern        = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	digestPattern     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	ErrInvalidConfig = errors.New("invalid export artifact storage configuration")
+	ErrInvalidKey    = errors.New("invalid export artifact storage key")
+	ErrTooLarge      = errors.New("export artifact exceeds configured size limit")
+	ErrIntegrity     = errors.New("export artifact integrity check failed")
+	ErrEmptyArtifact = errors.New("export artifact is empty")
+	keyPattern       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	digestPattern    = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 type Artifact struct {
@@ -253,7 +253,6 @@ func copyBounded(ctx context.Context, destination io.Writer, source io.Reader, m
 		}
 	}
 }
-
 
 // syncDirectory persists the directory entry on platforms that support
 // syncing directory handles. Windows does not expose this operation through
