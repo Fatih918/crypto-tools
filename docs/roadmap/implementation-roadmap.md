@@ -247,7 +247,17 @@ Event-driven simulation, execution assumptions, cost model, trade ledger, metric
 **Accepted limitations (not hidden completion claims):** production execution is spot-long-only until source-backed borrow/funding observations are integrated; the production strategy registry remains empty and concrete research strategies belong to M14; resource bounds are input limits rather than measured RAM guarantees, with 4 GB/8 GB benchmarking reserved for M19; export download authorization requires the future authenticated multi-user boundary. Therefore M13 completes the backtesting infrastructure, not strategy research, live trading, multi-user security, or production-scale performance certification.
 
 ### M14 — Strategy research
-Versioned strategy definitions, parameter experiments, out-of-sample and walk-forward workflows.
+
+Implement explicit, versioned, reproducible trading strategies on top of the M13 backtest engine. This milestone is research-only; passing a backtest is not proof of future profitability. See `docs/architecture/strategy-research.md` for design principles, contracts, sequence, and acceptance gates.
+
+1. **M14.1 — Strategy specification and catalog contracts (planned):** define immutable strategy ID/version, research hypothesis, supported market/direction/timeframe envelope, parameter schema/defaults/bounds, data requirements, signal availability, entry/stop/exit semantics, and canonical parameter identity. Add validation and exact-version catalog contracts; no trade signals yet.
+2. **M14.2 — Signal and structural-stop semantics (planned):** define common strategy output and versioned stop-resolver contracts. Validate signal timestamps against actual pattern confirmation, finalized data, manifest scope/range, and execution constraints. Reject missing or ambiguous structure; never infer direction or stops from pattern names.
+3. **M14.3 — First deterministic reference strategy (planned):** select one M12 pattern-based hypothesis after documenting complete directional, entry, structural-stop, invalidation, and exit rules. Implement only for the currently supported spot-long envelope. Include deterministic fixtures, no-lookahead tests, negative cases, and real PostgreSQL M13 worker acceptance. Do not assume geometric patterns imply profitability.
+4. **M14.4 — Bounded parameter experiments (planned):** define immutable experiment inputs and fingerprints; enforce explicit combination, concurrency, dataset, and resource bounds; persist every attempted configuration including rejected/failed runs; support idempotent submission, retry, and cancellation.
+5. **M14.5 — Out-of-sample and walk-forward evaluation (planned):** implement chronological train/validation/test splits and rolling windows with explicit purge/embargo rules for overlapping signal/outcome horizons. Prevent parameter selection from using final test windows; fingerprint split definitions and test leakage boundaries.
+6. **M14.6 — Research comparison and reporting (planned):** compare net-of-cost results, sample sizes, drawdown, exposure, benchmark context, and stability across windows/regimes. Disclose all trials and limitations; never rank solely by win rate or in-sample return. Reuse persisted M13 results and XLSX export.
+
+**M14 acceptance gate:** at least one fully specified versioned strategy must execute through the real worker and persist reproducible results; bounded experiments must preserve all attempts; out-of-sample/walk-forward evaluation must prevent leakage; reporting must disclose costs, samples, trials, date ranges, benchmarks, and limitations. Live execution, shorting, and derivatives remain outside this milestone.
 
 ## Phase C — Product completion
 
