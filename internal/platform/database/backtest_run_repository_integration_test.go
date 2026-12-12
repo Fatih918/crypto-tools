@@ -207,6 +207,7 @@ func TestValidateBacktestRunTransition(t *testing.T) {
 		wantError bool
 	}{
 		{name: "queued to running", current: backtest.BacktestRunQueued, next: backtest.BacktestRunRunning, at: started},
+		{name: "queued to cancelled", current: backtest.BacktestRunQueued, next: backtest.BacktestRunCancelled, at: started},
 		{name: "queued to succeeded", current: backtest.BacktestRunQueued, next: backtest.BacktestRunSucceeded, at: started, wantError: true},
 		{name: "running to succeeded", current: backtest.BacktestRunRunning, next: backtest.BacktestRunSucceeded, at: started},
 		{name: "running to running", current: backtest.BacktestRunRunning, next: backtest.BacktestRunRunning, at: started, wantError: true},
