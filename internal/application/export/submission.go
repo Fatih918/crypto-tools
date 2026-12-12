@@ -20,7 +20,7 @@ const (
 	XLSXExportJobType           = "backtest.export.xlsx"
 	XLSXExportJobSchema         = "cip.backtest.export.xlsx.v1"
 	XLSXExportIdempotencyPrefix = "backtest-export:"
-	XLSXExportSchemaVersion = 1
+	XLSXExportSchemaVersion     = 1
 )
 
 var ErrInvalidSubmission = errors.New("invalid backtest export submission")
