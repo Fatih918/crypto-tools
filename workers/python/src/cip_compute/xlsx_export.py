@@ -121,6 +121,16 @@ def _validate_report(report: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]
     return metadata, metrics, configuration, provenance
 
 
+def _close_unfinished_workbook(workbook: Workbook) -> None:
+    """Close suspended write-only row generators before their XML streams."""
+    for worksheet in workbook.worksheets:
+        try:
+            worksheet.close()
+        except Exception:
+            # Cleanup must not replace the validation/serialization exception.
+            pass
+
+
 def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_rows: int = 500_000) -> Path:
     """Write a valid XLSX workbook using write-only worksheets.
 
@@ -188,6 +198,7 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         trades_sheet.append(values)
         row_count += 1
         if row_count > max_rows:
+            _close_unfinished_workbook(workbook)
             raise ExportValidationError("export row limit exceeded")
 
     monthly: dict[str, dict[str, Any]] = {}
@@ -223,6 +234,7 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         equity_count += 1
         row_count += 1
         if row_count > max_rows:
+            _close_unfinished_workbook(workbook)
             raise ExportValidationError("export row limit exceeded")
 
     if equity_count == 0:
@@ -265,12 +277,7 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         # each worksheet explicitly finalizes its generator and releases its
         # XML writer; attempting Workbook.save() on a rejected workbook can
         # instead leave generators referencing streams that are already closed.
-        for worksheet in workbook.worksheets:
-            try:
-                worksheet.close()
-            except Exception:
-                # Preserve the original export failure; cleanup is best-effort.
-                pass
+        _close_unfinished_workbook(workbook)
         temporary.unlink(missing_ok=True)
         raise
     return target
