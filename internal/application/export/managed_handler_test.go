@@ -26,18 +26,18 @@ func TestParseExportJobRejectsUnknownOrMalformedPayload(t *testing.T) {
 		Payload: map[string]any{"export_id": "export-123", "export_schema_version": float64(1)},
 	}
 	tests := map[string]func(*jobs.Job){
-		"extra payload field": func(job *jobs.Job) { job.Payload["path"] = "/tmp/evil.xlsx" },
-		"non canonical export ID": func(job *jobs.Job) { job.Payload["export_id"] = " export-123 " },
-		"fractional version": func(job *jobs.Job) { job.Payload["export_schema_version"] = float64(1.5) },
-		"unsupported job schema": func(job *jobs.Job) { job.SchemaVersion = "cip.backtest.export.xlsx.v2" },
+		"extra payload field":        func(job *jobs.Job) { job.Payload["path"] = "/tmp/evil.xlsx" },
+		"non canonical export ID":    func(job *jobs.Job) { job.Payload["export_id"] = " export-123 " },
+		"fractional version":         func(job *jobs.Job) { job.Payload["export_schema_version"] = float64(1.5) },
+		"unsupported job schema":     func(job *jobs.Job) { job.SchemaVersion = "cip.backtest.export.xlsx.v2" },
 		"unsupported export version": func(job *jobs.Job) { job.Payload["export_schema_version"] = float64(2) },
-		"unsupported job type": func(job *jobs.Job) { job.JobType = "backtest.export.other" },
+		"unsupported job type":       func(job *jobs.Job) { job.JobType = "backtest.export.other" },
 	}
 	for name, mutate := range tests {
 		t.Run(name, func(t *testing.T) {
 			job := base
 			job.Payload = map[string]any{
-				"export_id": base.Payload["export_id"],
+				"export_id":             base.Payload["export_id"],
 				"export_schema_version": base.Payload["export_schema_version"],
 			}
 			mutate(&job)
