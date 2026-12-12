@@ -97,6 +97,16 @@ The download resource is run-scoped: `GET /api/v1/backtests/{run_id}/exports/{ex
 The response uses the XLSX Office Open XML MIME type, a filename constructed only from validated UUIDs, content length, ETag/SHA-256 headers, `nosniff`, and `private, no-store`. Storage keys and filesystem paths are never returned. Unknown or run-mismatched export IDs return not found; non-available exports return conflict; missing or corrupt artifacts fail closed as an integrity error. The API and worker must use the same configured `CIP_EXPORT_STORAGE_DIR`.
 
 The current local-first deployment does not yet have authenticated user principals. This route therefore follows the existing single-user API trust boundary; per-user authorization must be added before exposing this API to multiple users or an untrusted network.
+
+### Submission and status API implementation
+
+- Submit an export with `POST /api/v1/backtests/{run_id}/exports` and a strict JSON body containing the supported `export_schema_version`. The handler delegates to the existing application submission service; it does not read result ledgers or generate a workbook.
+- The application service creates or reuses the unique `(run_id, export_schema_version)` metadata record and the reference-only queue job atomically. The queue idempotency key is `backtest-export:{run_id}:{export_schema_version}`. Repeated submissions therefore return the same export identity rather than enqueueing duplicate work.
+- A source run without a succeeded lifecycle state and persisted result envelope is rejected with conflict. Queue capacity exhaustion is surfaced as service unavailable with a retry hint.
+- New queued/running resources return `202 Accepted` with a `Location` header. An idempotent repeat that finds an already available artifact returns `200 OK` and its download URL.
+- Read status with `GET /api/v1/backtests/{run_id}/exports/{export_id}`. The handler verifies that the export belongs to the supplied run ID. Unknown or mismatched resources both return not found.
+- Public status DTOs contain lifecycle metadata and, only when available, a relative download URL. Storage keys are excluded by the domain JSON contract; filesystem paths and queue payloads are never returned.
+- The current API has no authenticated user principal. This retains the existing single-user/local trust boundary and is not suitable for untrusted multi-user exposure until authorization is implemented.
 ### Workbook integrity and quality
 
 - Generate actual Office Open XML .xlsx using Python openpyxl; never write CSV under an XLSX extension.
