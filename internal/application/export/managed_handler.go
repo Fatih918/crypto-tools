@@ -134,7 +134,13 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 	ref, err := parseExportJob(job)
 	if err != nil { return nil, permanentExportError("INVALID_EXPORT_JOB", err) }
 	metadata, err := h.exports.Get(ctx, ref.exportID)
+	if errors.Is(err, database.ErrBacktestExportNotFound) {
+		return nil, permanentExportError("EXPORT_METADATA_NOT_FOUND", err)
+	}
 	if err != nil { return nil, fmt.Errorf("load export metadata: %w", err) }
+	if metadata.Status != exportdomain.StatusRunning {
+		return nil, permanentExportError("EXPORT_STATE_INVALID", fmt.Errorf("export status is %q, want running", metadata.Status))
+	}
 	if metadata.ExportSchemaVersion != ref.version { return nil, permanentExportError("EXPORT_SCHEMA_MISMATCH", errors.New("job and export schema versions differ")) }
 	manifest, err := h.runs.Get(ctx, metadata.RunID)
 	if err != nil { return nil, fmt.Errorf("load source run manifest: %w", err) }
@@ -142,6 +148,9 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 		return nil, permanentExportError("EXPORT_SOURCE_NOT_SUCCEEDED", errors.New("source backtest run is not succeeded"))
 	}
 	summary, err := h.results.ReadSummary(ctx, metadata.RunID)
+	if errors.Is(err, database.ErrBacktestResultNotFound) || errors.Is(err, database.ErrInvalidBacktestResult) {
+		return nil, permanentExportError("EXPORT_SOURCE_INVALID", err)
+	}
 	if err != nil { return nil, fmt.Errorf("load persisted result summary: %w", err) }
 	if summary.RunID != metadata.RunID || summary.ResultSchemaVersion < 1 {
 		return nil, permanentExportError("EXPORT_SOURCE_INVALID", errors.New("persisted result summary identity is invalid"))
@@ -195,6 +204,9 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 		Metadata: metadataHeader, Metrics: summary.Metrics,
 		Configuration: input, Provenance: provenance,
 	})
+	if errors.Is(err, ErrReportRowLimit) || errors.Is(err, database.ErrBacktestResultNotFound) || errors.Is(err, database.ErrInvalidBacktestResult) {
+		return nil, permanentExportError("EXPORT_SOURCE_INVALID", err)
+	}
 	if err != nil { return nil, err }
 	return exportExecution{exportID: metadata.ExportID, staging: created}, nil
 }
