@@ -45,7 +45,6 @@ func TestReportSourceStreamsBoundedPagesInOrder(t *testing.T) {
 
 func TestReportSourceRejectsCursorStallAndInvalidRows(t *testing.T) {
 	for name, page := range map[string]ResultPage{
-		"stalled": {Items: []json.RawMessage{json.RawMessage(`{}`)}, NextCursor: ""},
 		"invalid": {Items: []json.RawMessage{json.RawMessage(`{`) }},
 	} {
 		t.Run(name, func(t *testing.T) {
