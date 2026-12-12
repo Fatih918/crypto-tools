@@ -129,3 +129,10 @@ The approved version-1 pattern outcome rules are specified in docs/domain/backte
 - Worker start, retry/failure, and artifact publication are transaction-aware repository operations. They must lock the queue row before the export row, verify the active lease before mutation, and commit artifact metadata with queue completion.
 - Retryable failure returns export metadata to `queued`; terminal failure records a stable failure code. Successful publication requires an opaque storage key, positive byte size, and lowercase SHA-256 of final artifact bytes.
 - This increment supplies persistence and orchestration primitives only. It does not yet register a worker handler, generate XLSX files, store artifact bytes, or expose HTTP endpoints.
+
+
+### M13.8.4 local artifact storage adapter
+
+The local filesystem implementation lives behind the export storage interface. It generates an opaque UUID key rather than accepting caller-selected paths, streams bytes into a private temporary file under a hard byte limit, calculates SHA-256 over the exact bytes written, flushes and closes the file, and atomically publishes the completed file without replacing an existing key. Failed writes remove temporary files. Reads require the expected byte size and lowercase SHA-256 and verify both before returning a rewound reader. Deletion is idempotent. The configured storage root is trusted application configuration; storage keys are never filesystem paths and must not be exposed through HTTP responses.
+
+This increment does not generate workbooks, connect storage to the export worker lifecycle, or expose downloads. Those are subsequent increments.
