@@ -137,6 +137,11 @@ func TestXLSXProcessInvokesDedicatedPythonCommand(t *testing.T) {
 	if err := os.MkdirAll(moduleDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// Make this a regular package so it takes precedence over any installed
+	// cip_compute package in the test environment.
+	if err := os.WriteFile(filepath.Join(moduleDir, "__init__.py"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	module := `import argparse, json, pathlib, sys
 parser = argparse.ArgumentParser()
 parser.add_argument("--output", required=True)
