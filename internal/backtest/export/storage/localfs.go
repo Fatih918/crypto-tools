@@ -210,6 +210,7 @@ func newKey() (string, error) {
 	encoded[13] = '-'
 	hex.Encode(encoded[14:18], value[6:8])
 	encoded[18] = '-'
+	encoded[23] = '-'
 	hex.Encode(encoded[24:36], value[10:16])
 	return string(encoded), nil
 }
