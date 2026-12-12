@@ -61,11 +61,14 @@ func (r *BacktestExportRepository) CreateQueuedInTx(ctx context.Context, tx pgx.
 		WHERE run.run_id = $1
 		FOR UPDATE OF run
 	`, metadata.RunID).Scan(&runStatus, &hasResult)
-	if errors.Is(err, pgx.ErrNoRows) || runStatus != "succeeded" || !hasResult {
-		return exportdomain.Metadata{}, false, ErrBacktestExportRunUnavailable
-	}
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return exportdomain.Metadata{}, false, ErrBacktestExportRunUnavailable
+		}
 		return exportdomain.Metadata{}, false, fmt.Errorf("verify export source run: %w", err)
+	}
+	if runStatus != "succeeded" || !hasResult {
+		return exportdomain.Metadata{}, false, ErrBacktestExportRunUnavailable
 	}
 	var insertedID string
 	err = tx.QueryRow(ctx, `
@@ -84,7 +87,7 @@ func (r *BacktestExportRepository) CreateQueuedInTx(ctx context.Context, tx pgx.
 			return exportdomain.Metadata{}, false, fmt.Errorf("append initial export event: %w", err)
 		}
 	}
-	loaded, err := scanBacktestExport(tx.QueryRow(ctx, backtestExportSelect+` WHERE export_id = COALESCE(NULLIF($1, '')::uuid, $2::uuid) FOR UPDATE`, insertedID, metadata.ExportID))
+	loaded, err := scanBacktestExport(tx.QueryRow(ctx, backtestExportSelect+` WHERE run_id=$1 AND export_schema_version=$2 FOR UPDATE`, metadata.RunID, metadata.ExportSchemaVersion))
 	if err != nil {
 		return exportdomain.Metadata{}, false, fmt.Errorf("read created or existing export: %w", err)
 	}
@@ -212,16 +215,20 @@ func (r *BacktestExportRepository) PublishAvailableInTx(ctx context.Context, tx 
 		return fmt.Errorf("%w: cannot publish export in %q state", ErrInvalidBacktestExport, status)
 	}
 	at := availableAt.UTC().Truncate(time.Microsecond)
-	metadata := exportdomain.Metadata{
-		ExportID: exportID, RunID: "validated-run-reference", ExportSchemaVersion: 1,
-		Status: exportdomain.StatusAvailable, StorageKey: storageKey, ArtifactSHA256: digest,
-		ArtifactBytes: size, AttemptCount: 1, CreatedAt: at, UpdatedAt: at, AvailableAt: &at,
+	current, err := scanBacktestExport(tx.QueryRow(ctx, backtestExportSelect+` WHERE export_id=$1`, exportID))
+	if err != nil {
+		return fmt.Errorf("read export metadata for publication: %w", err)
 	}
-	if strings.TrimSpace(storageKey) == "" || strings.TrimSpace(storageKey) != storageKey || at.IsZero() ||
-		len(digest) != 64 || size <= 0 {
-		return fmt.Errorf("%w: artifact key, SHA-256, size and timestamp are required", ErrInvalidBacktestExport)
+	current.Status = exportdomain.StatusAvailable
+	current.StorageKey = storageKey
+	current.ArtifactSHA256 = digest
+	current.ArtifactBytes = size
+	current.FailureCode = ""
+	current.AvailableAt = &at
+	current.UpdatedAt = at
+	if err := current.Validate(); err != nil {
+		return fmt.Errorf("%w: invalid artifact metadata: %v", ErrInvalidBacktestExport, err)
 	}
-	_ = metadata
 	if _, err := tx.Exec(ctx, `UPDATE cip.backtest_exports SET status='available', storage_key=$2, artifact_sha256=$3, artifact_bytes=$4, failure_code=NULL, available_at=$5, updated_at=$5 WHERE export_id=$1`, exportID, storageKey, digest, size, at); err != nil {
 		return fmt.Errorf("publish export metadata: %w", err)
 	}
