@@ -118,6 +118,8 @@ The handler receives the complete claimed queue job, including its queue schema 
 
 The worker registers `backtest.execute` with `backtest.ManagedHandler`. The handler validates the queue schema and reference-only payload, starts the run under the current lease, invokes `ExecutionPipeline`, and delegates terminal transitions to the transaction-aware success/failure finalizers. It validates that the returned simulation belongs to the referenced run before allowing success persistence. See `docs/domain/backtest-managed-worker-handler.md` for the payload contract and failure classification.
 
+The execution pipeline accepts only the exact engine identifier `cip-backtest-engine-v1`. The HTTP handler and submission service reject unsupported versions before queue admission; the worker checks again before strategy or dataset resolution. A future incompatible engine must register a distinct implementation/version rather than silently changing this identifier.
+
 The production strategy registry is currently empty by design because concrete pattern strategies are M14 work. The worker therefore has the correct execution and lifecycle wiring, but any submitted strategy without an exact registered implementation is rejected permanently as `UNSUPPORTED_STRATEGY_VERSION`; this is not a successful production-strategy acceptance. External funding/borrow event inputs also remain unavailable in the run manifest and are not inferred from candles.
 
 
