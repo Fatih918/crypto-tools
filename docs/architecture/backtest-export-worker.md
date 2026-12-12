@@ -26,3 +26,20 @@ The Go export application validates the persisted result summary before opening 
 The producer writes the four required object headers in protocol order, then streams trades and equity through the bounded keyset reader, followed by one terminal end record. Each encoded line is checked against the configured line ceiling before it is written. The Python process is launched directly with an argument vector (never through a shell), receives NDJSON only on stdin, writes the workbook to a private caller-selected staging path, and returns a small JSON success envelope on stdout. Stderr and stdout are bounded; workbook bytes never pass through stdout or the generic compute-worker frame.
 
 A non-zero process exit, stream/database error, invalid success envelope, missing/empty/non-regular output, or context cancellation is treated as failure and the staging output is removed. This increment does not publish to the durable artifact store, calculate/persist final artifact metadata, register the export job with the worker supervisor, or finalize the queue/export transaction. Those remain later M13.8.6 work.
+
+
+## Managed XLSX export worker and atomic publication (M13.8.6.4)
+
+The worker registers `backtest.export.xlsx` as a managed job type. Its payload is reference-only and must contain exactly `export_id` and `export_schema_version`; the handler reloads the export metadata, succeeded source manifest, and persisted result summary from PostgreSQL. Configuration and provenance workbook headers are derived from the immutable run manifest, while metrics are read from the persisted result summary.
+
+The handler owns export lifecycle transitions through caller-owned PostgreSQL transactions. Start verifies the active queue lease before marking the export running. Retry/permanent failure updates the queue row first and then the export lifecycle in the same transaction; cooperative cancellation is represented as a terminal failed export with the stable `EXPORT_CANCELLED` failure code because the export status schema intentionally has no separate cancelled state.
+
+On success, the generated staging file is streamed into the opaque-key local artifact store, which enforces the configured byte ceiling and calculates SHA-256 over the exact stored bytes. The handler then publishes export metadata as available and completes the queue job in one PostgreSQL transaction, preserving queue-first lock ordering. If the transaction fails, the newly stored artifact is deleted best-effort and is never referenced as available in the database. A future reconciliation task remains responsible for detecting any orphan artifact if filesystem deletion itself fails.
+
+Worker configuration:
+- `CIP_EXPORT_STAGING_DIR`: private temporary workbook staging directory.
+- `CIP_EXPORT_STORAGE_DIR`: durable local artifact root.
+- `CIP_EXPORT_MAX_ARTIFACT_BYTES`: maximum workbook bytes (default 128 MiB).
+- The combined trade/equity row ceiling remains 500,000 by default and cannot be raised above that hard cap by this handler.
+
+This increment registers and executes the managed lifecycle. Download API, stale staging/orphan reconciliation, operational retention, and end-to-end PostgreSQL acceptance of the export worker remain separate work; M13.8.6 is not complete until those are verified.
