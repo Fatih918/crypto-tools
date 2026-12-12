@@ -108,6 +108,9 @@ func NewManagedHandlerWithDependencies(
 	if config.MaxRows == 0 { config.MaxRows = defaultProcessMaxRows }
 	if config.MaxLineBytes == 0 { config.MaxLineBytes = defaultProcessLineBytes }
 	if config.MaxInputBytes == 0 { config.MaxInputBytes = defaultProcessInputBytes }
+	if config.MaxRows < 1 || config.MaxRows > defaultProcessMaxRows || config.MaxLineBytes < 1 || config.MaxInputBytes < 1 {
+		return nil, errors.New("export row limit must be 1..500000 and stream byte limits must be positive")
+	}
 	return &ManagedHandler{
 		beginner: beginner, queue: queue, exports: exports, runs: runs,
 		results: results, store: store, config: config,
@@ -168,7 +171,7 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 	})
 	if err != nil { return nil, fmt.Errorf("encode export metadata: %w", err) }
 	if err := os.MkdirAll(h.config.StagingDir, 0o700); err != nil { return nil, fmt.Errorf("create export staging directory: %w", err) }
-	staging := filepath.Join(h.config.StagingDir, metadata.ExportID+"-"+job.ID+".xlsx")
+	staging := h.stagingPath(metadata.ExportID, job.ID)
 	if _, err := os.Lstat(staging); err == nil {
 		return nil, permanentExportError("EXPORT_STAGING_COLLISION", errors.New("staging output path already exists"))
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -265,6 +268,10 @@ func (h *ManagedHandler) FinalizeCancellation(ctx context.Context, job jobs.Job,
 	return nil
 }
 
+func (h *ManagedHandler) stagingPath(exportID, jobID string) string {
+	return filepath.Join(h.config.StagingDir, exportID+"-"+jobID+".xlsx")
+}
+
 func parseExportJob(job jobs.Job) (exportJobRef, error) {
 	if job.JobType != XLSXExportJobType || job.SchemaVersion != XLSXExportJobSchema || strings.TrimSpace(job.ID) == "" {
 		return exportJobRef{}, errors.New("unsupported XLSX export queue job identity or schema")
@@ -300,7 +307,7 @@ func exportIntegerPayload(value any) (int, bool) {
 		if int64(int(typed)) != typed { return 0, false }
 		return int(typed), true
 	case float64:
-		if typed != float64(int(typed)) { return 0, false }
+		if typed < 1 || typed > float64(^uint(0)>>1) || typed != float64(int(typed)) { return 0, false }
 		return int(typed), true
 	default:
 		return 0, false
