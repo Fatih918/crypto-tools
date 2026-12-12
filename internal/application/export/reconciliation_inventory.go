@@ -43,19 +43,19 @@ type InventoryConfig struct {
 }
 
 type InventoryEntry struct {
-	Name string
-	Class string
-	Size int64
-	ModifiedAt time.Time
-	Reason string
+	Name       string    `json:"name"`
+	Class      string    `json:"class"`
+	Size       int64     `json:"size_bytes"`
+	ModifiedAt time.Time `json:"modified_at,omitempty"`
+	Reason     string    `json:"reason,omitempty"`
 }
 
 type Inventory struct {
-	Complete bool
-	ScannedEntries int
-	AvailableReferences int
-	Entries []InventoryEntry
-	GeneratedAt time.Time
+	Complete            bool             `json:"complete"`
+	ScannedEntries      int              `json:"scanned_entries"`
+	AvailableReferences int              `json:"available_references"`
+	Entries             []InventoryEntry `json:"entries"`
+	GeneratedAt         time.Time        `json:"generated_at"`
 }
 
 type ArtifactInventory struct {
@@ -128,6 +128,12 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 			result.Entries = append(result.Entries, InventoryEntry{Name: key + ".xlsx", Class: InventoryMissingReferencedArtifact, Reason: "available_reference_missing_from_storage"})
 		}
 	}
+	sort.Slice(result.Entries, func(a, b int) bool {
+		if result.Entries[a].Class == result.Entries[b].Class {
+			return result.Entries[a].Name < result.Entries[b].Name
+		}
+		return result.Entries[a].Class < result.Entries[b].Class
+	})
 	result.Complete = true
 	return result, nil
 }
