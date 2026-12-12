@@ -142,7 +142,7 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
 		CarryCosts:    domain.DefaultCarryCostPolicy(),
-		EngineVersion: "cip-backtest-test-v1",
+		EngineVersion: domain.BacktestEngineVersionV1,
 		Performance:   domain.DefaultPerformancePolicy(),
 	}
 	fingerprint, err := domain.FingerprintBacktestInput(input)
@@ -154,6 +154,25 @@ func submissionManifest(t *testing.T, runID string) domain.BacktestRunManifest {
 		RunID:         runID, Input: input, InputFingerprint: fingerprint,
 		Status: domain.BacktestRunQueued, CreatedAt: time.Now().UTC(),
 		Warnings: []string{}, MissingData: []domain.BacktestMissingData{},
+	}
+}
+
+func TestSubmissionServiceRejectsUnsupportedEngineVersion(t *testing.T) {
+	manifest := submissionManifest(t, "unsupported-engine-version")
+	manifest.Input.EngineVersion = "cip-backtest-engine-v999"
+	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
+	if err != nil {
+		t.Fatalf("fingerprint unsupported engine fixture: %v", err)
+	}
+	manifest.InputFingerprint = fingerprint
+	service := &SubmissionService{
+		beginner: nil,
+		runs:     nil,
+		jobs:     nil,
+	}
+	_, err = service.Submit(context.Background(), SubmissionRequest{Manifest: manifest, CorrelationID: manifest.RunID})
+	if !errors.Is(err, ErrInvalidSubmission) {
+		t.Fatalf("submission error = %v, want ErrInvalidSubmission", err)
 	}
 }
 

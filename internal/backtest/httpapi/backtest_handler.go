@@ -116,6 +116,10 @@ func (h *BacktestHandler) submitRun(w http.ResponseWriter, r *http.Request) {
 		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_backtest_run_id"})
 		return
 	}
+	if err := domain.ValidateBacktestEngineVersion(request.Input.EngineVersion); err != nil {
+		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "unsupported_backtest_engine_version"})
+		return
+	}
 	fingerprint, err := domain.FingerprintBacktestInput(request.Input)
 	if err != nil {
 		writeBacktestJSON(w, http.StatusBadRequest, backtestAPIError{Error: "invalid_backtest_input"})

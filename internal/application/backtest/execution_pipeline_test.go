@@ -75,6 +75,35 @@ func TestExecutionPipelineRunsStrategyPortfolioAndMetrics(t *testing.T) {
 	}
 }
 
+func TestExecutionPipelineRejectsUnsupportedEngineVersion(t *testing.T) {
+	manifest := submissionManifest(t, "pipeline-unknown-engine")
+	manifest.Input.EngineVersion = "cip-backtest-engine-v999"
+	fingerprint, err := domain.FingerprintBacktestInput(manifest.Input)
+	if err != nil {
+		t.Fatalf("fingerprint unsupported engine fixture: %v", err)
+	}
+	manifest.InputFingerprint = fingerprint
+	manifest.Status = domain.BacktestRunRunning
+	start := manifest.CreatedAt.Add(time.Second)
+	manifest.StartedAt = &start
+	registry := NewStrategyExecutorRegistry()
+	if err := registry.Register(executionStrategyStub{identity: manifest.Input.Strategy.Identity}); err != nil {
+		t.Fatalf("register strategy: %v", err)
+	}
+	pipeline, err := NewExecutionPipeline(
+		executionRunReaderStub{manifest: manifest},
+		executionDatasetStub{snapshot: executionPipelineSnapshot(manifest)},
+		registry,
+	)
+	if err != nil {
+		t.Fatalf("construct pipeline: %v", err)
+	}
+	_, err = pipeline.Execute(context.Background(), manifest.RunID)
+	if !errors.Is(err, domain.ErrUnsupportedBacktestEngineVersion) {
+		t.Fatalf("execute error = %v, want ErrUnsupportedBacktestEngineVersion", err)
+	}
+}
+
 func TestExecutionPipelineRejectsUnknownStrategyVersion(t *testing.T) {
 	manifest := submissionManifest(t, "pipeline-unknown-strategy")
 	manifest.Status = domain.BacktestRunRunning

@@ -65,6 +65,9 @@ func (p *ExecutionPipeline) Execute(ctx context.Context, runID string) (Executio
 	if manifest.RunID != runID || manifest.Status != domain.BacktestRunRunning {
 		return ExecutionOutput{}, fmt.Errorf("%w: run %q has status %q", ErrBacktestRunNotRunning, runID, manifest.Status)
 	}
+	if err := domain.ValidateBacktestEngineVersion(manifest.Input.EngineVersion); err != nil {
+		return ExecutionOutput{}, fmt.Errorf("validate requested backtest engine: %w", err)
+	}
 	strategy, err := p.strategies.Resolve(manifest.Input.Strategy.Identity)
 	if err != nil {
 		return ExecutionOutput{}, fmt.Errorf("resolve exact strategy implementation: %w", err)

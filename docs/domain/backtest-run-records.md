@@ -11,6 +11,8 @@ A backtest run manifest is the provenance envelope for one execution. Its immuta
 - Versioned execution policy, portfolio sizing/cash configuration, trading-cost policy, and funding/borrow carry policy.
 - Backtest engine version and performance-metric policy version.
 
+For the current production execution implementation, the only accepted engine identifier is `cip-backtest-engine-v1` (`domain.BacktestEngineVersionV1`). The HTTP boundary and atomic submission service reject any other engine version before queue admission. The worker pipeline independently checks the stored version before resolving a strategy or dataset, so a manually inserted or legacy queued manifest cannot silently execute on a different engine. Historical manifests may retain older identifiers for audit/read purposes; they are not executable unless a compatible engine implementation is explicitly added.
+
 The input fingerprint is SHA-256 over canonical JSON for these fields. Object keys in strategy parameters and instrument scopes are normalized to deterministic order. Run ID, lifecycle timestamps, status, warnings, missing-data observations, and outputs are excluded from the input fingerprint: they describe a particular execution and must not make identical computation inputs appear different.
 
 The fingerprint is not a substitute for the dataset fingerprint. The dataset fingerprint identifies the exact canonical market-data bytes; the run input fingerprint identifies the full configuration and algorithm versions applied to that dataset.

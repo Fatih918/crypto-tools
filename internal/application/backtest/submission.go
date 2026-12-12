@@ -82,9 +82,6 @@ func NewSubmissionServiceWithRepositories(
 // Submit creates the immutable run manifest and its queue job atomically.
 // The job payload contains references only; market data is resolved by workers.
 func (s *SubmissionService) Submit(ctx context.Context, request SubmissionRequest) (Submission, error) {
-	if s == nil || s.beginner == nil || s.runs == nil || s.jobs == nil {
-		return Submission{}, errors.New("backtest submission service is not initialized")
-	}
 	if strings.TrimSpace(request.CorrelationID) == "" {
 		return Submission{}, fmt.Errorf("%w: correlation ID is required", ErrInvalidSubmission)
 	}
@@ -95,8 +92,14 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 	if err := manifest.Validate(); err != nil {
 		return Submission{}, fmt.Errorf("%w: %v", ErrInvalidSubmission, err)
 	}
+	if err := domain.ValidateBacktestEngineVersion(manifest.Input.EngineVersion); err != nil {
+		return Submission{}, fmt.Errorf("%w: %v", ErrInvalidSubmission, err)
+	}
 	if strings.TrimSpace(manifest.RunID) != manifest.RunID {
 		return Submission{}, fmt.Errorf("%w: canonical run ID is required", ErrInvalidSubmission)
+	}
+	if s == nil || s.beginner == nil || s.runs == nil || s.jobs == nil {
+		return Submission{}, errors.New("backtest submission service is not initialized")
 	}
 
 	tx, err := s.beginner.Begin(ctx)
