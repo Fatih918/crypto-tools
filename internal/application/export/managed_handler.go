@@ -301,6 +301,9 @@ func (h *ManagedHandler) FinalizeSuccess(ctx context.Context, job jobs.Job, work
 	if err := h.exports.PublishAvailableInTx(ctx, tx, ref.exportID, job.ID, workerID,
 		artifact.Key, artifact.SHA256, artifact.Bytes, at); err != nil {
 		_ = h.store.Delete(context.Background(), artifact.Key)
+		if errors.Is(err, database.ErrBacktestExportCancellationRequested) {
+			return jobs.ErrCancellationRequested
+		}
 		return fmt.Errorf("publish export metadata: %w", err)
 	}
 	if err := h.queue.CompleteInTx(ctx, tx, job.ID, workerID, map[string]any{
