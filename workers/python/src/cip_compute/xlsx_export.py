@@ -124,7 +124,7 @@ def _validate_report(report: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]
 def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_rows: int = 500_000) -> Path:
     """Write a valid XLSX workbook using write-only worksheets.
 
-    max_rows counts data rows across trade/equity/rejection ledgers. Rows are
+    max_rows counts data rows across trade and equity ledgers. Rows are
     rejected on overflow; no source data is silently truncated.
     """
     if max_rows < 1:
