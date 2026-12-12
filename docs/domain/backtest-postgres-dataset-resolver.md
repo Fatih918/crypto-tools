@@ -34,8 +34,6 @@ Scientific notation and rational-string syntax are rejected for canonical market
 
 ## Transaction consistency
 
-The resolver accepts a caller-owned transaction so a worker can resolve the dataset under a database snapshot selected by its orchestration boundary. For a multi-scope dataset, callers should use a transaction isolation level that provides one consistent snapshot (for example, PostgreSQL `REPEATABLE READ`) if concurrent ingestion may update candles while resolution is in progress.
-
 When constructed with a pgx pool, the resolver starts and commits a read-only `REPEATABLE READ` transaction around all canonical-instrument and candle queries. This guarantees that every scope in a multi-instrument dataset is read from one PostgreSQL MVCC snapshot, even while ingestion or correction writes are occurring.
 
 When constructed with a caller-owned transaction, the resolver does not change its isolation level or transaction lifetime. The caller must begin that transaction at `REPEATABLE READ` (or stronger snapshot semantics) before calling `Resolve`. A default `READ COMMITTED` transaction is not sufficient because each statement may observe a different committed snapshot.
