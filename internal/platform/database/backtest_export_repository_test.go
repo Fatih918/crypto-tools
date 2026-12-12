@@ -139,7 +139,7 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("unexpected published export metadata: %+v", published)
 	}
 
-	availableKeys, err := repository.ListAvailableStorageKeys(ctx, "", 10)
+	availableKeys, err := repository.ReadAvailableStorageKeys(ctx, 10)
 	if err != nil {
 		t.Fatalf("list available artifact references: %v", err)
 	}
