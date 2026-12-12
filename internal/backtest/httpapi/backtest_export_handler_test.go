@@ -48,7 +48,7 @@ func queuedExportMetadata() exportdomain.Metadata {
 	return exportdomain.Metadata{
 		ExportID: exportHandlerID, RunID: exportHandlerRunID,
 		ExportSchemaVersion: exportapp.XLSXExportSchemaVersion,
-		Status: exportdomain.StatusQueued, CreatedAt: created, UpdatedAt: created,
+		Status:              exportdomain.StatusQueued, CreatedAt: created, UpdatedAt: created,
 	}
 }
 
@@ -212,7 +212,11 @@ func TestBacktestExportHandlerHidesUnknownAndMismatchedExports(t *testing.T) {
 		want     int
 	}{
 		{name: "unknown", err: database.ErrBacktestExportNotFound, want: http.StatusNotFound},
-		{name: "different run", metadata: func() exportdomain.Metadata { m := queuedExportMetadata(); m.RunID = "75000000-0000-4000-8000-000000000001"; return m }(), want: http.StatusNotFound},
+		{name: "different run", metadata: func() exportdomain.Metadata {
+			m := queuedExportMetadata()
+			m.RunID = "75000000-0000-4000-8000-000000000001"
+			return m
+		}(), want: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			handler := NewBacktestExportHandler(nil, exportMetadataReaderStub{metadata: test.metadata, err: test.err})

@@ -131,7 +131,7 @@ func (h *BacktestExportHandler) submitExport(w http.ResponseWriter, r *http.Requ
 		w.Header().Set("Retry-After", "2")
 	}
 	writeBacktestJSON(w, status, backtestExportResponse{
-		Data: submission.Export,
+		Data:        submission.Export,
 		DownloadURL: exportDownloadURL(runID, submission.Export),
 	})
 }
@@ -163,7 +163,7 @@ func (h *BacktestExportHandler) getExport(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeBacktestJSON(w, http.StatusOK, backtestExportResponse{
-		Data: metadata,
+		Data:        metadata,
 		DownloadURL: exportDownloadURL(runID, metadata),
 	})
 }
