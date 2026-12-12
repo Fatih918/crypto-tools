@@ -104,7 +104,7 @@ def _validate_report(report: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]
     metrics = _mapping(report.get("metrics"), "metrics")
     configuration = _mapping(report.get("configuration"), "configuration")
     provenance = _mapping(report.get("provenance"), "provenance")
-    required = ("run_id", "generated_at", "result_fingerprint", "result_schema_version", "export_schema_version")
+    required = ("run_id", "generated_at", "result_fingerprint", "result_schema_version", "export_schema_version", "initial_equity")
     for field in required:
         if metadata.get(field) in (None, ""):
             raise ExportValidationError(f"metadata.{field} is required")
@@ -190,11 +190,20 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
             raise ExportValidationError("export row limit exceeded")
 
     monthly: dict[str, dict[str, Any]] = {}
-    previous_equity: Decimal | None = None
+    previous_equity = Decimal(str(metadata["initial_equity"]))
+    if not previous_equity.is_finite() or previous_equity <= 0:
+        raise ExportValidationError("metadata.initial_equity must be finite and positive")
+    previous_at: datetime | None = None
+    equity_count = 0
     for point in report["equity"]:
         row = _mapping(point, "equity point")
         at = _timestamp(row.get("at"), "equity.at")
-        equity = Decimal(str(row.get("equity")))
+        if previous_at is not None and at <= previous_at:
+            raise ExportValidationError("equity observations must be strictly chronological")
+        try:
+            equity = Decimal(str(row.get("equity")))
+        except (InvalidOperation, ValueError) as exc:
+            raise ExportValidationError("equity values must be decimal strings") from exc
         if not equity.is_finite() or equity <= 0:
             raise ExportValidationError("equity values must be finite and positive")
         equity_sheet.append((
@@ -205,24 +214,26 @@ def generate_xlsx(report: Mapping[str, Any], destination: str | Path, *, max_row
         ))
         month = at.strftime("%Y-%m")
         if month not in monthly:
-            monthly[month] = {"start": previous_equity if previous_equity is not None else equity, "end": equity, "count": 0}
+            monthly[month] = {"start": previous_equity, "end": equity, "count": 0}
         monthly[month]["end"] = equity
         monthly[month]["count"] += 1
         previous_equity = equity
+        previous_at = at
+        equity_count += 1
         row_count += 1
         if row_count > max_rows:
             raise ExportValidationError("export row limit exceeded")
 
-    previous_month_end: Decimal | None = None
+    if equity_count == 0:
+        raise ExportValidationError("at least one equity observation is required")
     for month in sorted(monthly):
         values = monthly[month]
-        start = previous_month_end if previous_month_end is not None else values["start"]
+        start = values["start"]
         end = values["end"]
         change = (end / start - Decimal(1)) * Decimal(100) if start else Decimal(0)
         monthly_sheet.append((month, _decimal_cell(start, "monthly.start_equity"),
                               _decimal_cell(end, "monthly.end_equity"),
                               _decimal_cell(change, "monthly.return_percent"), values["count"]))
-        previous_month_end = end
 
     _append_key_values(config_sheet, configuration)
     _append_key_values(provenance_sheet, provenance)
