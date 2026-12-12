@@ -95,6 +95,9 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 	if err := domain.ValidateBacktestEngineVersion(manifest.Input.EngineVersion); err != nil {
 		return Submission{}, fmt.Errorf("%w: %v", ErrInvalidSubmission, err)
 	}
+	if err := domain.ValidateCarryMarketSupport(manifest.Input.Scopes, manifest.Input.Portfolio); err != nil {
+		return Submission{}, fmt.Errorf("%w: %v", ErrInvalidSubmission, err)
+	}
 	if strings.TrimSpace(manifest.RunID) != manifest.RunID {
 		return Submission{}, fmt.Errorf("%w: canonical run ID is required", ErrInvalidSubmission)
 	}
