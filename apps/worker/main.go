@@ -122,10 +122,10 @@ func run() error {
 
 	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
 		PythonExecutable: workerConfig.PythonExecutable,
-		WorkingDir: workerConfig.WorkingDir,
-		PythonSourceDir: workerConfig.PythonSourceDir,
-		StagingDir: workerConfig.ExportStagingDir,
-		StorageRoot: workerConfig.ExportStorageDir,
+		WorkingDir:       workerConfig.WorkingDir,
+		PythonSourceDir:  workerConfig.PythonSourceDir,
+		StagingDir:       workerConfig.ExportStagingDir,
+		StorageRoot:      workerConfig.ExportStorageDir,
 		MaxArtifactBytes: workerConfig.ExportMaxArtifactBytes,
 	})
 	if err != nil {
@@ -141,7 +141,7 @@ func run() error {
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
-			backtest.BacktestExecuteJobType: backtestHandler,
+			backtest.BacktestExecuteJobType:  backtestHandler,
 			backtestExport.XLSXExportJobType: exportHandler,
 		},
 	})
