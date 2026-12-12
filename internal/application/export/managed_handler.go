@@ -135,6 +135,9 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 	if metadata.ExportSchemaVersion != ref.version { return nil, permanentExportError("EXPORT_SCHEMA_MISMATCH", errors.New("job and export schema versions differ")) }
 	manifest, err := h.runs.Get(ctx, metadata.RunID)
 	if err != nil { return nil, fmt.Errorf("load source run manifest: %w", err) }
+	if manifest.Status != domain.BacktestRunSucceeded {
+		return nil, permanentExportError("EXPORT_SOURCE_NOT_SUCCEEDED", errors.New("source backtest run is not succeeded"))
+	}
 	summary, err := h.results.ReadSummary(ctx, metadata.RunID)
 	if err != nil { return nil, fmt.Errorf("load persisted result summary: %w", err) }
 	if summary.RunID != metadata.RunID || summary.ResultSchemaVersion < 1 {
@@ -160,12 +163,17 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 		"result_fingerprint": summary.ResultFingerprint,
 		"result_schema_version": summary.ResultSchemaVersion,
 		"export_schema_version": metadata.ExportSchemaVersion,
-		"generated_at_utc": h.timestamp().Format(time.RFC3339Nano),
+		"generated_at": h.timestamp().Format(time.RFC3339Nano),
+		"initial_equity": manifest.Input.Portfolio.InitialCash,
 	})
 	if err != nil { return nil, fmt.Errorf("encode export metadata: %w", err) }
 	if err := os.MkdirAll(h.config.StagingDir, 0o700); err != nil { return nil, fmt.Errorf("create export staging directory: %w", err) }
 	staging := filepath.Join(h.config.StagingDir, metadata.ExportID+"-"+job.ID+".xlsx")
-	_ = os.Remove(staging)
+	if _, err := os.Lstat(staging); err == nil {
+		return nil, permanentExportError("EXPORT_STAGING_COLLISION", errors.New("staging output path already exists"))
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("inspect export staging path: %w", err)
+	}
 	source, err := NewReportSource(h.results, 100, h.config.MaxRows)
 	if err != nil { return nil, err }
 	process, err := NewXLSXProcess(XLSXProcessConfig{
