@@ -70,7 +70,8 @@ class XLSXExportTests(unittest.TestCase):
                 self.assertEqual(tuple(workbook.sheetnames), REQUIRED_SHEETS)
                 self.assertEqual(workbook["Trades"].max_row, 2)
                 self.assertEqual(workbook["Equity Curve"].max_row, 4)
-                self.assertEqual(workbook["Summary"]["B2"].value, RUN_ID)
+                summary_rows = list(workbook["Summary"].iter_rows(values_only=True))
+                self.assertIn(("run_id", RUN_ID), summary_rows)
                 # >15 significant digits are kept as exact text, not rounded.
                 metrics = list(workbook["Metrics"].iter_rows(values_only=True))
                 self.assertIn(("net_profit", "12.345678901234567890"), metrics)
