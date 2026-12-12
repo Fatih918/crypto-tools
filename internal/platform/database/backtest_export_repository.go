@@ -8,6 +8,7 @@ import (
 	"time"
 
 	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -259,8 +260,11 @@ func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string) e
 	if err != nil {
 		return fmt.Errorf("verify export queue lease: %w", err)
 	}
-	if status != "running" || owner != workerID || !active || cancelled {
-		return errors.New("export queue lease is not active")
+	if cancelled {
+		return jobs.ErrCancellationRequested
+	}
+	if status != "running" || owner != workerID || !active {
+		return jobs.ErrLeaseLost
 	}
 	return nil
 }
