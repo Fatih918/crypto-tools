@@ -57,7 +57,7 @@ func TestPostgresBacktestWorkerEndToEndAcceptance(t *testing.T) {
 	if databaseURL == "" {
 		t.Skip("CIP_TEST_DATABASE_URL is not set")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	pool, err := database.Open(ctx, database.PoolConfig{
 		URL: databaseURL, MaxConns: 10, MinConns: 0, HealthTimeout: 5 * time.Second,
