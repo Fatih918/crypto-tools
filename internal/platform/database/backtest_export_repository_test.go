@@ -115,7 +115,7 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 		(id, job_type, schema_version, payload, status, attempts, max_attempts, available_at,
 		 lease_owner, lease_expires_at, correlation_id, created_at, updated_at, started_at)
 		VALUES ($1, 'backtest.export.xlsx', 'cip.backtest.export.xlsx.v1',
-		 jsonb_build_object('export_id',$2), 'running', 1, 3, NOW(), $3, NOW()+INTERVAL '5 minutes',
+		 jsonb_build_object('export_id',$2::text), 'running', 1, 3, NOW(), $3, NOW()+INTERVAL '5 minutes',
 		 'e6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234', NOW(), NOW(), NOW())`,
 		jobID, secondExportID, workerID); err != nil {
 		t.Fatalf("insert leased export job: %v", err)
