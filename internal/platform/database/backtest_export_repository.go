@@ -8,12 +8,12 @@ import (
 	"time"
 
 	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
-	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/jackc/pgx/v5"
 )
 
 var (
-	ErrBacktestExportNotFound       = errors.New("backtest export not found")
+	ErrBacktestExportCancellationRequested = errors.New("backtest export cancellation was requested")
+	ErrBacktestExportNotFound              = errors.New("backtest export not found")
 	ErrBacktestExportConflict       = errors.New("backtest export already exists")
 	ErrInvalidBacktestExport        = errors.New("invalid backtest export")
 	ErrBacktestExportRunUnavailable = errors.New("backtest run result is not available for export")
@@ -261,7 +261,7 @@ func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string, a
 		return fmt.Errorf("verify export queue lease: %w", err)
 	}
 	if cancelled && !allowCancellation {
-		return jobs.ErrCancellationRequested
+		return ErrBacktestExportCancellationRequested
 	}
 	if status != "running" || owner != workerID || !active {
 		return jobs.ErrLeaseLost
