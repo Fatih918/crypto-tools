@@ -26,6 +26,7 @@ def report() -> dict:
             "result_fingerprint": FINGERPRINT,
             "result_schema_version": 1,
             "export_schema_version": EXPORT_SCHEMA_VERSION,
+            "initial_equity": "1000",
         },
         "metrics": {
             "trade_count": 1,
