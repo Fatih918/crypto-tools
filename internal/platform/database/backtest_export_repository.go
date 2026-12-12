@@ -264,7 +264,7 @@ func assertExportLease(ctx context.Context, tx pgx.Tx, jobID, workerID string, a
 		return ErrBacktestExportCancellationRequested
 	}
 	if status != "running" || owner != workerID || !active {
-		return jobs.ErrLeaseLost
+		return errors.New("export queue lease is not active")
 	}
 	return nil
 }
