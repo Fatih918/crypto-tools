@@ -13,7 +13,19 @@ import (
 	"time"
 )
 
-const BacktestRunManifestSchemaVersion = 1
+const (
+	BacktestRunManifestSchemaVersion = 1
+	BacktestEngineVersionV1          = "cip-backtest-engine-v1"
+)
+
+var ErrUnsupportedBacktestEngineVersion = errors.New("unsupported backtest engine version")
+
+func ValidateBacktestEngineVersion(version string) error {
+	if version != BacktestEngineVersionV1 {
+		return fmt.Errorf("%w: %q", ErrUnsupportedBacktestEngineVersion, version)
+	}
+	return nil
+}
 
 type BacktestRunStatus string
 
