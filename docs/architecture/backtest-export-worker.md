@@ -16,3 +16,13 @@ The stream begins with exactly four object records, in order: `metadata`, `metri
 The process spools each ledger to a private temporary JSONL file and passes file-backed iterators to the existing openpyxl write-only generator. This bounds Python row memory independently of total trade/equity count. Defaults cap each line at 1 MiB, the aggregate input stream at 512 MiB, and combined ledger rows at 500,000; all three limits are configurable and enforced before workbook publication. Diagnostics go to stderr; stdout contains only a small success envelope. The process accepts no database credentials, candles, or strategy instructions.
 
 This increment supplies and tests the Python-side stream consumer and command entry point. Go-side process invocation/stream production, managed worker registration, artifact publication, and atomic queue/export finalization remain separate work; M13.8.6 is not complete until those are integrated.
+
+
+
+## Go-side NDJSON producer and dedicated process invocation (M13.8.6.3)
+
+The Go export application validates the persisted result summary before opening either ledger. Aggregate trade/equity counts must fit the configured combined row ceiling, the metadata header must match the immutable run ID/result fingerprint/result schema, and the metrics header must match the persisted metrics payload.
+
+The producer writes the four required object headers in protocol order, then streams trades and equity through the bounded keyset reader, followed by one terminal end record. Each encoded line is checked against the configured line ceiling before it is written. The Python process is launched directly with an argument vector (never through a shell), receives NDJSON only on stdin, writes the workbook to a private caller-selected staging path, and returns a small JSON success envelope on stdout. Stderr and stdout are bounded; workbook bytes never pass through stdout or the generic compute-worker frame.
+
+A non-zero process exit, stream/database error, invalid success envelope, missing/empty/non-regular output, or context cancellation is treated as failure and the staging output is removed. This increment does not publish to the durable artifact store, calculate/persist final artifact metadata, register the export job with the worker supervisor, or finalize the queue/export transaction. Those remain later M13.8.6 work.
