@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
+	exportapp "github.com/Fatih918/crypto-tools/internal/application/export"
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
 	exportstorage "github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
 	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
@@ -119,10 +120,15 @@ func run() error {
 		if exportStoreErr != nil {
 			return fmt.Errorf("initialize backtest export storage: %w", exportStoreErr)
 		}
+		exportSubmissionService, exportSubmissionErr := exportapp.NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
+		if exportSubmissionErr != nil {
+			return fmt.Errorf("initialize backtest export submission service: %w", exportSubmissionErr)
+		}
 		exportDownloadHandler := backtesthttpapi.NewBacktestExportDownloadHandler(exportRepository, exportStore)
-		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler)
+		exportResourceHandler := backtesthttpapi.NewBacktestExportHandler(exportSubmissionService, exportRepository)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler, exportResourceHandler)
 	} else {
-		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler)
