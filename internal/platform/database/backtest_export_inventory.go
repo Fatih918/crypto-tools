@@ -48,3 +48,43 @@ func (r *BacktestExportRepository) ListAvailableStorageKeys(ctx context.Context,
 	}
 	return keys, nil
 }
+
+var ErrBacktestExportReferenceLimitExceeded = errors.New("available export reference limit exceeded")
+
+// ReadAvailableStorageKeys reads one bounded, statement-consistent snapshot of
+// authoritative available artifact references. The query is ordered and capped
+// at max+1 so callers can fail closed instead of accepting a truncated set.
+func (r *BacktestExportRepository) ReadAvailableStorageKeys(ctx context.Context, max int) ([]string, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("export repository is not initialized")
+	}
+	if max < 1 || max > 100000 {
+		return nil, fmt.Errorf("%w: reference limit must be between 1 and 100000", ErrInvalidBacktestExport)
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT storage_key
+		FROM cip.backtest_exports
+		WHERE status = 'available' AND storage_key IS NOT NULL
+		ORDER BY storage_key
+		LIMIT $1
+	`, max+1)
+	if err != nil {
+		return nil, fmt.Errorf("read available export artifact reference snapshot: %w", err)
+	}
+	defer rows.Close()
+	keys := make([]string, 0, max)
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, fmt.Errorf("scan available export artifact reference: %w", err)
+		}
+		if len(keys) == max {
+			return nil, ErrBacktestExportReferenceLimitExceeded
+		}
+		keys = append(keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate available export artifact reference snapshot: %w", err)
+	}
+	return keys, nil
+}
