@@ -16,7 +16,7 @@ var (
 )
 
 const (
-	TradeLedger  = "trades"
+	TradeLedger = "trades"
 	EquityLedger = "equity"
 )
 
