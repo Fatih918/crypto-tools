@@ -18,6 +18,7 @@ from .xlsx_export import EXPORT_SCHEMA_VERSION, ExportValidationError, generate_
 
 DEFAULT_MAX_LINE_BYTES = 1024 * 1024
 DEFAULT_MAX_ROWS = 500_000
+DEFAULT_MAX_INPUT_BYTES = 512 * 1024 * 1024
 _HEADER_TYPES = ("metadata", "metrics", "configuration", "provenance")
 
 
@@ -25,7 +26,7 @@ def _reject_constant(value: str) -> None:
     raise ValueError(f"non-finite JSON number is not allowed: {value}")
 
 
-def _read_object(source: TextIO, max_line_bytes: int) -> dict[str, Any] | None:
+def _read_object(source: TextIO, max_line_bytes: int) -> tuple[dict[str, Any], int] | None:
     line = source.readline(max_line_bytes + 1)
     if line == "":
         return None
@@ -39,7 +40,7 @@ def _read_object(source: TextIO, max_line_bytes: int) -> dict[str, Any] | None:
         raise ExportValidationError("input contains invalid JSON") from exc
     if not isinstance(value, dict):
         raise ExportValidationError("input record must be a JSON object")
-    return value
+    return value, len(line.encode("utf-8"))
 
 
 def _file_rows(path: Path) -> Iterator[dict[str, Any]]:
@@ -57,15 +58,17 @@ def consume_stream(
     *,
     max_rows: int = DEFAULT_MAX_ROWS,
     max_line_bytes: int = DEFAULT_MAX_LINE_BYTES,
+    max_input_bytes: int = DEFAULT_MAX_INPUT_BYTES,
 ) -> Path:
     """Consume the versioned stream and atomically generate the XLSX output."""
-    if max_rows < 1 or max_line_bytes < 1:
-        raise ExportValidationError("row and line limits must be positive")
+    if max_rows < 1 or max_line_bytes < 1 or max_input_bytes < 1:
+        raise ExportValidationError("row, line and total input limits must be positive")
 
     header: dict[str, dict[str, Any]] = {}
     expected_index = 0
     ledger_phase = 0  # 0 = trades, 1 = equity
     total_rows = 0
+    total_input_bytes = 0
     ended = False
 
     with tempfile.TemporaryDirectory(prefix="cip-xlsx-stream-") as temporary:
@@ -73,9 +76,13 @@ def consume_stream(
         equity_path = Path(temporary) / "equity.jsonl"
         with trade_path.open("w", encoding="utf-8") as trades, equity_path.open("w", encoding="utf-8") as equity:
             while True:
-                record = _read_object(source, max_line_bytes)
-                if record is None:
+                item = _read_object(source, max_line_bytes)
+                if item is None:
                     break
+                record, record_bytes = item
+                total_input_bytes += record_bytes
+                if total_input_bytes > max_input_bytes:
+                    raise ExportValidationError("total input byte limit exceeded")
                 kind = record.get("type")
                 if ended:
                     raise ExportValidationError("records after end marker are not allowed")
@@ -128,9 +135,13 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS)
     parser.add_argument("--max-line-bytes", type=int, default=DEFAULT_MAX_LINE_BYTES)
+    parser.add_argument("--max-input-bytes", type=int, default=DEFAULT_MAX_INPUT_BYTES)
     args = parser.parse_args()
     try:
-        output = consume_stream(sys.stdin, args.output, max_rows=args.max_rows, max_line_bytes=args.max_line_bytes)
+        output = consume_stream(
+            sys.stdin, args.output, max_rows=args.max_rows,
+            max_line_bytes=args.max_line_bytes, max_input_bytes=args.max_input_bytes,
+        )
     except (ExportValidationError, OSError) as exc:
         print(f"cip-xlsx-export: {exc}", file=sys.stderr)
         return 2
