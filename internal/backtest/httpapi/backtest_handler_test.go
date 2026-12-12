@@ -241,7 +241,7 @@ func validHTTPBacktestInput() domain.BacktestReproducibilityInput {
 		},
 		TradingCosts:  domain.DefaultTradingCostPolicy(),
 		CarryCosts:    domain.DefaultCarryCostPolicy(),
-		EngineVersion: "cip-backtest-test-v1",
+		EngineVersion: domain.BacktestEngineVersionV1,
 		Performance:   domain.DefaultPerformancePolicy(),
 	}
 }
