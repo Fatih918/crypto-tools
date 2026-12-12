@@ -15,7 +15,6 @@ import (
 
 const xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-
 // BacktestExportDownloadHandler verifies the complete artifact before sending
 // response headers, then streams the already-open file without buffering it.
 type BacktestExportDownloadHandler struct {
