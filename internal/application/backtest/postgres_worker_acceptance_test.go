@@ -1,15 +1,23 @@
 package backtest
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	exportapp "github.com/Fatih918/crypto-tools/internal/application/export"
 	domain "github.com/Fatih918/crypto-tools/internal/backtest"
+	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
+	"github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -17,7 +25,6 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
 type acceptanceUnusedExecutor struct{}
 
 func (acceptanceUnusedExecutor) Execute(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
@@ -302,6 +309,128 @@ func TestPostgresBacktestWorkerEndToEndAcceptance(t *testing.T) {
 	}
 	if _, err := resultRepository.ReadSummary(ctx, failureManifest.RunID); !errors.Is(err, database.ErrBacktestResultNotFound) {
 		t.Fatalf("failed run result lookup = %v, want ErrBacktestResultNotFound", err)
+	}
+
+	// Exercise the real XLSX export submission, PostgreSQL queue, managed worker,
+	// Python streaming process, durable artifact store, and atomic publication.
+	exportSubmitter, err := exportapp.NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
+	if err != nil {
+		t.Fatalf("create XLSX export submission service: %v", err)
+	}
+	exportSubmission, err := exportSubmitter.Submit(ctx, exportapp.SubmissionRequest{
+		RunID: successManifest.RunID, ExportSchemaVersion: exportapp.XLSXExportSchemaVersion,
+		CorrelationID: successManifest.RunID, MaxAttempts: 1,
+	})
+	if err != nil {
+		t.Fatalf("submit XLSX export: %v", err)
+	}
+	pythonWorkingDir, err := filepath.Abs("../../../workers/python")
+	if err != nil {
+		t.Fatalf("resolve Python worker directory: %v", err)
+	}
+	pythonExecutable := os.Getenv("CIP_PYTHON_EXECUTABLE")
+	if pythonExecutable == "" {
+		pythonExecutable = "python3"
+	}
+	stagingDir := filepath.Join(t.TempDir(), "staging")
+	storageDir := filepath.Join(t.TempDir(), "artifacts")
+	exportHandler, err := exportapp.NewManagedHandler(pool, exportapp.ManagedHandlerConfig{
+		PythonExecutable: pythonExecutable,
+		WorkingDir:       pythonWorkingDir,
+		PythonSourceDir:  filepath.Join(pythonWorkingDir, "src"),
+		StagingDir:       stagingDir,
+		StorageRoot:      storageDir,
+		MaxArtifactBytes: 16 * 1024 * 1024,
+	})
+	if err != nil {
+		t.Fatalf("create XLSX export managed handler: %v", err)
+	}
+	exportSupervisor, err := workersupervisor.New(jobRepository, acceptanceUnusedExecutor{}, workersupervisor.Config{
+		WorkerID: "m13-8-6-7-export-acceptance-worker", LeaseDuration: 10 * time.Second,
+		HeartbeatInterval: time.Second, PollInterval: 10 * time.Millisecond,
+		RetryDelay: 20 * time.Millisecond,
+		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
+			exportapp.XLSXExportJobType: exportHandler,
+		},
+	})
+	if err != nil {
+		t.Fatalf("create XLSX export worker supervisor: %v", err)
+	}
+	exportWorkerCtx, stopExportWorker := context.WithCancel(ctx)
+	exportWorkerDone := make(chan error, 1)
+	go func() { exportWorkerDone <- exportSupervisor.Run(exportWorkerCtx) }()
+	exportDeadline := time.Now().Add(25 * time.Second)
+	var exportJob jobs.Job
+	for time.Now().Before(exportDeadline) {
+		exportJob, err = jobRepository.Get(ctx, exportSubmission.Job.ID)
+		if err == nil && (exportJob.Status == "succeeded" || exportJob.Status == "failed" || exportJob.Status == "cancelled") {
+			break
+		}
+		select {
+		case workerErr := <-exportWorkerDone:
+			stopExportWorker()
+			t.Fatalf("XLSX export supervisor stopped before finalization: %v", workerErr)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	stopExportWorker()
+	select {
+	case workerErr := <-exportWorkerDone:
+		if workerErr != nil {
+			t.Fatalf("XLSX export supervisor shutdown: %v", workerErr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("XLSX export supervisor did not stop")
+	}
+	if exportJob.Status != "succeeded" || exportJob.Attempts != 1 {
+		t.Fatalf("XLSX export queue job = %+v", exportJob)
+	}
+	exportRepository, err := database.NewBacktestExportRepository(pool)
+	if err != nil {
+		t.Fatalf("create XLSX export repository: %v", err)
+	}
+	publishedExport, err := exportRepository.Get(ctx, exportSubmission.Export.ExportID)
+	if err != nil {
+		t.Fatalf("read published XLSX export: %v", err)
+	}
+	if publishedExport.Status != exportdomain.StatusAvailable ||
+		publishedExport.ArtifactBytes < 1 || len(publishedExport.ArtifactSHA256) != 64 ||
+		publishedExport.StorageKey == "" || publishedExport.AvailableAt == nil {
+		t.Fatalf("XLSX export metadata was not atomically published: %+v", publishedExport)
+	}
+	artifactStore, err := storage.NewLocalFS(storageDir)
+	if err != nil {
+		t.Fatalf("open XLSX artifact store: %v", err)
+	}
+	artifactReader, err := artifactStore.OpenVerified(ctx, publishedExport.StorageKey,
+		publishedExport.ArtifactSHA256, publishedExport.ArtifactBytes)
+	if err != nil {
+		t.Fatalf("verify published XLSX artifact: %v", err)
+	}
+	artifactBytes, err := io.ReadAll(artifactReader)
+	closeErr := artifactReader.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("read verified XLSX artifact: read=%v close=%v", err, closeErr)
+	}
+	workbook, err := zip.NewReader(bytes.NewReader(artifactBytes), int64(len(artifactBytes)))
+	if err != nil {
+		t.Fatalf("open generated OOXML workbook: %v", err)
+	}
+	worksheets := 0
+	for _, file := range workbook.File {
+		if strings.HasPrefix(file.Name, "xl/worksheets/sheet") && strings.HasSuffix(file.Name, ".xml") {
+			worksheets++
+		}
+	}
+	if worksheets != 7 {
+		t.Fatalf("generated workbook has %d worksheets, want 7", worksheets)
+	}
+	stagingEntries, err := os.ReadDir(stagingDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("inspect export staging directory: %v", err)
+	}
+	if len(stagingEntries) != 0 {
+		t.Fatalf("successful export left staging files behind: %v", stagingEntries)
 	}
 }
 
