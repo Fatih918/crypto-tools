@@ -14,9 +14,9 @@ import (
 var (
 	ErrBacktestExportCancellationRequested = errors.New("backtest export cancellation was requested")
 	ErrBacktestExportNotFound              = errors.New("backtest export not found")
-	ErrBacktestExportConflict       = errors.New("backtest export already exists")
-	ErrInvalidBacktestExport        = errors.New("invalid backtest export")
-	ErrBacktestExportRunUnavailable = errors.New("backtest run result is not available for export")
+	ErrBacktestExportConflict              = errors.New("backtest export already exists")
+	ErrInvalidBacktestExport               = errors.New("invalid backtest export")
+	ErrBacktestExportRunUnavailable        = errors.New("backtest run result is not available for export")
 )
 
 type BacktestExportRepository struct {
