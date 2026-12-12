@@ -249,13 +249,17 @@ func (p *XLSXProcess) writeStream(ctx context.Context, destination *io.PipeWrite
 }
 
 func jsonEqual(left, right json.RawMessage) bool {
-	var leftValue any
-	var rightValue any
-	if json.Unmarshal(left, &leftValue) != nil || json.Unmarshal(right, &rightValue) != nil {
-		return false
+	decode := func(raw json.RawMessage) ([]byte, error) {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+		return json.Marshal(value)
 	}
-	leftJSON, leftErr := json.Marshal(leftValue)
-	rightJSON, rightErr := json.Marshal(rightValue)
+	leftJSON, leftErr := decode(left)
+	rightJSON, rightErr := decode(right)
 	return leftErr == nil && rightErr == nil && bytes.Equal(leftJSON, rightJSON)
 }
 
