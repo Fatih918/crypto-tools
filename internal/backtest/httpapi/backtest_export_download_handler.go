@@ -15,9 +15,6 @@ import (
 
 const xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-type backtestExportReader interface {
-	Get(context.Context, string) (exportdomain.Metadata, error)
-}
 
 // BacktestExportDownloadHandler verifies the complete artifact before sending
 // response headers, then streams the already-open file without buffering it.
