@@ -14,6 +14,7 @@ type inventoryReferences struct {
 	keys []string
 	err  error
 }
+
 func (r inventoryReferences) ReadAvailableStorageKeys(_ context.Context, max int) ([]string, error) {
 	if r.err != nil {
 		return nil, r.err
@@ -134,7 +135,8 @@ func TestArtifactInventoryRejectsSymlinkRootAndHonorsCancellation(t *testing.T) 
 	if _, err := inventory.Run(context.Background()); err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("Run() error = %v, want symlink rejection", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background()); cancel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
 	inventory, err = NewArtifactInventory(inventoryReferences{}, InventoryConfig{StorageDir: root, StagingDir: staging})
 	if err != nil {
 		t.Fatal(err)
