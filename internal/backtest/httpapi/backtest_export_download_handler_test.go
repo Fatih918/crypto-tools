@@ -40,10 +40,12 @@ type exportStoreStub struct {
 func (s *exportStoreStub) Put(context.Context, io.Reader, int64) (storage.Artifact, error) {
 	return storage.Artifact{}, errors.New("not implemented")
 }
+
 func (s *exportStoreStub) OpenVerified(_ context.Context, key, digest string, size int64) (io.ReadCloser, error) {
 	s.key, s.digest, s.bytes = key, digest, size
 	return s.reader, s.err
 }
+
 func (s *exportStoreStub) Delete(context.Context, string) error { return nil }
 
 func availableExportMetadata() exportdomain.Metadata {
@@ -55,6 +57,21 @@ func availableExportMetadata() exportdomain.Metadata {
 		ArtifactSHA256: strings.Repeat("a", 64), ArtifactBytes: 7,
 		CreatedAt: created, UpdatedAt: available, AvailableAt: &available,
 	}
+}
+
+func failedExportMetadata(metadata exportdomain.Metadata) exportdomain.Metadata {
+	metadata.Status = exportdomain.StatusFailed
+	metadata.StorageKey = ""
+	metadata.ArtifactSHA256 = ""
+	metadata.ArtifactBytes = 0
+	metadata.AvailableAt = nil
+	metadata.FailureCode = "FAILED"
+	return metadata
+}
+
+func mismatchedRunMetadata(metadata exportdomain.Metadata) exportdomain.Metadata {
+	metadata.RunID = "74000000-0000-4000-8000-000000000001"
+	return metadata
 }
 
 func TestExportDownloadStreamsVerifiedArtifactWithSafeHeaders(t *testing.T) {
@@ -82,21 +99,25 @@ func TestExportDownloadStreamsVerifiedArtifactWithSafeHeaders(t *testing.T) {
 func TestExportDownloadRejectsUnknownUnavailableAndMismatchedExports(t *testing.T) {
 	available := availableExportMetadata()
 	tests := []struct {
-		name string
+		name   string
 		reader exportReaderStub
-		want int
+		want   int
 	}{
-		{"unknown", exportReaderStub{err: database.ErrBacktestExportNotFound}, http.StatusNotFound},
-		{"failed", exportReaderStub{metadata: func() exportdomain.Metadata { m:=available; m.Status=exportdomain.StatusFailed; m.StorageKey=""; m.ArtifactSHA256=""; m.ArtifactBytes=0; m.AvailableAt=nil; m.FailureCode="FAILED"; return m }()}, http.StatusConflict},
-		{"different run", exportReaderStub{metadata: func() exportdomain.Metadata { m:=available; m.RunID="74000000-0000-4000-8000-000000000001"; return m }()}, http.StatusNotFound},
+		{name: "unknown", reader: exportReaderStub{err: database.ErrBacktestExportNotFound}, want: http.StatusNotFound},
+		{name: "failed", reader: exportReaderStub{metadata: failedExportMetadata(available)}, want: http.StatusConflict},
+		{name: "different run", reader: exportReaderStub{metadata: mismatchedRunMetadata(available)}, want: http.StatusNotFound},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			handler := NewBacktestExportDownloadHandler(test.reader, &exportStoreStub{reader: io.NopCloser(strings.NewReader("xlsxdata"))})
+			handler := NewBacktestExportDownloadHandler(test.reader, &exportStoreStub{
+				reader: io.NopCloser(strings.NewReader("xlsxdata")),
+			})
 			request := httptest.NewRequest(http.MethodGet, "/api/v1/backtests/"+testExportRunID+"/exports/"+testExportID+"/download", nil)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
-			if response.Code != test.want { t.Fatalf("status = %d, want %d", response.Code, test.want) }
+			if response.Code != test.want {
+				t.Fatalf("status = %d, want %d", response.Code, test.want)
+			}
 		})
 	}
 }
@@ -108,20 +129,42 @@ func TestExportDownloadFailsClosedOnMissingOrCorruptArtifact(t *testing.T) {
 		request := httptest.NewRequest(http.MethodGet, "/api/v1/backtests/"+testExportRunID+"/exports/"+testExportID+"/download", nil)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
-		if response.Code != http.StatusInternalServerError { t.Fatalf("status = %d, want 500", response.Code) }
-		if response.Header().Get("Content-Disposition") != "" { t.Fatal("integrity failure exposed download headers") }
+		if response.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", response.Code)
+		}
+		if response.Header().Get("Content-Disposition") != "" {
+			t.Fatal("integrity failure exposed download headers")
+		}
 	}
 }
 
 func TestExportDownloadValidatesMethodAndIdentifiers(t *testing.T) {
-	handler := NewBacktestExportDownloadHandler(exportReaderStub{metadata: availableExportMetadata()}, &exportStoreStub{})
-	for _, test := range []struct{ method, path string; want int }{
-		{http.MethodPost, "/api/v1/backtests/"+testExportRunID+"/exports/"+testExportID+"/download", http.StatusMethodNotAllowed},
-		{http.MethodGet, "/api/v1/backtests/../exports/"+testExportID+"/download", http.StatusBadRequest},
-	} {
+	handler := NewBacktestExportDownloadHandler(
+		exportReaderStub{metadata: availableExportMetadata()},
+		&exportStoreStub{},
+	)
+	tests := []struct {
+		method string
+		path   string
+		want   int
+	}{
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/backtests/" + testExportRunID + "/exports/" + testExportID + "/download",
+			want:   http.StatusMethodNotAllowed,
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/backtests/invalid/exports/" + testExportID + "/download",
+			want:   http.StatusBadRequest,
+		},
+	}
+	for _, test := range tests {
 		request := httptest.NewRequest(test.method, test.path, nil)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
-		if response.Code != test.want { t.Fatalf("status = %d, want %d", response.Code, test.want) }
+		if response.Code != test.want {
+			t.Fatalf("status = %d, want %d", response.Code, test.want)
+		}
 	}
 }
