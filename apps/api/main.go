@@ -13,8 +13,8 @@ import (
 
 	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
-	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
 	exportstorage "github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
+	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
