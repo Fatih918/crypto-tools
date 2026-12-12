@@ -16,7 +16,7 @@ import (
 var (
 	ErrBacktestCancellationNotFound = errors.New("backtest run or queue job not found")
 	ErrBacktestCancellationConflict = errors.New("backtest run is already terminal")
-	ErrInvalidBacktestCancellation = errors.New("invalid backtest cancellation")
+	ErrInvalidBacktestCancellation  = errors.New("invalid backtest cancellation")
 )
 
 type runCancellationWriter interface {
