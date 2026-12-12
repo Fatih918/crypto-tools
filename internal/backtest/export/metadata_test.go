@@ -9,12 +9,12 @@ import (
 func validMetadata() Metadata {
 	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 	return Metadata{
-		ExportID: "a6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234",
-		RunID: "b6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234",
+		ExportID:            "a6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234",
+		RunID:               "b6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234",
 		ExportSchemaVersion: 1,
-		Status: StatusQueued,
-		CreatedAt: now,
-		UpdatedAt: now,
+		Status:              StatusQueued,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 }
 

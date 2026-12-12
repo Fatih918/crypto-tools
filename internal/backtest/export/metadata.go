@@ -23,17 +23,17 @@ var (
 )
 
 type Metadata struct {
-	ExportID            string    `json:"export_id"`
-	RunID               string    `json:"run_id"`
-	ExportSchemaVersion int       `json:"export_schema_version"`
-	Status              Status    `json:"status"`
-	StorageKey          string    `json:"-"`
-	ArtifactSHA256      string    `json:"artifact_sha256,omitempty"`
-	ArtifactBytes       int64     `json:"artifact_bytes,omitempty"`
-	AttemptCount        int       `json:"attempt_count"`
-	FailureCode         string    `json:"failure_code,omitempty"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ExportID            string     `json:"export_id"`
+	RunID               string     `json:"run_id"`
+	ExportSchemaVersion int        `json:"export_schema_version"`
+	Status              Status     `json:"status"`
+	StorageKey          string     `json:"-"`
+	ArtifactSHA256      string     `json:"artifact_sha256,omitempty"`
+	ArtifactBytes       int64      `json:"artifact_bytes,omitempty"`
+	AttemptCount        int        `json:"attempt_count"`
+	FailureCode         string     `json:"failure_code,omitempty"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 	AvailableAt         *time.Time `json:"available_at,omitempty"`
 }
 
