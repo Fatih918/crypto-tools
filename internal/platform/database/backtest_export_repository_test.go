@@ -127,7 +127,7 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 	}
 	availableAt := startedAt.Add(time.Minute)
 	if err := repository.PublishAvailableInTx(ctx, outer, secondExportID, jobID, workerID,
-		"opaque/export-key", strings.Repeat("b", 64), 4096, availableAt); err != nil {
+		"a7c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234", strings.Repeat("b", 64), 4096, availableAt); err != nil {
 		t.Fatalf("publish export under lease: %v", err)
 	}
 	published, err := repository.Get(ctx, secondExportID)
@@ -137,6 +137,21 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 	if published.Status != exportdomain.StatusAvailable || published.ArtifactBytes != 4096 ||
 		published.ArtifactSHA256 != strings.Repeat("b", 64) || published.AvailableAt == nil {
 		t.Fatalf("unexpected published export metadata: %+v", published)
+	}
+
+	availableKeys, err := repository.ReadAvailableStorageKeys(ctx, 10)
+	if err != nil {
+		t.Fatalf("list available artifact references: %v", err)
+	}
+	foundStorageKey := false
+	for _, key := range availableKeys {
+		if key == "a7c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234" {
+			foundStorageKey = true
+			break
+		}
+	}
+	if !foundStorageKey {
+		t.Fatalf("available artifact keys = %v, want published storage key", availableKeys)
 	}
 
 	cancelExportID := "f6c7d4f1-4f6e-4b82-9e1b-4f1d8c0a1234"
