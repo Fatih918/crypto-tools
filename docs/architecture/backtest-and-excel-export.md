@@ -89,6 +89,14 @@ Exporting must never rerun a strategy, resolve market candles, or mutate a backt
 - The API must verify artifact metadata and file existence before download. A missing or checksum-mismatched artifact is an integrity failure, not a successful empty response.
 - Authentication/authorization must be enforced before exposing run or artifact data when multi-user access is introduced.
 
+
+### Download API implementation
+
+The download resource is run-scoped: `GET /api/v1/backtests/{run_id}/exports/{export_id}/download`. The handler checks the export metadata belongs to the requested run and is in `available` state. It opens the opaque storage key through `Store.OpenVerified`, which checks that the file is regular, has the recorded byte size, and matches the recorded SHA-256 before the HTTP response is committed. The handler then streams the verified file; it does not read the workbook into memory.
+
+The response uses the XLSX Office Open XML MIME type, a filename constructed only from validated UUIDs, content length, ETag/SHA-256 headers, `nosniff`, and `private, no-store`. Storage keys and filesystem paths are never returned. Unknown or run-mismatched export IDs return not found; non-available exports return conflict; missing or corrupt artifacts fail closed as an integrity error. The API and worker must use the same configured `CIP_EXPORT_STORAGE_DIR`.
+
+The current local-first deployment does not yet have authenticated user principals. This route therefore follows the existing single-user API trust boundary; per-user authorization must be added before exposing this API to multiple users or an untrusted network.
 ### Workbook integrity and quality
 
 - Generate actual Office Open XML .xlsx using Python openpyxl; never write CSV under an XLSX extension.
