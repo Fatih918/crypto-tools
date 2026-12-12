@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,7 +47,7 @@ type InventoryEntry struct {
 	Class string
 	Size int64
 	ModifiedAt time.Time
-	Reason string,omitempty
+	Reason string
 }
 
 type Inventory struct {
@@ -80,10 +81,11 @@ func NewArtifactInventory(references AvailableReferenceReader, config InventoryC
 // returns Complete=false and an error; callers must not treat partial results
 // as an authoritative inventory.
 func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
-	result := Inventory{GeneratedAt: i.config.Now().UTC()}
+	result := Inventory{}
 	if i == nil || i.references == nil {
 		return result, errors.New("artifact inventory is not initialized")
 	}
+	result.GeneratedAt = i.config.Now().UTC()
 	ctx, cancel := context.WithTimeout(ctx, i.config.MaxDuration)
 	defer cancel()
 	started := time.Now()
@@ -184,12 +186,10 @@ func (i *ArtifactInventory) scanDirectory(ctx context.Context, root string, stag
 			}
 			result.Entries = append(result.Entries, item)
 		}
-		if readErr != nil {
-			if errors.Is(readErr, os.ErrClosed) { return readErr }
-			if len(entries) == 0 { break }
-			if !errors.Is(readErr, os.ErrNotExist) { return readErr }
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return readErr
 		}
-		if len(entries) == 0 { break }
+		if errors.Is(readErr, io.EOF) || len(entries) == 0 { break }
 	}
 	return nil
 }
