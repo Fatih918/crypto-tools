@@ -243,6 +243,62 @@ func TestCancellationServicePostgresAtomicQueuedAndCooperativeRunning(t *testing
 		t.Fatalf("retry-window queue status = %q, want cancelled", retryJob.Status)
 	}
 
+	// If a worker disappears after a running cancellation request, queue lease
+	// recovery may terminalize the queue row first. A repeated API cancellation
+	// reconciles the still-running run lifecycle without adding a fake start.
+	lostRunID, lostJobID := submit()
+	lostClaim, err := jobRepository.Claim(ctx, jobs.ClaimOptions{WorkerID: "lost-cancellation-worker", LeaseDuration: time.Second})
+	if err != nil {
+		t.Fatalf("claim lost-worker fixture: %v", err)
+	}
+	if lostClaim.ID != lostJobID {
+		t.Fatalf("claimed lost-worker fixture job = %s, want %s", lostClaim.ID, lostJobID)
+	}
+	lostStartedAt := time.Now().UTC().Truncate(time.Microsecond)
+	if err := startFinalizer.Finalize(ctx, StartFinalizationRequest{
+		RunID: lostRunID, JobID: lostJobID, WorkerID: "lost-cancellation-worker",
+		StartedAt: lostStartedAt,
+	}); err != nil {
+		t.Fatalf("start lost-worker fixture run: %v", err)
+	}
+	if err := jobRepository.Cancel(ctx, lostJobID); err != nil {
+		t.Fatalf("request cancellation for lost worker: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"UPDATE cip.compute_jobs SET lease_expires_at=NOW()-INTERVAL '1 second' WHERE id=$1",
+		lostJobID,
+	); err != nil {
+		t.Fatalf("expire lost-worker cancellation lease: %v", err)
+	}
+	if _, err := jobRepository.Claim(ctx, jobs.ClaimOptions{WorkerID: "recovery-worker", LeaseDuration: 30 * time.Second}); !errors.Is(err, jobs.ErrNotFound) {
+		t.Fatalf("claim after expired cancellation = %v, want ErrNotFound", err)
+	}
+	queueCancelled, err := jobRepository.Get(ctx, lostJobID)
+	if err != nil {
+		t.Fatalf("read queue after lease recovery: %v", err)
+	}
+	runBeforeReconcile, err := runRepository.Get(ctx, lostRunID)
+	if err != nil {
+		t.Fatalf("read run before cancellation reconciliation: %v", err)
+	}
+	if queueCancelled.Status != "cancelled" || runBeforeReconcile.Status != domain.BacktestRunRunning {
+		t.Fatalf("unexpected pre-reconciliation state: queue=%q run=%q", queueCancelled.Status, runBeforeReconcile.Status)
+	}
+	reconciled, err := canceller.Cancel(ctx, lostRunID, time.Now().UTC().Add(time.Second).Truncate(time.Microsecond))
+	if err != nil {
+		t.Fatalf("reconcile expired-worker cancellation: %v", err)
+	}
+	if reconciled.State != "cancelled" {
+		t.Fatalf("reconciled cancellation state = %q, want cancelled", reconciled.State)
+	}
+	reconciledRun, err := runRepository.Get(ctx, lostRunID)
+	if err != nil {
+		t.Fatalf("read reconciled run: %v", err)
+	}
+	if reconciledRun.Status != domain.BacktestRunCancelled || reconciledRun.StartedAt == nil || reconciledRun.FinishedAt == nil {
+		t.Fatalf("expired-worker cancellation was not reconciled: %+v", reconciledRun)
+	}
+
 	if _, err := canceller.Cancel(ctx, "54000000-0000-4000-8000-999999999999", time.Now().UTC().Truncate(time.Microsecond)); !errors.Is(err, ErrBacktestCancellationNotFound) {
 		t.Fatalf("missing run cancellation error = %v, want not found", err)
 	}
