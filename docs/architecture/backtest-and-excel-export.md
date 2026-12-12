@@ -118,3 +118,14 @@ The artifact checksum is SHA-256 over the exact final .xlsx byte sequence after 
 ## Pattern outcome evaluation
 
 The approved version-1 pattern outcome rules are specified in docs/domain/backtest-outcome-policy.md. M13 implementation must use that versioned contract: structural stop, 2R target, 20-candle horizon, next-candle-open entry after final swing confirmation, and conservative stop-first resolution when both barriers are touched in one OHLC candle. Pattern candidate lifecycle and outcome lifecycle remain separate. The evaluator must preserve explicit inconclusive results for incomplete or invalid data and must not infer a structural stop from M12 geometric definitions alone.
+
+
+### M13.8.3 repository and queue orchestration
+
+- Export identity is unique by `(run_id, export_schema_version)`; the first request creates one metadata row and one `backtest.export.xlsx` queue job in the same PostgreSQL transaction.
+- Submission is accepted only when the source run's latest lifecycle state is `succeeded` and its immutable result envelope exists.
+- Queue payloads contain only `export_id` and `export_schema_version`; result rows and filesystem paths are never copied into the queue.
+- Repeated submissions reuse the existing export identity and the queue's matching idempotency key.
+- Worker start, retry/failure, and artifact publication are transaction-aware repository operations. They must lock the queue row before the export row, verify the active lease before mutation, and commit artifact metadata with queue completion.
+- Retryable failure returns export metadata to `queued`; terminal failure records a stable failure code. Successful publication requires an opaque storage key, positive byte size, and lowercase SHA-256 of final artifact bytes.
+- This increment supplies persistence and orchestration primitives only. It does not yet register a worker handler, generate XLSX files, store artifact bytes, or expose HTTP endpoints.
