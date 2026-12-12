@@ -27,13 +27,13 @@ Request:
     "portfolio": {},
     "trading_costs": {},
     "carry_costs": {},
-    "engine_version": "cip-backtest-v1",
+    "engine_version": "cip-backtest-engine-v1",
     "performance": {}
   }
 }
 ```
 
-The abbreviated nested objects above are illustrative only; every field required by the versioned domain contracts must be supplied. The server rejects unknown JSON fields, trailing JSON values, non-canonical UUID run IDs, invalid reproducibility inputs, and oversized bodies.
+The abbreviated nested objects above are illustrative only; every field required by the versioned domain contracts must be supplied. The server rejects unknown JSON fields, trailing JSON values, non-canonical UUID run IDs, invalid reproducibility inputs, unsupported engine versions, and oversized bodies. `input.engine_version` must equal `cip-backtest-engine-v1`; otherwise the API returns `400 unsupported_backtest_engine_version` before queue admission.
 
 The client supplies a unique canonical UUID `run_id` for each new run. The server uses it as the queue correlation identity and computes the canonical SHA-256 input fingerprint; clients cannot submit or override the fingerprint. The server creates the immutable queued manifest and queue job in one database transaction. Queue payloads contain references only. Repeating a submission with an existing run ID returns `409`; after an uncertain network outcome, clients should first read the run by ID rather than assume POST replay is idempotent.
 
@@ -55,7 +55,7 @@ Success: `202 Accepted`
 The response includes a `Location` header pointing to `/api/v1/backtests/{run_id}`.
 
 Error mapping:
-- `400 invalid_backtest_run_id` or `invalid_backtest_input`: request validation failed.
+- `400 invalid_backtest_run_id`, `invalid_backtest_input`, or `unsupported_backtest_engine_version`: request validation failed.
 - `409 backtest_run_already_exists`: the run identity already exists.
 - `413 request_body_too_large`: request exceeds 1 MiB.
 - `415 content_type_must_be_application_json`: unsupported content type.
