@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
 
 var (
@@ -18,23 +20,9 @@ const (
 	EquityLedger = "equity"
 )
 
-type ResultSummary struct {
-	RunID             string
-	ResultFingerprint string
-	ResultSchema      int
-	TradeCount        int64
-	EquityCount       int64
-	Metrics           json.RawMessage
-}
-
-type ResultPage struct {
-	Items      []json.RawMessage
-	NextCursor string
-}
-
 type ResultReader interface {
-	ReadSummary(context.Context, string) (ResultSummary, error)
-	ReadPage(context.Context, string, string, string, int) (ResultPage, error)
+	ReadSummary(context.Context, string) (database.BacktestResultSummary, error)
+	ReadPage(context.Context, string, string, string, int) (database.BacktestResultPage, error)
 }
 
 type RowWriter func(json.RawMessage) error
@@ -94,11 +82,11 @@ func (s *ReportSource) StreamLedger(ctx context.Context, runID, ledger string, w
 }
 
 // ValidateSummary enforces the aggregate export bound before opening ledgers.
-func (s *ReportSource) ValidateSummary(summary ResultSummary) error {
-	if s == nil || summary.RunID == "" || summary.ResultSchema <= 0 || summary.TradeCount < 0 || summary.EquityCount < 1 || !json.Valid(summary.Metrics) {
+func (s *ReportSource) ValidateSummary(summary database.BacktestResultSummary) error {
+	if s == nil || summary.RunID == "" || summary.ResultSchemaVersion <= 0 || summary.TradeCount < 0 || summary.EquityPointCount < 1 || !json.Valid(summary.Metrics) {
 		return fmt.Errorf("%w: incomplete persisted result summary", ErrInvalidReportSource)
 	}
-	if summary.TradeCount > s.maxRows || summary.EquityCount > s.maxRows-summary.TradeCount {
+	if summary.TradeCount > s.maxRows || summary.EquityPointCount > s.maxRows-summary.TradeCount {
 		return ErrReportRowLimit
 	}
 	return nil
