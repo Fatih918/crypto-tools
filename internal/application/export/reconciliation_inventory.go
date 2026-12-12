@@ -30,7 +30,7 @@ const (
 )
 
 type AvailableReferenceReader interface {
-	ListAvailableStorageKeys(context.Context, string, int) ([]string, error)
+	ReadAvailableStorageKeys(context.Context, int) ([]string, error)
 }
 
 type InventoryConfig struct {
@@ -95,21 +95,20 @@ func (i *ArtifactInventory) Run(ctx context.Context) (Inventory, error) {
 		return nil
 	}
 
-	keys := make([]string, 0)
-	cursor := ""
-	for {
-		if err := check(); err != nil { return result, fmt.Errorf("%w: reference scan: %v", ErrInventoryIncomplete, err) }
-		page, err := i.references.ListAvailableStorageKeys(ctx, cursor, inventoryPageSize)
-		if err != nil { return result, fmt.Errorf("%w: read database references: %v", ErrInventoryIncomplete, err) }
-		if len(page) == 0 { break }
-		for _, key := range page {
-			if !inventoryUUID.MatchString(key) { return result, fmt.Errorf("%w: database contains invalid available storage key", ErrInventoryIncomplete) }
-			if len(keys)+result.ScannedEntries >= i.config.MaxEntries { return result, ErrInventoryIncomplete }
-			if cursor != "" && key <= cursor { return result, fmt.Errorf("%w: database reference cursor did not advance", ErrInventoryIncomplete) }
-			keys = append(keys, key)
-			cursor = key
+	keys, err := i.references.ReadAvailableStorageKeys(ctx, i.config.MaxEntries)
+	if err != nil {
+		return result, fmt.Errorf("%w: read database reference snapshot: %v", ErrInventoryIncomplete, err)
+	}
+	if len(keys)+result.ScannedEntries > i.config.MaxEntries {
+		return result, ErrInventoryIncomplete
+	}
+	for index, key := range keys {
+		if !inventoryUUID.MatchString(key) {
+			return result, fmt.Errorf("%w: database contains invalid available storage key", ErrInventoryIncomplete)
 		}
-		if len(page) < inventoryPageSize { break }
+		if index > 0 && key <= keys[index-1] {
+			return result, fmt.Errorf("%w: database references are not uniquely ordered", ErrInventoryIncomplete)
+		}
 	}
 	sort.Strings(keys)
 	result.AvailableReferences = len(keys)
