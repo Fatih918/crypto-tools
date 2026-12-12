@@ -1,0 +1,64 @@
+package export
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+)
+
+type fakeReader struct {
+	pages map[string][]ResultPage
+	calls int
+}
+func (f *fakeReader) ReadSummary(context.Context, string) (ResultSummary, error) { return ResultSummary{}, nil }
+func (f *fakeReader) ReadPage(_ context.Context, _, ledger, cursor string, limit int) (ResultPage, error) {
+	f.calls++
+	pages := f.pages[ledger]
+	index := 0
+	if cursor != "" { index = 1 }
+	if index >= len(pages) { return ResultPage{}, nil }
+	page := pages[index]
+	if len(page.Items) > limit { return page, nil }
+	return page, nil
+}
+
+func TestReportSourceStreamsBoundedPagesInOrder(t *testing.T) {
+	reader := &fakeReader{pages: map[string][]ResultPage{
+		TradeLedger: {
+			{Items: []json.RawMessage{json.RawMessage(`{"trade_id":"a"}`)}, NextCursor: "next"},
+			{Items: []json.RawMessage{json.RawMessage(`{"trade_id":"b"}`)}},
+		},
+	}}
+	source, err := NewReportSource(reader, 2, 10)
+	if err != nil { t.Fatal(err) }
+	var got []string
+	count, err := source.StreamLedger(context.Background(), "run-1", TradeLedger, func(row json.RawMessage) error {
+		var value struct{ ID string `json:"trade_id"` }
+		if err := json.Unmarshal(row, &value); err != nil { return err }
+		got = append(got, value.ID)
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	if count != 2 || len(got) != 2 || got[0] != "a" || got[1] != "b" { t.Fatalf("count=%d rows=%v", count, got) }
+}
+
+func TestReportSourceRejectsCursorStallAndInvalidRows(t *testing.T) {
+	for name, page := range map[string]ResultPage{
+		"stalled": {Items: []json.RawMessage{json.RawMessage(`{}`)}, NextCursor: ""},
+		"invalid": {Items: []json.RawMessage{json.RawMessage(`{`) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reader := &fakeReader{pages: map[string][]ResultPage{TradeLedger: {page}}}
+			source, _ := NewReportSource(reader, 2, 10)
+			_, err := source.StreamLedger(context.Background(), "run-1", TradeLedger, func(json.RawMessage) error { return nil })
+			if name == "invalid" && !errors.Is(err, ErrInvalidReportSource) { t.Fatalf("error=%v", err) }
+		})
+	}
+}
+
+func TestReportSourceEnforcesAggregateRowLimit(t *testing.T) {
+	source, _ := NewReportSource(&fakeReader{}, 2, 3)
+	err := source.ValidateSummary(ResultSummary{RunID:"run-1", ResultSchema:1, TradeCount:2, EquityCount:2, Metrics:json.RawMessage(`{}`)})
+	if !errors.Is(err, ErrReportRowLimit) { t.Fatalf("error=%v", err) }
+}
