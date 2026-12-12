@@ -81,5 +81,5 @@ The 1 MiB body limit bounds request parsing; the worker's 50,000-candle default 
 
 ## Deferred API capabilities
 
-- Result endpoint: add a summary plus paginated trades, equity points, carry records, and rejections. Do not use the existing all-rows repository `Get` method as an unbounded HTTP response.
+- Result API: expose a result summary plus keyset-paginated trades, equity, carry, and rejection ledgers. The page size defaults to 50 and is capped at 100. Opaque cursors are bound to run ID and ledger; SQL fetches at most limit + 1 rows. The HTTP API does not use the legacy full-result `Get` reconstruction method. The summary exposes the stored result fingerprint but does not recompute the whole digest for each page; full digest verification remains on the internal complete-read path.
 - Cancellation endpoint: first make queued cancellation a valid run lifecycle transition and commit queue/run state atomically. A running cancellation remains cooperative and is not an immediate assertion that execution has stopped.
