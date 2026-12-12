@@ -109,7 +109,9 @@ func TestLoadWorkerConfigRejectsInvalidExportArtifactLimit(t *testing.T) {
 
 func TestLoadWorkerConfigAcceptsExportDirectoriesAndLimit(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	staging := filepath.Join(root, "staging")
 	storage := filepath.Join(root, "artifacts")
 	t.Setenv("CIP_PYTHON_WORKING_DIR", root)
