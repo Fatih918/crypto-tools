@@ -1,11 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 
 	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
@@ -96,4 +96,3 @@ func (h *BacktestExportDownloadHandler) ServeHTTP(w http.ResponseWriter, r *http
 	}
 }
 
-var _ = os.ErrNotExist
