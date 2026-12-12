@@ -147,6 +147,14 @@ func (r *BacktestExportRepository) StartInTx(ctx context.Context, tx pgx.Tx, exp
 		return fmt.Errorf("lock export for start: %w", err)
 	}
 	if status == string(exportdomain.StatusRunning) {
+		var attempts int
+		if err := tx.QueryRow(ctx, "SELECT attempts FROM cip.compute_jobs WHERE id=$1", jobID).Scan(&attempts); err != nil {
+			return fmt.Errorf("read reclaimed export job attempt count: %w", err)
+		}
+		at := startedAt.UTC().Truncate(time.Microsecond)
+		if _, err := tx.Exec(ctx, `UPDATE cip.backtest_exports SET attempt_count=$2, updated_at=$3 WHERE export_id=$1`, exportID, attempts, at); err != nil {
+			return fmt.Errorf("refresh reclaimed export attempt: %w", err)
+		}
 		return nil
 	}
 	if status != string(exportdomain.StatusQueued) {
