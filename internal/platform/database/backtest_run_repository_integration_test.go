@@ -122,7 +122,7 @@ func TestBacktestRunRepositoryPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get stored result: %v", err)
 	}
-	if storedSimulation.RunID != simulation.RunID || len(storedSimulation.Equity) != 1 ||
+	if storedSimulation.RunID != simulation.RunID || len(storedSimulation.Equity) != 2 ||
 		storedSimulation.Equity[0].Equity != "10000" ||
 		storedMetrics.TotalReturnPercent != metrics.TotalReturnPercent {
 		t.Fatalf("unexpected stored result: simulation=%+v metrics=%+v", storedSimulation, storedMetrics)
