@@ -11,7 +11,6 @@ import (
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	exportdomain "github.com/Fatih918/crypto-tools/internal/backtest/export"
-	"github.com/Fatih918/crypto-tools/internal/jobs"
 )
 
 func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
@@ -161,8 +160,8 @@ func TestBacktestExportRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("start export before cooperative cancellation: %v", err)
 	}
 	if err := repository.PublishAvailableInTx(ctx, outer, cancelExportID, cancelJobID, workerID,
-		"opaque/cancelled-export-key", strings.Repeat("c", 64), 1024, availableAt); !errors.Is(err, jobs.ErrCancellationRequested) {
-		t.Fatalf("publish after cancellation request error = %v, want ErrCancellationRequested", err)
+		"opaque/cancelled-export-key", strings.Repeat("c", 64), 1024, availableAt); !errors.Is(err, ErrBacktestExportCancellationRequested) {
+		t.Fatalf("publish after cancellation request error = %v, want ErrBacktestExportCancellationRequested", err)
 	}
 }
 
