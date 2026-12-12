@@ -171,9 +171,13 @@ func (m BacktestRunManifest) Validate() error {
 		if m.StartedAt == nil || m.FinishedAt != nil {
 			return errors.New("running run requires started_at and forbids finished_at")
 		}
-	case BacktestRunSucceeded, BacktestRunFailed, BacktestRunCancelled:
+	case BacktestRunSucceeded, BacktestRunFailed:
 		if m.StartedAt == nil || m.FinishedAt == nil {
-			return errors.New("terminal run requires started_at and finished_at")
+			return errors.New("succeeded or failed run requires started_at and finished_at")
+		}
+	case BacktestRunCancelled:
+		if m.FinishedAt == nil {
+			return errors.New("cancelled run requires finished_at")
 		}
 	default:
 		return fmt.Errorf("unsupported backtest run status %q", m.Status)
@@ -190,8 +194,8 @@ func (m BacktestRunManifest) Validate() error {
 		if err := validateUTCTimestamp(*m.FinishedAt); err != nil {
 			return fmt.Errorf("finished_at: %w", err)
 		}
-		if m.StartedAt == nil || m.FinishedAt.Before(*m.StartedAt) {
-			return errors.New("finished_at cannot precede started_at")
+		if m.FinishedAt.Before(m.CreatedAt) || (m.StartedAt != nil && m.FinishedAt.Before(*m.StartedAt)) {
+			return errors.New("finished_at cannot precede creation or started_at")
 		}
 	}
 	for index, warning := range m.Warnings {
