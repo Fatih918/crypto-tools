@@ -70,8 +70,8 @@ func NewArtifactInventory(references AvailableReferenceReader, config InventoryC
 	if config.MaxEntries == 0 { config.MaxEntries = 10000 }
 	if config.MaxDuration == 0 { config.MaxDuration = 10 * time.Second }
 	if config.GracePeriod == 0 { config.GracePeriod = 24 * time.Hour }
-	if config.MaxEntries < 1 || config.MaxDuration <= 0 || config.GracePeriod < 0 {
-		return nil, errors.New("inventory limits must be positive and grace period cannot be negative")
+	if config.MaxEntries < 1 || config.MaxEntries > 100000 || config.MaxDuration <= 0 || config.GracePeriod < 0 {
+		return nil, errors.New("inventory entry limit must be 1..100000, duration must be positive, and grace period cannot be negative")
 	}
 	if config.Now == nil { config.Now = func() time.Time { return time.Now().UTC() } }
 	return &ArtifactInventory{references: references, config: config}, nil
@@ -145,6 +145,11 @@ func (i *ArtifactInventory) scanDirectory(ctx context.Context, root string, stag
 	dir, err := os.Open(root)
 	if err != nil { return err }
 	defer dir.Close()
+	openedInfo, err := dir.Stat()
+	if err != nil { return fmt.Errorf("inspect opened directory: %w", err) }
+	if !openedInfo.IsDir() || !os.SameFile(rootInfo, openedInfo) {
+		return errors.New("configured directory changed during inspection")
+	}
 	for {
 		if err := check(); err != nil { return err }
 		entries, readErr := dir.ReadDir(inventoryPageSize)
