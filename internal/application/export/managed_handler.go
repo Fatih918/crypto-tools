@@ -171,7 +171,9 @@ func (h *ManagedHandler) Execute(ctx context.Context, job jobs.Job) (any, error)
 	})
 	if err != nil { return nil, fmt.Errorf("encode export metadata: %w", err) }
 	if err := os.MkdirAll(h.config.StagingDir, 0o700); err != nil { return nil, fmt.Errorf("create export staging directory: %w", err) }
-	staging := h.stagingPath(metadata.ExportID, job.ID)
+	nonce, err := newExportUUID()
+	if err != nil { return nil, fmt.Errorf("generate unique staging identity: %w", err) }
+	staging := h.stagingPath(metadata.ExportID, job.ID, nonce)
 	if _, err := os.Lstat(staging); err == nil {
 		return nil, permanentExportError("EXPORT_STAGING_COLLISION", errors.New("staging output path already exists"))
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -268,8 +270,14 @@ func (h *ManagedHandler) FinalizeCancellation(ctx context.Context, job jobs.Job,
 	return nil
 }
 
-func (h *ManagedHandler) stagingPath(exportID, jobID string) string {
-	return filepath.Join(h.config.StagingDir, exportID+"-"+jobID+".xlsx")
+func (h *ManagedHandler) stagingPath(exportID, jobID, nonce string) string {
+	return filepath.Join(h.config.StagingDir, exportID+"-"+jobID+"-"+nonce+".xlsx")
+}
+
+func (h *ManagedHandler) cleanupStaging(exportID, jobID string) {
+	matches, err := filepath.Glob(filepath.Join(h.config.StagingDir, exportID+"-"+jobID+"-*.xlsx"))
+	if err != nil { return }
+	for _, path := range matches { _ = os.Remove(path) }
 }
 
 func parseExportJob(job jobs.Job) (exportJobRef, error) {
