@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -53,6 +54,9 @@ func NewLocalFS(root string) (*LocalFS, error) {
 	}
 	if err := os.MkdirAll(absolute, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: create root directory: %v", ErrInvalidConfig, err)
+	}
+	if err := os.Chmod(absolute, 0o700); err != nil {
+		return nil, fmt.Errorf("%w: secure root directory: %v", ErrInvalidConfig, err)
 	}
 	info, err := os.Stat(absolute)
 	if err != nil {
@@ -119,6 +123,10 @@ func (s *LocalFS) Put(ctx context.Context, source io.Reader, maxBytes int64) (Ar
 		return Artifact{}, fmt.Errorf("remove temporary artifact link: %w", err)
 	}
 	keepTemp = true
+	if err := syncDirectory(s.root); err != nil {
+		_ = os.Remove(finalPath)
+		return Artifact{}, fmt.Errorf("sync artifact directory: %w", err)
+	}
 	return Artifact{Key: key, Bytes: written, SHA256: hex.EncodeToString(hash.Sum(nil))}, nil
 }
 
@@ -242,4 +250,20 @@ func copyBounded(ctx context.Context, destination io.Writer, source io.Reader, m
 			return total, io.ErrNoProgress
 		}
 	}
+}
+
+
+// syncDirectory persists the directory entry on platforms that support
+// syncing directory handles. Windows does not expose this operation through
+// os.File.Sync; the completed file itself is still flushed before publication.
+func syncDirectory(path string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	directory, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	return directory.Sync()
 }
