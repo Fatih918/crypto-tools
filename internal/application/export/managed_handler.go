@@ -251,8 +251,10 @@ func (h *ManagedHandler) FinalizeSuccess(ctx context.Context, job jobs.Job, work
 		return fmt.Errorf("complete export queue job: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		_ = h.store.Delete(context.Background(), artifact.Key)
-		return fmt.Errorf("commit export publication: %w", err)
+		// Commit outcome can be ambiguous after a connection failure. Keep the
+		// artifact so a possibly committed available row never points to a
+		// missing file; reconciliation can remove an unreferenced orphan.
+		return fmt.Errorf("commit export publication (artifact retained for reconciliation): %w", err)
 	}
 	return nil
 }
@@ -273,6 +275,7 @@ func (h *ManagedHandler) FinalizeFailure(ctx context.Context, job jobs.Job, work
 		return "", fmt.Errorf("update export failure lifecycle: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil { return "", fmt.Errorf("commit export failure: %w", err) }
+	h.cleanupStaging(ref.exportID, job.ID)
 	return status, nil
 }
 
