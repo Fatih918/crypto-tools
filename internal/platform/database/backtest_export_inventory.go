@@ -27,7 +27,7 @@ func (r *BacktestExportRepository) ListAvailableStorageKeys(ctx context.Context,
 		FROM cip.backtest_exports
 		WHERE status = 'available'
 		  AND storage_key IS NOT NULL
-		  AND storage_key > NULLIF($1, '')
+		  AND ($1 = '' OR storage_key > $1)
 		ORDER BY storage_key
 		LIMIT $2
 	`, after, limit)
