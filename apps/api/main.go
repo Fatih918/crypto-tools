@@ -95,9 +95,13 @@ func run() error {
 		if submissionServiceErr != nil {
 			return fmt.Errorf("initialize backtest submission service: %w", submissionServiceErr)
 		}
-		backtestHandler = backtesthttpapi.NewBacktestHandler(backtestSubmissionService, backtestRunRepository)
+		backtestResultRepository, resultRepositoryErr := database.NewBacktestResultRepository(pool)
+		if resultRepositoryErr != nil { return fmt.Errorf("initialize backtest result repository: %w", resultRepositoryErr) }
+		runHandler := backtesthttpapi.NewBacktestHandler(backtestSubmissionService, backtestRunRepository)
+		resultHandler := backtesthttpapi.NewBacktestResultsHandler(backtestResultRepository)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler)
 	} else {
-		backtestHandler = backtesthttpapi.NewBacktestHandler(nil, nil)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil))
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler)
