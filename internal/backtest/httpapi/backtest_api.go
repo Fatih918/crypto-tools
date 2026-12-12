@@ -5,19 +5,30 @@ import (
 	"strings"
 )
 
-// NewBacktestAPI composes run lifecycle, bounded result, and export-download routes.
-func NewBacktestAPI(runs, results http.Handler, exportDownloads ...http.Handler) http.Handler {
-	var downloads http.Handler
-	if len(exportDownloads) > 0 {
-		downloads = exportDownloads[0]
+// NewBacktestAPI composes run lifecycle, bounded result, and export resources.
+func NewBacktestAPI(runs, results http.Handler, exportHandlers ...http.Handler) http.Handler {
+	var downloads, exports http.Handler
+	if len(exportHandlers) > 0 {
+		downloads = exportHandlers[0]
+	}
+	if len(exportHandlers) > 1 {
+		exports = exportHandlers[1]
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/exports/") {
+		if strings.Contains(r.URL.Path, "/exports/") && strings.HasSuffix(r.URL.Path, "/download") {
 			if downloads == nil {
 				writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "backtest_export_download_unavailable"})
 				return
 			}
 			downloads.ServeHTTP(w, r)
+			return
+		}
+		if strings.Contains(r.URL.Path, "/exports") {
+			if exports == nil {
+				writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "backtest_export_api_unavailable"})
+				return
+			}
+			exports.ServeHTTP(w, r)
 			return
 		}
 		if strings.Contains(r.URL.Path, "/results") {
