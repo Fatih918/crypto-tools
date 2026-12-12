@@ -143,6 +143,8 @@ func TestBacktestRunManifestStatusTimestampRules(t *testing.T) {
 	}
 	created := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	started := created.Add(time.Minute)
+	finished := started.Add(time.Hour)
+	queuedCancelled := created.Add(time.Minute)
 
 	tests := []struct {
 		name     string
@@ -154,7 +156,10 @@ func TestBacktestRunManifestStatusTimestampRules(t *testing.T) {
 		{name: "queued", status: BacktestRunQueued},
 		{name: "running", status: BacktestRunRunning, started: &started},
 		{name: "running without start", status: BacktestRunRunning, wantErr: true},
-		{name: "terminal without finish", status: BacktestRunSucceeded, started: &started, wantErr: true},
+		{name: "succeeded without finish", status: BacktestRunSucceeded, started: &started, wantErr: true},
+		{name: "cancelled before start", status: BacktestRunCancelled, finished: &queuedCancelled},
+		{name: "cancelled after start", status: BacktestRunCancelled, started: &started, finished: &finished},
+		{name: "cancelled without finish", status: BacktestRunCancelled, wantErr: true},
 		{name: "unknown", status: "unknown", wantErr: true},
 	}
 	for _, test := range tests {

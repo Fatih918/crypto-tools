@@ -339,8 +339,8 @@ func validateBacktestRunTransition(current, next backtest.BacktestRunStatus, occ
 	}
 	switch current {
 	case backtest.BacktestRunQueued:
-		if next != backtest.BacktestRunRunning {
-			return fmt.Errorf("queued run can only transition to running, got %q", next)
+		if next != backtest.BacktestRunRunning && next != backtest.BacktestRunCancelled {
+			return fmt.Errorf("queued run can only transition to running or cancelled, got %q", next)
 		}
 	case backtest.BacktestRunRunning:
 		switch next {

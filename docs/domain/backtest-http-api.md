@@ -1,8 +1,8 @@
-# Backtest HTTP API — submission and status
+# Backtest HTTP API — submission, status, results, and cancellation
 
 ## Scope
 
-This increment exposes only run submission and lifecycle reads. Result retrieval and cancellation are separate follow-up increments because they need bounded result pagination and a cancellation lifecycle that can represent queued cancellation without fabricating a worker start.
+The API exposes bounded run submission, lifecycle reads, persisted result reads, and cooperative cancellation. Handlers never load candle histories or execute simulations.
 
 ## Submit a run
 
@@ -72,6 +72,46 @@ The response returns the validated immutable manifest plus lifecycle status and 
 - `400 invalid_backtest_run_id`: path ID is not a canonical UUID.
 - `404 backtest_run_not_found`: no run exists for that ID.
 - `503 backtest_read_unavailable`: database-backed read is not configured.
+
+## Cancel a run
+
+`DELETE /api/v1/backtests/{run_id}`
+
+The endpoint accepts no request body. The server validates the canonical UUID and atomically coordinates the matching `backtest.execute` queue row with the run lifecycle.
+
+For a queued job, the queue row becomes `cancelled` and the append-only run event stream receives `queued → cancelled` in the same PostgreSQL transaction. The run remains without `started_at`; cancellation does not fabricate a worker start.
+
+For a running job, the API persists `cancel_requested_at` on the queue row and returns `202 Accepted` with `state: cancellation_requested`. The run and queue job remain running until the worker observes the request and acknowledges it through the existing lease-guarded cancellation finalizer. A 202 response is not proof that computation has stopped.
+
+Response when queued cancellation completes immediately: `200 OK`
+
+```json
+{
+  "data": {
+    "run_id": "54000000-0000-4000-8000-000000000001",
+    "state": "cancelled"
+  }
+}
+```
+
+Response when a running cancellation is requested: `202 Accepted`
+
+```json
+{
+  "data": {
+    "run_id": "54000000-0000-4000-8000-000000000001",
+    "state": "cancellation_requested"
+  }
+}
+```
+
+Repeating a cancellation request is safe: an already-cancelled run returns `200`, and an already-requested running cancellation remains `202`. If a worker lease expires after a cancellation request and queue recovery terminalizes the queue row before the worker can acknowledge it, repeating `DELETE` reconciles the run event stream to `cancelled` in the same transaction. This retry is idempotent and does not add a synthetic start.
+
+Error mapping:
+- `400 invalid_backtest_run_id`: path ID is not a canonical UUID.
+- `404 backtest_run_not_found`: no matching run/queue job exists.
+- `409 backtest_run_terminal`: the run already succeeded or failed and cannot be cancelled.
+- `503 backtest_cancellation_unavailable`: database-backed cancellation is not configured.
 
 ## Resource and execution boundaries
 

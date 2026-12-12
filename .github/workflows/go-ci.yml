@@ -58,6 +58,9 @@ jobs:
           UNFORMATTED="$(gofmt -l apps internal)"
           if [ -n "$UNFORMATTED" ]; then
             printf 'Go files need gofmt:\n%s\n' "$UNFORMATTED"
+            while IFS= read -r file; do
+              gofmt -d "$file"
+            done <<< "$UNFORMATTED"
             exit 1
           fi
       - name: Run tests
