@@ -1,0 +1,91 @@
+# M14 Strategy Research Architecture
+
+## Purpose
+
+M14 turns CIP's deterministic pattern and market observations into explicit, versioned, reproducible trading strategies that can be evaluated by the existing M13 backtest engine.
+
+M14 is a research capability. A strategy passing implementation tests or producing a positive historical result is not evidence of future profitability. No strategy may be described as profitable, safe, or production-ready solely because it passes an in-sample backtest.
+
+## Current baseline and constraints
+
+- M13 provides immutable backtest manifests, a deterministic portfolio simulator, exact cost accounting, metrics, durable worker execution, bounded result APIs, and XLSX export.
+- The production strategy executor registry is intentionally empty. Exact strategy ID/version matching is already enforced.
+- The current supported execution envelope is spot-long-only. Short strategies and non-spot markets must remain unavailable until source-backed borrow/funding observations are integrated.
+- M12 pattern recognition produces geometric observations. It does not itself assign trade direction, entry rules, invalidation levels, or predictive confidence.
+- Strategies must consume finalized, quality-checked observations and must not use information before its actual confirmation/availability timestamp.
+- Strategy implementations must remain deterministic for identical immutable manifest and dataset inputs.
+
+## Design principles
+
+1. **Explicit semantics:** every strategy version specifies its signal conditions, direction, entry timing, structural stop, invalidation, exit behavior, and supported market envelope.
+2. **Immutable identity:** strategy ID/version and canonical parameter values are persisted with each run. A behavior change requires a new version; never silently alter an existing version.
+3. **No lookahead:** signals may only depend on observations available at their decision timestamp. Pivot confirmation time, not pivot location time, governs availability.
+4. **Execution separation:** strategy code emits validated signals and stop levels; the M13 portfolio engine remains responsible for sizing, fills, costs, cash, trade ledger, and metrics.
+5. **Fail closed:** unknown versions, invalid parameters, unsupported market types, unavailable data, and ambiguous signals are rejected or explicitly represented; never guessed.
+6. **Bounded research:** experiments have explicit limits on combinations, runs, data size, concurrency, and retained outputs. Do not require loading an entire experiment matrix into memory.
+7. **Statistical honesty:** report sample size, rejected/inconclusive observations, costs, benchmark, date range, and all tested parameter combinations. Separate in-sample selection from untouched out-of-sample evaluation.
+8. **No implicit live execution:** M14 produces research/backtest capability only. Live trading is outside this milestone.
+
+## Strategy definition contract
+
+A strategy definition must preserve at least:
+
+- stable strategy ID and positive version;
+- human-readable name and concise research hypothesis;
+- supported market types, directions, and timeframe constraints;
+- exact parameter schema, defaults, bounds, and validation rules;
+- required data inputs and their finality/quality requirements;
+- signal availability and decision-time semantics;
+- entry condition and execution timing;
+- structural stop resolver identity/version and invalidation condition;
+- exit/target policy and any time-based exit;
+- unsupported conditions and explicit rejection behavior;
+- deterministic implementation identity and test vectors.
+
+Display metadata is not executable semantics. A UI label or free-form description must never determine a trade.
+
+## Proposed milestone sequence
+
+### M14.1 — Strategy specification and catalog contracts
+
+Define immutable, versioned strategy metadata and parameter validation. Canonicalize parameters for stable identity and reproducibility. Define a catalog/read API contract without adding trading signals. Tests must cover unknown fields policy, invalid bounds, default resolution, canonicalization, and exact-version lookup.
+
+### M14.2 — Signal and structural-stop semantics
+
+Define the common strategy output contract and validate signals against manifest scope/range, confirmation availability, candle finality, and execution constraints. Specify versioned structural-stop resolvers and their provenance. Tests must prove no signal is emitted before confirmation and no stop is inferred from missing or ambiguous structure.
+
+### M14.3 — First deterministic reference strategy
+
+Select one pattern-based strategy only after its hypothesis and complete rules are written and reviewed. The initial candidate should use an existing M12 geometric pattern and the currently supported spot-long execution envelope. Its implementation must include deterministic fixtures, positive/negative cases, invalidation cases, no-lookahead tests, and end-to-end M13 worker acceptance. Do not assume that a geometric pattern implies a profitable trade.
+
+### M14.4 — Bounded parameter experiments
+
+Add experiment definitions with immutable strategy/version, canonical parameter sets, dataset/range, execution assumptions, and experiment fingerprint. Enforce maximum combinations, worker concurrency, dataset bounds, cancellation, retries, and idempotent submission. Persist every attempted configuration, including failed/rejected runs, to prevent survivorship bias.
+
+### M14.5 — Out-of-sample and walk-forward evaluation
+
+Define chronological train/validation/test partitions and rolling walk-forward windows. Prevent leakage from overlapping signal/outcome horizons using explicit purge and embargo rules. Parameter selection must use training/validation data only; final out-of-sample windows remain untouched until evaluation. Tests must cover boundary leakage, insufficient samples, overlapping trades, and reproducible split fingerprints.
+
+### M14.6 — Research comparison and reporting
+
+Compare strategy versions and experiment candidates using net-of-cost metrics, sample sizes, benchmark context, drawdown, exposure, and stability across windows/regimes. Report all trials and uncertainty/limitations; never rank solely by win rate or in-sample return. Reuse persisted M13 results and XLSX export rather than rerunning simulations inside report handlers.
+
+## M14 acceptance gates
+
+M14 is complete only when:
+
+- at least one fully specified and versioned reference strategy is registered in the production worker;
+- its signal and stop semantics are deterministic, tested, and free of lookahead against finalized data;
+- a real PostgreSQL worker acceptance run can execute that strategy through M13 and persist reproducible results;
+- bounded experiments preserve every attempted configuration and are safely cancellable/retryable;
+- chronological out-of-sample and walk-forward evaluation prevent train/test leakage;
+- reports disclose costs, sample sizes, all trials, data range, benchmark, and known limitations;
+- no claim of profitability is made without robust out-of-sample evidence.
+
+## Explicit non-goals
+
+- Live order execution or exchange account connectivity.
+- Enabling short or derivatives execution before source-backed borrow/funding datasets exist.
+- Automatic strategy generation or opaque AI-generated trading rules.
+- Optimizing solely for win rate or one in-sample metric.
+- Claiming predictive accuracy from M12 geometry or M13 infrastructure acceptance.
