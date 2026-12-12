@@ -97,6 +97,9 @@ func (r *BacktestResultRepository) ReadPage(ctx context.Context, runID, ledger, 
 	if r == nil || r.db == nil {
 		return BacktestResultPage{}, errors.New("backtest result repository is not initialized")
 	}
+	if strings.TrimSpace(runID) == "" || strings.TrimSpace(runID) != runID {
+		return BacktestResultPage{}, fmt.Errorf("%w: canonical run ID required", ErrInvalidBacktestResult)
+	}
 	var exists int
 	err := r.db.QueryRow(ctx, "SELECT 1 FROM cip.backtest_run_results WHERE run_id = $1", runID).Scan(&exists)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -104,12 +107,6 @@ func (r *BacktestResultRepository) ReadPage(ctx context.Context, runID, ledger, 
 	}
 	if err != nil {
 		return BacktestResultPage{}, fmt.Errorf("check result existence: %w", err)
-	}
-	if r == nil || r.db == nil {
-		return BacktestResultPage{}, errors.New("backtest result repository is not initialized")
-	}
-	if strings.TrimSpace(runID) == "" || strings.TrimSpace(runID) != runID {
-		return BacktestResultPage{}, fmt.Errorf("%w: canonical run ID required", ErrInvalidBacktestResult)
 	}
 	if limit == 0 {
 		limit = DefaultBacktestResultPageSize
