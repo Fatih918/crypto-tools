@@ -5,19 +5,21 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
 
 type fakeReader struct {
-	pages map[string][]ResultPage
+	pages map[string][]database.BacktestResultPage
 	calls int
 }
-func (f *fakeReader) ReadSummary(context.Context, string) (ResultSummary, error) { return ResultSummary{}, nil }
+func (f *fakeReader) ReadSummary(context.Context, string) (database.BacktestResultSummary, error) { return database.BacktestResultSummary{}, nil }
 func (f *fakeReader) ReadPage(_ context.Context, _, ledger, cursor string, limit int) (ResultPage, error) {
 	f.calls++
 	pages := f.pages[ledger]
 	index := 0
 	if cursor != "" { index = 1 }
-	if index >= len(pages) { return ResultPage{}, nil }
+	if index >= len(pages) { return database.Backtestdatabase.BacktestResultPage{}, nil }
 	page := pages[index]
 	if len(page.Items) > limit { return page, nil }
 	return page, nil
@@ -67,6 +69,6 @@ func TestReportSourceRejectsCursorStallAndInvalidRows(t *testing.T) {
 
 func TestReportSourceEnforcesAggregateRowLimit(t *testing.T) {
 	source, _ := NewReportSource(&fakeReader{}, 2, 3)
-	err := source.ValidateSummary(ResultSummary{RunID:"run-1", ResultSchema:1, TradeCount:2, EquityCount:2, Metrics:json.RawMessage(`{}`)})
+	err := source.ValidateSummary(database.BacktestResultSummary{RunID:"run-1", ResultSchemaVersion:1, TradeCount:2, EquityPointCount:2, Metrics:json.RawMessage(`{}`)})
 	if !errors.Is(err, ErrReportRowLimit) { t.Fatalf("error=%v", err) }
 }
