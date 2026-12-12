@@ -165,7 +165,7 @@ func TestCancellationServicePostgresAtomicQueuedAndCooperativeRunning(t *testing
 	}
 	_, err = failureFinalizer.Finalize(ctx, FailureFinalizationRequest{
 		RunID: runningRunID, JobID: runningJobID, WorkerID: "cancellation-worker",
-		OccurredAt: time.Now().UTC().Add(time.Millisecond).Truncate(time.Microsecond),
+		OccurredAt: time.Now().UTC().Add(time.Second).Truncate(time.Microsecond),
 		Failure: jobs.JobError{Code: "CANCELLED", Message: "worker acknowledged cancellation"},
 	})
 	if err != nil {
@@ -189,6 +189,60 @@ func TestCancellationServicePostgresAtomicQueuedAndCooperativeRunning(t *testing
 	if _, err := canceller.Cancel(ctx, runningRunID, time.Now().UTC().Truncate(time.Microsecond)); err != nil {
 		t.Fatalf("repeat terminal cancellation: %v", err)
 	}
+	// A retryable failure requeues the queue row while preserving the run's
+	// running lifecycle. Cancellation during this retry window must still
+	// append running -> cancelled rather than treating the run as never started.
+	retryRunID, retryJobID := submit()
+	retryClaim, err := jobRepository.Claim(ctx, jobs.ClaimOptions{WorkerID: "retry-cancellation-worker", LeaseDuration: 30 * time.Second})
+	if err != nil {
+		t.Fatalf("claim retry fixture: %v", err)
+	}
+	if retryClaim.ID != retryJobID {
+		t.Fatalf("claimed retry fixture job = %s, want %s", retryClaim.ID, retryJobID)
+	}
+	retryStartedAt := time.Now().UTC().Truncate(time.Microsecond)
+	if err := startFinalizer.Finalize(ctx, StartFinalizationRequest{
+		RunID: retryRunID, JobID: retryJobID, WorkerID: "retry-cancellation-worker",
+		StartedAt: retryStartedAt,
+	}); err != nil {
+		t.Fatalf("start retry fixture run: %v", err)
+	}
+	if _, err := failureFinalizer.Finalize(ctx, FailureFinalizationRequest{
+		RunID: retryRunID, JobID: retryJobID, WorkerID: "retry-cancellation-worker",
+		OccurredAt: retryStartedAt.Add(time.Second),
+		Failure: jobs.JobError{Code: "TEMPORARY", Message: "retry fixture", Retryable: true},
+	}); err != nil {
+		t.Fatalf("requeue retry fixture: %v", err)
+	}
+	requeuedJob, err := jobRepository.Get(ctx, retryJobID)
+	if err != nil {
+		t.Fatalf("read requeued job: %v", err)
+	}
+	if requeuedJob.Status != "queued" {
+		t.Fatalf("retry queue status = %q, want queued", requeuedJob.Status)
+	}
+	retryCancel, err := canceller.Cancel(ctx, retryRunID, retryStartedAt.Add(2*time.Second))
+	if err != nil {
+		t.Fatalf("cancel run during retry window: %v", err)
+	}
+	if retryCancel.State != "cancelled" {
+		t.Fatalf("retry-window cancellation state = %q, want cancelled", retryCancel.State)
+	}
+	retryRun, err := runRepository.Get(ctx, retryRunID)
+	if err != nil {
+		t.Fatalf("read retry-window cancelled run: %v", err)
+	}
+	retryJob, err := jobRepository.Get(ctx, retryJobID)
+	if err != nil {
+		t.Fatalf("read retry-window cancelled job: %v", err)
+	}
+	if retryRun.Status != domain.BacktestRunCancelled || retryRun.StartedAt == nil || retryRun.FinishedAt == nil {
+		t.Fatalf("retry-window cancellation lost existing start: %+v", retryRun)
+	}
+	if retryJob.Status != "cancelled" {
+		t.Fatalf("retry-window queue status = %q, want cancelled", retryJob.Status)
+	}
+
 	if _, err := canceller.Cancel(ctx, "54000000-0000-4000-8000-999999999999", time.Now().UTC().Truncate(time.Microsecond)); !errors.Is(err, ErrBacktestCancellationNotFound) {
 		t.Fatalf("missing run cancellation error = %v, want not found", err)
 	}
