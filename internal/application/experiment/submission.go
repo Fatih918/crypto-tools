@@ -28,7 +28,7 @@ type transactionBeginner interface {
 
 type experimentCreator interface {
 	CreateIdempotentInTx(context.Context, pgx.Tx, string, string, domain.Plan, time.Time) (string, bool, error)
-	Get(context.Context, string) (experiment.Plan, error)
+	GetInTx(context.Context, pgx.Tx, string) (domain.Plan, error)
 }
 
 type jobEnqueuer interface {
@@ -38,7 +38,7 @@ type jobEnqueuer interface {
 type SubmissionRequest struct {
 	ExperimentID   string
 	IdempotencyKey string
-	Plan           experiment.Plan
+	Plan           domain.Plan
 	CreatedAt      time.Time
 	Priority       int16
 	MaxAttempts    int
