@@ -93,6 +93,7 @@ func TestExperimentPostgresWorkerAcceptanceExecutesEveryDistinctTrial(t *testing
 	if err != nil {
 		t.Fatalf("create durable job repository: %v", err)
 	}
+	cancelUnrelatedQueuedExperimentJobs(t, ctx, pool, jobRepository, experimentID)
 	runRepository, err := database.NewBacktestRunRepository(pool)
 	if err != nil {
 		t.Fatalf("create M13 run repository: %v", err)
