@@ -47,9 +47,10 @@ type ResolvedStop struct {
 // StopResolutionInput is a point-in-time request. Resolvers may use only the
 // confirmed candidate and the finalized execution candle supplied here.
 type StopResolutionInput struct {
-	Candidate       patterns.PatternCandidate
-	Side            backtest.PatternOutcomeSide
-	ExecutionCandle backtest.PortfolioCandle
+	Candidate  patterns.PatternCandidate
+	Side       backtest.PatternOutcomeSide
+	ExecutionAt time.Time
+	EntryPrice string
 }
 
 type StructuralStopResolver interface {
@@ -173,7 +174,7 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 		!confirmationCandle.OpenTime.Equal(candidate.DetectedAt) {
 		return Signal{}, errors.New("confirmation candle does not match the candidate and manifest scope")
 	}
-	input := StopResolutionInput{Candidate: candidate, Side: side, ExecutionCandle: candle}
+	input := StopResolutionInput{Candidate: candidate, Side: side, ExecutionAt: candle.OpenTime, EntryPrice: candle.Open}
 	resolved, err := resolver.Resolve(input)
 	if err != nil {
 		return Signal{}, fmt.Errorf("resolve structural stop: %w", err)
