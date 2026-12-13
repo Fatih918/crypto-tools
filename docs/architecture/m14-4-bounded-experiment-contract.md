@@ -144,3 +144,17 @@ The application submission service is implemented in `internal/application/exper
 - The queue limit is global across queued/running compute jobs. It is not a separate experiment-only quota.
 - The service is not exposed through an HTTP route in this increment. The current worker does not yet register an experiment trial handler; do not enable a producer until M14.4.4 deploys that handler. This increment only establishes atomic durable dispatch, not execution.
 - PostgreSQL integration tests verify deterministic idempotent dispatch, reference-only payloads, and all-or-nothing rollback when capacity is insufficient.
+
+
+## M14.4.4.1 — Atomic trial start and M13 run binding
+
+`internal/application/experiment.TrialStartService` establishes the worker-side start boundary without registering a worker handler or exposing a producer route.
+
+- The service validates the leased queue job through `jobs.Repository.AssertLeaseInTx` before changing trial state.
+- It loads the persisted immutable plan and verifies the exact trial ID/ordinal pair. Caller-supplied parameters are never accepted.
+- `Plan.InputForTrial` reconstructs the M13 input and verifies its fingerprint before a run can be created.
+- A single transaction appends the trial `running` event, creates the immutable M13 run manifest and initial lifecycle event, transitions the M13 run to `running`, and commits only while the queue lease remains valid.
+- A retry that finds an already-running trial reuses its recorded M13 run ID. The run's indexed input fingerprint is checked against the reconstructed trial input before reuse.
+- A retry after an explicitly recorded trial failure creates a new M13 run and appends the next trial attempt. Prior trial events and M13 runs remain immutable.
+
+This increment only establishes atomic start and run binding. It does not execute the M13 pipeline, finalize trial success/failure, propagate cancellation, or register `experiment.trial.execute` in the worker supervisor. Those remain subsequent M14.4.4 increments. The worker must not be enabled until all managed lifecycle paths are wired and acceptance-tested.
