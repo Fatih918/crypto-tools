@@ -50,6 +50,24 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		t.Fatalf("submitted %d trial jobs, want 1", len(submission.TrialJobs))
 	}
 
+	// Diagnose durable queue visibility before Claim. The claim query uses the
+	// PostgreSQL clock, so compare the persisted availability against NOW()
+	// rather than assuming the application and database clocks are aligned.
+	var persistedStatus string
+	var availableAt, databaseNow time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT status, available_at, NOW()
+		FROM cip.compute_jobs
+		WHERE id=$1
+	`, submission.TrialJobs[0].ID).Scan(&persistedStatus, &availableAt, &databaseNow); err != nil {
+		t.Fatalf("read submitted trial job before claim (job_id=%s): %v", submission.TrialJobs[0].ID, err)
+	}
+	if persistedStatus != "queued" || availableAt.After(databaseNow) {
+		t.Fatalf("submitted trial job is not claimable: job_id=%s status=%q available_at=%s database_now=%s",
+			submission.TrialJobs[0].ID, persistedStatus, availableAt.UTC().Format(time.RFC3339Nano),
+			databaseNow.UTC().Format(time.RFC3339Nano))
+	}
+
 	queue, err := jobs.NewRepository(pool)
 	if err != nil {
 		t.Fatalf("create queue repository: %v", err)
