@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,4 +86,74 @@ func TestExperimentRepositoryPostgresIntegration(t *testing.T) {
 	if err := repository.AppendEvent(ctx, "missing-trial", "running", 1, now.Add(time.Minute), "", "", ""); !errors.Is(err, ErrExperimentTrialNotFound) {
 		t.Fatalf("missing trial error = %v, want ErrExperimentTrialNotFound", err)
 	}
+}
+
+
+func TestExperimentRepositoryIdempotentSubmissionPostgresIntegration(t *testing.T) {
+	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("CIP_TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := Open(ctx, PoolConfig{URL: databaseURL, MaxConns: 3, MinConns: 0, HealthTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("open integration database: %v", err)
+	}
+	defer pool.Close()
+	if err := ApplyMigrations(ctx, pool); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	repository, err := NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatalf("create repository: %v", err)
+	}
+	plan := experiment.Plan{
+		SchemaVersion: experiment.ExperimentSchemaVersion,
+		Fingerprint: strings.Repeat("9", 64),
+		Strategy: backtest.StrategyIdentity{ID: "idempotency-integration", Version: 1},
+		ImplementationID: "idempotency-integration.v1",
+		DatasetFingerprint: strings.Repeat("a", 64),
+		DatasetCandleCount: 100,
+		TrialCount: 1,
+		Limits: experiment.DefaultResourceLimits(),
+		Trials: []experiment.Trial{{
+			Ordinal: 0, ID: "trial-idempotency-integration",
+			Parameters: []byte(`{"window":10}`),
+			ParameterFingerprint: strings.Repeat("b", 64),
+			BacktestInputFingerprint: strings.Repeat("c", 64),
+		}},
+	}
+	now := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
+	firstID := integrationExperimentUUID(t)
+	createdID, created, err := repository.CreateIdempotent(ctx, firstID, "integration-idempotency-key", plan, now)
+	if err != nil {
+		t.Fatalf("create idempotent experiment: %v", err)
+	}
+	if !created || createdID != firstID {
+		t.Fatalf("first submission = (%q, %v), want (%q, true)", createdID, created, firstID)
+	}
+	retryID := integrationExperimentUUID(t)
+	reusedID, created, err := repository.CreateIdempotent(ctx, retryID, "integration-idempotency-key", plan, now.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("repeat idempotent experiment: %v", err)
+	}
+	if created || reusedID != firstID {
+		t.Fatalf("repeat submission = (%q, %v), want (%q, false)", reusedID, created, firstID)
+	}
+	changed := plan
+	changed.Fingerprint = strings.Repeat("d", 64)
+	if _, _, err := repository.CreateIdempotent(ctx, integrationExperimentUUID(t), "integration-idempotency-key", changed, now.Add(2*time.Minute)); !errors.Is(err, ErrExperimentIdempotencyConflict) {
+		t.Fatalf("reused key with changed fingerprint error = %v, want ErrExperimentIdempotencyConflict", err)
+	}
+}
+
+func integrationExperimentUUID(t *testing.T) string {
+	t.Helper()
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatalf("generate experiment ID: %v", err)
+	}
+	id := hex.EncodeToString(raw)
+	return id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
 }
