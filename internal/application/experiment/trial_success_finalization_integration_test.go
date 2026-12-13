@@ -70,23 +70,23 @@ func TestTrialSuccessFinalizationPostgresIntegrationIsAtomic(t *testing.T) {
 	}
 
 	simulation := domainBacktest.PortfolioSimulationResult{
-		RunID: start.BacktestRunID,
+		RunID:        start.BacktestRunID,
 		TradingCosts: domainBacktest.DefaultTradingCostPolicy(),
-		CarryCosts: domainBacktest.DefaultCarryCostPolicy(),
-		Trades: []domainBacktest.TradeRecord{},
+		CarryCosts:   domainBacktest.DefaultCarryCostPolicy(),
+		Trades:       []domainBacktest.TradeRecord{},
 		CarryRecords: []domainBacktest.PortfolioCarryRecord{},
-		Rejections: []domainBacktest.PortfolioOrderRejection{},
+		Rejections:   []domainBacktest.PortfolioOrderRejection{},
 		Equity: []domainBacktest.PortfolioEquityPoint{
 			{At: input.Range.End.Add(-time.Hour), Cash: "10000", Equity: "10000", OpenPositions: 0},
 			{At: input.Range.End, Cash: "10000", Equity: "10000", OpenPositions: 0},
 		},
 	}
 	metrics, err := domainBacktest.CalculatePerformanceMetrics(domainBacktest.PerformanceMetricsRequest{
-		Policy: domainBacktest.DefaultPerformancePolicy(),
-		InitialEquity: input.Portfolio.InitialCash,
+		Policy:          domainBacktest.DefaultPerformancePolicy(),
+		InitialEquity:   input.Portfolio.InitialCash,
 		EvaluationStart: input.Range.Start,
-		EvaluationEnd: input.Range.End,
-		Simulation: simulation,
+		EvaluationEnd:   input.Range.End,
+		Simulation:      simulation,
 	})
 	if err != nil {
 		t.Fatalf("calculate metrics: %v", err)

@@ -17,16 +17,16 @@ import (
 var ErrInvalidTrialFinalization = errors.New("invalid experiment trial finalization")
 
 type TrialSuccessFinalizationRequest struct {
-	ExperimentID     string
-	TrialID          string
-	Ordinal          int
-	Attempt          int
-	BacktestRunID    string
-	JobID            string
-	WorkerID         string
-	FinishedAt       time.Time
-	Simulation       domainBacktest.PortfolioSimulationResult
-	Metrics          domainBacktest.PerformanceMetrics
+	ExperimentID  string
+	TrialID       string
+	Ordinal       int
+	Attempt       int
+	BacktestRunID string
+	JobID         string
+	WorkerID      string
+	FinishedAt    time.Time
+	Simulation    domainBacktest.PortfolioSimulationResult
+	Metrics       domainBacktest.PerformanceMetrics
 }
 
 type TrialFailureFinalizationRequest struct {
@@ -166,10 +166,10 @@ func (s *TrialFinalizationService) FinalizeSuccess(ctx context.Context, request 
 		return fmt.Errorf("append successful trial event: %w", err)
 	}
 	if err := s.queue.CompleteInTx(ctx, tx, request.JobID, request.WorkerID, map[string]any{
-		"experiment_id": request.ExperimentID,
-		"trial_id": request.TrialID,
-		"run_id": request.BacktestRunID,
-		"status": "succeeded",
+		"experiment_id":      request.ExperimentID,
+		"trial_id":           request.TrialID,
+		"run_id":             request.BacktestRunID,
+		"status":             "succeeded",
 		"result_fingerprint": fingerprint,
 	}); err != nil {
 		return fmt.Errorf("complete successful trial queue job: %w", err)

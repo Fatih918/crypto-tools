@@ -18,15 +18,15 @@ func TestValidateTrialFinalizationIdentity(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		exp  string
-		trial string
+		name    string
+		exp     string
+		trial   string
 		ordinal int
 		attempt int
-		run string
-		job string
-		worker string
-		at time.Time
+		run     string
+		job     string
+		worker  string
+		at      time.Time
 	}{
 		{name: "missing experiment", trial: "trial-1", ordinal: 0, attempt: 1, run: "run-1", job: "job-1", worker: "worker-1", at: valid[7].(time.Time)},
 		{name: "noncanonical trial", exp: "experiment-1", trial: " trial-1", ordinal: 0, attempt: 1, run: "run-1", job: "job-1", worker: "worker-1", at: valid[7].(time.Time)},
