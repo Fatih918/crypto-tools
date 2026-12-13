@@ -108,3 +108,10 @@ M14 is complete only when:
 The domain contract is implemented in `internal/experiment/split.go`. It binds train/validation/test half-open UTC ranges to one immutable dataset fingerprint and exact scope set, validates positive basis-point ratios summing to 10,000 (default 70/15/15), aligns boundaries to the least common multiple of all declared timeframe intervals, and fingerprints the normalized split descriptor. Expected candle counts are recorded per partition and per scope. The builder is pure: it does not load candle rows, persist split records, execute backtests, or select parameters.
 
 This increment creates chronological disjoint ranges, not yet leakage-safe evaluation. Outcomes/signals may cross partition boundaries; purge and embargo must be implemented and applied in a subsequent M14.5 increment before OOS results can be treated as leakage-controlled.
+
+
+### M14.5.2 — Purge and embargo policy
+
+The pure domain transformation is implemented in `internal/experiment/purge_embargo.go`. `ApplyPurgeEmbargo` verifies the M14.5.1 source split fingerprint, requires non-negative purge/embargo durations aligned to the least common multiple of all scope intervals, and derives deterministic usable ranges. It purges the tail of train and validation, embargoes the head of validation and test, recalculates per-scope candle counts, and fingerprints the full descriptor. Empty usable partitions are rejected.
+
+This is a fixed-duration boundary guard, not complete sample-specific leakage prevention. The later evaluation workflow must check each observation's actual feature/label interval and reject cross-boundary outcomes before OOS results can be considered leakage-controlled. No persistence, execution, parameter selection, or walk-forward orchestration is added here.
