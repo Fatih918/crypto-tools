@@ -9,8 +9,8 @@ import (
 	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
-	"github.com/Fatih918/crypto-tools/internal/strategy"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/Fatih918/crypto-tools/internal/strategy"
 )
 
 func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
@@ -33,12 +33,12 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		t.Fatalf("create experiment submitter: %v", err)
 	}
 	submission, err := submitter.Submit(ctx, SubmissionRequest{
-		ExperimentID: experimentID,
+		ExperimentID:   experimentID,
 		IdempotencyKey: "trial-start-" + experimentID,
-		Plan: plan,
-		CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
-		MaxAttempts: 3,
-		Priority: 32767,
+		Plan:           plan,
+		CreatedAt:      time.Now().UTC().Truncate(time.Microsecond),
+		MaxAttempts:    3,
+		Priority:       32767,
 	})
 	if err != nil {
 		t.Fatalf("submit experiment: %v", err)
@@ -67,11 +67,11 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 	startedAt := time.Now().UTC().Truncate(time.Microsecond)
 	request := TrialStartRequest{
 		ExperimentID: experimentID,
-		TrialID: plan.Trials[0].ID,
-		Ordinal: 0,
-		JobID: claimed.ID,
-		WorkerID: workerID,
-		StartedAt: startedAt,
+		TrialID:      plan.Trials[0].ID,
+		Ordinal:      0,
+		JobID:        claimed.ID,
+		WorkerID:     workerID,
+		StartedAt:    startedAt,
 	}
 	first, err := service.Start(ctx, request)
 	if err != nil {
@@ -120,37 +120,37 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 func trialStartTestDefinition() strategy.Definition {
 	minimum, maximum := 1.0, 10.0
 	return strategy.Definition{
-		Identity: domainBacktest.StrategyIdentity{ID: "cip.test.trial-start", Version: 1},
-		Name: "Trial Start Test Strategy",
-		Hypothesis: "A deterministic integration-test strategy.",
+		Identity:    domainBacktest.StrategyIdentity{ID: "cip.test.trial-start", Version: 1},
+		Name:        "Trial Start Test Strategy",
+		Hypothesis:  "A deterministic integration-test strategy.",
 		MarketTypes: []string{"spot"},
-		Directions: []string{"long"},
-		Timeframes: []string{"1h"},
+		Directions:  []string{"long"},
+		Timeframes:  []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
 			{Name: "threshold", Type: strategy.ParameterNumber, Required: true},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
-		SignalAvailability: "After confirmation.",
-		EntrySemantics: "Next open.",
-		StopSemantics: "Structural.",
+		RequiredData:          []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		SignalAvailability:    "After confirmation.",
+		EntrySemantics:        "Next open.",
+		StopSemantics:         "Structural.",
 		InvalidationSemantics: "Structure invalidation.",
-		ExitSemantics: "Fixed risk multiple.",
-		UnsupportedBehavior: "Reject unsupported inputs.",
-		ImplementationID: "cip.test.trial-start.v1",
+		ExitSemantics:         "Fixed risk multiple.",
+		UnsupportedBehavior:   "Reject unsupported inputs.",
+		ImplementationID:      "cip.test.trial-start.v1",
 	}
 }
 
 func trialStartTestInput() domainBacktest.BacktestReproducibilityInput {
 	return domainBacktest.BacktestReproducibilityInput{
 		Strategy: domainBacktest.StrategyConfiguration{
-			Identity: domainBacktest.StrategyIdentity{ID: "cip.test.trial-start", Version: 1},
+			Identity:         domainBacktest.StrategyIdentity{ID: "cip.test.trial-start", Version: 1},
 			ImplementationID: "cip.test.trial-start.v1",
-			Parameters: json.RawMessage("{}"),
+			Parameters:       json.RawMessage("{}"),
 		},
 		Dataset: domainBacktest.DatasetIdentity{
-			ID: "trial-start-dataset",
-			ProviderID: "binance",
+			ID:          "trial-start-dataset",
+			ProviderID:  "binance",
 			Fingerprint: domainBacktest.FingerprintDataset([]byte("trial-start-fixed-dataset")),
 		},
 		Scopes: []domainBacktest.InstrumentScope{{
@@ -158,10 +158,10 @@ func trialStartTestInput() domainBacktest.BacktestReproducibilityInput {
 		}},
 		Range: domainBacktest.EvaluationRange{
 			Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: domainBacktest.DefaultExecutionPolicy(),
+		Execution:      domainBacktest.DefaultExecutionPolicy(),
 		Portfolio: domainBacktest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", AllowShort: false, MaxOpenPositions: 1,
 			Sizing: domainBacktest.PositionSizingPolicy{
@@ -169,9 +169,9 @@ func trialStartTestInput() domainBacktest.BacktestReproducibilityInput {
 				QuantityStep: "0.000001", MinimumQuantity: "0.000001",
 			},
 		},
-		TradingCosts: domainBacktest.DefaultTradingCostPolicy(),
-		CarryCosts: domainBacktest.DefaultCarryCostPolicy(),
+		TradingCosts:  domainBacktest.DefaultTradingCostPolicy(),
+		CarryCosts:    domainBacktest.DefaultCarryCostPolicy(),
 		EngineVersion: domainBacktest.BacktestEngineVersionV1,
-		Performance: domainBacktest.DefaultPerformancePolicy(),
+		Performance:   domainBacktest.DefaultPerformancePolicy(),
 	}
 }
