@@ -81,7 +81,7 @@ The experiment is complete only when every enumerated trial has a terminal state
 
 1. **M14.4.1 — Experiment domain contracts:** immutable experiment identity/definition, grid normalization/counting, deterministic trial enumeration, fingerprints, bounded policy, and validation tests. No persistence or execution.
 2. **M14.4.2 — PostgreSQL persistence:** experiment and trial schema, append-only lifecycle/attempt records, uniqueness/idempotency, bounded repositories, and transaction tests.
-3. **M14.4.3 — Experiment submission and orchestration:** atomic experiment + trial creation, bounded queue admission, deterministic trial-to-M13 run creation, and idempotent submission.
+3. **M14.4.3 — Experiment submission and orchestration:** atomic experiment + trial creation, bounded queue admission, deterministic trial-to-M13 run creation, and idempotent submission. M14.4.3.1 reconstructs exact M13 inputs from persisted base inputs and normalized trial parameters. M14.4.3.2 persists caller idempotency keys atomically with immutable experiment/trial records; queue admission and per-trial job creation remain separate increments.
 4. **M14.4.4 — Worker lifecycle:** bounded claims/concurrency, lease-safe retries/finalization, cancellation propagation, and complete terminal accounting.
 5. **M14.4.5 — End-to-end acceptance:** real PostgreSQL queue/worker runs multiple parameter trials through M13, including failure, retry, cancellation, duplicate submission, and reproducible result verification.
 
@@ -115,3 +115,17 @@ The PostgreSQL persistence layer is implemented in migration `000009_create_expe
 - `Plan.InputForTrial(ordinal)` clones the persisted base input, substitutes only that trial's normalized strategy parameters, validates the reconstructed M13 input, and verifies its SHA-256 fingerprint against the immutable trial record. A worker can therefore reconstruct the exact input from experiment/trial references without placing large input payloads in queue messages.
 
 This increment does not add an HTTP endpoint, idempotent client submission key, queue admission, worker claims/leases, automatic retries, cancellation orchestration, or M13 execution. Those remain M14.4.3 onward. PostgreSQL acceptance tests require the disposable `CIP_TEST_DATABASE_URL` CI database; no local database result is implied by this document.
+
+
+## M14.4.3.2 — Idempotent submission persistence
+
+Migration `000010_create_experiment_submission_keys` adds an append-only mapping from a caller-supplied idempotency key to the immutable experiment ID and plan fingerprint.
+
+- The repository serializes concurrent requests for the same key with a transaction-scoped PostgreSQL advisory lock.
+- First submission creates the experiment definition, every trial, each initial queued event, and the idempotency mapping in one transaction.
+- A repeat with the same key and plan fingerprint returns the original experiment ID without inserting duplicate trial rows.
+- Reusing the same key with a different plan fingerprint fails with an explicit idempotency conflict.
+- The key is bounded to 1–200 characters and stored without user/account identity because the current product boundary is single-user/local; authenticated multi-user key scoping must be added with the authentication boundary.
+- The immutable key mapping cannot be updated or deleted.
+
+This increment adds no HTTP endpoint or compute queue jobs. Queue admission and per-trial M13 job dispatch are separate subsequent steps; therefore a successful idempotent persistence call means the experiment is durably recorded, not that execution has started.
