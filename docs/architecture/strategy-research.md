@@ -68,6 +68,8 @@ The selected hypothesis is **Inverse Head-and-Shoulders v1**, specified in `docs
 
 The specification is a research hypothesis, not a profitability claim. Implementation must include deterministic fixtures, geometry/breakout/invalidation cases, no-lookahead and next-open tests, bounded/cancellable processing, and a real PostgreSQL M13 worker acceptance run. Any behavior change requires a new strategy version.
 
+**Implementation progress:** `internal/application/backtest/inverse_head_shoulders.go` now provides the exact `cip.pattern.inverse-head-shoulders@1` executor and registers it in the production worker. The implementation uses the M12 extractor with fixed `left_bars=2` and `right_bars=2`, the five-point low/high/low/high/low geometry, the documented shoulder/head constraints, rational neckline comparison, head-low invalidation precedence, 20-bar breakout window, next-open signal validation through M14.2, and the exact right-shoulder low resolver. The executor emits M13 `PortfolioSignal` values only; M13 remains responsible for execution, fixed 2R target, stop-first handling, costs, sizing, and accounting. Unit/worker acceptance and CI verification remain pending; M14.3 is not complete until the real PostgreSQL worker acceptance passes.
+
 ### M14.4 — Bounded parameter experiments
 
 Add experiment definitions with immutable strategy/version, canonical parameter sets, dataset/range, execution assumptions, and experiment fingerprint. Enforce maximum combinations, worker concurrency, dataset bounds, cancellation, retries, and idempotent submission. Persist every attempted configuration, including failed/rejected runs, to prevent survivorship bias.
