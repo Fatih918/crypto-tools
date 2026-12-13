@@ -110,15 +110,7 @@ func TestExperimentPostgresWorkerAcceptanceExecutesEveryDistinctTrial(t *testing
 	if err != nil {
 		t.Fatalf("create real M13 execution pipeline: %v", err)
 	}
-	startService, err := NewTrialStartService(pool)
-	if err != nil {
-		t.Fatalf("create trial start service: %v", err)
-	}
-	finalizationService, err := NewTrialFinalizationService(pool)
-	if err != nil {
-		t.Fatalf("create atomic trial finalization service: %v", err)
-	}
-	handler, err := NewManagedHandler(pipeline, startService, finalizationService, finalizationService)
+	handler, err := NewPostgresManagedHandler(pool, pipeline)
 	if err != nil {
 		t.Fatalf("create experiment managed handler: %v", err)
 	}
