@@ -136,6 +136,25 @@ func openExperimentSubmissionDatabase(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("open integration database: %v", err)
 	}
 	t.Cleanup(pool.Close)
+
+	// Serialize database-backed experiment tests with internal/jobs integration
+	// tests, which truncate cip.compute_jobs while holding this same session lock.
+	const integrationLockID int64 = 0x43495054455354
+	lockConn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire experiment integration lock connection: %v", err)
+	}
+	if _, err := lockConn.Exec(ctx, "SELECT pg_advisory_lock($1)", integrationLockID); err != nil {
+		lockConn.Release()
+		t.Fatalf("acquire experiment integration lock: %v", err)
+	}
+	t.Cleanup(func() {
+		unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer unlockCancel()
+		_, _ = lockConn.Exec(unlockCtx, "SELECT pg_advisory_unlock($1)", integrationLockID)
+		lockConn.Release()
+	})
+
 	if err := database.ApplyMigrations(ctx, pool); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
