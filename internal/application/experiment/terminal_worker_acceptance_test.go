@@ -104,12 +104,12 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 		t.Fatalf("create experiment submitter: %v", err)
 	}
 	submission, err := submitter.Submit(ctx, SubmissionRequest{
-		ExperimentID: experimentID,
+		ExperimentID:   experimentID,
 		IdempotencyKey: "m14-terminal-acceptance-" + experimentID,
-		Plan: plan,
-		CreatedAt: time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
-		MaxAttempts: 3,
-		Priority: 32767,
+		Plan:           plan,
+		CreatedAt:      time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
+		MaxAttempts:    3,
+		Priority:       32767,
 	})
 	if err != nil {
 		t.Fatalf("submit terminal acceptance experiment: %v", err)
@@ -155,12 +155,12 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 		t.Fatalf("create managed handler: %v", err)
 	}
 	supervisor, err := workersupervisor.New(queue, retryAcceptanceUnusedExecutor{}, workersupervisor.Config{
-		WorkerID: "m14-terminal-acceptance",
-		LeaseDuration: 6 * time.Second,
+		WorkerID:          "m14-terminal-acceptance",
+		LeaseDuration:     6 * time.Second,
 		HeartbeatInterval: 100 * time.Millisecond,
-		PollInterval: 10 * time.Millisecond,
-		RetryDelay: 20 * time.Millisecond,
-		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{TrialExecuteJobType: handler},
+		PollInterval:      10 * time.Millisecond,
+		RetryDelay:        20 * time.Millisecond,
+		ManagedHandlers:   map[string]workersupervisor.ManagedJobHandler{TrialExecuteJobType: handler},
 	})
 	if err != nil {
 		t.Fatalf("create worker supervisor: %v", err)
