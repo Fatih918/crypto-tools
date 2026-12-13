@@ -18,7 +18,7 @@ func TestStartFinalizationRejectsMissingDependencies(t *testing.T) {
 	}
 }
 
-const startFinalizationIntegrationLockID int64 = 0x4349505354415254
+const startFinalizationIntegrationLockID int64 = 0x43495054455354
 
 func TestStartFinalizationPostgresRequiresActiveWorkerLease(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
