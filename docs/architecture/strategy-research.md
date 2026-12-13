@@ -50,6 +50,8 @@ Display metadata is not executable semantics. A UI label or free-form descriptio
 
 Define immutable, versioned strategy metadata and parameter validation. Canonicalize parameters for stable identity and reproducibility. Define a catalog/read API contract without adding trading signals. Tests must cover unknown fields policy, invalid bounds, default resolution, canonicalization, and exact-version lookup.
 
+The initial Go contract implementation lives in `internal/strategy`. A definition captures an exact `backtest.StrategyIdentity`, research hypothesis, supported market/direction/timeframe envelope, typed parameter schema, required-data finality/quality, signal availability, entry/stop/invalidation/exit semantics, unsupported behavior, and implementation identity. Definition validation rejects incomplete or duplicate schema entries. Parameter normalization applies declared defaults, rejects unknown and duplicate JSON keys, validates types/enums/numeric bounds, emits deterministic JSON, and returns a SHA-256 fingerprint. The in-memory catalog is append-only for each ID/version, resolves exact versions only, returns defensive copies, and lists definitions in stable order. This is a domain contract only: it adds no signal generator, persistence, HTTP endpoint, or production worker registration.
+
 ### M14.2 — Signal and structural-stop semantics
 
 Define the common strategy output contract and validate signals against manifest scope/range, confirmation availability, candle finality, and execution constraints. Specify versioned structural-stop resolvers and their provenance. Tests must prove no signal is emitted before confirmation and no stop is inferred from missing or ambiguous structure.
