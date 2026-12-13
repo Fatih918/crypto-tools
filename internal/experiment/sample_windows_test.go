@@ -107,8 +107,6 @@ func TestValidateSampleWindowsRejectsTamperedSplitAndNonUTCWindow(t *testing.T) 
 	valid := sampleWindow("non-utc", PartitionTrain,
 		train.Start, train.Start.Add(time.Hour), train.Start.Add(time.Hour),
 		train.Start.Add(time.Hour), train.Start.Add(2*time.Hour))
-	_, fixedOffset := time.FixedZone("UTC+7", 7*60*60)
-	_ = fixedOffset
 	nonUTC := time.FixedZone("UTC+7", 7*60*60)
 	valid.AvailableAt = train.Start.In(nonUTC).Add(time.Hour)
 	if _, err := ValidateSampleWindows(split, []SampleWindow{valid}); err != nil {
