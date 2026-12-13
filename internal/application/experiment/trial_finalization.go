@@ -209,14 +209,16 @@ func (s *TrialFinalizationService) FinalizeFailure(ctx context.Context, request 
 	if err != nil {
 		return "", fmt.Errorf("transition trial queue job after failure: %w", err)
 	}
+	// Validate the exact running trial/run binding even when the queue will be
+	// requeued. This prevents a stale or malformed job from changing queue state.
+	if err := s.trials.LockRunningTrialInTx(ctx, tx, request.ExperimentID, request.TrialID,
+		request.Ordinal, request.Attempt, request.BacktestRunID); err != nil {
+		return "", fmt.Errorf("lock expected running trial attempt: %w", err)
+	}
 	switch nextStatus {
 	case "queued":
 		// Same trial attempt and M13 run remain running; the next lease resumes it.
 	case "failed", "cancelled":
-		if err := s.trials.LockRunningTrialInTx(ctx, tx, request.ExperimentID, request.TrialID,
-			request.Ordinal, request.Attempt, request.BacktestRunID); err != nil {
-			return "", fmt.Errorf("lock terminal trial attempt: %w", err)
-		}
 		runStatus := domainBacktest.BacktestRunFailed
 		eventType := "failed"
 		errorCode := request.Failure.Code
