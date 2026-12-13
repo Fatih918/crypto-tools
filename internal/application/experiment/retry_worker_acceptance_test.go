@@ -22,8 +22,8 @@ type retryOnceAcceptancePipeline struct {
 	delegate interface {
 		Execute(context.Context, string) (appBacktest.ExecutionOutput, error)
 	}
-	calls atomic.Int64
-	mu sync.Mutex
+	calls  atomic.Int64
+	mu     sync.Mutex
 	runIDs []string
 }
 
