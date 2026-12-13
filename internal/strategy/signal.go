@@ -260,10 +260,6 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if signal.EmittedAt.Before(context.Range.Start) || !signal.EmittedAt.Before(context.Range.End) {
 		return errors.New("signal emission time is outside the manifest range")
 	}
-	duration, err := timeframeDuration(signal.Timeframe)
-	if err != nil {
-		return err
-	}
 	executionDelay := signal.ExecutionAt.Sub(signal.EmittedAt)
 	if signal.ExecutionAt.IsZero() || utcOffset(signal.ExecutionAt) != 0 {
 		return errors.New("signal execution_at must be a non-zero UTC timestamp")
