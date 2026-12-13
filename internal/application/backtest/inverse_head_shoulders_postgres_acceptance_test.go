@@ -63,6 +63,7 @@ func TestPostgresInverseHeadShouldersWorkerAcceptance(t *testing.T) {
 	manifest.Input.Strategy.Identity = domain.StrategyIdentity{
 		ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion,
 	}
+	manifest.Input.Strategy.ImplementationID = InverseHeadShouldersImplementation
 	manifest.Input.Strategy.Parameters = json.RawMessage("{}")
 	manifest.InputFingerprint, err = domain.FingerprintBacktestInput(manifest.Input)
 	if err != nil {
