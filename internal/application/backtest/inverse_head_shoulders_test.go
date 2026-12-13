@@ -298,7 +298,6 @@ func TestInverseHeadShouldersV1RejectsImplementationIdentityMismatch(t *testing.
 	}
 }
 
-
 func TestInverseHeadShouldersV1RejectsEntryAtOrBelowStructuralStop(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
@@ -317,7 +316,7 @@ func TestInverseHeadShouldersV1RejectsEntryAtOrBelowStructuralStop(t *testing.T)
 
 func TestInverseHeadShouldersV1RejectsGapsAndNonFinalCandles(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func([]marketdata.Candle)
 	}{
 		{
