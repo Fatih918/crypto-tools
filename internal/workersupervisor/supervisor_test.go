@@ -491,3 +491,21 @@ func TestUnregisteredBacktestJobNeverFallsThroughToGenericExecutor(t *testing.T)
 		t.Fatalf("unexpected unsupported backtest failure: %+v delay=%s", repository.failure, repository.failureDelay)
 	}
 }
+
+
+func TestUnregisteredExperimentJobNeverFallsThroughToGenericExecutor(t *testing.T) {
+	repository := &fakeRepository{}
+	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
+		t.Fatal("unregistered experiment job must not reach generic Python executor")
+		return workerprotocol.JobResult{}, nil
+	}}
+	supervisor := testSupervisor(t, repository, executor)
+	job := testJob()
+	job.JobType = "experiment.trial.execute"
+	if err := supervisor.executeJob(context.Background(), job); err != nil {
+		t.Fatalf("execute unregistered experiment job: %v", err)
+	}
+	if repository.failure.Code != "UNSUPPORTED_EXPERIMENT_JOB_TYPE" || repository.failure.Retryable || repository.failureDelay != 0 {
+		t.Fatalf("unexpected unsupported experiment failure: %+v delay=%s", repository.failure, repository.failureDelay)
+	}
+}
