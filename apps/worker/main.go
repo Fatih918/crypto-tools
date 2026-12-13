@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/application/backtest"
+	appExperiment "github.com/Fatih918/crypto-tools/internal/application/experiment"
 	backtestExport "github.com/Fatih918/crypto-tools/internal/application/export"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
@@ -120,6 +121,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize backtest managed handler: %w", err)
 	}
+	experimentHandler, err := appExperiment.NewPostgresManagedHandler(pool, executionPipeline)
+	if err != nil {
+		return fmt.Errorf("initialize experiment managed handler: %w", err)
+	}
 
 	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
 		PythonExecutable: workerConfig.PythonExecutable,
@@ -143,6 +148,7 @@ func run() error {
 		Observer:          metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
 			backtest.BacktestExecuteJobType:  backtestHandler,
+			appExperiment.TrialExecuteJobType: experimentHandler,
 			backtestExport.XLSXExportJobType: exportHandler,
 		},
 	})
