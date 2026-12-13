@@ -201,7 +201,6 @@ func TestResourceLimitsRejectHardCeilingAndInvalidValues(t *testing.T) {
 	}
 }
 
-
 func TestPlanReconstructsExactM13InputForEachTrial(t *testing.T) {
 	input := validExperimentInput(t)
 	plan, err := BuildPlan(experimentDefinition(), input, validGrid(), 100, DefaultResourceLimits())

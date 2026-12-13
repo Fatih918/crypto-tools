@@ -76,16 +76,16 @@ type Trial struct {
 }
 
 type Plan struct {
-	SchemaVersion      int                       `json:"schema_version"`
-	Fingerprint        string                    `json:"fingerprint"`
-	Strategy           backtest.StrategyIdentity `json:"strategy"`
-	ImplementationID   string                    `json:"implementation_id"`
-	DatasetFingerprint string                    `json:"dataset_fingerprint"`
-	DatasetCandleCount int64                                `json:"dataset_candle_count"`
+	SchemaVersion      int                                   `json:"schema_version"`
+	Fingerprint        string                                `json:"fingerprint"`
+	Strategy           backtest.StrategyIdentity             `json:"strategy"`
+	ImplementationID   string                                `json:"implementation_id"`
+	DatasetFingerprint string                                `json:"dataset_fingerprint"`
+	DatasetCandleCount int64                                 `json:"dataset_candle_count"`
 	BaseInput          backtest.BacktestReproducibilityInput `json:"base_input"`
-	TrialCount         int                                  `json:"trial_count"`
-	Limits             ResourceLimits            `json:"limits"`
-	Trials             []Trial                   `json:"trials"`
+	TrialCount         int                                   `json:"trial_count"`
+	Limits             ResourceLimits                        `json:"limits"`
+	Trials             []Trial                               `json:"trials"`
 }
 
 // BuildPlan validates and fully enumerates a bounded finite parameter grid.
