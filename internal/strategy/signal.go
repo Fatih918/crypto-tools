@@ -120,11 +120,12 @@ type Signal struct {
 }
 
 type SignalValidationContext struct {
-	Definition      Definition
-	Candidate       patterns.PatternCandidate
-	Scope           backtest.InstrumentScope
-	Range           backtest.EvaluationRange
-	ExecutionCandle backtest.PortfolioCandle
+	Definition         Definition
+	Candidate          patterns.PatternCandidate
+	Scope              backtest.InstrumentScope
+	Range              backtest.EvaluationRange
+	ConfirmationCandle backtest.PortfolioCandle
+	ExecutionCandle    backtest.PortfolioCandle
 }
 
 var signalTimeframePattern = regexp.MustCompile(`^([1-9][0-9]*)(m|h|d|w)$`)
@@ -157,19 +158,34 @@ func timeframeDuration(timeframe string) (time.Duration, error) {
 
 // BuildSignal binds one confirmed pattern candidate to the exact next candle
 // open and a resolver-produced, evidence-backed structural stop.
-func BuildSignal(definition Definition, candidate patterns.PatternCandidate, scope backtest.InstrumentScope, evaluationRange backtest.EvaluationRange, side backtest.PatternOutcomeSide, candle backtest.PortfolioCandle, resolver StructuralStopResolver) (Signal, error) {
-	if resolver == nil {
-		return Signal{}, errors.New("structural stop resolver is required")
+func BuildSignal(definition Definition, candidate patterns.PatternCandidate, scope backtest.InstrumentScope, evaluationRange backtest.EvaluationRange, side backtest.PatternOutcomeSide, confirmationCandle, candle backtest.PortfolioCandle, resolver StructuralStopResolver) (Signal, error) {
+	if err := definition.Validate(); err != nil { return Signal{}, fmt.Errorf("strategy definition: %w", err) }
+	if err := candidate.Validate(); err != nil { return Signal{}, fmt.Errorf("pattern candidate: %w", err) }
+	if candidate.Status != patterns.CandidateConfirmed { return Signal{}, errors.New("strategy signal requires a confirmed pattern candidate") }
+	if err := scope.Validate(); err != nil { return Signal{}, fmt.Errorf("manifest scope: %w", err) }
+	if err := evaluationRange.Validate(); err != nil { return Signal{}, fmt.Errorf("manifest range: %w", err) }
+	if err := confirmationCandle.Validate(); err != nil { return Signal{}, fmt.Errorf("confirmation candle: %w", err) }
+	if err := candle.Validate(); err != nil { return Signal{}, fmt.Errorf("execution candle: %w", err) }
+	if resolver == nil { return Signal{}, errors.New("structural stop resolver is required") }
+	resolverIdentity := resolver.Identity()
+	if err := resolverIdentity.Validate(); err != nil { return Signal{}, fmt.Errorf("stop resolver identity: %w", err) }
+	if confirmationCandle.InstrumentID != scope.InstrumentID || confirmationCandle.Timeframe != scope.Timeframe ||
+		!confirmationCandle.OpenTime.Equal(candidate.DetectedAt) {
+		return Signal{}, errors.New("confirmation candle does not match the candidate and manifest scope")
 	}
 	input := StopResolutionInput{Candidate: candidate, Side: side, ExecutionCandle: candle}
 	resolved, err := resolver.Resolve(input)
 	if err != nil {
 		return Signal{}, fmt.Errorf("resolve structural stop: %w", err)
 	}
+	duration, err := timeframeDuration(scope.Timeframe)
+	if err != nil { return Signal{}, err }
+	availableAt := confirmationCandle.OpenTime.Add(duration)
+	if candidate.ResolvedAt.After(availableAt) { availableAt = *candidate.ResolvedAt }
 	signal := Signal{
 		Strategy: definition.Identity, CandidateID: candidate.ID,
 		InstrumentID: scope.InstrumentID, MarketType: scope.MarketType,
-		Timeframe: scope.Timeframe, Side: side, EmittedAt: *candidate.ResolvedAt,
+		Timeframe: scope.Timeframe, Side: side, EmittedAt: availableAt,
 		ExecutionAt: candle.OpenTime, Stop: resolved,
 	}
 	if resolved.Resolver != resolver.Identity() {
@@ -177,7 +193,7 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 	}
 	if err := signal.Validate(SignalValidationContext{
 		Definition: definition, Candidate: candidate, Scope: scope,
-		Range: evaluationRange, ExecutionCandle: candle,
+		Range: evaluationRange, ConfirmationCandle: confirmationCandle, ExecutionCandle: candle,
 	}); err != nil {
 		return Signal{}, err
 	}
@@ -221,8 +237,22 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if signal.EmittedAt.IsZero() || utcOffset(signal.EmittedAt) != 0 {
 		return errors.New("signal emitted_at must be a non-zero UTC timestamp")
 	}
-	if context.Candidate.ResolvedAt == nil || !signal.EmittedAt.Equal(*context.Candidate.ResolvedAt) {
-		return errors.New("signal emitted_at must equal the candidate lifecycle confirmation time")
+	duration, err := timeframeDuration(signal.Timeframe)
+	if err != nil { return err }
+	if context.ConfirmationCandle.InstrumentID != signal.InstrumentID ||
+		context.ConfirmationCandle.Timeframe != signal.Timeframe ||
+		!context.ConfirmationCandle.OpenTime.Equal(context.Candidate.DetectedAt) {
+		return errors.New("confirmation candle does not match candidate and signal scope")
+	}
+	if err := context.ConfirmationCandle.Validate(); err != nil {
+		return fmt.Errorf("confirmation candle: %w", err)
+	}
+	earliestAvailability := context.ConfirmationCandle.OpenTime.Add(duration)
+	if context.Candidate.ResolvedAt != nil && context.Candidate.ResolvedAt.After(earliestAvailability) {
+		earliestAvailability = *context.Candidate.ResolvedAt
+	}
+	if !signal.EmittedAt.Equal(earliestAvailability) {
+		return errors.New("signal emitted_at must not precede confirmation candle finality and candidate lifecycle confirmation")
 	}
 	if signal.EmittedAt.Before(context.Candidate.DetectedAt) {
 		return errors.New("signal cannot be emitted before the candidate is detected")
@@ -238,8 +268,8 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if signal.ExecutionAt.IsZero() || utcOffset(signal.ExecutionAt) != 0 {
 		return errors.New("signal execution_at must be a non-zero UTC timestamp")
 	}
-	if executionDelay <= 0 || executionDelay > duration {
-		return errors.New("signal execution_at must be the first subsequent candle open within one timeframe")
+	if executionDelay < 0 || executionDelay >= duration {
+		return errors.New("signal execution_at must be the first candle open at or after signal availability")
 	}
 	if !signal.ExecutionAt.Before(context.Range.End) {
 		return errors.New("signal execution time is outside the manifest range")
