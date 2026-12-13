@@ -90,7 +90,6 @@ func (r *ExperimentRepository) ResolveTrialAttemptInTx(
 	}, nil
 }
 
-
 // AssertBacktestRunInputFingerprintInTx verifies that a trial's existing M13
 // run is bound to the exact reconstructed input before a retry reuses it.
 func (r *BacktestRunRepository) AssertInputFingerprintInTx(
@@ -115,7 +114,6 @@ func (r *BacktestRunRepository) AssertInputFingerprintInTx(
 	}
 	return nil
 }
-
 
 // AppendRunningTrialEventInTx records the newly created M13 run after its
 // manifest row exists, satisfying the event's foreign-key constraint. The
