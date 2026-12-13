@@ -193,7 +193,6 @@ func (r *ExperimentRepository) Get(ctx context.Context, experimentID string) (ex
 	return plan, nil
 }
 
-
 // GetInTx returns the immutable plan using the caller's transaction.
 func (r *ExperimentRepository) GetInTx(ctx context.Context, tx pgx.Tx, experimentID string) (experiment.Plan, error) {
 	if r == nil || r.db == nil || tx == nil {
