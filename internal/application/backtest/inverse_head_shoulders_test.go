@@ -94,7 +94,7 @@ func TestInverseHeadShouldersV1DoesNotEmitBeforeBreakout(t *testing.T) {
 func TestInverseHeadShouldersV1InvalidationPrecedesSameCandleBreakout(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "100", "114", "90", "113"
-	candles[19].Open = "113"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "113", "115", "112", "114"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
@@ -110,7 +110,7 @@ func TestInverseHeadShouldersV1InvalidationPrecedesSameCandleBreakout(t *testing
 func TestInverseHeadShouldersV1RejectsWickOnlyBreakout(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "100", "113", "99", "111"
-	candles[19].Open = "112"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "112", "114", "111", "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
@@ -127,7 +127,7 @@ func TestInverseHeadShouldersV1RejectsShoulderMismatch(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[15].Low = "100"
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
-	candles[19].Open = "113"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "113", "115", "112", "114"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
@@ -170,7 +170,7 @@ func TestInverseHeadShouldersV1RequiresFixedSwingParameters(t *testing.T) {
 func TestInverseHeadShouldersV1IsDeterministic(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
-	candles[19].Open = "113"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "113", "115", "112", "114"
 	input := StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
@@ -242,7 +242,7 @@ func TestInverseHeadShouldersV1RejectsShallowAndDeepHead(t *testing.T) {
 			candles := inverseHeadShouldersFixture(22)
 			candles[9].Low = headLow
 			candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
-			candles[19].Open = "113"
+			candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "113", "115", "112", "114"
 			signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 				Manifest: inverseHeadShouldersManifest(candles, `{}`),
 				Candles:  candles,
