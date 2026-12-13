@@ -14,6 +14,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestPostgresInverseHeadShouldersWorkerAcceptance(t *testing.T) {
@@ -192,16 +193,62 @@ func TestPostgresInverseHeadShouldersWorkerAcceptance(t *testing.T) {
 func insertInverseHeadShouldersAcceptanceFixture(
 	t *testing.T,
 	ctx context.Context,
-	pool interface {
-		Begin(context.Context) (interface {
-			Exec(context.Context, string, ...any) (interface{}, error)
-			Commit(context.Context) error
-			Rollback(context.Context) error
-		}, error)
-	},
+	pool *pgxpool.Pool,
 ) (string, domain.InstrumentScope, time.Time, time.Time, []marketdata.Candle) {
 	t.Helper()
-	return "", domain.InstrumentScope{}, time.Time{}, time.Time{}, nil
+	suffix := time.Now().UTC().UnixNano() % 1_000_000_000_000
+	newID := func(offset int64) string {
+		return fmt.Sprintf("7c000000-0000-4000-8000-%012d", (suffix+offset)%1_000_000_000_000)
+	}
+	providerID := fmt.Sprintf("m143-ihs-acceptance-%d", suffix)
+	venueID, baseAssetID, quoteAssetID, instrumentID := newID(1), newID(2), newID(3), newID(4)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin inverse head-and-shoulders fixture: %v", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	fixtures := []struct {
+		query string
+		args  []any
+	}{
+		{"INSERT INTO cip.assets (id, asset_kind, name, symbol) VALUES ($1, 'other', $2, $3)", []any{baseAssetID, "IHS Acceptance Base", "IHSB" + fmt.Sprint(suffix)}},
+		{"INSERT INTO cip.assets (id, asset_kind, name, symbol) VALUES ($1, 'other', $2, $3)", []any{quoteAssetID, "IHS Acceptance Quote", "IHSQ" + fmt.Sprint(suffix)}},
+		{"INSERT INTO cip.venues (id, venue_code, name) VALUES ($1, $2, $3)", []any{venueID, providerID, "IHS Acceptance Venue"}},
+		{"INSERT INTO cip.instruments (id, venue_id, base_asset_id, quote_asset_id, market_type, venue_symbol, status) VALUES ($1, $2, $3, $4, 'spot', $5, 'active')", []any{instrumentID, venueID, baseAssetID, quoteAssetID, "IHS-ACCEPTANCE"}},
+	}
+	for _, fixture := range fixtures {
+		if _, err := tx.Exec(ctx, fixture.query, fixture.args...); err != nil {
+			t.Fatalf("insert inverse head-and-shoulders identity fixture: %v", err)
+		}
+	}
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(22 * time.Hour)
+	observations := inverseHeadShouldersAcceptanceCandles(instrumentID, providerID, start)
+	for _, candle := range observations {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO cip.market_candles (
+				id, instrument_id, provider_id, timeframe, interval_seconds,
+				open_time, close_time, open, high, low, close, volume,
+				is_final, quality_status
+			) VALUES (
+				$1, $2, $3, $4, $5, $6, $7,
+				$8::numeric, $9::numeric, $10::numeric, $11::numeric, $12::numeric,
+				$13, $14
+			)
+		`, candle.ID, candle.InstrumentID, candle.ProviderID, candle.Timeframe,
+			candle.IntervalSeconds, candle.OpenTime, candle.CloseTime, candle.Open,
+			candle.High, candle.Low, candle.Close, candle.Volume, candle.IsFinal,
+			candle.QualityStatus); err != nil {
+			t.Fatalf("insert inverse head-and-shoulders candle: %v", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit inverse head-and-shoulders fixture: %v", err)
+	}
+	scope := domain.InstrumentScope{
+		InstrumentID: instrumentID, VenueID: venueID, MarketType: "spot", Timeframe: "1h",
+	}
+	return providerID, scope, start, end, observations
 }
 
 func inverseHeadShouldersAcceptanceCandles(instrumentID, providerID string, start time.Time) []marketdata.Candle {
