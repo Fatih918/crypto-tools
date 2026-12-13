@@ -76,15 +76,16 @@ type Trial struct {
 }
 
 type Plan struct {
-	SchemaVersion      int                       `json:"schema_version"`
-	Fingerprint        string                    `json:"fingerprint"`
-	Strategy           backtest.StrategyIdentity `json:"strategy"`
-	ImplementationID   string                    `json:"implementation_id"`
-	DatasetFingerprint string                    `json:"dataset_fingerprint"`
-	DatasetCandleCount int64                     `json:"dataset_candle_count"`
-	TrialCount         int                       `json:"trial_count"`
-	Limits             ResourceLimits            `json:"limits"`
-	Trials             []Trial                   `json:"trials"`
+	SchemaVersion      int                                   `json:"schema_version"`
+	Fingerprint        string                                `json:"fingerprint"`
+	Strategy           backtest.StrategyIdentity             `json:"strategy"`
+	ImplementationID   string                                `json:"implementation_id"`
+	DatasetFingerprint string                                `json:"dataset_fingerprint"`
+	DatasetCandleCount int64                                 `json:"dataset_candle_count"`
+	BaseInput          backtest.BacktestReproducibilityInput `json:"base_input"`
+	TrialCount         int                                   `json:"trial_count"`
+	Limits             ResourceLimits                        `json:"limits"`
+	Trials             []Trial                               `json:"trials"`
 }
 
 // BuildPlan validates and fully enumerates a bounded finite parameter grid.
@@ -220,6 +221,11 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 		trials[i].ID = trialID(experimentFingerprint, trials[i].Ordinal)
 	}
 
+	baseInput, err := cloneBacktestInput(input)
+	if err != nil {
+		return Plan{}, fmt.Errorf("%w: copy base backtest input: %v", ErrInvalidExperiment, err)
+	}
+
 	return Plan{
 		SchemaVersion:      ExperimentSchemaVersion,
 		Fingerprint:        experimentFingerprint,
@@ -227,6 +233,7 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 		ImplementationID:   definition.ImplementationID,
 		DatasetFingerprint: input.Dataset.Fingerprint,
 		DatasetCandleCount: datasetCandleCount,
+		BaseInput:          baseInput,
 		TrialCount:         len(trials),
 		Limits:             limits,
 		Trials:             trials,

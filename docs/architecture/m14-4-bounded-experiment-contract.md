@@ -106,11 +106,12 @@ The domain-only implementation is being delivered in `internal/experiment`. It b
 
 The PostgreSQL persistence layer is implemented in migration `000009_create_experiments` and `internal/platform/database/experiment_repository.go`.
 
-- The immutable experiment row stores the canonical plan payload, plan fingerprint, exact strategy/implementation identity, dataset fingerprint/count, and resource limits.
+- The immutable experiment row stores the canonical plan payload, plan fingerprint, exact strategy/implementation identity, dataset fingerprint/count, resource limits, and the base `BacktestReproducibilityInput` required to reconstruct each M13 trial.
 - Every bounded trial is inserted in the same transaction, with a unique ordinal and normalized-parameter fingerprint per experiment.
 - Every trial receives an initial `queued` event. Lifecycle/attempt events are append-only and are the source of truth; retries append a new `running` event with the next attempt number rather than overwriting prior attempts.
 - Database triggers reject updates/deletes to experiment definitions, trial records, and trial events.
 - Repository creation is atomic: a failure inserting any trial or initial event rolls back the experiment and all sibling trials.
 - The plan is bounded by M14.4.1's hard limit of 256 trials; `Get` returns the bounded plan payload rather than loading an unbounded result set.
+- `Plan.InputForTrial(ordinal)` clones the persisted base input, substitutes only that trial's normalized strategy parameters, validates the reconstructed M13 input, and verifies its SHA-256 fingerprint against the immutable trial record. A worker can therefore reconstruct the exact input from experiment/trial references without placing large input payloads in queue messages.
 
 This increment does not add an HTTP endpoint, idempotent client submission key, queue admission, worker claims/leases, automatic retries, cancellation orchestration, or M13 execution. Those remain M14.4.3 onward. PostgreSQL acceptance tests require the disposable `CIP_TEST_DATABASE_URL` CI database; no local database result is implied by this document.

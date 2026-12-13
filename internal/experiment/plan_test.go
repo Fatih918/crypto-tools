@@ -200,3 +200,49 @@ func TestResourceLimitsRejectHardCeilingAndInvalidValues(t *testing.T) {
 		t.Fatal("zero trial limit accepted")
 	}
 }
+
+func TestPlanReconstructsExactM13InputForEachTrial(t *testing.T) {
+	input := validExperimentInput(t)
+	plan, err := BuildPlan(experimentDefinition(), input, validGrid(), 100, DefaultResourceLimits())
+	if err != nil {
+		t.Fatalf("build plan: %v", err)
+	}
+
+	// The plan must own its base input rather than retaining caller-owned slices.
+	input.Scopes[0].InstrumentID = "MUTATED"
+	if plan.BaseInput.Scopes[0].InstrumentID != "BTCUSDT" {
+		t.Fatal("plan retained mutable caller-owned input")
+	}
+
+	for _, trial := range plan.Trials {
+		reconstructed, err := plan.InputForTrial(trial.Ordinal)
+		if err != nil {
+			t.Fatalf("reconstruct trial %d: %v", trial.Ordinal, err)
+		}
+		fingerprint, err := backtest.FingerprintBacktestInput(reconstructed)
+		if err != nil {
+			t.Fatalf("fingerprint trial %d: %v", trial.Ordinal, err)
+		}
+		if fingerprint != trial.BacktestInputFingerprint {
+			t.Fatalf("trial %d fingerprint = %s, want %s", trial.Ordinal, fingerprint, trial.BacktestInputFingerprint)
+		}
+		if string(reconstructed.Strategy.Parameters) != string(trial.Parameters) {
+			t.Fatalf("trial %d parameters were not reconstructed exactly", trial.Ordinal)
+		}
+	}
+}
+
+func TestInputForTrialRejectsMissingOrdinalAndTamperedFingerprint(t *testing.T) {
+	plan, err := BuildPlan(experimentDefinition(), validExperimentInput(t), validGrid(), 100, DefaultResourceLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.InputForTrial(999); err == nil {
+		t.Fatal("missing trial ordinal was accepted")
+	}
+
+	plan.Trials[0].BacktestInputFingerprint = strings.Repeat("0", 64)
+	if _, err := plan.InputForTrial(plan.Trials[0].Ordinal); err == nil {
+		t.Fatal("tampered trial fingerprint was accepted")
+	}
+}
