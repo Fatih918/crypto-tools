@@ -104,6 +104,7 @@ func TestExperimentPostgresWorkerAcceptanceRetriesSameM13Run(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create queue repository: %v", err)
 	}
+	cancelUnrelatedQueuedExperimentJobs(t, ctx, pool, queue, experimentID)
 	runs, err := database.NewBacktestRunRepository(pool)
 	if err != nil {
 		t.Fatalf("create M13 run repository: %v", err)
