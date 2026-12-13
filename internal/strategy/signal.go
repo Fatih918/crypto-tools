@@ -6,6 +6,8 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"sync"
+	"math/big"
 	"strings"
 	"time"
 
@@ -56,6 +58,7 @@ type StructuralStopResolver interface {
 }
 
 type StopResolverRegistry struct {
+	mu sync.RWMutex
 	resolvers map[string]StructuralStopResolver
 }
 
@@ -75,6 +78,8 @@ func (registry *StopResolverRegistry) Register(resolver StructuralStopResolver) 
 		return err
 	}
 	key := resolverKey(identity)
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
 	if _, exists := registry.resolvers[key]; exists {
 		return fmt.Errorf("stop resolver %s@%d is already registered", identity.ID, identity.Version)
 	}
@@ -89,7 +94,9 @@ func (registry *StopResolverRegistry) Resolve(identity ResolverIdentity) (Struct
 	if err := identity.Validate(); err != nil {
 		return nil, err
 	}
+	registry.mu.RLock()
 	resolver, exists := registry.resolvers[resolverKey(identity)]
+	registry.mu.RUnlock()
 	if !exists {
 		return nil, fmt.Errorf("stop resolver %s@%d not found", identity.ID, identity.Version)
 	}
@@ -165,6 +172,9 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 		Timeframe: scope.Timeframe, Side: side, EmittedAt: candidate.DetectedAt,
 		ExecutionAt: candle.OpenTime, Stop: resolved,
 	}
+	if resolved.Resolver != resolver.Identity() {
+		return Signal{}, errors.New("resolved stop resolver identity does not match the selected resolver")
+	}
 	if err := signal.Validate(SignalValidationContext{
 		Definition: definition, Candidate: candidate, Scope: scope,
 		Range: evaluationRange, ExecutionCandle: candle,
@@ -208,7 +218,7 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if signal.Side != backtest.OutcomeSideLong && signal.Side != backtest.OutcomeSideShort {
 		return errors.New("signal side must be long or short")
 	}
-	if signal.EmittedAt.IsZero() || signal.EmittedAt.Location() != time.UTC {
+	if signal.EmittedAt.IsZero() || utcOffset(signal.EmittedAt) != 0 {
 		return errors.New("signal emitted_at must be a non-zero UTC timestamp")
 	}
 	if !signal.EmittedAt.Equal(context.Candidate.DetectedAt) {
@@ -222,6 +232,9 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 		return err
 	}
 	expectedExecution := signal.EmittedAt.Add(duration)
+	if signal.ExecutionAt.IsZero() || utcOffset(signal.ExecutionAt) != 0 {
+		return errors.New("signal execution_at must be a non-zero UTC timestamp")
+	}
 	if !signal.ExecutionAt.Equal(expectedExecution) {
 		return errors.New("signal execution_at must be the next candle open after confirmation")
 	}
@@ -262,7 +275,7 @@ func validateResolvedStop(stop ResolvedStop, candidate patterns.PatternCandidate
 	if evidence.PivotIndex < 0 || evidence.PivotTime.IsZero() || evidence.ConfirmedAt.IsZero() {
 		return errors.New("stop evidence must identify a confirmed swing point")
 	}
-	if evidence.PivotTime.Location() != time.UTC || evidence.ConfirmedAt.Location() != time.UTC {
+	if utcOffset(evidence.PivotTime) != 0 || utcOffset(evidence.ConfirmedAt) != 0 {
 		return errors.New("stop evidence timestamps must be UTC")
 	}
 	if evidence.ConfirmedAt.After(candidate.DetectedAt) {
@@ -283,12 +296,14 @@ func validateResolvedStop(stop ResolvedStop, candidate patterns.PatternCandidate
 	if stop.Price != evidence.Price {
 		return errors.New("resolved structural stop must equal its cited swing price")
 	}
-	entry, _ := strconv.ParseFloat(executionCandle.Open, 64)
-	price, _ := strconv.ParseFloat(stop.Price, 64)
-	if side == backtest.OutcomeSideLong && price >= entry {
+	entry, ok := new(big.Rat).SetString(executionCandle.Open)
+	if !ok { return errors.New("execution entry price is invalid") }
+	price, ok := new(big.Rat).SetString(stop.Price)
+	if !ok { return errors.New("resolved stop price is invalid") }
+	if side == backtest.OutcomeSideLong && price.Cmp(entry) >= 0 {
 		return errors.New("long structural stop must be below next-candle entry")
 	}
-	if side == backtest.OutcomeSideShort && price <= entry {
+	if side == backtest.OutcomeSideShort && price.Cmp(entry) <= 0 {
 		return errors.New("short structural stop must be above next-candle entry")
 	}
 	return nil
@@ -315,3 +330,5 @@ func (signal Signal) ToPortfolioSignal(context SignalValidationContext) (backtes
 		ConfirmedAt: signal.ExecutionAt, StructuralStop: signal.Stop.Price,
 	}, nil
 }
+
+func utcOffset(value time.Time) int { _, offset := value.Zone(); return offset }
