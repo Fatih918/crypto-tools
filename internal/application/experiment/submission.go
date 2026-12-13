@@ -28,6 +28,7 @@ type transactionBeginner interface {
 
 type experimentCreator interface {
 	CreateIdempotentInTx(context.Context, pgx.Tx, string, string, experiment.Plan, time.Time) (string, bool, error)
+	Get(context.Context, string) (experiment.Plan, error)
 }
 
 type jobEnqueuer interface {
@@ -113,8 +114,16 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 		return Submission{}, fmt.Errorf("persist idempotent experiment: %w", err)
 	}
 
-	trialJobs := make([]jobs.Job, 0, len(request.Plan.Trials))
-	for _, trial := range request.Plan.Trials {
+	planToDispatch := request.Plan
+	if !created {
+		persistedPlan, err := s.experiments.Get(ctx, experimentID)
+		if err != nil {
+			return Submission{}, fmt.Errorf("load persisted experiment plan for idempotent dispatch: %w", err)
+		}
+		planToDispatch = persistedPlan
+	}
+	trialJobs := make([]jobs.Job, 0, len(planToDispatch.Trials))
+	for _, trial := range planToDispatch.Trials {
 		if trial.ID == "" || trial.Ordinal < 0 {
 			return Submission{}, fmt.Errorf("%w: trial identity is invalid", ErrInvalidSubmission)
 		}
