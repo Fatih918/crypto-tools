@@ -199,7 +199,6 @@ func TestParseTrialJobRequiresExactReferencePayload(t *testing.T) {
 	}
 }
 
-
 func TestClassifyTrialExecutionErrorPreservesPermanentClassification(t *testing.T) {
 	injected := permanentTrialJobError("ACCEPTANCE_PERMANENT_FAILURE", errors.New("deterministic invalid execution input"))
 	classified := classifyTrialExecutionError(injected)
