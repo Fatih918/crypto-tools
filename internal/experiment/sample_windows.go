@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 const (
@@ -198,6 +200,9 @@ func validateLeakageSafeSplit(split LeakageSafeSplit) error {
 	}
 	if _, err := hex.DecodeString(split.SourceSplit); err != nil {
 		return fmt.Errorf("source split fingerprint is not hexadecimal")
+	}
+	if err := split.Policy.Validate(); err != nil {
+		return fmt.Errorf("purge/embargo policy: %w", err)
 	}
 	expected, err := fingerprintLeakageSafeSplit(split)
 	if err != nil {
