@@ -101,3 +101,10 @@ M14 is complete only when:
 - Automatic strategy generation or opaque AI-generated trading rules.
 - Optimizing solely for win rate or one in-sample metric.
 - Claiming predictive accuracy from M12 geometry or M13 infrastructure acceptance.
+
+
+### M14.5.1 — Chronological dataset split contract
+
+The domain contract is implemented in `internal/experiment/split.go`. It binds train/validation/test half-open UTC ranges to one immutable dataset fingerprint and exact scope set, validates positive basis-point ratios summing to 10,000 (default 70/15/15), aligns boundaries to the least common multiple of all declared timeframe intervals, and fingerprints the normalized split descriptor. Expected candle counts are recorded per partition and per scope. The builder is pure: it does not load candle rows, persist split records, execute backtests, or select parameters.
+
+This increment creates chronological disjoint ranges, not yet leakage-safe evaluation. Outcomes/signals may cross partition boundaries; purge and embargo must be implemented and applied in a subsequent M14.5 increment before OOS results can be treated as leakage-controlled.
