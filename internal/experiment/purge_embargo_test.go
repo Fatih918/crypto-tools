@@ -15,15 +15,19 @@ func TestApplyPurgeEmbargoCreatesConservativeUsableRanges(t *testing.T) {
 		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h"), splitScope("ETHUSDT", "4h")},
 		DefaultSplitRatios(),
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := ApplyPurgeEmbargo(source, PurgeEmbargoPolicy{
-		PurgeDuration: 4*time.Hour, EmbargoDuration: 4*time.Hour,
+		PurgeDuration: 4 * time.Hour, EmbargoDuration: 4 * time.Hour,
 	})
-	if err != nil { t.Fatalf("apply purge/embargo: %v", err) }
+	if err != nil {
+		t.Fatalf("apply purge/embargo: %v", err)
+	}
 	if result.Fingerprint == "" || result.SourceSplit != source.Fingerprint || result.DatasetFingerprint != source.DatasetFingerprint {
 		t.Fatalf("leakage-safe split identity is incomplete: %+v", result)
 	}
-	wantCounts := []int64{276+69, 52+13, 56+14}
+	wantCounts := []int64{276 + 69, 52 + 13, 56 + 14}
 	for i, partition := range result.Partitions {
 		if partition.CandleCount != wantCounts[i] {
 			t.Errorf("partition %s candle count = %d, want %d", partition.Name, partition.CandleCount, wantCounts[i])
@@ -52,15 +56,21 @@ func TestApplyPurgeEmbargoRejectsInvalidPolicyAndSource(t *testing.T) {
 	start := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
 	source, err := BuildChronologicalSplit(strings.Repeat("b", 64), splitRange(start, 400),
 		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")}, DefaultSplitRatios())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	tests := []struct{name string; split ChronologicalSplit; policy PurgeEmbargoPolicy}{
-		{"negative purge", source, PurgeEmbargoPolicy{PurgeDuration:-time.Hour}},
-		{"unaligned purge", source, PurgeEmbargoPolicy{PurgeDuration:time.Minute}},
-		{"unaligned embargo", source, PurgeEmbargoPolicy{EmbargoDuration:time.Minute}},
-		{"purge empties train", source, PurgeEmbargoPolicy{PurgeDuration:280*time.Hour}},
-		{"embargo empties validation", source, PurgeEmbargoPolicy{EmbargoDuration:60*time.Hour}},
-		{"tampered split fingerprint", func() ChronologicalSplit { v:=source; v.DatasetFingerprint=strings.Repeat("c",64); return v }(), PurgeEmbargoPolicy{}},
+	tests := []struct {
+		name   string
+		split  ChronologicalSplit
+		policy PurgeEmbargoPolicy
+	}{
+		{"negative purge", source, PurgeEmbargoPolicy{PurgeDuration: -time.Hour}},
+		{"unaligned purge", source, PurgeEmbargoPolicy{PurgeDuration: time.Minute}},
+		{"unaligned embargo", source, PurgeEmbargoPolicy{EmbargoDuration: time.Minute}},
+		{"purge empties train", source, PurgeEmbargoPolicy{PurgeDuration: 280 * time.Hour}},
+		{"embargo empties validation", source, PurgeEmbargoPolicy{EmbargoDuration: 60 * time.Hour}},
+		{"tampered split fingerprint", func() ChronologicalSplit { v := source; v.DatasetFingerprint = strings.Repeat("c", 64); return v }(), PurgeEmbargoPolicy{}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -75,9 +85,13 @@ func TestApplyPurgeEmbargoZeroPolicyPreservesSourceRanges(t *testing.T) {
 	start := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
 	source, err := BuildChronologicalSplit(strings.Repeat("d", 64), splitRange(start, 400),
 		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")}, DefaultSplitRatios())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := ApplyPurgeEmbargo(source, PurgeEmbargoPolicy{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := range source.Partitions {
 		if !result.Partitions[i].UsableRange.Start.Equal(source.Partitions[i].Range.Start) ||
 			!result.Partitions[i].UsableRange.End.Equal(source.Partitions[i].Range.End) {

@@ -29,22 +29,22 @@ func (p PurgeEmbargoPolicy) Validate() error {
 }
 
 type LeakageSafePartition struct {
-	Name              PartitionName            `json:"name"`
-	SourceRange       backtest.EvaluationRange `json:"source_range"`
-	UsableRange       backtest.EvaluationRange `json:"usable_range"`
+	Name              PartitionName             `json:"name"`
+	SourceRange       backtest.EvaluationRange  `json:"source_range"`
+	UsableRange       backtest.EvaluationRange  `json:"usable_range"`
 	PurgedRange       *backtest.EvaluationRange `json:"purged_range,omitempty"`
 	EmbargoedRange    *backtest.EvaluationRange `json:"embargoed_range,omitempty"`
-	CandleCount       int64                    `json:"candle_count"`
-	ScopeCandleCounts []ScopeCandleCount       `json:"scope_candle_counts"`
+	CandleCount       int64                     `json:"candle_count"`
+	ScopeCandleCounts []ScopeCandleCount        `json:"scope_candle_counts"`
 }
 
 type LeakageSafeSplit struct {
-	SchemaVersion      int                     `json:"schema_version"`
-	DatasetFingerprint string                  `json:"dataset_fingerprint"`
-	SourceSplit        string                  `json:"source_split_fingerprint"`
-	Policy             PurgeEmbargoPolicy      `json:"policy"`
-	Partitions         []LeakageSafePartition  `json:"partitions"`
-	Fingerprint        string                  `json:"fingerprint"`
+	SchemaVersion      int                    `json:"schema_version"`
+	DatasetFingerprint string                 `json:"dataset_fingerprint"`
+	SourceSplit        string                 `json:"source_split_fingerprint"`
+	Policy             PurgeEmbargoPolicy     `json:"policy"`
+	Partitions         []LeakageSafePartition `json:"partitions"`
+	Fingerprint        string                 `json:"fingerprint"`
 }
 
 // ApplyPurgeEmbargo shrinks each chronological partition into a conservative
@@ -69,17 +69,29 @@ func ApplyPurgeEmbargo(split ChronologicalSplit, policy PurgeEmbargoPolicy) (Lea
 	commonInterval := int64(0)
 	scopes := append([]backtest.InstrumentScope(nil), split.Scopes...)
 	sort.Slice(scopes, func(i, j int) bool {
-		if scopes[i].InstrumentID != scopes[j].InstrumentID { return scopes[i].InstrumentID < scopes[j].InstrumentID }
-		if scopes[i].VenueID != scopes[j].VenueID { return scopes[i].VenueID < scopes[j].VenueID }
-		if scopes[i].MarketType != scopes[j].MarketType { return scopes[i].MarketType < scopes[j].MarketType }
+		if scopes[i].InstrumentID != scopes[j].InstrumentID {
+			return scopes[i].InstrumentID < scopes[j].InstrumentID
+		}
+		if scopes[i].VenueID != scopes[j].VenueID {
+			return scopes[i].VenueID < scopes[j].VenueID
+		}
+		if scopes[i].MarketType != scopes[j].MarketType {
+			return scopes[i].MarketType < scopes[j].MarketType
+		}
 		return scopes[i].Timeframe < scopes[j].Timeframe
 	})
 	for _, scope := range scopes {
 		seconds, err := timeframeSeconds(scope.Timeframe)
-		if err != nil { return LeakageSafeSplit{}, fmt.Errorf("%w: timeframe: %v", ErrInvalidExperiment, err) }
-		if commonInterval == 0 { commonInterval = seconds } else {
+		if err != nil {
+			return LeakageSafeSplit{}, fmt.Errorf("%w: timeframe: %v", ErrInvalidExperiment, err)
+		}
+		if commonInterval == 0 {
+			commonInterval = seconds
+		} else {
 			commonInterval, err = leastCommonMultiple(commonInterval, seconds)
-			if err != nil { return LeakageSafeSplit{}, fmt.Errorf("%w: common interval: %v", ErrInvalidExperiment, err) }
+			if err != nil {
+				return LeakageSafeSplit{}, fmt.Errorf("%w: common interval: %v", ErrInvalidExperiment, err)
+			}
 		}
 	}
 	if commonInterval <= 0 || commonInterval > math.MaxInt64/int64(time.Second) {
@@ -91,29 +103,35 @@ func ApplyPurgeEmbargo(split ChronologicalSplit, policy PurgeEmbargoPolicy) (Lea
 	}
 
 	result := LeakageSafeSplit{
-		SchemaVersion: LeakageSafeSplitSchemaVersion,
+		SchemaVersion:      LeakageSafeSplitSchemaVersion,
 		DatasetFingerprint: split.DatasetFingerprint,
-		SourceSplit: split.Fingerprint,
-		Policy: policy,
-		Partitions: make([]LeakageSafePartition, len(split.Partitions)),
+		SourceSplit:        split.Fingerprint,
+		Policy:             policy,
+		Partitions:         make([]LeakageSafePartition, len(split.Partitions)),
 	}
 	for i, source := range split.Partitions {
 		start, end := source.Range.Start, source.Range.End
 		var embargoed, purged *backtest.EvaluationRange
 		if i > 0 && policy.EmbargoDuration > 0 {
 			embargoEnd := start.Add(policy.EmbargoDuration)
-			if !embargoEnd.Before(end) { return LeakageSafeSplit{}, fmt.Errorf("%w: embargo empties partition %s", ErrInvalidExperiment, source.Name) }
-			embargoed = &backtest.EvaluationRange{Start:start, End:embargoEnd}
+			if !embargoEnd.Before(end) {
+				return LeakageSafeSplit{}, fmt.Errorf("%w: embargo empties partition %s", ErrInvalidExperiment, source.Name)
+			}
+			embargoed = &backtest.EvaluationRange{Start: start, End: embargoEnd}
 			start = embargoEnd
 		}
 		if i < len(split.Partitions)-1 && policy.PurgeDuration > 0 {
 			purgeStart := end.Add(-policy.PurgeDuration)
-			if !start.Before(purgeStart) { return LeakageSafeSplit{}, fmt.Errorf("%w: purge and embargo empty partition %s", ErrInvalidExperiment, source.Name) }
-			purged = &backtest.EvaluationRange{Start:purgeStart, End:end}
+			if !start.Before(purgeStart) {
+				return LeakageSafeSplit{}, fmt.Errorf("%w: purge and embargo empty partition %s", ErrInvalidExperiment, source.Name)
+			}
+			purged = &backtest.EvaluationRange{Start: purgeStart, End: end}
 			end = purgeStart
 		}
-		if !start.Before(end) { return LeakageSafeSplit{}, fmt.Errorf("%w: no usable observations remain in partition %s", ErrInvalidExperiment, source.Name) }
-		usable := backtest.EvaluationRange{Start:start, End:end}
+		if !start.Before(end) {
+			return LeakageSafeSplit{}, fmt.Errorf("%w: no usable observations remain in partition %s", ErrInvalidExperiment, source.Name)
+		}
+		usable := backtest.EvaluationRange{Start: start, End: end}
 		partition := LeakageSafePartition{
 			Name: source.Name, SourceRange: source.Range, UsableRange: usable,
 			PurgedRange: purged, EmbargoedRange: embargoed,
@@ -123,29 +141,37 @@ func ApplyPurgeEmbargo(split ChronologicalSplit, policy PurgeEmbargoPolicy) (Lea
 		for _, scope := range scopes {
 			seconds, _ := timeframeSeconds(scope.Timeframe)
 			interval := time.Duration(seconds) * time.Second
-			if duration%interval != 0 { return LeakageSafeSplit{}, fmt.Errorf("%w: usable range is not aligned to %s", ErrInvalidExperiment, scope.Timeframe) }
+			if duration%interval != 0 {
+				return LeakageSafeSplit{}, fmt.Errorf("%w: usable range is not aligned to %s", ErrInvalidExperiment, scope.Timeframe)
+			}
 			count := int64(duration / interval)
-			if count > math.MaxInt64-partition.CandleCount { return LeakageSafeSplit{}, fmt.Errorf("%w: candle count overflow", ErrExperimentTooLarge) }
+			if count > math.MaxInt64-partition.CandleCount {
+				return LeakageSafeSplit{}, fmt.Errorf("%w: candle count overflow", ErrExperimentTooLarge)
+			}
 			partition.CandleCount += count
-			partition.ScopeCandleCounts = append(partition.ScopeCandleCounts, ScopeCandleCount{Scope:scope, Count:count})
+			partition.ScopeCandleCounts = append(partition.ScopeCandleCounts, ScopeCandleCount{Scope: scope, Count: count})
 		}
 		result.Partitions[i] = partition
 	}
 	result.Fingerprint, err = fingerprintLeakageSafeSplit(result)
-	if err != nil { return LeakageSafeSplit{}, fmt.Errorf("%w: fingerprint leakage-safe split: %v", ErrInvalidExperiment, err) }
+	if err != nil {
+		return LeakageSafeSplit{}, fmt.Errorf("%w: fingerprint leakage-safe split: %v", ErrInvalidExperiment, err)
+	}
 	return result, nil
 }
 
 func fingerprintLeakageSafeSplit(split LeakageSafeSplit) (string, error) {
 	payload := struct {
-		SchemaVersion int `json:"schema_version"`
-		DatasetFingerprint string `json:"dataset_fingerprint"`
-		SourceSplit string `json:"source_split_fingerprint"`
-		Policy PurgeEmbargoPolicy `json:"policy"`
-		Partitions []LeakageSafePartition `json:"partitions"`
+		SchemaVersion      int                    `json:"schema_version"`
+		DatasetFingerprint string                 `json:"dataset_fingerprint"`
+		SourceSplit        string                 `json:"source_split_fingerprint"`
+		Policy             PurgeEmbargoPolicy     `json:"policy"`
+		Partitions         []LeakageSafePartition `json:"partitions"`
 	}{split.SchemaVersion, split.DatasetFingerprint, split.SourceSplit, split.Policy, split.Partitions}
 	encoded, err := json.Marshal(payload)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
