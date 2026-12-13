@@ -196,3 +196,20 @@ This increment adds application finalization services only. It does not register
 - Worker supervisor now fails unregistered `experiment.*` jobs closed instead of forwarding them to the generic Python executor. Existing backtest fail-closed behavior is preserved.
 
 This increment deliberately does not register the handler in `apps/worker`. Registration requires the next PostgreSQL acceptance increment to prove the complete experiment queue -> trial start -> M13 execution -> atomic success/failure/cancellation lifecycle using the real worker supervisor. Until then, experiment jobs cannot accidentally execute through Python.
+
+
+## M14.4.5.1 — Multi-trial PostgreSQL success acceptance
+
+The experiment-package PostgreSQL acceptance test builds a four-trial finite grid from two distinct values for each of two parameters. It uses a test-only strategy definition/executor and a dedicated finalized-candle fixture; the production inverse-head-and-shoulders v1 definition and registry remain unchanged.
+
+The test submits the plan through the durable experiment submission service, starts the real worker supervisor with the experiment managed handler, and routes each trial through the real M13 PostgreSQL dataset resolver, execution pipeline, portfolio simulator, metrics calculator, result repository, and atomic trial finalizer. The synthetic executor emits an empty signal set deliberately: this proves the orchestration and result lifecycle without manufacturing a trading edge or performance claim.
+
+Assertions cover:
+- exactly four distinct trial queue jobs admitted from the immutable plan;
+- every job reaches succeeded exactly once on its first attempt;
+- the test-only strategy executor is invoked once per trial and the generic Python executor is never used;
+- each trial has one running event and one succeeded terminal event;
+- every succeeded trial is bound to a persisted M13 run ID and SHA-256 result fingerprint;
+- each M13 run is succeeded and retains the exact immutable dataset fingerprint.
+
+This is the positive-path, multi-trial acceptance slice only. Retry, permanent failure, and requested cancellation still require end-to-end PostgreSQL worker acceptance before M14.4.5 can be called complete. The experiment handler remains intentionally unregistered in `apps/worker` until those lifecycle cases pass. This test is infrastructure evidence, not strategy validation or profitability evidence.
