@@ -88,7 +88,6 @@ func TestExperimentRepositoryPostgresIntegration(t *testing.T) {
 	}
 }
 
-
 func TestExperimentRepositoryIdempotentSubmissionPostgresIntegration(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -109,18 +108,18 @@ func TestExperimentRepositoryIdempotentSubmissionPostgresIntegration(t *testing.
 		t.Fatalf("create repository: %v", err)
 	}
 	plan := experiment.Plan{
-		SchemaVersion: experiment.ExperimentSchemaVersion,
-		Fingerprint: strings.Repeat("9", 64),
-		Strategy: backtest.StrategyIdentity{ID: "idempotency-integration", Version: 1},
-		ImplementationID: "idempotency-integration.v1",
+		SchemaVersion:      experiment.ExperimentSchemaVersion,
+		Fingerprint:        strings.Repeat("9", 64),
+		Strategy:           backtest.StrategyIdentity{ID: "idempotency-integration", Version: 1},
+		ImplementationID:   "idempotency-integration.v1",
 		DatasetFingerprint: strings.Repeat("a", 64),
 		DatasetCandleCount: 100,
-		TrialCount: 1,
-		Limits: experiment.DefaultResourceLimits(),
+		TrialCount:         1,
+		Limits:             experiment.DefaultResourceLimits(),
 		Trials: []experiment.Trial{{
 			Ordinal: 0, ID: "trial-idempotency-integration",
-			Parameters: []byte(`{"window":10}`),
-			ParameterFingerprint: strings.Repeat("b", 64),
+			Parameters:               []byte(`{"window":10}`),
+			ParameterFingerprint:     strings.Repeat("b", 64),
 			BacktestInputFingerprint: strings.Repeat("c", 64),
 		}},
 	}
