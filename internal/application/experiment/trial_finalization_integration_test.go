@@ -35,7 +35,7 @@ func TestTrialTerminalFailurePersistencePostgresIntegration(t *testing.T) {
 	}
 	submission, err := submitter.Submit(ctx, SubmissionRequest{
 		ExperimentID: experimentID, IdempotencyKey: "trial-terminal-" + experimentID,
-		Plan: plan, CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
+		Plan: plan, CreatedAt: time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
 		MaxAttempts: 1, Priority: 32767,
 	})
 	if err != nil {

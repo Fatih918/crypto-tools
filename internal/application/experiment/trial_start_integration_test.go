@@ -39,7 +39,7 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		ExperimentID:   experimentID,
 		IdempotencyKey: "trial-start-" + experimentID,
 		Plan:           plan,
-		CreatedAt:      time.Now().UTC().Truncate(time.Microsecond),
+		CreatedAt:      time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond),
 		MaxAttempts:    3,
 		Priority:       32767,
 	})
