@@ -193,3 +193,22 @@ func TestBacktestMissingDataMustMatchScopeAndEvaluationRange(t *testing.T) {
 		t.Fatal("expected unknown scope to be rejected")
 	}
 }
+
+func TestFingerprintBacktestInputChangesWithStrategyImplementationID(t *testing.T) {
+	first := validBacktestReproducibilityInput()
+	second := validBacktestReproducibilityInput()
+	first.Strategy.ImplementationID = "reference-strategy.v1"
+	second.Strategy.ImplementationID = "reference-strategy.v2"
+
+	firstFingerprint, err := FingerprintBacktestInput(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondFingerprint, err := FingerprintBacktestInput(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstFingerprint == secondFingerprint {
+		t.Fatal("strategy implementation ID change did not change input fingerprint")
+	}
+}

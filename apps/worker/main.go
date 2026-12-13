@@ -96,9 +96,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize backtest dataset resolver: %w", err)
 	}
-	// Production strategy executors are registered by the M14 strategy module.
-	// Until then, unknown strategy IDs/versions fail closed as permanent errors.
 	strategies := backtest.NewStrategyExecutorRegistry()
+	if err := strategies.Register(backtest.NewInverseHeadShouldersV1Executor()); err != nil {
+		return fmt.Errorf("register inverse head-and-shoulders v1 strategy: %w", err)
+	}
 	executionPipeline, err := backtest.NewExecutionPipeline(runRepository, datasetResolver, strategies)
 	if err != nil {
 		return fmt.Errorf("initialize backtest execution pipeline: %w", err)

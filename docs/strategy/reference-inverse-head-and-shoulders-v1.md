@@ -13,7 +13,7 @@ On finalized Binance Spot-style OHLCV observations, an inverse head-and-shoulder
 ## Immutable identity and scope
 
 - Strategy ID/version: `cip.pattern.inverse-head-shoulders` / `1`.
-- Implementation ID: `inverse-head-shoulders.v1`.
+- Implementation ID: `inverse-head-shoulders.v1`. It is persisted as `strategy.implementation_id`, included in the immutable run input fingerprint, and checked by the registered executor.
 - Market: `spot` only.
 - Direction: long only.
 - Initial timeframe: `1h` only.
