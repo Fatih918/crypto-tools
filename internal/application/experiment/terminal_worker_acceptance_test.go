@@ -142,15 +142,7 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if pipeline == nil {
 		pipeline = realPipeline
 	}
-	startService, err := NewTrialStartService(pool)
-	if err != nil {
-		t.Fatalf("create trial start service: %v", err)
-	}
-	finalizer, err := NewTrialFinalizationService(pool)
-	if err != nil {
-		t.Fatalf("create trial finalizer: %v", err)
-	}
-	handler, err := NewManagedHandler(pipeline, startService, finalizer, finalizer)
+	handler, err := NewPostgresManagedHandler(pool, pipeline)
 	if err != nil {
 		t.Fatalf("create managed handler: %v", err)
 	}
