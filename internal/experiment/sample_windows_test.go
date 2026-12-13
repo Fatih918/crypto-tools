@@ -29,7 +29,7 @@ func sampleWindow(id string, partition PartitionName, featureStart, featureEnd, 
 	return SampleWindow{
 		SampleID: id, Partition: partition,
 		FeatureRange: UTCInterval{Start: featureStart, End: featureEnd},
-		AvailableAt: availableAt,
+		AvailableAt:  availableAt,
 		OutcomeRange: UTCInterval{Start: outcomeStart, End: outcomeEnd},
 	}
 }
@@ -84,13 +84,13 @@ func TestValidateSampleWindowsRejectsMalformedBatch(t *testing.T) {
 		train.Start, train.Start.Add(time.Hour), train.Start.Add(time.Hour),
 		train.Start.Add(time.Hour), train.Start.Add(2*time.Hour))
 	tests := []struct {
-		name string
+		name    string
 		samples []SampleWindow
 	}{
 		{"empty", nil},
 		{"duplicate IDs", []SampleWindow{valid, valid}},
 		{"blank ID", []SampleWindow{{Partition: PartitionTrain}}},
-		{"unknown partition", []SampleWindow{func() SampleWindow { v:=valid; v.SampleID="unknown"; v.Partition="test-set"; return v }()}},
+		{"unknown partition", []SampleWindow{func() SampleWindow { v := valid; v.SampleID = "unknown"; v.Partition = "test-set"; return v }()}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -129,9 +129,13 @@ func TestValidateSampleWindowsFingerprintIsOrderIndependent(t *testing.T) {
 	second := sampleWindow("b", PartitionTrain, train.Start.Add(time.Hour), train.Start.Add(2*time.Hour), train.Start.Add(2*time.Hour),
 		train.Start.Add(2*time.Hour), train.Start.Add(3*time.Hour))
 	one, err := ValidateSampleWindows(split, []SampleWindow{first, second})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	two, err := ValidateSampleWindows(split, []SampleWindow{second, first})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if one.Fingerprint != two.Fingerprint {
 		t.Fatalf("input order changed fingerprint: %s != %s", one.Fingerprint, two.Fingerprint)
 	}

@@ -36,15 +36,15 @@ type UTCInterval struct {
 }
 
 type SampleWindowRejection struct {
-	SampleID string        `json:"sample_id"`
+	SampleID  string        `json:"sample_id"`
 	Partition PartitionName `json:"partition"`
-	Reason   string        `json:"reason"`
+	Reason    string        `json:"reason"`
 }
 
 type PartitionSampleCount struct {
 	Partition PartitionName `json:"partition"`
-	Accepted int            `json:"accepted"`
-	Rejected int            `json:"rejected"`
+	Accepted  int           `json:"accepted"`
+	Rejected  int           `json:"rejected"`
 }
 
 type SampleWindowValidation struct {
@@ -93,11 +93,11 @@ func ValidateSampleWindows(split LeakageSafeSplit, samples []SampleWindow) (Samp
 	}
 
 	result := SampleWindowValidation{
-		SchemaVersion: SampleWindowValidationSchemaVersion,
+		SchemaVersion:      SampleWindowValidationSchemaVersion,
 		DatasetFingerprint: split.DatasetFingerprint,
-		LeakageSplit: split.Fingerprint,
-		Accepted: make([]SampleWindow, 0, len(samples)),
-		Rejected: make([]SampleWindowRejection, 0),
+		LeakageSplit:       split.Fingerprint,
+		Accepted:           make([]SampleWindow, 0, len(samples)),
+		Rejected:           make([]SampleWindowRejection, 0),
 		Counts: []PartitionSampleCount{
 			{Partition: PartitionTrain},
 			{Partition: PartitionValidation},
@@ -236,19 +236,19 @@ func validateLeakageSafeSplit(split LeakageSafeSplit) error {
 
 func fingerprintSampleWindowValidation(result SampleWindowValidation) (string, error) {
 	payload := struct {
-		SchemaVersion int                     `json:"schema_version"`
-		DatasetFingerprint string              `json:"dataset_fingerprint"`
-		LeakageSplit string                    `json:"leakage_safe_split_fingerprint"`
-		Accepted []SampleWindow                `json:"accepted"`
-		Rejected []SampleWindowRejection       `json:"rejected"`
-		Counts []PartitionSampleCount          `json:"counts"`
+		SchemaVersion      int                     `json:"schema_version"`
+		DatasetFingerprint string                  `json:"dataset_fingerprint"`
+		LeakageSplit       string                  `json:"leakage_safe_split_fingerprint"`
+		Accepted           []SampleWindow          `json:"accepted"`
+		Rejected           []SampleWindowRejection `json:"rejected"`
+		Counts             []PartitionSampleCount  `json:"counts"`
 	}{
-		SchemaVersion: result.SchemaVersion,
+		SchemaVersion:      result.SchemaVersion,
 		DatasetFingerprint: result.DatasetFingerprint,
-		LeakageSplit: result.LeakageSplit,
-		Accepted: result.Accepted,
-		Rejected: result.Rejected,
-		Counts: result.Counts,
+		LeakageSplit:       result.LeakageSplit,
+		Accepted:           result.Accepted,
+		Rejected:           result.Rejected,
+		Counts:             result.Counts,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
