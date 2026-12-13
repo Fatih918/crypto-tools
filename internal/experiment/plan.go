@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 
@@ -126,7 +125,7 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 	if err != nil {
 		return Plan{}, err
 	}
-	if int64(combinations) > math.MaxInt64/datasetCandleCount {
+	if datasetCandleCount > int64(^uint64(0)>>1)/int64(combinations) {
 		return Plan{}, fmt.Errorf("%w: aggregate candle count overflows", ErrExperimentTooLarge)
 	}
 	totalCandles := int64(combinations) * datasetCandleCount
