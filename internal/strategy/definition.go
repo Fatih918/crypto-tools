@@ -278,6 +278,9 @@ func normalizeParameterValue(parameter ParameterDefinition, raw json.RawMessage)
 	if err := decoder.Decode(&value); err != nil {
 		return nil, errors.New("must be valid JSON")
 	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return nil, errors.New("must contain exactly one JSON value")
+	}
 	switch parameter.Type {
 	case ParameterInteger:
 		number, ok := value.(json.Number)
