@@ -111,7 +111,7 @@ func TestInverseHeadShouldersV1InvalidationPrecedesSameCandleBreakout(t *testing
 func TestInverseHeadShouldersV1RejectsWickOnlyBreakout(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "100", "113", "99", "111"
-	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "112", "114", "111", "113"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "112", "114", "111", "112"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
