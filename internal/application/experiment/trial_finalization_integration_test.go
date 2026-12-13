@@ -17,7 +17,11 @@ func TestTrialTerminalFailurePersistencePostgresIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	plan, err := domainExperiment.BuildPlan(trialStartTestDefinition(), trialStartTestInput(),
+	input := trialStartTestInput()
+	experimentID := submissionUUID(t)
+	input.Dataset.ID = "trial-start-dataset-" + experimentID
+	input.Dataset.Fingerprint = domainBacktest.FingerprintDataset([]byte(experimentID))
+	plan, err := domainExperiment.BuildPlan(trialStartTestDefinition(), input,
 		[]domainExperiment.ParameterGridDimension{
 			{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
 			{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
@@ -25,7 +29,6 @@ func TestTrialTerminalFailurePersistencePostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build plan: %v", err)
 	}
-	experimentID := submissionUUID(t)
 	submitter, err := NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
 	if err != nil {
 		t.Fatalf("create submitter: %v", err)
