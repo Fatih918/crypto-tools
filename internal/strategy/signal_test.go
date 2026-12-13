@@ -147,6 +147,20 @@ func TestSignalRejectsInvalidStopEvidence(t *testing.T) {
 	}
 }
 
+func TestSignalRejectsNonPositiveOrMalformedStopDecimal(t *testing.T) {
+	invalid := []string{"", "0", "0.0", "-1", "abc", "1/2", "1e2", " 95", "95 "}
+	for _, value := range invalid {
+		t.Run(value, func(t *testing.T) {
+			definition, candidate, scope, evaluationRange, confirmationCandle, candle, resolver := signalFixture()
+			resolver.result.Price = value
+			resolver.result.Evidence.Price = value
+			if _, err := BuildSignal(definition, candidate, scope, evaluationRange, backtest.OutcomeSideLong, confirmationCandle, candle, resolver); err == nil {
+				t.Fatalf("invalid stop decimal %q accepted", value)
+			}
+		})
+	}
+}
+
 func TestSignalRejectsStopOnWrongSideOfEntry(t *testing.T) {
 	definition, candidate, scope, evaluationRange, confirmationCandle, candle, resolver := signalFixture()
 	candidate.Points[1].Price = 101
