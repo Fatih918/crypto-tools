@@ -178,7 +178,7 @@ func TestBuildPlanFingerprintBindsImmutableInputsAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input.Execution.FeeRate = 0.001
+	input.Execution.ID = "ohlcv-next-open-test"
 	planB, err := BuildPlan(experimentDefinition(), input, validGrid(), 100, DefaultResourceLimits())
 	if err != nil {
 		t.Fatal(err)
