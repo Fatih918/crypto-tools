@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fatih918/crypto-tools/internal/experiment"
+	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -27,7 +27,7 @@ type transactionBeginner interface {
 }
 
 type experimentCreator interface {
-	CreateIdempotentInTx(context.Context, pgx.Tx, string, string, experiment.Plan, time.Time) (string, bool, error)
+	CreateIdempotentInTx(context.Context, pgx.Tx, string, string, domain.Plan, time.Time) (string, bool, error)
 	Get(context.Context, string) (experiment.Plan, error)
 }
 
@@ -94,7 +94,7 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 		return Submission{}, fmt.Errorf("%w: experiment ID, idempotency key and explicit UTC creation time are required", ErrInvalidSubmission)
 	}
 	if request.Plan.TrialCount <= 0 || request.Plan.TrialCount != len(request.Plan.Trials) ||
-		request.Plan.TrialCount > experiment.HardMaxTrials {
+		request.Plan.TrialCount > domain.HardMaxTrials {
 		return Submission{}, fmt.Errorf("%w: plan trial count is invalid", ErrInvalidSubmission)
 	}
 	if err := request.Plan.Limits.Validate(); err != nil {
@@ -116,7 +116,7 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 
 	planToDispatch := request.Plan
 	if !created {
-		persistedPlan, err := s.experiments.Get(ctx, experimentID)
+		persistedPlan, err := s.experiments.GetInTx(ctx, tx, experimentID)
 		if err != nil {
 			return Submission{}, fmt.Errorf("load persisted experiment plan for idempotent dispatch: %w", err)
 		}
