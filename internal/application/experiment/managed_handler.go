@@ -321,6 +321,18 @@ func permanentTrialJobError(code string, cause error) error {
 }
 
 func classifyTrialExecutionError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var classified interface {
+		JobFailure() jobs.JobError
+	}
+	if errors.As(err, &classified) {
+		failure := classified.JobFailure()
+		if strings.TrimSpace(failure.Code) != "" && strings.TrimSpace(failure.Message) != "" {
+			return classifiedTrialJobError{failure: failure, cause: err}
+		}
+	}
 	switch {
 	case errors.Is(err, appBacktest.ErrStrategyExecutorNotFound):
 		return permanentTrialJobError("UNSUPPORTED_STRATEGY_VERSION", err)
