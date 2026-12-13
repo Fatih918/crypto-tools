@@ -30,6 +30,7 @@ type trialAttemptStarter interface {
 type trialRunWriter interface {
 	CreateInTx(context.Context, pgx.Tx, domainBacktest.BacktestRunManifest) error
 	EnsureRunningInTx(context.Context, pgx.Tx, string, time.Time) error
+	AssertInputFingerprintInTx(context.Context, pgx.Tx, string, string) error
 }
 
 type trialLeaseVerifier interface {
@@ -172,6 +173,9 @@ func (s *TrialStartService) Start(ctx context.Context, request TrialStartRequest
 		if err := s.runs.CreateInTx(ctx, tx, manifest); err != nil {
 			return TrialStart{}, fmt.Errorf("persist M13 run manifest for trial: %w", err)
 		}
+	}
+	if err := s.runs.AssertInputFingerprintInTx(ctx, tx, decision.BacktestRunID, inputFingerprint); err != nil {
+		return TrialStart{}, fmt.Errorf("verify M13 run matches immutable trial input: %w", err)
 	}
 	if err := s.runs.EnsureRunningInTx(ctx, tx, decision.BacktestRunID, request.StartedAt); err != nil {
 		return TrialStart{}, fmt.Errorf("start M13 run under experiment trial lease: %w", err)
