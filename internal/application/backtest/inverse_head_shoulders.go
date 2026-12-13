@@ -119,7 +119,7 @@ func (resolver inverseHeadShouldersStopResolver) Resolve(input strategy.StopReso
 			PivotIndex:  point.PivotIndex,
 			PivotTime:   point.PivotTime,
 			ConfirmedAt: point.ConfirmedAt,
-			Price:    price,
+			Price:       price,
 		},
 	}, nil
 }
