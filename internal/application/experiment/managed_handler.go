@@ -138,6 +138,9 @@ func (h *ManagedHandler) FinalizeSuccess(ctx context.Context, job jobs.Job, work
 	if !ok {
 		return permanentTrialJobError("TRIAL_NOT_STARTED", errors.New("trial start binding is missing"))
 	}
+	if !startedMatchesReference(started, ref) {
+		return permanentTrialJobError("TRIAL_START_BINDING_MISMATCH", errors.New("started trial does not match queue payload"))
+	}
 	output, ok := value.(appBacktest.ExecutionOutput)
 	if !ok {
 		return permanentTrialJobError("INVALID_TRIAL_OUTPUT", fmt.Errorf("%w: expected ExecutionOutput, received %T", ErrInvalidTrialOutput, value))
@@ -184,6 +187,9 @@ func (h *ManagedHandler) FinalizeFailure(
 	if !ok {
 		return "", errors.New("experiment trial start binding is missing")
 	}
+	if !startedMatchesReference(started, ref) {
+		return "", permanentTrialJobError("TRIAL_START_BINDING_MISMATCH", errors.New("started trial does not match queue payload"))
+	}
 	if strings.TrimSpace(workerID) == "" || strings.TrimSpace(failure.Code) == "" ||
 		strings.TrimSpace(failure.Message) == "" {
 		return "", errors.New("worker ID and structured trial failure are required")
@@ -220,6 +226,14 @@ func (h *ManagedHandler) FinalizeCancellation(ctx context.Context, job jobs.Job,
 		return fmt.Errorf("experiment trial cancellation finalizer returned queue status %q, want cancelled", status)
 	}
 	return nil
+}
+
+func startedMatchesReference(started TrialStart, ref managedTrialReference) bool {
+	return started.ExperimentID == ref.experimentID &&
+		started.TrialID == ref.trialID &&
+		started.Ordinal == ref.ordinal &&
+		started.Attempt > 0 &&
+		strings.TrimSpace(started.BacktestRunID) != ""
 }
 
 func (h *ManagedHandler) getStarted(jobID string) (TrialStart, bool) {
