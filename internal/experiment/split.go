@@ -146,11 +146,14 @@ func BuildChronologicalSplit(
 		}
 	}
 
-	duration := normalizedRange.End.Sub(normalizedRange.Start)
-	if duration <= 0 || duration%time.Duration(commonInterval)*time.Second != 0 {
-		return ChronologicalSplit{}, fmt.Errorf("%w: source range is not divisible by the common timeframe interval", ErrInvalidExperiment)
+	if commonInterval <= 0 || commonInterval > math.MaxInt64/int64(time.Second) {
+		return ChronologicalSplit{}, fmt.Errorf("%w: common timeframe interval exceeds supported duration", ErrInvalidExperiment)
 	}
 	commonDuration := time.Duration(commonInterval) * time.Second
+	duration := normalizedRange.End.Sub(normalizedRange.Start)
+	if duration <= 0 || duration%commonDuration != 0 {
+		return ChronologicalSplit{}, fmt.Errorf("%w: source range is not divisible by the common timeframe interval", ErrInvalidExperiment)
+	}
 	totalUnits := int64(duration / commonDuration)
 	if totalUnits < 3 {
 		return ChronologicalSplit{}, fmt.Errorf("%w: source range must contain at least three common timeframe intervals", ErrInvalidExperiment)
