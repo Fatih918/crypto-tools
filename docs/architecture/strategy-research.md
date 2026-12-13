@@ -64,7 +64,9 @@ This increment defines contracts and validation only. It deliberately does not s
 
 ### M14.3 — First deterministic reference strategy
 
-Select one pattern-based strategy only after its hypothesis and complete rules are written and reviewed. The initial candidate should use an existing M12 geometric pattern and the currently supported spot-long execution envelope. Its implementation must include deterministic fixtures, positive/negative cases, invalidation cases, no-lookahead tests, and end-to-end M13 worker acceptance. Do not assume that a geometric pattern implies a profitable trade.
+The selected hypothesis is **Inverse Head-and-Shoulders v1**, specified in `docs/strategy/reference-inverse-head-and-shoulders-v1.md`. It is restricted to spot-long 1h, uses five confirmed alternating swings (low-high-low-high-low), bounded shoulder/head geometry, a close above the interpolated neckline, head-low invalidation precedence, next-open entry, and the exact right-shoulder low as structural stop. M13 supplies the existing 2R target, stop-first ambiguity policy, position sizing, and all execution costs.
+
+The specification is a research hypothesis, not a profitability claim. Implementation must include deterministic fixtures, geometry/breakout/invalidation cases, no-lookahead and next-open tests, bounded/cancellable processing, and a real PostgreSQL M13 worker acceptance run. Any behavior change requires a new strategy version.
 
 ### M14.4 — Bounded parameter experiments
 
