@@ -169,7 +169,7 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 	signal := Signal{
 		Strategy: definition.Identity, CandidateID: candidate.ID,
 		InstrumentID: scope.InstrumentID, MarketType: scope.MarketType,
-		Timeframe: scope.Timeframe, Side: side, EmittedAt: candidate.DetectedAt,
+		Timeframe: scope.Timeframe, Side: side, EmittedAt: *candidate.ResolvedAt,
 		ExecutionAt: candle.OpenTime, Stop: resolved,
 	}
 	if resolved.Resolver != resolver.Identity() {
@@ -221,8 +221,11 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if signal.EmittedAt.IsZero() || utcOffset(signal.EmittedAt) != 0 {
 		return errors.New("signal emitted_at must be a non-zero UTC timestamp")
 	}
-	if !signal.EmittedAt.Equal(context.Candidate.DetectedAt) {
-		return errors.New("signal emitted_at must equal the candidate's final confirmation time")
+	if context.Candidate.ResolvedAt == nil || !signal.EmittedAt.Equal(*context.Candidate.ResolvedAt) {
+		return errors.New("signal emitted_at must equal the candidate lifecycle confirmation time")
+	}
+	if signal.EmittedAt.Before(context.Candidate.DetectedAt) {
+		return errors.New("signal cannot be emitted before the candidate is detected")
 	}
 	if signal.EmittedAt.Before(context.Range.Start) || !signal.EmittedAt.Before(context.Range.End) {
 		return errors.New("signal emission time is outside the manifest range")
@@ -231,12 +234,12 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 	if err != nil {
 		return err
 	}
-	expectedExecution := signal.EmittedAt.Add(duration)
+	executionDelay := signal.ExecutionAt.Sub(signal.EmittedAt)
 	if signal.ExecutionAt.IsZero() || utcOffset(signal.ExecutionAt) != 0 {
 		return errors.New("signal execution_at must be a non-zero UTC timestamp")
 	}
-	if !signal.ExecutionAt.Equal(expectedExecution) {
-		return errors.New("signal execution_at must be the next candle open after confirmation")
+	if executionDelay <= 0 || executionDelay > duration {
+		return errors.New("signal execution_at must be the first subsequent candle open within one timeframe")
 	}
 	if !signal.ExecutionAt.Before(context.Range.End) {
 		return errors.New("signal execution time is outside the manifest range")
