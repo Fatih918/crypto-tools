@@ -222,3 +222,14 @@ A dedicated PostgreSQL worker acceptance test injects one transient failure at t
 The second execution reaches the real strategy executor, portfolio simulator, metrics calculator, result persistence, and atomic success finalizer. The resulting M13 run retains the original immutable dataset fingerprint and the successful trial event stores its result digest. The fault injection is test-only and does not alter production strategy or worker behavior.
 
 This covers retryable execution recovery only. Permanent failure and requested cancellation still require end-to-end PostgreSQL worker acceptance; the production worker registration gate remains closed.
+
+
+## M14.4.5.3 — Permanent failure and requested cancellation PostgreSQL acceptance
+
+The terminal lifecycle acceptance test runs both scenarios through the real PostgreSQL queue, worker supervisor, managed experiment handler, trial-start service, and atomic finalization service.
+
+- Permanent failure injects a classified non-retryable execution error. It verifies the queue job is failed after one claim, the M13 run is failed, and exactly one terminal trial event records the same failure code.
+- Requested cancellation blocks execution until the durable queue cancellation request is observed by the worker heartbeat. It verifies cooperative context cancellation and atomic cancelled states for the queue job, M13 run, and experiment trial.
+- Both scenarios use a test-only strategy definition and finalized-candle fixture. They do not modify production strategy behavior or claim profitability.
+
+Together with M14.4.5.1 multi-trial success and M14.4.5.2 retry recovery, this closes the PostgreSQL worker lifecycle acceptance matrix. Production worker registration remains a separate integration increment.
