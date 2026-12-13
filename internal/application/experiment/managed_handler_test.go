@@ -160,9 +160,11 @@ func TestManagedHandlerRejectsMalformedPayloadAndOutputBinding(t *testing.T) {
 	if err := handler.Start(context.Background(), job, "worker-1"); err != nil { t.Fatalf("start: %v", err) }
 	err = handler.FinalizeSuccess(context.Background(), job, "worker-1",
 		appBacktest.ExecutionOutput{Simulation: domainBacktest.PortfolioSimulationResult{RunID: "different-run"}})
-	if err == nil || errors.Is(err, ErrInvalidTrialOutput) {
-		// The error is classified and wraps ErrInvalidTrialOutput through its cause.
-		if err == nil { t.Fatal("expected mismatched output run ID to be rejected") }
+	if err == nil {
+		t.Fatal("expected mismatched output run ID to be rejected")
+	}
+	if !errors.Is(err, ErrInvalidTrialOutput) {
+		t.Fatalf("mismatched output error = %v, want ErrInvalidTrialOutput", err)
 	}
 }
 
