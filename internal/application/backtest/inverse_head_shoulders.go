@@ -228,13 +228,21 @@ func (executor *InverseHeadShouldersV1Executor) executeScope(
 			return nil, err
 		}
 		open, err := parsePositiveFloat("open", candle.Open)
-		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
+		if err != nil {
+			return nil, fmt.Errorf("candle %d: %w", i, err)
+		}
 		high, err := parsePositiveFloat("high", candle.High)
-		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
+		if err != nil {
+			return nil, fmt.Errorf("candle %d: %w", i, err)
+		}
 		low, err := parsePositiveFloat("low", candle.Low)
-		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
+		if err != nil {
+			return nil, fmt.Errorf("candle %d: %w", i, err)
+		}
 		closePrice, err := parsePositiveFloat("close", candle.Close)
-		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
+		if err != nil {
+			return nil, fmt.Errorf("candle %d: %w", i, err)
+		}
 		patternCandles[i] = patterns.Candle{
 			OpenTime: candle.OpenTime.UTC(), Open: open, High: high, Low: low, Close: closePrice,
 			IsFinal: candle.IsFinal, QualityStatus: candle.QualityStatus,
@@ -282,19 +290,27 @@ func (executor *InverseHeadShouldersV1Executor) executeScope(
 		breakoutIndex := -1
 		invalidated := false
 		lastIndex := confirmationIndex + InverseHeadShouldersMaxWaitBars
-		if lastIndex >= len(source) {\n\t\t\tlastIndex = len(source) - 1\n\t\t}
+		if lastIndex >= len(source) {
+			lastIndex = len(source) - 1
+		}
 		for index := confirmationIndex + 1; index <= lastIndex; index++ {
-			if err := ctx.Err(); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			candle := source[index]
 			low := decimalRat(candle.Low)
 			if low.Cmp(headPrice) <= 0 {
 				invalidated = true
 				_, err := patterns.TransitionPatternCandidate(candidate, patterns.CandidateInvalidated, candle.CloseTime.UTC(), "finalized candle low reached or crossed the head low")
-				if err != nil {\n\t\t\t\t\treturn nil, fmt.Errorf("invalidate candidate: %w", err)\n\t\t\t\t}
+				if err != nil {
+					return nil, fmt.Errorf("invalidate candidate: %w", err)
+				}
 				break
 			}
 			neckline, err := interpolatedNeckline(n1, n2, index-match.Points[1].PivotIndex, denominator)
-			if err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}
+			if err != nil {
+				return nil, err
+			}
 			closeValue := decimalRat(candle.Close)
 			if closeValue.Cmp(neckline) > 0 {
 				breakoutIndex = index
@@ -367,7 +383,9 @@ func interpolatedNeckline(n1, n2 *big.Rat, offset, denominator int) (*big.Rat, e
 
 func decimalRat(value string) *big.Rat {
 	result, ok := new(big.Rat).SetString(value)
-	if !ok {\n\t\treturn new(big.Rat)\n\t}
+	if !ok {
+		return new(big.Rat)
+	}
 	return result
 }
 
