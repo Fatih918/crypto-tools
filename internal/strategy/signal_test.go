@@ -98,6 +98,7 @@ func TestSignalRejectsInvalidStopEvidence(t *testing.T) {
 		{"stop differs from evidence",func(s *ResolvedStop){s.Price="94"}},
 		{"stop above long entry",func(s *ResolvedStop){s.Price="101";s.Evidence.Price="101"}},
 		{"missing resolver version",func(s *ResolvedStop){s.Resolver.Version=0}},
+		{"resolver identity mismatch",func(s *ResolvedStop){s.Resolver.ID="other-resolver"}},
 	}
 	for _,test:=range tests { t.Run(test.name,func(t *testing.T){
 		d,c,s,r,confirmation,k,resolver:=signalFixture();test.mutate(&resolver.result)
