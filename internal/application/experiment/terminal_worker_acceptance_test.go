@@ -98,6 +98,9 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if err != nil {
 		t.Fatalf("build terminal acceptance plan: %v", err)
 	}
+	if plan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("built plan lost dataset fingerprint: base input=%q snapshot=%q", plan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
+	}
 
 	submitter, err := NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
 	if err != nil {
@@ -116,6 +119,17 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	}
 	if len(submission.TrialJobs) != 1 {
 		t.Fatalf("submitted %d jobs, want one", len(submission.TrialJobs))
+	}
+	experimentRepository, err := database.NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatalf("create experiment repository for persisted-plan assertion: %v", err)
+	}
+	persistedPlan, err := experimentRepository.Get(ctx, experimentID)
+	if err != nil {
+		t.Fatalf("read persisted plan before worker start: %v", err)
+	}
+	if persistedPlan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("persisted plan lost dataset fingerprint: base input=%q snapshot=%q", persistedPlan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
 	}
 
 	queue, err := jobs.NewRepository(pool)
