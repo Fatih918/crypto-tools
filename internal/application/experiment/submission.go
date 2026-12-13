@@ -128,7 +128,7 @@ func (s *SubmissionService) Submit(ctx context.Context, request SubmissionReques
 			return Submission{}, fmt.Errorf("%w: trial identity is invalid", ErrInvalidSubmission)
 		}
 		job, err := s.jobs.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
-			JobType:      TrialExecuteJobType,
+			JobType:       TrialExecuteJobType,
 			SchemaVersion: TrialExecuteJobSchema,
 			Payload: map[string]any{
 				"experiment_id": experimentID,
