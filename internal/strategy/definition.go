@@ -27,13 +27,13 @@ const (
 )
 
 type ParameterDefinition struct {
-	Name        string          `json:"name"`
-	Type        ParameterType   `json:"type"`
-	Required    bool            `json:"required"`
-	Default     json.RawMessage `json:"default,omitempty"`
-	Minimum     *float64        `json:"minimum,omitempty"`
-	Maximum     *float64        `json:"maximum,omitempty"`
-	EnumValues  []string        `json:"enum_values,omitempty"`
+	Name       string          `json:"name"`
+	Type       ParameterType   `json:"type"`
+	Required   bool            `json:"required"`
+	Default    json.RawMessage `json:"default,omitempty"`
+	Minimum    *float64        `json:"minimum,omitempty"`
+	Maximum    *float64        `json:"maximum,omitempty"`
+	EnumValues []string        `json:"enum_values,omitempty"`
 }
 
 type DataRequirement struct {
@@ -46,21 +46,21 @@ type DataRequirement struct {
 // Definition is the immutable, reviewable specification for one strategy version.
 // A definition describes semantics; it does not implement or emit trading signals.
 type Definition struct {
-	Identity             backtest.StrategyIdentity `json:"identity"`
-	Name                 string                    `json:"name"`
-	Hypothesis           string                    `json:"hypothesis"`
-	MarketTypes          []string                  `json:"market_types"`
-	Directions           []string                  `json:"directions"`
-	Timeframes           []string                  `json:"timeframes"`
-	Parameters           []ParameterDefinition     `json:"parameters"`
-	RequiredData         []DataRequirement         `json:"required_data"`
-	SignalAvailability   string                    `json:"signal_availability"`
-	EntrySemantics       string                    `json:"entry_semantics"`
-	StopSemantics        string                    `json:"stop_semantics"`
-	InvalidationSemantics string                   `json:"invalidation_semantics"`
-	ExitSemantics        string                    `json:"exit_semantics"`
-	UnsupportedBehavior  string                    `json:"unsupported_behavior"`
-	ImplementationID     string                    `json:"implementation_id"`
+	Identity              backtest.StrategyIdentity `json:"identity"`
+	Name                  string                    `json:"name"`
+	Hypothesis            string                    `json:"hypothesis"`
+	MarketTypes           []string                  `json:"market_types"`
+	Directions            []string                  `json:"directions"`
+	Timeframes            []string                  `json:"timeframes"`
+	Parameters            []ParameterDefinition     `json:"parameters"`
+	RequiredData          []DataRequirement         `json:"required_data"`
+	SignalAvailability    string                    `json:"signal_availability"`
+	EntrySemantics        string                    `json:"entry_semantics"`
+	StopSemantics         string                    `json:"stop_semantics"`
+	InvalidationSemantics string                    `json:"invalidation_semantics"`
+	ExitSemantics         string                    `json:"exit_semantics"`
+	UnsupportedBehavior   string                    `json:"unsupported_behavior"`
+	ImplementationID      string                    `json:"implementation_id"`
 }
 
 var (

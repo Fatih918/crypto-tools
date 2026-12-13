@@ -11,12 +11,12 @@ import (
 func testDefinition() Definition {
 	minimum, maximum := 2.0, 100.0
 	return Definition{
-		Identity: backtest.StrategyIdentity{ID: "pattern.pullback", Version: 1},
-		Name: "Pattern Pullback",
-		Hypothesis: "A confirmed pullback may continue in the prevailing direction.",
+		Identity:    backtest.StrategyIdentity{ID: "pattern.pullback", Version: 1},
+		Name:        "Pattern Pullback",
+		Hypothesis:  "A confirmed pullback may continue in the prevailing direction.",
 		MarketTypes: []string{"spot"},
-		Directions: []string{"long"},
-		Timeframes: []string{"1h", "4h"},
+		Directions:  []string{"long"},
+		Timeframes:  []string{"1h", "4h"},
 		Parameters: []ParameterDefinition{
 			{Name: "lookback", Type: ParameterInteger, Required: true, Default: json.RawMessage("20"), Minimum: &minimum, Maximum: &maximum},
 			{Name: "threshold", Type: ParameterNumber, Required: true, Default: json.RawMessage("1.5")},
@@ -24,14 +24,14 @@ func testDefinition() Definition {
 			{Name: "mode", Type: ParameterEnum, Default: json.RawMessage(`"strict"`), EnumValues: []string{"strict", "relaxed"}},
 			{Name: "label", Type: ParameterString},
 		},
-		RequiredData: []DataRequirement{{ID:"finalized_ohlcv", Description:"Finalized OHLCV candles", Finality:"finalized_only", Quality:"trusted_only"}},
-		SignalAvailability: "Only after the source observation confirmation timestamp.",
-		EntrySemantics: "Enter at the next finalized candle open.",
-		StopSemantics: "Use an explicitly resolved structural stop.",
+		RequiredData:          []DataRequirement{{ID: "finalized_ohlcv", Description: "Finalized OHLCV candles", Finality: "finalized_only", Quality: "trusted_only"}},
+		SignalAvailability:    "Only after the source observation confirmation timestamp.",
+		EntrySemantics:        "Enter at the next finalized candle open.",
+		StopSemantics:         "Use an explicitly resolved structural stop.",
 		InvalidationSemantics: "Invalidate when the confirmed structure is broken.",
-		ExitSemantics: "Use the versioned exit policy defined by the strategy.",
-		UnsupportedBehavior: "Reject unsupported market types and missing observations.",
-		ImplementationID: "cip.strategy.pattern-pullback.v1",
+		ExitSemantics:         "Use the versioned exit policy defined by the strategy.",
+		UnsupportedBehavior:   "Reject unsupported market types and missing observations.",
+		ImplementationID:      "cip.strategy.pattern-pullback.v1",
 	}
 }
 
@@ -43,14 +43,18 @@ func TestDefinitionValidate(t *testing.T) {
 
 func TestDefinitionValidateRejectsInvalidContracts(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		change func(*Definition)
 	}{
 		{"duplicate parameter", func(d *Definition) { d.Parameters = append(d.Parameters, d.Parameters[0]) }},
 		{"invalid timeframe", func(d *Definition) { d.Timeframes = []string{"hourly"} }},
 		{"invalid direction", func(d *Definition) { d.Directions = []string{"buy"} }},
 		{"invalid default", func(d *Definition) { d.Parameters[0].Default = json.RawMessage("1.5") }},
-		{"inverted bounds", func(d *Definition) { low, high := 10.0, 1.0; d.Parameters[0].Minimum = &low; d.Parameters[0].Maximum = &high }},
+		{"inverted bounds", func(d *Definition) {
+			low, high := 10.0, 1.0
+			d.Parameters[0].Minimum = &low
+			d.Parameters[0].Maximum = &high
+		}},
 		{"duplicate data requirement", func(d *Definition) { d.RequiredData = append(d.RequiredData, d.RequiredData[0]) }},
 	}
 	for _, test := range tests {
@@ -87,7 +91,7 @@ func TestNormalizeParametersAppliesDefaultsAndCanonicalizes(t *testing.T) {
 }
 
 func TestNormalizeParametersRejectsUnknownDuplicateAndInvalidValues(t *testing.T) {
-	tests := []struct{name, input string}{
+	tests := []struct{ name, input string }{
 		{"unknown", `{"lookback":20,"threshold":1.5,"extra":1}`},
 		{"duplicate key", `{"lookback":20,"lookback":21,"threshold":1.5}`},
 		{"below minimum", `{"lookback":1,"threshold":1.5}`},
@@ -117,8 +121,14 @@ func TestNormalizeParametersRequiresMissingRequiredValueWithoutDefault(t *testin
 func TestNormalizeParametersFingerprintIsStable(t *testing.T) {
 	definition := testDefinition()
 	_, fingerprintA, err := definition.NormalizeParameters(json.RawMessage(`{"lookback":25,"threshold":2}`))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, fingerprintB, err := definition.NormalizeParameters(json.RawMessage(`{"threshold":2.0,"lookback":25}`))
-	if err != nil { t.Fatal(err) }
-	if fingerprintA != fingerprintB { t.Fatalf("fingerprints differ: %s != %s", fingerprintA, fingerprintB) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fingerprintA != fingerprintB {
+		t.Fatalf("fingerprints differ: %s != %s", fingerprintA, fingerprintB)
+	}
 }
