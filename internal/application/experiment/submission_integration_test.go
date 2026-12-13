@@ -20,7 +20,8 @@ import (
 
 func TestExperimentSubmissionPostgresIntegration(t *testing.T) {
 	pool := openExperimentSubmissionDatabase(t)
-	service, err := NewSubmissionService(pool, 2)
+	pending := pendingExperimentJobs(t, pool)
+	service, err := NewSubmissionService(pool, pending+2)
 	if err != nil {
 		t.Fatalf("create submission service: %v", err)
 	}
@@ -82,7 +83,8 @@ func TestExperimentSubmissionPostgresIntegration(t *testing.T) {
 
 func TestExperimentSubmissionQueueCapacityRollsBackAtomically(t *testing.T) {
 	pool := openExperimentSubmissionDatabase(t)
-	service, err := NewSubmissionService(pool, 1)
+	pending := pendingExperimentJobs(t, pool)
+	service, err := NewSubmissionService(pool, pending+1)
 	if err != nil {
 		t.Fatalf("create submission service: %v", err)
 	}
@@ -136,6 +138,15 @@ func openExperimentSubmissionDatabase(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	return pool
+}
+
+func pendingExperimentJobs(t *testing.T, pool *pgxpool.Pool) int64 {
+	t.Helper()
+	var pending int64
+	if err := pool.QueryRow(context.Background(), "SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')").Scan(&pending); err != nil {
+		t.Fatalf("count pending jobs: %v", err)
+	}
+	return pending
 }
 
 func submissionPlan(t *testing.T, trialCount int) domain.Plan {
