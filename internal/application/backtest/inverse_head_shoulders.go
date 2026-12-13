@@ -358,6 +358,16 @@ func (executor *InverseHeadShouldersV1Executor) executeScope(
 		if err != nil {
 			return nil, fmt.Errorf("adapt validated strategy signal: %w", err)
 		}
+		featureStartIndex := match.Points[0].PivotIndex - InverseHeadShouldersLeftBars
+		if featureStartIndex < 0 {
+			return nil, errors.New("first swing lacks its required left-side feature context")
+		}
+		portfolioSignal.FeatureRangeStart = source[featureStartIndex].OpenTime.UTC()
+		portfolioSignal.FeatureRangeEnd = breakout.CloseTime.UTC()
+		portfolioSignal.AvailableAt = breakout.CloseTime.UTC()
+		if err := portfolioSignal.Validate(); err != nil {
+			return nil, fmt.Errorf("validate signal feature provenance: %w", err)
+		}
 		output = append(output, inverseHeadShouldersSignal{
 			instrumentID: scope.InstrumentID, timeframe: scope.Timeframe,
 			emittedAt: signal.EmittedAt, candidateID: candidate.ID, signal: portfolioSignal,
