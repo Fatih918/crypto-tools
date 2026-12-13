@@ -41,7 +41,7 @@ func inverseHeadShouldersManifest(candles []marketdata.Candle, parameters string
 			Strategy: domain.StrategyConfiguration{
 				Identity:         domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
 				ImplementationID: InverseHeadShouldersImplementation,
-				Parameters: json.RawMessage(parameters),
+				Parameters:       json.RawMessage(parameters),
 			},
 			Scopes: []domain.InstrumentScope{{
 				InstrumentID: "instrument-1", VenueID: "binance", MarketType: "spot", Timeframe: "1h",
@@ -284,7 +284,6 @@ func TestInterpolatedNecklineSupportsRisingFallingAndFlatLines(t *testing.T) {
 		})
 	}
 }
-
 
 func TestInverseHeadShouldersV1RejectsImplementationIdentityMismatch(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
