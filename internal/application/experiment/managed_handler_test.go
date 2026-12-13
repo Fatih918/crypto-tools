@@ -198,3 +198,19 @@ func TestParseTrialJobRequiresExactReferencePayload(t *testing.T) {
 		t.Fatal("fractional ordinal accepted")
 	}
 }
+
+
+func TestClassifyTrialExecutionErrorPreservesPermanentClassification(t *testing.T) {
+	injected := permanentTrialJobError("ACCEPTANCE_PERMANENT_FAILURE", errors.New("deterministic invalid execution input"))
+	classified := classifyTrialExecutionError(injected)
+	var failure interface {
+		JobFailure() jobs.JobError
+	}
+	if !errors.As(classified, &failure) {
+		t.Fatalf("classified error %T does not expose structured job failure", classified)
+	}
+	got := failure.JobFailure()
+	if got.Code != "ACCEPTANCE_PERMANENT_FAILURE" || got.Retryable {
+		t.Fatalf("structured failure = %+v; want preserved non-retryable classification", got)
+	}
+}
