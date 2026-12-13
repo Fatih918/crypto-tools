@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture contract for M14.4. M14.4.1 domain planning and M14.4.2 PostgreSQL persistence are implemented; submission orchestration, worker execution, retries, cancellation, and end-to-end worker acceptance remain subsequent increments.
+Architecture contract for M14.4. M14.4.1 domain planning, M14.4.2 PostgreSQL persistence, and M14.4.3.1–M14.4.3.3 submission/queue dispatch are implemented; worker execution, retries, cancellation, and end-to-end worker acceptance remain subsequent increments.
 
 ## Purpose
 
@@ -81,7 +81,7 @@ The experiment is complete only when every enumerated trial has a terminal state
 
 1. **M14.4.1 — Experiment domain contracts:** immutable experiment identity/definition, grid normalization/counting, deterministic trial enumeration, fingerprints, bounded policy, and validation tests. No persistence or execution.
 2. **M14.4.2 — PostgreSQL persistence:** experiment and trial schema, append-only lifecycle/attempt records, uniqueness/idempotency, bounded repositories, and transaction tests.
-3. **M14.4.3 — Experiment submission and orchestration:** atomic experiment + trial creation, bounded queue admission, deterministic trial-to-M13 run creation, and idempotent submission. M14.4.3.1 reconstructs exact M13 inputs from persisted base inputs and normalized trial parameters. M14.4.3.2 persists caller idempotency keys atomically with immutable experiment/trial records; queue admission and per-trial job creation remain separate increments.
+3. **M14.4.3 — Experiment submission and orchestration:** atomic experiment + trial creation, bounded queue admission, deterministic reference-only per-trial queue dispatch, and idempotent submission; M14.4.4 owns worker-side M13 run creation. M14.4.3.1 reconstructs exact M13 inputs from persisted base inputs and normalized trial parameters. M14.4.3.2 persists caller idempotency keys atomically with immutable experiment/trial records. M14.4.3.3 admits one reference-only queue job per trial in the same transaction, reusing the global queue's serialized pending-job limit.
 4. **M14.4.4 — Worker lifecycle:** bounded claims/concurrency, lease-safe retries/finalization, cancellation propagation, and complete terminal accounting.
 5. **M14.4.5 — End-to-end acceptance:** real PostgreSQL queue/worker runs multiple parameter trials through M13, including failure, retry, cancellation, duplicate submission, and reproducible result verification.
 
@@ -129,3 +129,18 @@ Migration `000010_create_experiment_submission_keys` adds an append-only mapping
 - The immutable key mapping cannot be updated or deleted.
 
 This increment adds no HTTP endpoint or compute queue jobs. Queue admission and per-trial M13 job dispatch are separate subsequent steps; therefore a successful idempotent persistence call means the experiment is durably recorded, not that execution has started.
+
+
+## M14.4.3.3 — Atomic bounded trial queue dispatch
+
+The application submission service is implemented in `internal/application/experiment/submission.go`.
+
+- A single PostgreSQL transaction persists (or resolves) the idempotent experiment, then admits one durable compute job per trial.
+- Each job uses the fixed type `experiment.trial.execute` and schema `cip.experiment.trial.execute.v1`.
+- Queue payloads contain references only: experiment ID, trial ID, and ordinal. The immutable plan and M13 inputs are not copied into queue messages.
+- Per-trial idempotency keys are deterministic from experiment ID and trial ID. Repeated submission returns the original experiment and original queue job IDs.
+- Repeated submissions dispatch from the persisted immutable plan, not caller-supplied trial data.
+- Admission reuses `jobs.Repository.EnqueueInTx`, including its transaction-scoped global admission lock and configured pending-job ceiling. Every enqueue participates in the same transaction; if any trial cannot be admitted, the experiment, idempotency mapping, all trial rows, and all sibling jobs roll back together.
+- The queue limit is global across queued/running compute jobs. It is not a separate experiment-only quota.
+- The service is not exposed through an HTTP route in this increment. The current worker does not yet register an experiment trial handler; do not enable a producer until M14.4.4 deploys that handler. This increment only establishes atomic durable dispatch, not execution.
+- PostgreSQL integration tests verify deterministic idempotent dispatch, reference-only payloads, and all-or-nothing rollback when capacity is insufficient.

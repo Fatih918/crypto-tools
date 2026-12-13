@@ -121,26 +121,39 @@ func (r *ExperimentRepository) CreateIdempotent(ctx context.Context, experimentI
 	if r == nil || r.db == nil {
 		return "", false, errors.New("experiment repository is not initialized")
 	}
-	if strings.TrimSpace(idempotencyKey) != idempotencyKey || len(idempotencyKey) < 1 || len(idempotencyKey) > 200 {
-		return "", false, fmt.Errorf("%w: idempotency key must contain 1 to 200 characters without edge whitespace", ErrInvalidExperimentRecord)
-	}
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return "", false, fmt.Errorf("begin idempotent experiment submission: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	existingID, created, err := r.CreateIdempotentInTx(ctx, tx, experimentID, idempotencyKey, plan, createdAt)
+	if err != nil {
+		return "", false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", false, fmt.Errorf("commit idempotent experiment submission: %w", err)
+	}
+	return existingID, created, nil
+}
+
+// CreateIdempotentInTx binds a caller key to an immutable plan using the caller's
+// transaction. It permits the application layer to atomically include queue jobs.
+func (r *ExperimentRepository) CreateIdempotentInTx(ctx context.Context, tx pgx.Tx, experimentID, idempotencyKey string, plan experiment.Plan, createdAt time.Time) (string, bool, error) {
+	if r == nil || r.db == nil || tx == nil {
+		return "", false, errors.New("experiment repository and transaction are required")
+	}
+	if strings.TrimSpace(idempotencyKey) != idempotencyKey || len(idempotencyKey) < 1 || len(idempotencyKey) > 200 {
+		return "", false, fmt.Errorf("%w: idempotency key must contain 1 to 200 characters without edge whitespace", ErrInvalidExperimentRecord)
+	}
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", idempotencyKey); err != nil {
 		return "", false, fmt.Errorf("lock experiment idempotency key: %w", err)
 	}
 	var existingID, existingFingerprint string
-	err = tx.QueryRow(ctx, `SELECT experiment_id::text, fingerprint
+	err := tx.QueryRow(ctx, `SELECT experiment_id::text, fingerprint
         FROM cip.experiment_submission_keys WHERE idempotency_key=$1`, idempotencyKey).Scan(&existingID, &existingFingerprint)
 	if err == nil {
 		if existingFingerprint != plan.Fingerprint {
 			return "", false, ErrExperimentIdempotencyConflict
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return "", false, fmt.Errorf("commit idempotent experiment lookup: %w", err)
 		}
 		return existingID, false, nil
 	}
@@ -154,9 +167,6 @@ func (r *ExperimentRepository) CreateIdempotent(ctx context.Context, experimentI
         (idempotency_key, experiment_id, fingerprint, created_at) VALUES ($1, $2, $3, $4)`,
 		idempotencyKey, experimentID, plan.Fingerprint, createdAt); err != nil {
 		return "", false, fmt.Errorf("persist experiment idempotency key: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", false, fmt.Errorf("commit idempotent experiment submission: %w", err)
 	}
 	return experimentID, true, nil
 }
@@ -172,6 +182,28 @@ func (r *ExperimentRepository) Get(ctx context.Context, experimentID string) (ex
 			return experiment.Plan{}, ErrExperimentNotFound
 		}
 		return experiment.Plan{}, fmt.Errorf("read experiment plan: %w", err)
+	}
+	var plan experiment.Plan
+	if err := json.Unmarshal([]byte(payload), &plan); err != nil {
+		return experiment.Plan{}, fmt.Errorf("decode experiment plan: %w", err)
+	}
+	if plan.TrialCount != len(plan.Trials) || plan.TrialCount > experiment.HardMaxTrials {
+		return experiment.Plan{}, fmt.Errorf("%w: persisted plan trial count is inconsistent", ErrInvalidExperimentRecord)
+	}
+	return plan, nil
+}
+
+// GetInTx returns the immutable plan using the caller's transaction.
+func (r *ExperimentRepository) GetInTx(ctx context.Context, tx pgx.Tx, experimentID string) (experiment.Plan, error) {
+	if r == nil || r.db == nil || tx == nil {
+		return experiment.Plan{}, errors.New("experiment repository and transaction are required")
+	}
+	var payload string
+	if err := tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id = $1", experimentID).Scan(&payload); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return experiment.Plan{}, ErrExperimentNotFound
+		}
+		return experiment.Plan{}, fmt.Errorf("read experiment plan in transaction: %w", err)
 	}
 	var plan experiment.Plan
 	if err := json.Unmarshal([]byte(payload), &plan); err != nil {
