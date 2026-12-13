@@ -10,7 +10,6 @@ import (
 	"time"
 
 	appBacktest "github.com/Fatih918/crypto-tools/internal/application/backtest"
-	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
