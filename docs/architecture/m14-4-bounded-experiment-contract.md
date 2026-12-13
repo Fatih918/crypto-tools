@@ -170,3 +170,16 @@ This increment supplies persistence primitives only. It does not yet add the app
 - A retry after an explicitly recorded trial failure creates a new M13 run and appends the next trial attempt. Prior trial events and M13 runs remain immutable.
 
 This increment only establishes atomic start and run binding. It does not execute the M13 pipeline, finalize trial success/failure, propagate cancellation, or register `experiment.trial.execute` in the worker supervisor. Those remain subsequent M14.4.4 increments. The worker must not be enabled until all managed lifecycle paths are wired and acceptance-tested.
+
+
+## M14.4.4.3 — Atomic application trial finalization
+
+`internal/application/experiment.TrialFinalizationService` composes the existing M13 repositories and queue transaction primitives.
+
+- Successful finalization verifies the active queue lease, locks the exact running trial attempt, persists the M13 result, reads the persisted result fingerprint, appends the M13 succeeded event, appends the trial succeeded event with that exact digest, and completes the queue job in one transaction.
+- Failure finalization first transitions the queue under its lease. A retryable failure that remains eligible for retry requeues the job and leaves the trial attempt and M13 run running so the next lease resumes the same run. Exhausted/permanent failures append both the M13 failed event and trial failed event in the same transaction.
+- If a cancellation request is already persisted, the queue repository gives cancellation precedence; the service appends both M13 cancelled and trial cancelled events instead of failure.
+- All finalization paths preserve queue -> trial -> M13 run lock ordering. Caller-owned transactions are committed only after every corresponding durable write succeeds.
+- PostgreSQL success acceptance verifies queue completion, terminal M13 run state, persisted result reconstruction, and a trial event bound to the stored result digest.
+
+This increment adds application finalization services only. It does not register the experiment job type or execute the M13 pipeline from an experiment worker; the next increment owns the managed handler and full retry/cancellation worker integration.
