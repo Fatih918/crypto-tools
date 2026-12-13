@@ -14,10 +14,11 @@ import (
 )
 
 var (
-	ErrExperimentNotFound      = errors.New("experiment not found")
-	ErrExperimentConflict      = errors.New("experiment already exists")
-	ErrExperimentTrialNotFound = errors.New("experiment trial not found")
-	ErrInvalidExperimentRecord = errors.New("invalid experiment record")
+	ErrExperimentNotFound            = errors.New("experiment not found")
+	ErrExperimentConflict            = errors.New("experiment already exists")
+	ErrExperimentIdempotencyConflict = errors.New("experiment idempotency key was reused with different input")
+	ErrExperimentTrialNotFound       = errors.New("experiment trial not found")
+	ErrInvalidExperimentRecord       = errors.New("invalid experiment record")
 )
 
 type experimentDB interface {
@@ -40,6 +41,25 @@ func (r *ExperimentRepository) Create(ctx context.Context, experimentID string, 
 	if r == nil || r.db == nil {
 		return errors.New("experiment repository is not initialized")
 	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin experiment creation: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := r.CreateInTx(ctx, tx, experimentID, plan, createdAt); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit experiment creation: %w", err)
+	}
+	return nil
+}
+
+// CreateInTx persists an immutable plan and all trials using the caller's transaction.
+func (r *ExperimentRepository) CreateInTx(ctx context.Context, tx pgx.Tx, experimentID string, plan experiment.Plan, createdAt time.Time) error {
+	if r == nil || r.db == nil || tx == nil {
+		return errors.New("experiment repository and transaction are required")
+	}
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return fmt.Errorf("%w: canonical UUID and explicit UTC creation time are required", ErrInvalidExperimentRecord)
 	}
@@ -60,13 +80,6 @@ func (r *ExperimentRepository) Create(ctx context.Context, experimentID string, 
 	if err != nil {
 		return fmt.Errorf("serialize experiment limits: %w", err)
 	}
-
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin experiment creation: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
 	_, err = tx.Exec(ctx, `INSERT INTO cip.experiments
         (experiment_id, experiment_schema_version, fingerprint, strategy_id, strategy_version,
          implementation_id, dataset_fingerprint, dataset_candle_count, trial_count, resource_limits, plan_payload, created_at)
@@ -82,7 +95,8 @@ func (r *ExperimentRepository) Create(ctx context.Context, experimentID string, 
 		return fmt.Errorf("insert experiment definition: %w", err)
 	}
 	for _, trial := range plan.Trials {
-		if trial.ID == "" || trial.Ordinal < 0 || len(trial.ParameterFingerprint) != 64 || len(trial.BacktestInputFingerprint) != 64 || !json.Valid(trial.Parameters) {
+		if trial.ID == "" || trial.Ordinal < 0 || len(trial.ParameterFingerprint) != 64 ||
+			len(trial.BacktestInputFingerprint) != 64 || !json.Valid(trial.Parameters) {
 			return fmt.Errorf("%w: trial %d is incomplete", ErrInvalidExperimentRecord, trial.Ordinal)
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trials
@@ -97,10 +111,54 @@ func (r *ExperimentRepository) Create(ctx context.Context, experimentID string, 
 			return fmt.Errorf("insert initial trial event %q: %w", trial.ID, err)
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit experiment creation: %w", err)
-	}
 	return nil
+}
+
+// CreateIdempotent atomically binds a caller idempotency key to an immutable plan.
+// Repeating the same key and fingerprint returns the original experiment; reusing
+// the key for different input is rejected.
+func (r *ExperimentRepository) CreateIdempotent(ctx context.Context, experimentID, idempotencyKey string, plan experiment.Plan, createdAt time.Time) (string, bool, error) {
+	if r == nil || r.db == nil {
+		return "", false, errors.New("experiment repository is not initialized")
+	}
+	if strings.TrimSpace(idempotencyKey) != idempotencyKey || len(idempotencyKey) < 1 || len(idempotencyKey) > 200 {
+		return "", false, fmt.Errorf("%w: idempotency key must contain 1 to 200 characters without edge whitespace", ErrInvalidExperimentRecord)
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return "", false, fmt.Errorf("begin idempotent experiment submission: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", idempotencyKey); err != nil {
+		return "", false, fmt.Errorf("lock experiment idempotency key: %w", err)
+	}
+	var existingID, existingFingerprint string
+	err = tx.QueryRow(ctx, `SELECT experiment_id::text, fingerprint
+        FROM cip.experiment_submission_keys WHERE idempotency_key=$1`, idempotencyKey).Scan(&existingID, &existingFingerprint)
+	if err == nil {
+		if existingFingerprint != plan.Fingerprint {
+			return "", false, ErrExperimentIdempotencyConflict
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return "", false, fmt.Errorf("commit idempotent experiment lookup: %w", err)
+		}
+		return existingID, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", false, fmt.Errorf("lookup experiment idempotency key: %w", err)
+	}
+	if err := r.CreateInTx(ctx, tx, experimentID, plan, createdAt); err != nil {
+		return "", false, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_submission_keys
+        (idempotency_key, experiment_id, fingerprint, created_at) VALUES ($1, $2, $3, $4)`,
+		idempotencyKey, experimentID, plan.Fingerprint, createdAt); err != nil {
+		return "", false, fmt.Errorf("persist experiment idempotency key: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", false, fmt.Errorf("commit idempotent experiment submission: %w", err)
+	}
+	return experimentID, true, nil
 }
 
 // Get returns the bounded, immutable plan payload. Trial count is capped by M14.4.1.
