@@ -194,7 +194,6 @@ func TestBacktestMissingDataMustMatchScopeAndEvaluationRange(t *testing.T) {
 	}
 }
 
-
 func TestFingerprintBacktestInputChangesWithStrategyImplementationID(t *testing.T) {
 	first := validBacktestReproducibilityInput()
 	second := validBacktestReproducibilityInput()
