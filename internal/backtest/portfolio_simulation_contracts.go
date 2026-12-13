@@ -13,12 +13,15 @@ import (
 // the information-availability timestamp; execution may only occur at the
 // matching next-candle open.
 type PortfolioSignal struct {
-	CandidateID    string             `json:"candidate_id"`
-	InstrumentID   string             `json:"instrument_id"`
-	Timeframe      string             `json:"timeframe"`
-	Side           PatternOutcomeSide `json:"side"`
-	ConfirmedAt    time.Time          `json:"confirmed_at"`
-	StructuralStop string             `json:"structural_stop"`
+	CandidateID       string             `json:"candidate_id"`
+	InstrumentID      string             `json:"instrument_id"`
+	Timeframe         string             `json:"timeframe"`
+	Side              PatternOutcomeSide `json:"side"`
+	ConfirmedAt       time.Time          `json:"confirmed_at"`
+	StructuralStop    string             `json:"structural_stop"`
+	FeatureRangeStart time.Time          `json:"feature_range_start,omitempty"`
+	FeatureRangeEnd   time.Time          `json:"feature_range_end,omitempty"`
+	AvailableAt       time.Time          `json:"available_at,omitempty"`
 }
 
 func (s PortfolioSignal) Validate() error {
@@ -36,6 +39,30 @@ func (s PortfolioSignal) Validate() error {
 	}
 	if err := validatePositiveDecimal("signal structural stop", s.StructuralStop); err != nil {
 		return err
+	}
+	if !s.FeatureRangeStart.IsZero() || !s.FeatureRangeEnd.IsZero() || !s.AvailableAt.IsZero() {
+		if err := validateUTCTimestamp(s.FeatureRangeStart); err != nil {
+			return fmt.Errorf("signal feature range start: %w", err)
+		}
+		if err := validateUTCTimestamp(s.FeatureRangeEnd); err != nil {
+			return fmt.Errorf("signal feature range end: %w", err)
+		}
+		if err := validateUTCTimestamp(s.AvailableAt); err != nil {
+			return fmt.Errorf("signal availability: %w", err)
+		}
+		if !s.FeatureRangeStart.Before(s.FeatureRangeEnd) || !s.FeatureRangeEnd.Equal(s.AvailableAt) {
+			return errors.New("signal feature interval must be non-empty and end at its availability timestamp")
+		}
+		if !s.ConfirmedAt.After(s.AvailableAt) {
+			return errors.New("signal execution timestamp must follow feature availability")
+		}
+		interval, err := timeframeDuration(s.Timeframe)
+		if err != nil {
+			return err
+		}
+		if s.ConfirmedAt.Sub(s.AvailableAt) > interval {
+			return errors.New("signal execution timestamp exceeds one timeframe after feature availability")
+		}
 	}
 	return nil
 }
