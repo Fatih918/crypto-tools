@@ -3,6 +3,7 @@ package backtest
 import (
 	"context"
 	"encoding/json"
+	"math/big"
 	"fmt"
 	"reflect"
 	"testing"
@@ -141,8 +142,8 @@ func TestInverseHeadShouldersV1RejectsShoulderMismatch(t *testing.T) {
 
 func TestInverseHeadShouldersV1RejectsBreakoutOutsideTwentyBarWindow(t *testing.T) {
 	candles := inverseHeadShouldersFixture(41)
-	candles[38].Open, candles[38].High, candles[38].Low, candles[38].Close = "112", "114", "111", "113"
-	candles[39].Open = "113"
+	candles[38].Open, candles[38].High, candles[38].Low, candles[38].Close = "115", "117", "114", "116"
+	candles[39].Open, candles[39].High, candles[39].Low, candles[39].Close = "116", "118", "115", "117"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
 		Candles:  candles,
@@ -198,5 +199,88 @@ func TestInverseHeadShouldersV1HonorsCancellation(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("Execute() error = nil, want context cancellation")
+	}
+}
+
+
+func TestInverseHeadShouldersV1AcceptsBreakoutOnTwentiethWaitBar(t *testing.T) {
+	candles := inverseHeadShouldersFixture(40)
+	candles[37].Open, candles[37].High, candles[37].Low, candles[37].Close = "115", "117", "114", "116"
+	candles[38].Open, candles[38].High, candles[38].Low, candles[38].Close = "116", "118", "115", "117"
+	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+		Manifest: inverseHeadShouldersManifest(candles, `{}`),
+		Candles:  candles,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if len(signals) != 1 {
+		t.Fatalf("signals = %d, want breakout on exactly the twentieth wait candle", len(signals))
+	}
+	if !signals[0].ConfirmedAt.Equal(candles[38].OpenTime) {
+		t.Fatalf("execution time = %s, want next candle open %s", signals[0].ConfirmedAt, candles[38].OpenTime)
+	}
+}
+
+func TestInverseHeadShouldersV1RejectsBreakoutWithoutNextCandle(t *testing.T) {
+	candles := inverseHeadShouldersFixture(19)
+	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
+	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+		Manifest: inverseHeadShouldersManifest(candles, `{}`),
+		Candles:  candles,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if len(signals) != 0 {
+		t.Fatalf("signals = %+v, want no entry without the exact next candle", signals)
+	}
+}
+
+func TestInverseHeadShouldersV1RejectsShallowAndDeepHead(t *testing.T) {
+	for _, headLow := range []string{"94.5", "70"} {
+		t.Run(headLow, func(t *testing.T) {
+			candles := inverseHeadShouldersFixture(22)
+			candles[9].Low = headLow
+			candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
+			candles[19].Open = "113"
+			signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+				Manifest: inverseHeadShouldersManifest(candles, `{}`),
+				Candles:  candles,
+			})
+			if err != nil {
+				t.Fatalf("Execute() error = %v", err)
+			}
+			if len(signals) != 0 {
+				t.Fatalf("signals = %+v, want head depth %s rejected", signals, headLow)
+			}
+		})
+	}
+}
+
+func TestInterpolatedNecklineSupportsRisingFallingAndFlatLines(t *testing.T) {
+	tests := []struct {
+		name string
+		n1 string
+		n2 string
+		want string
+	}{
+		{name: "rising", n1: "100", n2: "110", want: "105"},
+		{name: "falling", n1: "110", n2: "100", want: "105"},
+		{name: "flat", n1: "100", n2: "100", want: "100"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			n1, _ := new(big.Rat).SetString(test.n1)
+			n2, _ := new(big.Rat).SetString(test.n2)
+			got, err := interpolatedNeckline(n1, n2, 5, 10)
+			if err != nil {
+				t.Fatalf("interpolatedNeckline() error = %v", err)
+			}
+			want, _ := new(big.Rat).SetString(test.want)
+			if got.Cmp(want) != 0 {
+				t.Fatalf("neckline = %s, want %s", got.RatString(), want.RatString())
+			}
+		})
 	}
 }
