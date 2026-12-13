@@ -155,21 +155,21 @@ func submissionPlan(t *testing.T, trialCount int) domain.Plan {
 	for i := range trials {
 		trials[i] = domain.Trial{
 			Ordinal: i, ID: "trial-" + submissionUUID(t),
-			Parameters: []byte(fmt.Sprintf(`{"window":%d}`, 10+i)),
-			ParameterFingerprint: submissionHash(t),
+			Parameters:               []byte(fmt.Sprintf(`{"window":%d}`, 10+i)),
+			ParameterFingerprint:     submissionHash(t),
 			BacktestInputFingerprint: submissionHash(t),
 		}
 	}
 	return domain.Plan{
-		SchemaVersion: domain.ExperimentSchemaVersion,
-		Fingerprint: submissionHash(t),
-		Strategy: structStrategyIdentity(),
-		ImplementationID: "integration-strategy.v1",
+		SchemaVersion:      domain.ExperimentSchemaVersion,
+		Fingerprint:        submissionHash(t),
+		Strategy:           structStrategyIdentity(),
+		ImplementationID:   "integration-strategy.v1",
 		DatasetFingerprint: submissionHash(t),
 		DatasetCandleCount: 100,
-		TrialCount: trialCount,
-		Limits: domain.DefaultResourceLimits(),
-		Trials: trials,
+		TrialCount:         trialCount,
+		Limits:             domain.DefaultResourceLimits(),
+		Trials:             trials,
 	}
 }
 
