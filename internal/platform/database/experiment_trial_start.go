@@ -16,10 +16,11 @@ type TrialStartDecision struct {
 	Created       bool
 }
 
-// BeginTrialAttemptInTx appends a running trial event and binds it to one M13
-// run in the caller's transaction. A worker retry that finds an existing
-// running event reuses its run ID rather than creating a second logical run.
-func (r *ExperimentRepository) BeginTrialAttemptInTx(
+// ResolveTrialAttemptInTx locks the trial and determines whether this delivery
+// must create a new M13 run or reuse the run already bound to a running attempt.
+// The caller must insert a new M13 run before appending its trial event because
+// experiment_trial_events.backtest_run_id has a foreign key to backtest_runs.
+func (r *ExperimentRepository) ResolveTrialAttemptInTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	experimentID, trialID string,
@@ -81,11 +82,7 @@ func (r *ExperimentRepository) BeginTrialAttemptInTx(
 	}
 
 	nextAttempt := previousAttempt + 1
-	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trial_events
-		(trial_id, attempt_number, event_type, occurred_at, backtest_run_id)
-		VALUES ($1,$2,'running',$3,$4)`, trialID, nextAttempt, occurredAt, proposedRunID); err != nil {
-		return TrialStartDecision{}, fmt.Errorf("append running experiment trial event: %w", err)
-	}
+
 	return TrialStartDecision{
 		BacktestRunID: proposedRunID,
 		AttemptNumber: nextAttempt,
@@ -115,6 +112,48 @@ func (r *BacktestRunRepository) AssertInputFingerprintInTx(
 	}
 	if actual != expectedFingerprint {
 		return fmt.Errorf("%w: existing M13 run input fingerprint differs from reconstructed trial input", ErrInvalidBacktestRun)
+	}
+	return nil
+}
+
+
+// AppendRunningTrialEventInTx records the newly created M13 run after its
+// manifest row exists, satisfying the event's foreign-key constraint. The
+// trial row lock acquired by ResolveTrialAttemptInTx is held until transaction
+// completion, so no competing worker can change the decision in between.
+func (r *ExperimentRepository) AppendRunningTrialEventInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	trialID string,
+	attemptNumber int,
+	runID string,
+	occurredAt time.Time,
+) error {
+	if r == nil || r.db == nil || tx == nil || strings.TrimSpace(trialID) != trialID ||
+		trialID == "" || strings.TrimSpace(runID) != runID || runID == "" ||
+		attemptNumber <= 0 || occurredAt.IsZero() || occurredAt.Location() != time.UTC {
+		return fmt.Errorf("%w: trial/run IDs, positive attempt and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
+	}
+	var current string
+	var previousAttempt int
+	var previousAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT event_type, attempt_number, occurred_at
+		FROM cip.experiment_trial_events WHERE trial_id=$1 ORDER BY event_id DESC LIMIT 1`,
+		trialID).Scan(&current, &previousAttempt, &previousAt); err != nil {
+		return fmt.Errorf("read locked trial lifecycle before running append: %w", err)
+	}
+	if occurredAt.Before(previousAt.UTC()) {
+		return fmt.Errorf("%w: trial event timestamp precedes prior event", ErrInvalidExperimentRecord)
+	}
+	valid := (current == "queued" && previousAttempt == 0 && attemptNumber == 1) ||
+		(current == "failed" && attemptNumber == previousAttempt+1)
+	if !valid {
+		return fmt.Errorf("%w: trial changed before running event append (%s, attempt %d)", ErrInvalidExperimentRecord, current, previousAttempt)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trial_events
+		(trial_id, attempt_number, event_type, occurred_at, backtest_run_id)
+		VALUES ($1,$2,'running',$3,$4)`, trialID, attemptNumber, occurredAt, runID); err != nil {
+		return fmt.Errorf("append running experiment trial event: %w", err)
 	}
 	return nil
 }
