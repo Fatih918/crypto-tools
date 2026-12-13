@@ -145,6 +145,9 @@ func (executor *InverseHeadShouldersV1Executor) Execute(ctx context.Context, inp
 	if input.Manifest.Input.Strategy.Identity != executor.Identity() {
 		return nil, errors.New("manifest strategy identity does not match inverse head-and-shoulders v1")
 	}
+	if input.Manifest.Input.Strategy.ImplementationID != InverseHeadShouldersImplementation {
+		return nil, errors.New("manifest strategy implementation ID does not match inverse head-and-shoulders v1")
+	}
 	definition := InverseHeadShouldersV1Definition()
 	if err := definition.Validate(); err != nil {
 		return nil, fmt.Errorf("validate inverse head-and-shoulders definition: %w", err)
