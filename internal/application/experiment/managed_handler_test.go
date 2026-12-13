@@ -12,9 +12,9 @@ import (
 )
 
 type managedTrialPipelineStub struct {
-	runID string
+	runID  string
 	output appBacktest.ExecutionOutput
-	err error
+	err    error
 }
 
 func (s *managedTrialPipelineStub) Execute(_ context.Context, runID string) (appBacktest.ExecutionOutput, error) {
@@ -23,9 +23,9 @@ func (s *managedTrialPipelineStub) Execute(_ context.Context, runID string) (app
 }
 
 type managedTrialStarterStub struct {
-	result TrialStart
+	result  TrialStart
 	request TrialStartRequest
-	err error
+	err     error
 }
 
 func (s *managedTrialStarterStub) Start(_ context.Context, request TrialStartRequest) (TrialStart, error) {
@@ -35,7 +35,7 @@ func (s *managedTrialStarterStub) Start(_ context.Context, request TrialStartReq
 
 type managedTrialSuccessStub struct {
 	request TrialSuccessFinalizationRequest
-	err error
+	err     error
 }
 
 func (s *managedTrialSuccessStub) FinalizeSuccess(_ context.Context, request TrialSuccessFinalizationRequest) error {
@@ -45,8 +45,8 @@ func (s *managedTrialSuccessStub) FinalizeSuccess(_ context.Context, request Tri
 
 type managedTrialFailureStub struct {
 	request TrialFailureFinalizationRequest
-	status string
-	err error
+	status  string
+	err     error
 }
 
 func (s *managedTrialFailureStub) FinalizeFailure(_ context.Context, request TrialFailureFinalizationRequest) (string, error) {
@@ -56,13 +56,13 @@ func (s *managedTrialFailureStub) FinalizeFailure(_ context.Context, request Tri
 
 func validManagedTrialJob() jobs.Job {
 	return jobs.Job{
-		ID: "job-1",
-		JobType: TrialExecuteJobType,
+		ID:            "job-1",
+		JobType:       TrialExecuteJobType,
 		SchemaVersion: TrialExecuteJobSchema,
 		Payload: map[string]any{
 			"experiment_id": "experiment-1",
-			"trial_id": "trial-1",
-			"ordinal": float64(2),
+			"trial_id":      "trial-1",
+			"ordinal":       float64(2),
 		},
 	}
 }
@@ -79,7 +79,9 @@ func TestManagedHandlerRunsAndFinalizesExactTrialBinding(t *testing.T) {
 	success := &managedTrialSuccessStub{}
 	failure := &managedTrialFailureStub{}
 	handler, err := NewManagedHandler(pipeline, start, success, failure)
-	if err != nil { t.Fatalf("create handler: %v", err) }
+	if err != nil {
+		t.Fatalf("create handler: %v", err)
+	}
 	fixedTime := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	handler.now = func() time.Time { return fixedTime }
 
@@ -91,8 +93,12 @@ func TestManagedHandlerRunsAndFinalizesExactTrialBinding(t *testing.T) {
 		t.Fatalf("unexpected start request: %+v", start.request)
 	}
 	value, err := handler.Execute(context.Background(), job)
-	if err != nil { t.Fatalf("execute: %v", err) }
-	if pipeline.runID != "run-1" { t.Fatalf("pipeline run ID = %q, want run-1", pipeline.runID) }
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if pipeline.runID != "run-1" {
+		t.Fatalf("pipeline run ID = %q, want run-1", pipeline.runID)
+	}
 	if err := handler.FinalizeSuccess(context.Background(), job, "worker-1", value); err != nil {
 		t.Fatalf("finalize success: %v", err)
 	}
@@ -115,13 +121,21 @@ func TestManagedHandlerRetryAndCancellationUseSameAttemptBinding(t *testing.T) {
 	}}
 	failure := &managedTrialFailureStub{status: "queued"}
 	handler, err := NewManagedHandler(&managedTrialPipelineStub{}, start, &managedTrialSuccessStub{}, failure)
-	if err != nil { t.Fatalf("create handler: %v", err) }
-	if err := handler.Start(context.Background(), job, "worker-1"); err != nil { t.Fatalf("start: %v", err) }
+	if err != nil {
+		t.Fatalf("create handler: %v", err)
+	}
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
 
 	status, err := handler.FinalizeFailure(context.Background(), job, "worker-1",
 		jobs.JobError{Code: "TEMPORARY", Message: "temporary", Retryable: true}, time.Second)
-	if err != nil { t.Fatalf("finalize retry: %v", err) }
-	if status != "queued" { t.Fatalf("retry status = %q, want queued", status) }
+	if err != nil {
+		t.Fatalf("finalize retry: %v", err)
+	}
+	if status != "queued" {
+		t.Fatalf("retry status = %q, want queued", status)
+	}
 	if failure.request.Attempt != 1 || failure.request.BacktestRunID != "run-retry" {
 		t.Fatalf("retry did not retain exact trial binding: %+v", failure.request)
 	}
@@ -131,7 +145,9 @@ func TestManagedHandlerRetryAndCancellationUseSameAttemptBinding(t *testing.T) {
 
 	start.result.Attempt = 2
 	start.result.BacktestRunID = "run-cancel"
-	if err := handler.Start(context.Background(), job, "worker-1"); err != nil { t.Fatalf("restart: %v", err) }
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
 	failure.status = "cancelled"
 	if err := handler.FinalizeCancellation(context.Background(), job, "worker-1"); err != nil {
 		t.Fatalf("finalize cancellation: %v", err)
@@ -150,14 +166,18 @@ func TestManagedHandlerRejectsMalformedPayloadAndOutputBinding(t *testing.T) {
 	}}
 	handler, err := NewManagedHandler(&managedTrialPipelineStub{}, start,
 		&managedTrialSuccessStub{}, &managedTrialFailureStub{status: "failed"})
-	if err != nil { t.Fatalf("create handler: %v", err) }
+	if err != nil {
+		t.Fatalf("create handler: %v", err)
+	}
 
 	bad := validManagedTrialJob()
 	bad.Payload["extra"] = true
 	if err := handler.Start(context.Background(), bad, "worker-1"); err == nil {
 		t.Fatal("expected unexpected payload field to be rejected")
 	}
-	if err := handler.Start(context.Background(), job, "worker-1"); err != nil { t.Fatalf("start: %v", err) }
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
 	err = handler.FinalizeSuccess(context.Background(), job, "worker-1",
 		appBacktest.ExecutionOutput{Simulation: domainBacktest.PortfolioSimulationResult{RunID: "different-run"}})
 	if err == nil {
@@ -170,7 +190,11 @@ func TestManagedHandlerRejectsMalformedPayloadAndOutputBinding(t *testing.T) {
 
 func TestParseTrialJobRequiresExactReferencePayload(t *testing.T) {
 	job := validManagedTrialJob()
-	if _, err := parseTrialJob(job); err != nil { t.Fatalf("valid job rejected: %v", err) }
+	if _, err := parseTrialJob(job); err != nil {
+		t.Fatalf("valid job rejected: %v", err)
+	}
 	job.Payload["ordinal"] = 2.5
-	if _, err := parseTrialJob(job); err == nil { t.Fatal("fractional ordinal accepted") }
+	if _, err := parseTrialJob(job); err == nil {
+		t.Fatal("fractional ordinal accepted")
+	}
 }

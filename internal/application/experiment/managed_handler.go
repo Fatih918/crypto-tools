@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	ErrInvalidTrialJob = errors.New("invalid experiment trial job")
+	ErrInvalidTrialJob    = errors.New("invalid experiment trial job")
 	ErrInvalidTrialOutput = errors.New("invalid experiment trial execution output")
 )
 
@@ -38,18 +38,18 @@ type trialFailureFinalizer interface {
 
 type managedTrialReference struct {
 	experimentID string
-	trialID string
-	ordinal int
+	trialID      string
+	ordinal      int
 }
 
 type ManagedHandler struct {
 	pipeline trialExecutionPipeline
-	start trialStarter
-	success trialSuccessFinalizer
-	failure trialFailureFinalizer
-	now func() time.Time
+	start    trialStarter
+	success  trialSuccessFinalizer
+	failure  trialFailureFinalizer
+	now      func() time.Time
 
-	mu sync.Mutex
+	mu      sync.Mutex
 	started map[string]TrialStart
 }
 
@@ -64,11 +64,11 @@ func NewManagedHandler(
 	}
 	return &ManagedHandler{
 		pipeline: pipeline,
-		start: start,
-		success: success,
-		failure: failure,
-		now: func() time.Time { return time.Now().UTC() },
-		started: make(map[string]TrialStart),
+		start:    start,
+		success:  success,
+		failure:  failure,
+		now:      func() time.Time { return time.Now().UTC() },
+		started:  make(map[string]TrialStart),
 	}, nil
 }
 
@@ -85,11 +85,11 @@ func (h *ManagedHandler) Start(ctx context.Context, job jobs.Job, workerID strin
 	}
 	started, err := h.start.Start(ctx, TrialStartRequest{
 		ExperimentID: ref.experimentID,
-		TrialID: ref.trialID,
-		Ordinal: ref.ordinal,
-		JobID: job.ID,
-		WorkerID: workerID,
-		StartedAt: h.timestamp(),
+		TrialID:      ref.trialID,
+		Ordinal:      ref.ordinal,
+		JobID:        job.ID,
+		WorkerID:     workerID,
+		StartedAt:    h.timestamp(),
 	})
 	if err != nil {
 		return fmt.Errorf("start experiment trial under active queue lease: %w", err)
@@ -152,16 +152,16 @@ func (h *ManagedHandler) FinalizeSuccess(ctx context.Context, job jobs.Job, work
 		return permanentTrialJobError("INVALID_WORKER_ID", errors.New("worker ID is required"))
 	}
 	if err := h.success.FinalizeSuccess(ctx, TrialSuccessFinalizationRequest{
-		ExperimentID: ref.experimentID,
-		TrialID: ref.trialID,
-		Ordinal: ref.ordinal,
-		Attempt: started.Attempt,
+		ExperimentID:  ref.experimentID,
+		TrialID:       ref.trialID,
+		Ordinal:       ref.ordinal,
+		Attempt:       started.Attempt,
 		BacktestRunID: started.BacktestRunID,
-		JobID: job.ID,
-		WorkerID: workerID,
-		FinishedAt: h.timestamp(),
-		Simulation: output.Simulation,
-		Metrics: output.Metrics,
+		JobID:         job.ID,
+		WorkerID:      workerID,
+		FinishedAt:    h.timestamp(),
+		Simulation:    output.Simulation,
+		Metrics:       output.Metrics,
 	}); err != nil {
 		return fmt.Errorf("atomically finalize successful experiment trial: %w", err)
 	}
@@ -195,16 +195,16 @@ func (h *ManagedHandler) FinalizeFailure(
 		return "", errors.New("worker ID and structured trial failure are required")
 	}
 	status, err := h.failure.FinalizeFailure(ctx, TrialFailureFinalizationRequest{
-		ExperimentID: ref.experimentID,
-		TrialID: ref.trialID,
-		Ordinal: ref.ordinal,
-		Attempt: started.Attempt,
+		ExperimentID:  ref.experimentID,
+		TrialID:       ref.trialID,
+		Ordinal:       ref.ordinal,
+		Attempt:       started.Attempt,
 		BacktestRunID: started.BacktestRunID,
-		JobID: job.ID,
-		WorkerID: workerID,
-		OccurredAt: h.timestamp(),
-		Failure: failure,
-		RetryDelay: retryDelay,
+		JobID:         job.ID,
+		WorkerID:      workerID,
+		OccurredAt:    h.timestamp(),
+		Failure:       failure,
+		RetryDelay:    retryDelay,
 	})
 	if err != nil {
 		return "", fmt.Errorf("atomically finalize failed experiment trial: %w", err)
@@ -215,8 +215,8 @@ func (h *ManagedHandler) FinalizeFailure(
 
 func (h *ManagedHandler) FinalizeCancellation(ctx context.Context, job jobs.Job, workerID string) error {
 	status, err := h.FinalizeFailure(ctx, job, workerID, jobs.JobError{
-		Code: "EXPERIMENT_TRIAL_CANCELLED",
-		Message: "experiment trial cancellation was requested",
+		Code:      "EXPERIMENT_TRIAL_CANCELLED",
+		Message:   "experiment trial cancellation was requested",
 		Retryable: false,
 	}, 0)
 	if err != nil {
@@ -288,11 +288,15 @@ func trialOrdinal(value any) (int, bool) {
 	case int32:
 		return int(typed), true
 	case int64:
-		if int64(int(typed)) != typed { return 0, false }
+		if int64(int(typed)) != typed {
+			return 0, false
+		}
 		return int(typed), true
 	case float64:
 		if math.IsNaN(typed) || math.IsInf(typed, 0) || math.Trunc(typed) != typed ||
-			typed > float64(math.MaxInt) || typed < float64(math.MinInt) { return 0, false }
+			typed > float64(math.MaxInt) || typed < float64(math.MinInt) {
+			return 0, false
+		}
 		return int(typed), true
 	default:
 		return 0, false
@@ -301,17 +305,19 @@ func trialOrdinal(value any) (int, bool) {
 
 type classifiedTrialJobError struct {
 	failure jobs.JobError
-	cause error
+	cause   error
 }
 
-func (e classifiedTrialJobError) Error() string { return e.failure.Code + ": " + e.failure.Message + ": " + e.cause.Error() }
-func (e classifiedTrialJobError) Unwrap() error { return e.cause }
+func (e classifiedTrialJobError) Error() string {
+	return e.failure.Code + ": " + e.failure.Message + ": " + e.cause.Error()
+}
+func (e classifiedTrialJobError) Unwrap() error             { return e.cause }
 func (e classifiedTrialJobError) JobFailure() jobs.JobError { return e.failure }
 
 func permanentTrialJobError(code string, cause error) error {
 	return classifiedTrialJobError{
 		failure: jobs.JobError{Code: code, Message: cause.Error(), Retryable: false},
-		cause: cause,
+		cause:   cause,
 	}
 }
 
@@ -328,12 +334,12 @@ func classifyTrialExecutionError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return classifiedTrialJobError{
 			failure: jobs.JobError{Code: "EXPERIMENT_TRIAL_EXECUTION_INTERRUPTED", Message: "experiment trial execution was interrupted", Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	default:
 		return classifiedTrialJobError{
 			failure: jobs.JobError{Code: "EXPERIMENT_TRIAL_EXECUTION_FAILED", Message: err.Error(), Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	}
 }

@@ -492,7 +492,6 @@ func TestUnregisteredBacktestJobNeverFallsThroughToGenericExecutor(t *testing.T)
 	}
 }
 
-
 func TestUnregisteredExperimentJobNeverFallsThroughToGenericExecutor(t *testing.T) {
 	repository := &fakeRepository{}
 	executor := fakeExecutor{execute: func(context.Context, workerprotocol.JobEnvelope) (workerprotocol.JobResult, error) {
