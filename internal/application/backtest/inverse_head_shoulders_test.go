@@ -297,3 +297,62 @@ func TestInverseHeadShouldersV1RejectsImplementationIdentityMismatch(t *testing.
 		t.Fatal("Execute() error = nil, want implementation identity mismatch")
 	}
 }
+
+
+func TestInverseHeadShouldersV1RejectsEntryAtOrBelowStructuralStop(t *testing.T) {
+	candles := inverseHeadShouldersFixture(22)
+	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
+	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "95", "97", "94", "96"
+	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+		Manifest: inverseHeadShouldersManifest(candles, `{}`),
+		Candles:  candles,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if len(signals) != 0 {
+		t.Fatalf("signals = %+v, want entry at/below right-shoulder stop rejected", signals)
+	}
+}
+
+func TestInverseHeadShouldersV1RejectsGapsAndNonFinalCandles(t *testing.T) {
+	tests := []struct {
+		name string
+		mutate func([]marketdata.Candle)
+	}{
+		{
+			name: "gap",
+			mutate: func(candles []marketdata.Candle) {
+				for i := 10; i < len(candles); i++ {
+					candles[i].OpenTime = candles[i].OpenTime.Add(time.Hour)
+					candles[i].CloseTime = candles[i].CloseTime.Add(time.Hour)
+				}
+			},
+		},
+		{
+			name: "provisional",
+			mutate: func(candles []marketdata.Candle) {
+				candles[18].IsFinal = false
+			},
+		},
+		{
+			name: "suspect quality",
+			mutate: func(candles []marketdata.Candle) {
+				candles[18].QualityStatus = "suspect"
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			candles := inverseHeadShouldersFixture(22)
+			test.mutate(candles)
+			_, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+				Manifest: inverseHeadShouldersManifest(candles, `{}`),
+				Candles:  candles,
+			})
+			if err == nil {
+				t.Fatal("Execute() error = nil, want invalid dataset rejected")
+			}
+		})
+	}
+}
