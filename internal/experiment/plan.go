@@ -14,19 +14,19 @@ import (
 )
 
 const (
-	ExperimentSchemaVersion = 1
-	DefaultMaxTrials        = 32
-	HardMaxTrials            = 256
+	ExperimentSchemaVersion         = 1
+	DefaultMaxTrials                = 32
+	HardMaxTrials                   = 256
 	DefaultMaxCandlesPerTrial int64 = 50000
 	HardMaxCandlesPerTrial    int64 = 500000
 	DefaultMaxTotalCandles    int64 = 250000
 	HardMaxTotalCandles       int64 = 2000000
-	DefaultMaxParallelWorkers = 1
-	HardMaxParallelWorkers    = 4
+	DefaultMaxParallelWorkers       = 1
+	HardMaxParallelWorkers          = 4
 )
 
 var (
-	ErrInvalidExperiment = errors.New("invalid experiment definition")
+	ErrInvalidExperiment  = errors.New("invalid experiment definition")
 	ErrExperimentTooLarge = errors.New("experiment exceeds configured resource bounds")
 )
 
@@ -36,17 +36,17 @@ type ParameterGridDimension struct {
 }
 
 type ResourceLimits struct {
-	MaxTrials               int   `json:"max_trials"`
-	MaxCandlesPerTrial      int64 `json:"max_candles_per_trial"`
-	MaxTotalCandles         int64 `json:"max_total_candles"`
-	MaxParallelWorkers      int   `json:"max_parallel_workers"`
+	MaxTrials          int   `json:"max_trials"`
+	MaxCandlesPerTrial int64 `json:"max_candles_per_trial"`
+	MaxTotalCandles    int64 `json:"max_total_candles"`
+	MaxParallelWorkers int   `json:"max_parallel_workers"`
 }
 
 func DefaultResourceLimits() ResourceLimits {
 	return ResourceLimits{
-		MaxTrials: DefaultMaxTrials,
+		MaxTrials:          DefaultMaxTrials,
 		MaxCandlesPerTrial: DefaultMaxCandlesPerTrial,
-		MaxTotalCandles: DefaultMaxTotalCandles,
+		MaxTotalCandles:    DefaultMaxTotalCandles,
 		MaxParallelWorkers: DefaultMaxParallelWorkers,
 	}
 }
@@ -76,15 +76,15 @@ type Trial struct {
 }
 
 type Plan struct {
-	SchemaVersion         int                       `json:"schema_version"`
-	Fingerprint           string                    `json:"fingerprint"`
-	Strategy              backtest.StrategyIdentity `json:"strategy"`
-	ImplementationID      string                    `json:"implementation_id"`
-	DatasetFingerprint    string                    `json:"dataset_fingerprint"`
-	DatasetCandleCount    int64                     `json:"dataset_candle_count"`
-	TrialCount            int                       `json:"trial_count"`
-	Limits                ResourceLimits            `json:"limits"`
-	Trials                []Trial                   `json:"trials"`
+	SchemaVersion      int                       `json:"schema_version"`
+	Fingerprint        string                    `json:"fingerprint"`
+	Strategy           backtest.StrategyIdentity `json:"strategy"`
+	ImplementationID   string                    `json:"implementation_id"`
+	DatasetFingerprint string                    `json:"dataset_fingerprint"`
+	DatasetCandleCount int64                     `json:"dataset_candle_count"`
+	TrialCount         int                       `json:"trial_count"`
+	Limits             ResourceLimits            `json:"limits"`
+	Trials             []Trial                   `json:"trials"`
 }
 
 // BuildPlan validates and fully enumerates a bounded finite parameter grid.
@@ -167,9 +167,9 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 				return fmt.Errorf("%w: fingerprint trial input: %v", ErrInvalidExperiment, err)
 			}
 			trials = append(trials, Trial{
-				Ordinal: len(trials),
-				Parameters: append(json.RawMessage(nil), normalized...),
-				ParameterFingerprint: parameterFingerprint,
+				Ordinal:                  len(trials),
+				Parameters:               append(json.RawMessage(nil), normalized...),
+				ParameterFingerprint:     parameterFingerprint,
 				BacktestInputFingerprint: inputFingerprint,
 			})
 			return nil
@@ -199,13 +199,13 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 		Limits             ResourceLimits            `json:"limits"`
 		TrialInputs        []string                  `json:"trial_inputs"`
 	}{
-		SchemaVersion: ExperimentSchemaVersion,
-		Strategy: definition.Identity,
-		ImplementationID: definition.ImplementationID,
+		SchemaVersion:      ExperimentSchemaVersion,
+		Strategy:           definition.Identity,
+		ImplementationID:   definition.ImplementationID,
 		DatasetFingerprint: input.Dataset.Fingerprint,
 		DatasetCandleCount: datasetCandleCount,
-		Limits: limits,
-		TrialInputs: make([]string, len(trials)),
+		Limits:             limits,
+		TrialInputs:        make([]string, len(trials)),
 	}
 	for i := range trials {
 		fingerprintPayload.TrialInputs[i] = trials[i].BacktestInputFingerprint
@@ -221,15 +221,15 @@ func BuildPlan(definition strategy.Definition, input backtest.BacktestReproducib
 	}
 
 	return Plan{
-		SchemaVersion: ExperimentSchemaVersion,
-		Fingerprint: experimentFingerprint,
-		Strategy: definition.Identity,
-		ImplementationID: definition.ImplementationID,
+		SchemaVersion:      ExperimentSchemaVersion,
+		Fingerprint:        experimentFingerprint,
+		Strategy:           definition.Identity,
+		ImplementationID:   definition.ImplementationID,
 		DatasetFingerprint: input.Dataset.Fingerprint,
 		DatasetCandleCount: datasetCandleCount,
-		TrialCount: len(trials),
-		Limits: limits,
-		Trials: trials,
+		TrialCount:         len(trials),
+		Limits:             limits,
+		Trials:             trials,
 	}, nil
 }
 

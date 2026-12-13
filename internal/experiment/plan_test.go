@@ -3,9 +3,9 @@ package experiment
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
-	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/strategy"
@@ -15,14 +15,14 @@ func experimentDefinition() strategy.Definition {
 	minimum, maximum := 1.0, 10.0
 	return strategy.Definition{
 		Identity: backtest.StrategyIdentity{ID: "cip.test.grid", Version: 1},
-		Name: "Test Grid Strategy", Hypothesis: "A test-only deterministic hypothesis.",
+		Name:     "Test Grid Strategy", Hypothesis: "A test-only deterministic hypothesis.",
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
 			{Name: "threshold", Type: strategy.ParameterNumber, Required: true},
 			{Name: "enabled", Type: strategy.ParameterBoolean, Default: json.RawMessage("true")},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
 		SignalAvailability: "After confirmation.", EntrySemantics: "Next open.",
 		StopSemantics: "Structural.", InvalidationSemantics: "Structure invalidation.",
 		ExitSemantics: "Fixed risk multiple.", UnsupportedBehavior: "Reject unsupported inputs.",
@@ -33,20 +33,20 @@ func experimentDefinition() strategy.Definition {
 func experimentInput() backtest.BacktestReproducibilityInput {
 	return backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
-			Identity: backtest.StrategyIdentity{ID: "cip.test.grid", Version: 1},
+			Identity:         backtest.StrategyIdentity{ID: "cip.test.grid", Version: 1},
 			ImplementationID: "cip.test.grid.v1",
-			Parameters: json.RawMessage(`{}`),
+			Parameters:       json.RawMessage(`{}`),
 		},
-		Dataset: backtest.DatasetIdentity{ID: "dataset-1", ProviderID: "binance", Fingerprint: backtest.FingerprintDataset([]byte("fixed-candles"))},
-		Scopes: []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
-		Range: backtest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
+		Dataset:        backtest.DatasetIdentity{ID: "dataset-1", ProviderID: "binance", Fingerprint: backtest.FingerprintDataset([]byte("fixed-candles"))},
+		Scopes:         []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
+		Range:          backtest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: backtest.ExecutionPolicy{ /* populated below by the test helper */ },
-		Portfolio: backtest.PortfolioConfig{},
-		TradingCosts: backtest.TradingCostPolicy{},
-		CarryCosts: backtest.CarryCostPolicy{},
-		EngineVersion: backtest.BacktestEngineVersionV1,
-		Performance: backtest.PerformancePolicy{},
+		Execution:      backtest.ExecutionPolicy{ /* populated below by the test helper */ },
+		Portfolio:      backtest.PortfolioConfig{},
+		TradingCosts:   backtest.TradingCostPolicy{},
+		CarryCosts:     backtest.CarryCostPolicy{},
+		EngineVersion:  backtest.BacktestEngineVersionV1,
+		Performance:    backtest.PerformancePolicy{},
 	}
 }
 
