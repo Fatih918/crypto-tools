@@ -48,12 +48,12 @@ type TrialStartRequest struct {
 }
 
 type TrialStart struct {
-	ExperimentID string
-	TrialID      string
-	Ordinal      int
-	Attempt      int
-	BacktestRunID string
-	InputFingerprint string
+	ExperimentID      string
+	TrialID           string
+	Ordinal           int
+	Attempt           int
+	BacktestRunID     string
+	InputFingerprint  string
 	ReusedExistingRun bool
 }
 
@@ -61,10 +61,10 @@ type TrialStartService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	plans trialPlanReader
+	plans  trialPlanReader
 	trials trialAttemptStarter
-	runs trialRunWriter
-	jobs trialLeaseVerifier
+	runs   trialRunWriter
+	jobs   trialLeaseVerifier
 }
 
 func NewTrialStartService(pool *pgxpool.Pool) (*TrialStartService, error) {
@@ -162,14 +162,14 @@ func (s *TrialStartService) Start(ctx context.Context, request TrialStartRequest
 	}
 	if decision.Created {
 		manifest := domainBacktest.BacktestRunManifest{
-			SchemaVersion: domainBacktest.BacktestRunManifestSchemaVersion,
-			RunID: decision.BacktestRunID,
-			Input: input,
+			SchemaVersion:    domainBacktest.BacktestRunManifestSchemaVersion,
+			RunID:            decision.BacktestRunID,
+			Input:            input,
 			InputFingerprint: inputFingerprint,
-			Status: domainBacktest.BacktestRunQueued,
-			CreatedAt: request.StartedAt,
-			Warnings: []string{},
-			MissingData: []domainBacktest.BacktestMissingData{},
+			Status:           domainBacktest.BacktestRunQueued,
+			CreatedAt:        request.StartedAt,
+			Warnings:         []string{},
+			MissingData:      []domainBacktest.BacktestMissingData{},
 		}
 		if err := s.runs.CreateInTx(ctx, tx, manifest); err != nil {
 			return TrialStart{}, fmt.Errorf("persist M13 run manifest for trial: %w", err)
@@ -188,12 +188,12 @@ func (s *TrialStartService) Start(ctx context.Context, request TrialStartRequest
 		return TrialStart{}, fmt.Errorf("commit atomic experiment trial start: %w", err)
 	}
 	return TrialStart{
-		ExperimentID: request.ExperimentID,
-		TrialID: request.TrialID,
-		Ordinal: request.Ordinal,
-		Attempt: decision.AttemptNumber,
-		BacktestRunID: decision.BacktestRunID,
-		InputFingerprint: inputFingerprint,
+		ExperimentID:      request.ExperimentID,
+		TrialID:           request.TrialID,
+		Ordinal:           request.Ordinal,
+		Attempt:           decision.AttemptNumber,
+		BacktestRunID:     decision.BacktestRunID,
+		InputFingerprint:  inputFingerprint,
 		ReusedExistingRun: !decision.Created,
 	}, nil
 }
