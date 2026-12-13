@@ -38,12 +38,12 @@ var ErrInverseHeadShouldersParameters = errors.New("invalid inverse head-and-sho
 func InverseHeadShouldersV1Definition() strategy.Definition {
 	two := float64(2)
 	return strategy.Definition{
-		Identity: domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
-		Name: "Inverse Head-and-Shoulders v1",
-		Hypothesis: "A confirmed inverse head-and-shoulders structure followed by a finalized close above its interpolated neckline defines a testable spot-long breakout event.",
+		Identity:    domain.StrategyIdentity{ID:      InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
+		Name:        "Inverse Head-and-Shoulders v1",
+		Hypothesis:  "A confirmed inverse head-and-shoulders structure followed by a finalized close above its interpolated neckline defines a testable spot-long breakout event.",
 		MarketTypes: []string{"spot"},
-		Directions: []string{"long"},
-		Timeframes: []string{"1h"},
+		Directions:  []string{"long"},
+		Timeframes:  []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "left_bars", Type: strategy.ParameterInteger, Required: true, Default: json.RawMessage("2"), Minimum: &two, Maximum: &two},
 			{Name: "right_bars", Type: strategy.ParameterInteger, Required: true, Default: json.RawMessage("2"), Minimum: &two, Maximum: &two},
@@ -51,20 +51,20 @@ func InverseHeadShouldersV1Definition() strategy.Definition {
 		RequiredData: []strategy.DataRequirement{
 			{ID: "ohlc", Description: "Contiguous finalized spot 1h OHLC candles", Finality: "final", Quality: "valid"},
 		},
-		SignalAvailability: "At the finalized breakout candle close, after fifth-swing confirmation and lifecycle resolution.",
-		EntrySemantics: "First candle open immediately following the breakout candle; no same-candle execution.",
-		StopSemantics: "Exact low of the confirmed right-shoulder swing, resolved by inverse-head-shoulders-right-shoulder@1.",
+		SignalAvailability:    "At the finalized breakout candle close, after fifth-swing confirmation and lifecycle resolution.",
+		EntrySemantics:        "First candle open immediately following the breakout candle; no same-candle execution.",
+		StopSemantics:         "Exact low of the confirmed right-shoulder swing, resolved by inverse-head-shoulders-right-shoulder@1.",
 		InvalidationSemantics: "A finalized post-confirmation candle whose low is at or below the head low invalidates before breakout evaluation.",
-		ExitSemantics: "Delegate structural stop, fixed 2R target, stop-first ambiguity, fills, costs, sizing, and accounting to M13.",
-		UnsupportedBehavior: "Reject non-spot markets, non-1h timeframes, shorts, invalid data, and any parameter values other than the fixed 2/2 swing window.",
-		ImplementationID: InverseHeadShouldersImplementation,
+		ExitSemantics:         "Delegate structural stop, fixed 2R target, stop-first ambiguity, fills, costs, sizing, and accounting to M13.",
+		UnsupportedBehavior:   "Reject non-spot markets, non-1h timeframes, shorts, invalid data, and any parameter values other than the fixed 2/2 swing window.",
+		ImplementationID:      InverseHeadShouldersImplementation,
 	}
 }
 
 func inverseHeadShouldersPatternDefinition() patterns.PatternDefinition {
 	maxBars := 20
 	return patterns.PatternDefinition{
-		ID: InverseHeadShouldersStrategyID,
+		ID:      InverseHeadShouldersStrategyID,
 		Version: InverseHeadShouldersStrategyVersion,
 		SwingTypes: []patterns.SwingType{
 			patterns.SwingLow, patterns.SwingHigh, patterns.SwingLow, patterns.SwingHigh, patterns.SwingLow,
@@ -90,7 +90,7 @@ func NewInverseHeadShouldersV1Executor() *InverseHeadShouldersV1Executor {
 }
 
 func (*InverseHeadShouldersV1Executor) Identity() domain.StrategyIdentity {
-	return domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion}
+	return domain.StrategyIdentity{ID:      InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion}
 }
 
 type inverseHeadShouldersStopResolver struct{}
@@ -113,23 +113,23 @@ func (resolver inverseHeadShouldersStopResolver) Resolve(input strategy.StopReso
 	price := strconv.FormatFloat(point.Price, 'f', -1, 64)
 	return strategy.ResolvedStop{
 		Resolver: resolver.Identity(),
-		Price: price,
+		Price:    price,
 		Evidence: strategy.StopEvidence{
-			SwingType: point.Type,
-			PivotIndex: point.PivotIndex,
-			PivotTime: point.PivotTime,
+			SwingType:   point.Type,
+			PivotIndex:  point.PivotIndex,
+			PivotTime:   point.PivotTime,
 			ConfirmedAt: point.ConfirmedAt,
-			Price: price,
+			Price:    price,
 		},
 	}, nil
 }
 
 type inverseHeadShouldersSignal struct {
 	instrumentID string
-	timeframe string
-	emittedAt time.Time
-	candidateID string
-	signal domain.PortfolioSignal
+	timeframe    string
+	emittedAt    time.Time
+	candidateID  string
+	signal       domain.PortfolioSignal
 }
 
 // Execute evaluates each declared scope independently and returns deterministic
@@ -154,7 +154,7 @@ func (executor *InverseHeadShouldersV1Executor) Execute(ctx context.Context, inp
 		return nil, fmt.Errorf("%w: %v", ErrInverseHeadShouldersParameters, err)
 	}
 	var parameters struct {
-		LeftBars int `json:"left_bars"`
+		LeftBars  int `json:"left_bars"`
 		RightBars int `json:"right_bars"`
 	}
 	if err := json.Unmarshal(normalized, &parameters); err != nil {
@@ -228,13 +228,13 @@ func (executor *InverseHeadShouldersV1Executor) executeScope(
 			return nil, err
 		}
 		open, err := parsePositiveFloat("open", candle.Open)
-		if err != nil { return nil, fmt.Errorf("candle %d: %w", i, err) }
+		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
 		high, err := parsePositiveFloat("high", candle.High)
-		if err != nil { return nil, fmt.Errorf("candle %d: %w", i, err) }
+		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
 		low, err := parsePositiveFloat("low", candle.Low)
-		if err != nil { return nil, fmt.Errorf("candle %d: %w", i, err) }
+		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
 		closePrice, err := parsePositiveFloat("close", candle.Close)
-		if err != nil { return nil, fmt.Errorf("candle %d: %w", i, err) }
+		if err != nil {\n\t\t\treturn nil, fmt.Errorf("candle %d: %w", i, err)\n\t\t}
 		patternCandles[i] = patterns.Candle{
 			OpenTime: candle.OpenTime.UTC(), Open: open, High: high, Low: low, Close: closePrice,
 			IsFinal: candle.IsFinal, QualityStatus: candle.QualityStatus,
@@ -282,19 +282,19 @@ func (executor *InverseHeadShouldersV1Executor) executeScope(
 		breakoutIndex := -1
 		invalidated := false
 		lastIndex := confirmationIndex + InverseHeadShouldersMaxWaitBars
-		if lastIndex >= len(source) { lastIndex = len(source)-1 }
+		if lastIndex >= len(source) {\n\t\t\tlastIndex = len(source) - 1\n\t\t}
 		for index := confirmationIndex + 1; index <= lastIndex; index++ {
-			if err := ctx.Err(); err != nil { return nil, err }
+			if err := ctx.Err(); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}
 			candle := source[index]
 			low := decimalRat(candle.Low)
 			if low.Cmp(headPrice) <= 0 {
 				invalidated = true
 				_, err := patterns.TransitionPatternCandidate(candidate, patterns.CandidateInvalidated, candle.CloseTime.UTC(), "finalized candle low reached or crossed the head low")
-				if err != nil { return nil, fmt.Errorf("invalidate candidate: %w", err) }
+				if err != nil {\n\t\t\t\t\treturn nil, fmt.Errorf("invalidate candidate: %w", err)\n\t\t\t\t}
 				break
 			}
 			neckline, err := interpolatedNeckline(n1, n2, index-match.Points[1].PivotIndex, denominator)
-			if err != nil { return nil, err }
+			if err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}
 			closeValue := decimalRat(candle.Close)
 			if closeValue.Cmp(neckline) > 0 {
 				breakoutIndex = index
@@ -367,7 +367,7 @@ func interpolatedNeckline(n1, n2 *big.Rat, offset, denominator int) (*big.Rat, e
 
 func decimalRat(value string) *big.Rat {
 	result, ok := new(big.Rat).SetString(value)
-	if !ok { return new(big.Rat) }
+	if !ok {\n\t\treturn new(big.Rat)\n\t}
 	return result
 }
 
