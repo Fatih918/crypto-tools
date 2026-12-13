@@ -12,6 +12,7 @@ import (
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
 
@@ -148,6 +149,7 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if err != nil {
 		t.Fatalf("create queue repository: %v", err)
 	}
+	cancelUnrelatedQueuedExperimentJobs(t, ctx, pool, queue, experimentID)
 	runs, err := database.NewBacktestRunRepository(pool)
 	if err != nil {
 		t.Fatalf("create M13 run repository: %v", err)
@@ -260,4 +262,40 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 		t.Fatalf("trial has %d terminal events, want exactly one", terminalEvents)
 	}
 	return terminalAcceptanceResult{job: completed, runStatus: manifest.Status, eventType: eventType, errorCode: errorCode}
+}
+
+// WorkerSupervisor claims from the shared durable queue, not from a job-type
+// or experiment-specific queue. Integration tests share one PostgreSQL DB, so
+// stale queued experiment jobs from producer-only tests must not be consumed by
+// this acceptance worker. The database advisory lock in
+// openExperimentSubmissionDatabase serializes these test fixtures.
+func cancelUnrelatedQueuedExperimentJobs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, queue *jobs.Repository, experimentID string) {
+	t.Helper()
+	rows, err := pool.Query(ctx, `
+		SELECT id::text FROM cip.compute_jobs
+		WHERE job_type=$1 AND status='queued' AND correlation_id <> $2::uuid
+		ORDER BY priority DESC, available_at, created_at
+	`, TrialExecuteJobType, experimentID)
+	if err != nil {
+		t.Fatalf("list unrelated queued experiment jobs: %v", err)
+	}
+	var staleIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			t.Fatalf("scan unrelated queued experiment job: %v", err)
+		}
+		staleIDs = append(staleIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		t.Fatalf("iterate unrelated queued experiment jobs: %v", err)
+	}
+	rows.Close()
+	for _, id := range staleIDs {
+		if err := queue.Cancel(ctx, id); err != nil {
+			t.Fatalf("cancel unrelated queued experiment job %s: %v", id, err)
+		}
+	}
 }
