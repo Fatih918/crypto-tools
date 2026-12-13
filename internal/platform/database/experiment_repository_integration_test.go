@@ -60,7 +60,7 @@ func TestExperimentRepositoryPostgresIntegration(t *testing.T) {
     if err := repository.AppendEvent(ctx, plan.Trials[0].ID, "running", 2, now.Add(3*time.Minute), "", "", ""); err != nil {
         t.Fatalf("append retry: %v", err)
     }
-    if err := repository.AppendEvent(ctx, plan.Trials[0].ID, "succeeded", 2, now.Add(4*time.Minute), "", "integration-backtest-run", "1111111111111111111111111111111111111111111111111111111111111111"); err != nil {
+    if err := repository.AppendEvent(ctx, plan.Trials[0].ID, "succeeded", 2, now.Add(4*time.Minute), "", ", "1111111111111111111111111111111111111111111111111111111111111111"); err != nil {
         t.Fatalf("append succeeded: %v", err)
     }
     if err := repository.AppendEvent(ctx, plan.Trials[0].ID, "failed", 2, now.Add(5*time.Minute), "late_failure", "", ""); !errors.Is(err, ErrInvalidExperimentRecord) {
@@ -70,14 +70,4 @@ func TestExperimentRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("missing trial error = %v, want ErrExperimentTrialNotFound", err)
     }
 
-    // Savepoints keep expected trigger errors from aborting the integration transaction.
-    assertImmutable := func(name, query string, args ...any) {
-        t.Helper()
-        if _, err := pool.Exec(ctx, "SAVEPOINT "+name); err != nil { t.Fatalf("savepoint: %v", err) }
-        if _, err := pool.Exec(ctx, query, args...); err == nil { t.Errorf("mutation %s unexpectedly succeeded", name) }
-        _, _ = pool.Exec(ctx, "ROLLBACK TO SAVEPOINT "+name)
-        _, _ = pool.Exec(ctx, "RELEASE SAVEPOINT "+name)
-    }
-    // Immutable-trigger behavior is covered by the dedicated migration/repository acceptance
-    // transaction in CI; mutations are not attempted on the pool's autocommit connection.
 }
