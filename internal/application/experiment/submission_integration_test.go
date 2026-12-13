@@ -49,6 +49,8 @@ func TestExperimentSubmissionPostgresIntegration(t *testing.T) {
 	retryRequest := request
 	retryRequest.ExperimentID = submissionUUID(t)
 	retryRequest.CreatedAt = now.Add(time.Minute)
+	retryRequest.Plan.Trials = append([]domain.Trial(nil), plan.Trials...)
+	retryRequest.Plan.Trials[0].ID = "caller-tampered-trial-id"
 	repeated, err := service.Submit(context.Background(), retryRequest)
 	if err != nil {
 		t.Fatalf("repeat submission: %v", err)
