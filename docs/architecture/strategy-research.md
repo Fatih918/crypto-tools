@@ -120,3 +120,8 @@ This is a fixed-duration boundary guard, not complete sample-specific leakage pr
 ### M14.5.3 — Sample-level leakage enforcement
 
 `internal/experiment/sample_windows.go` adds `ValidateSampleWindows`. Every sample must provide a unique ID, partition, UTC half-open feature interval, feature availability timestamp, and UTC half-open outcome interval. The complete feature and outcome windows must remain inside the same partition's M14.5.2 usable range; features must be available by decision time and outcomes cannot begin before availability. Malformed batches fail closed, individual temporal violations are explicitly reported, results are sorted by sample ID, bounded to 100,000 samples, and fingerprinted with dataset/split identity and accepted/rejected counts. This is a domain validation contract only: authoritative feature/outcome interval derivation and mandatory integration into OOS execution are still required before the system can claim end-to-end leakage prevention.
+
+
+### M14.5.3.4 — Strategy signal feature provenance
+
+The PortfolioSignal domain now optionally carries a complete UTC feature interval and an explicit availability timestamp. The inverse-head-and-shoulders v1 executor derives the interval from the first swing's required left-context candle through the finalized breakout candle close; availability is the breakout close, while the existing signal execution timestamp remains the following candle open. Partial, empty, non-UTC, or temporally inconsistent provenance is rejected. This is the provenance source needed by the subsequent OOS sample-window integration; it does not yet run sample-window validation or certify an OOS evaluation as leakage-safe.
