@@ -17,7 +17,7 @@ import (
 
 const (
 	ChronologicalSplitSchemaVersion = 1
-	SplitBasisPointsTotal            = 10000
+	SplitBasisPointsTotal           = 10000
 )
 
 type PartitionName string
@@ -57,20 +57,20 @@ type ScopeCandleCount struct {
 }
 
 type TemporalPartition struct {
-	Name              PartitionName       `json:"name"`
+	Name              PartitionName            `json:"name"`
 	Range             backtest.EvaluationRange `json:"range"`
-	CandleCount       int64               `json:"candle_count"`
-	ScopeCandleCounts []ScopeCandleCount  `json:"scope_candle_counts"`
+	CandleCount       int64                    `json:"candle_count"`
+	ScopeCandleCounts []ScopeCandleCount       `json:"scope_candle_counts"`
 }
 
 type ChronologicalSplit struct {
-	SchemaVersion      int                         `json:"schema_version"`
-	DatasetFingerprint string                      `json:"dataset_fingerprint"`
-	SourceRange        backtest.EvaluationRange    `json:"source_range"`
+	SchemaVersion      int                        `json:"schema_version"`
+	DatasetFingerprint string                     `json:"dataset_fingerprint"`
+	SourceRange        backtest.EvaluationRange   `json:"source_range"`
 	Scopes             []backtest.InstrumentScope `json:"scopes"`
-	Ratios             SplitRatios                 `json:"ratios"`
-	Partitions         []TemporalPartition          `json:"partitions"`
-	Fingerprint        string                      `json:"fingerprint"`
+	Ratios             SplitRatios                `json:"ratios"`
+	Partitions         []TemporalPartition        `json:"partitions"`
+	Fingerprint        string                     `json:"fingerprint"`
 }
 
 // BuildChronologicalSplit creates deterministic, contiguous, half-open
@@ -116,16 +116,21 @@ func BuildChronologicalSplit(
 	})
 
 	intervals := make([]int64, len(normalizedScopes))
-	seenScopes := make(map[backtest.InstrumentScope]struct{}, len(normalizedScopes))
+	type seriesKey struct {
+		instrumentID string
+		timeframe    string
+	}
+	seenSeries := make(map[seriesKey]struct{}, len(normalizedScopes))
 	commonInterval := int64(0)
 	for i, scope := range normalizedScopes {
 		if err := scope.Validate(); err != nil {
 			return ChronologicalSplit{}, fmt.Errorf("%w: scope %d: %v", ErrInvalidExperiment, i, err)
 		}
-		if _, exists := seenScopes[scope]; exists {
-			return ChronologicalSplit{}, fmt.Errorf("%w: duplicate dataset scope", ErrInvalidExperiment)
+		key := seriesKey{instrumentID: scope.InstrumentID, timeframe: scope.Timeframe}
+		if _, exists := seenSeries[key]; exists {
+			return ChronologicalSplit{}, fmt.Errorf("%w: duplicate instrument/timeframe dataset scope", ErrInvalidExperiment)
 		}
-		seenScopes[scope] = struct{}{}
+		seenSeries[key] = struct{}{}
 
 		interval, err := timeframeSeconds(scope.Timeframe)
 		if err != nil {
@@ -216,12 +221,12 @@ func BuildChronologicalSplit(
 
 func fingerprintChronologicalSplit(split ChronologicalSplit) (string, error) {
 	payload := struct {
-		SchemaVersion      int                         `json:"schema_version"`
-		DatasetFingerprint string                      `json:"dataset_fingerprint"`
-		SourceRange        backtest.EvaluationRange    `json:"source_range"`
+		SchemaVersion      int                        `json:"schema_version"`
+		DatasetFingerprint string                     `json:"dataset_fingerprint"`
+		SourceRange        backtest.EvaluationRange   `json:"source_range"`
 		Scopes             []backtest.InstrumentScope `json:"scopes"`
-		Ratios             SplitRatios                 `json:"ratios"`
-		Partitions         []TemporalPartition          `json:"partitions"`
+		Ratios             SplitRatios                `json:"ratios"`
+		Partitions         []TemporalPartition        `json:"partitions"`
 	}{
 		SchemaVersion: split.SchemaVersion, DatasetFingerprint: split.DatasetFingerprint,
 		SourceRange: split.SourceRange, Scopes: split.Scopes, Ratios: split.Ratios,
