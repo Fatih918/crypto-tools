@@ -19,7 +19,7 @@ func (resolver fixedStopResolver) Resolve(StopResolutionInput) (ResolvedStop, er
 	return resolver.result, resolver.err
 }
 
-func signalFixture() (Definition, patterns.PatternCandidate, backtest.InstrumentScope, backtest.EvaluationRange, backtest.PortfolioCandle, fixedStopResolver) {
+func signalFixture() (Definition, patterns.PatternCandidate, backtest.InstrumentScope, backtest.EvaluationRange, backtest.PortfolioCandle, backtest.PortfolioCandle, fixedStopResolver) {
 	emitted := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	execution := emitted.Add(time.Hour)
 	candidate := patterns.PatternCandidate{
@@ -106,7 +106,7 @@ func TestSignalRejectsInvalidStopEvidence(t *testing.T) {
 }
 
 func TestStopResolverRegistryRequiresExactVersion(t *testing.T) {
-	_,_,_,_,_,resolver:=signalFixture()
+	_,_,_,_,_,_,resolver:=signalFixture()
 	registry:=NewStopResolverRegistry()
 	if err:=registry.Register(resolver);err!=nil { t.Fatal(err) }
 	if _,err:=registry.Resolve(resolver.identity);err!=nil { t.Fatalf("resolve exact: %v",err) }
