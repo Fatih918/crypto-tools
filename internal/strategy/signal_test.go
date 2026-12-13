@@ -106,6 +106,16 @@ func TestSignalRejectsInvalidStopEvidence(t *testing.T) {
 	}) }
 }
 
+func TestSignalRejectsStopOnWrongSideOfEntry(t *testing.T) {
+	definition, candidate, scope, evaluationRange, confirmationCandle, candle, resolver := signalFixture()
+	candidate.Points[1].Price = 101
+	resolver.result.Price = "101"
+	resolver.result.Evidence.Price = "101"
+	if _, err := BuildSignal(definition, candidate, scope, evaluationRange, backtest.OutcomeSideLong, confirmationCandle, candle, resolver); err == nil {
+		t.Fatal("long stop at or above entry was accepted")
+	}
+}
+
 func TestStopResolverRegistryRequiresExactVersion(t *testing.T) {
 	_,_,_,_,_,_,resolver:=signalFixture()
 	registry:=NewStopResolverRegistry()
