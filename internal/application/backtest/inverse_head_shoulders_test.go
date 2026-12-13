@@ -51,7 +51,7 @@ func inverseHeadShouldersManifest(candles []marketdata.Candle, parameters string
 
 func TestInverseHeadShouldersV1EmitsValidatedNextOpenSignal(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
-	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "110", "114", "112", "113"
+	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
 	candles[19].Open, candles[19].High, candles[19].Low, candles[19].Close = "113", "115", "112", "114"
 
 	executor := NewInverseHeadShouldersV1Executor()
@@ -125,7 +125,7 @@ func TestInverseHeadShouldersV1RejectsWickOnlyBreakout(t *testing.T) {
 func TestInverseHeadShouldersV1RejectsShoulderMismatch(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	candles[15].Low = "100"
-	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "110", "114", "112", "113"
+	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
 	candles[19].Open = "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
@@ -141,7 +141,7 @@ func TestInverseHeadShouldersV1RejectsShoulderMismatch(t *testing.T) {
 
 func TestInverseHeadShouldersV1RejectsBreakoutOutsideTwentyBarWindow(t *testing.T) {
 	candles := inverseHeadShouldersFixture(41)
-	candles[38].Open, candles[38].High, candles[38].Low, candles[38].Close = "110", "114", "112", "113"
+	candles[38].Open, candles[38].High, candles[38].Low, candles[38].Close = "112", "114", "111", "113"
 	candles[39].Open = "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
@@ -168,7 +168,7 @@ func TestInverseHeadShouldersV1RequiresFixedSwingParameters(t *testing.T) {
 
 func TestInverseHeadShouldersV1IsDeterministic(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
-	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "110", "114", "112", "113"
+	candles[18].Open, candles[18].High, candles[18].Low, candles[18].Close = "112", "114", "111", "113"
 	candles[19].Open = "113"
 	input := StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
