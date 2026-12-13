@@ -2,7 +2,7 @@
 
 ## Status
 
-**Selected for M14.3 implementation; not yet implemented or empirically validated.**
+**Implemented and registered for M14.3; not empirically validated for profitability.**
 
 This is a deterministic research hypothesis, not a profitability claim. The name describes a geometric setup only. It does not imply a reliable reversal or predictive confidence.
 
