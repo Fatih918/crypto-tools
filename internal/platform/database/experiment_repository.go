@@ -193,6 +193,29 @@ func (r *ExperimentRepository) Get(ctx context.Context, experimentID string) (ex
 	return plan, nil
 }
 
+
+// GetInTx returns the immutable plan using the caller's transaction.
+func (r *ExperimentRepository) GetInTx(ctx context.Context, tx pgx.Tx, experimentID string) (experiment.Plan, error) {
+	if r == nil || r.db == nil || tx == nil {
+		return experiment.Plan{}, errors.New("experiment repository and transaction are required")
+	}
+	var payload string
+	if err := tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id = $1", experimentID).Scan(&payload); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return experiment.Plan{}, ErrExperimentNotFound
+		}
+		return experiment.Plan{}, fmt.Errorf("read experiment plan in transaction: %w", err)
+	}
+	var plan experiment.Plan
+	if err := json.Unmarshal([]byte(payload), &plan); err != nil {
+		return experiment.Plan{}, fmt.Errorf("decode experiment plan: %w", err)
+	}
+	if plan.TrialCount != len(plan.Trials) || plan.TrialCount > experiment.HardMaxTrials {
+		return experiment.Plan{}, fmt.Errorf("%w: persisted plan trial count is inconsistent", ErrInvalidExperimentRecord)
+	}
+	return plan, nil
+}
+
 // AppendEvent appends one legal lifecycle event. A failed attempt may be retried
 // with the next attempt number; successful/rejected/cancelled trials are terminal.
 func (r *ExperimentRepository) AppendEvent(ctx context.Context, trialID, eventType string, attemptNumber int, occurredAt time.Time, errorCode, backtestRunID, resultFingerprint string) error {
