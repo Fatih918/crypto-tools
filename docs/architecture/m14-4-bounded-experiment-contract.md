@@ -213,3 +213,12 @@ Assertions cover:
 - each M13 run is succeeded and retains the exact immutable dataset fingerprint.
 
 This is the positive-path, multi-trial acceptance slice only. Retry, permanent failure, and requested cancellation still require end-to-end PostgreSQL worker acceptance before M14.4.5 can be called complete. The experiment handler remains intentionally unregistered in `apps/worker` until those lifecycle cases pass. This test is infrastructure evidence, not strategy validation or profitability evidence.
+
+
+## M14.4.5.2 — Retry lifecycle PostgreSQL acceptance
+
+A dedicated PostgreSQL worker acceptance test injects one transient failure at the managed pipeline boundary, then delegates the retry to the real M13 execution pipeline. It verifies that the durable queue is claimed exactly twice while the experiment trial remains within one domain attempt: the trial has one running event and one succeeded event, no terminal failed event, and both worker claims use the same bound M13 run ID.
+
+The second execution reaches the real strategy executor, portfolio simulator, metrics calculator, result persistence, and atomic success finalizer. The resulting M13 run retains the original immutable dataset fingerprint and the successful trial event stores its result digest. The fault injection is test-only and does not alter production strategy or worker behavior.
+
+This covers retryable execution recovery only. Permanent failure and requested cancellation still require end-to-end PostgreSQL worker acceptance; the production worker registration gate remains closed.
