@@ -39,7 +39,8 @@ func inverseHeadShouldersManifest(candles []marketdata.Candle, parameters string
 		RunID: "run-1",
 		Input: domain.BacktestReproducibilityInput{
 			Strategy: domain.StrategyConfiguration{
-				Identity:   domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
+				Identity:         domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
+				ImplementationID: InverseHeadShouldersImplementation,
 				Parameters: json.RawMessage(parameters),
 			},
 			Scopes: []domain.InstrumentScope{{
