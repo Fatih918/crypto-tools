@@ -1,0 +1,97 @@
+# M14.4 — Bounded parameter experiment contract
+
+## Status
+
+Architecture contract for M14.4. This document does not claim that experiment orchestration or persistence is implemented.
+
+## Purpose
+
+Run controlled, reproducible parameter experiments against an exact registered strategy implementation and the existing M13 execution pipeline. The experiment layer schedules and records trials; it must not implement a second backtest engine or reinterpret trade accounting.
+
+## Immutable experiment definition
+
+An experiment definition must bind:
+
+- a stable experiment schema ID and version;
+- exact strategy ID/version and exact implementation ID;
+- a canonical, validated parameter grid whose values are normalized through the M14.1 strategy definition;
+- immutable dataset identity/fingerprint, instrument scope, and UTC evaluation range;
+- identical execution, fee, spread, slippage, and supported carry assumptions for every comparable trial;
+- engine, metric, and experiment-runner versions;
+- explicit maximum trial count, per-trial dataset bound, total experiment dataset budget, and maximum parallel workers;
+- a deterministic ordering rule for enumerating parameter combinations.
+
+The definition is immutable after submission. Any change to the grid, strategy implementation, data, range, execution assumptions, or resource budget creates a different experiment fingerprint.
+
+## Canonical parameter grid
+
+- Grid dimensions must name declared strategy parameters only.
+- Every value must pass the exact strategy schema's type, enum, and inclusive-bound validation.
+- Values are normalized before fingerprinting; semantically identical normalized configurations must not create duplicate trials.
+- The Cartesian product is counted with overflow-safe arithmetic before any trial is materialized.
+- Reject an experiment whose combination count exceeds the configured hard maximum. Never silently truncate, sample, or reorder the requested grid.
+- Enumerate combinations in stable parameter-name order and stable declared value order. Persist the ordinal and canonical parameter JSON for every trial.
+- M14.4 v1 supports an explicit finite grid only. Random, Bayesian, adaptive, and AI-generated search are out of scope until separately specified and versioned.
+
+## Trial lifecycle and complete accounting
+
+Each enumerated configuration receives a durable trial record before execution. At minimum retain:
+
+- experiment ID/fingerprint and deterministic trial ordinal/ID;
+- exact strategy and implementation identities;
+- normalized parameter JSON and parameter fingerprint;
+- dataset fingerprint, scope, range, and execution-assumption fingerprint;
+- queued/running/succeeded/failed/rejected/cancelled terminal state;
+- attempt count, timestamps, bounded error classification, and source M13 run ID when created;
+- result fingerprint and summary reference only when an M13 result is successfully persisted.
+
+Rejected configurations are recorded as rejected rather than disappearing. Runtime failures remain failed or retryable according to a fixed classification policy. Cancellation records every not-yet-started trial as cancelled and requests cooperative cancellation for running M13 jobs. A trial is never deleted or overwritten by a retry; attempts and terminal transitions are append-only/auditable.
+
+The experiment is complete only when every enumerated trial has a terminal state. Partial completion must be represented explicitly and must never be reported as a complete experiment.
+
+## Idempotency, retry, and concurrency
+
+- Submission is idempotent on the immutable experiment fingerprint and caller idempotency key; duplicate submission returns the existing experiment.
+- A unique constraint prevents duplicate trial identity within an experiment.
+- Trial claim/lease ownership must be atomic and compatible with the existing durable PostgreSQL queue.
+- Retries reuse the same trial identity and immutable inputs, increment attempt metadata, and must not create a second logical trial or duplicate successful M13 result.
+- Worker concurrency is bounded by both experiment policy and global worker capacity. No per-experiment fan-out may bypass global admission control.
+- Cancellation is cooperative, durable, idempotent, and lease-aware. Stale workers cannot finalize trials.
+- A failed or cancelled experiment retains all trial records and any completed results.
+
+## Resource and low-device policy
+
+- Enforce the trial-count limit before creating trial rows.
+- Enforce dataset candle limits before M13 resolution and again at the experiment boundary.
+- Bound queued work, active trials, database page sizes, and retained error/output metadata.
+- Do not load the full grid, all trial results, or candle histories into memory. Enumerate and read using bounded pages/keyset pagination.
+- Default parallelism is one trial per experiment worker; higher concurrency requires explicit operator configuration and remains capped by global worker capacity.
+- A resource limit rejection is visible and auditable; no silent downsampling or partial dataset substitution.
+- These are deterministic input/concurrency bounds, not a measured RAM guarantee. Hardware certification remains M19.
+
+## Comparability and research integrity
+
+- All trials in one experiment use the same dataset snapshot, date range, universe policy, engine/metric versions, and execution assumptions.
+- Parameter changes are the only permitted independent variable in a comparable grid.
+- Persist every attempted configuration, including losing, rejected, failed, and cancelled trials. Never publish only the best trials.
+- Do not rank by win rate alone. M14.4 stores trial outcomes; M14.6 owns statistically honest comparison/reporting.
+- M14.4 is in-sample exploration only. It must not label any trial out-of-sample or claim predictive validity. M14.5 defines chronological splits, purge, and embargo.
+
+## Proposed implementation increments
+
+1. **M14.4.1 — Experiment domain contracts:** immutable experiment identity/definition, grid normalization/counting, deterministic trial enumeration, fingerprints, bounded policy, and validation tests. No persistence or execution.
+2. **M14.4.2 — PostgreSQL persistence:** experiment and trial schema, append-only lifecycle/attempt records, uniqueness/idempotency, bounded repositories, and transaction tests.
+3. **M14.4.3 — Experiment submission and orchestration:** atomic experiment + trial creation, bounded queue admission, deterministic trial-to-M13 run creation, and idempotent submission.
+4. **M14.4.4 — Worker lifecycle:** bounded claims/concurrency, lease-safe retries/finalization, cancellation propagation, and complete terminal accounting.
+5. **M14.4.5 — End-to-end acceptance:** real PostgreSQL queue/worker runs multiple parameter trials through M13, including failure, retry, cancellation, duplicate submission, and reproducible result verification.
+
+## M14.4 acceptance
+
+- The exact finite grid is fully counted and bounded before execution.
+- Every combination has one durable logical trial record, regardless of outcome.
+- Every successful trial references an immutable M13 run and result fingerprint.
+- Duplicate submission and retries cannot duplicate logical trials or successful results.
+- Cancellation and worker loss are recoverable without losing trial accounting.
+- Comparable trials share all non-parameter assumptions and dataset identity.
+- Real PostgreSQL worker acceptance proves the full path.
+- No profitability, out-of-sample, or live-trading claim is made.
