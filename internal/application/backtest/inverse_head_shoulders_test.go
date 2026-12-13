@@ -284,3 +284,17 @@ func TestInterpolatedNecklineSupportsRisingFallingAndFlatLines(t *testing.T) {
 		})
 	}
 }
+
+
+func TestInverseHeadShouldersV1RejectsImplementationIdentityMismatch(t *testing.T) {
+	candles := inverseHeadShouldersFixture(22)
+	manifest := inverseHeadShouldersManifest(candles, `{}`)
+	manifest.Input.Strategy.ImplementationID = "inverse-head-shoulders.v0"
+	_, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
+		Manifest: manifest,
+		Candles:  candles,
+	})
+	if err == nil {
+		t.Fatal("Execute() error = nil, want implementation identity mismatch")
+	}
+}
