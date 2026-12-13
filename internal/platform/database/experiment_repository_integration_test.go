@@ -37,14 +37,14 @@ func TestExperimentRepositoryPostgresIntegration(t *testing.T) {
 	experimentID := id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
 	now := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	plan := experiment.Plan{
-		SchemaVersion:       experiment.ExperimentSchemaVersion,
-		Fingerprint:         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		Strategy:            backtest.StrategyIdentity{ID: "integration-strategy", Version: 1},
-		ImplementationID:    "integration-strategy.v1",
-		DatasetFingerprint:  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-		DatasetCandleCount:  100,
-		TrialCount:          2,
-		Limits:              experiment.DefaultResourceLimits(),
+		SchemaVersion:      experiment.ExperimentSchemaVersion,
+		Fingerprint:        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		Strategy:           backtest.StrategyIdentity{ID: "integration-strategy", Version: 1},
+		ImplementationID:   "integration-strategy.v1",
+		DatasetFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		DatasetCandleCount: 100,
+		TrialCount:         2,
+		Limits:             experiment.DefaultResourceLimits(),
 		Trials: []experiment.Trial{
 			{Ordinal: 0, ID: "trial-integration-a", Parameters: []byte(`{"window":10}`), ParameterFingerprint: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", BacktestInputFingerprint: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
 			{Ordinal: 1, ID: "trial-integration-b", Parameters: []byte(`{"window":20}`), ParameterFingerprint: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", BacktestInputFingerprint: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
