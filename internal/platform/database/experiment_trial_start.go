@@ -92,3 +92,29 @@ func (r *ExperimentRepository) BeginTrialAttemptInTx(
 		Created:       true,
 	}, nil
 }
+
+
+// AssertBacktestRunInputFingerprintInTx verifies that a trial's existing M13
+// run is bound to the exact reconstructed input before a retry reuses it.
+func (r *BacktestRunRepository) AssertInputFingerprintInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	runID, expectedFingerprint string,
+) error {
+	if r == nil || r.db == nil || tx == nil || strings.TrimSpace(runID) != runID ||
+		runID == "" || len(expectedFingerprint) != 64 {
+		return fmt.Errorf("%w: run ID, fingerprint and transaction are required", ErrInvalidBacktestRun)
+	}
+	var actual string
+	if err := tx.QueryRow(ctx, `SELECT input_fingerprint FROM cip.backtest_runs
+		WHERE run_id=$1 FOR UPDATE`, runID).Scan(&actual); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrBacktestRunNotFound
+		}
+		return fmt.Errorf("read M13 run input fingerprint: %w", err)
+	}
+	if actual != expectedFingerprint {
+		return fmt.Errorf("%w: existing M13 run input fingerprint differs from reconstructed trial input", ErrInvalidBacktestRun)
+	}
+	return nil
+}
