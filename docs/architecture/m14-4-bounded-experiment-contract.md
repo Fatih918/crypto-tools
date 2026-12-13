@@ -146,6 +146,18 @@ The application submission service is implemented in `internal/application/exper
 - PostgreSQL integration tests verify deterministic idempotent dispatch, reference-only payloads, and all-or-nothing rollback when capacity is insufficient.
 
 
+
+## M14.4.4.2 — Atomic terminal trial persistence primitives
+
+`internal/platform/database/experiment_trial_finalization.go` adds transaction-aware primitives for terminal trial accounting.
+
+- `LockRunningTrialInTx` locks the immutable trial row and verifies the latest event is the expected running attempt bound to the exact M13 run ID. Callers must acquire the queue lease first; the resulting lock order is queue -> trial -> run.
+- `AppendTerminalEventInTx` appends only succeeded, failed, or cancelled events for the same currently running attempt and bound run. It rejects stale attempts, mismatched run IDs, invalid terminal types, non-monotonic timestamps, missing failure codes, and success events without a lowercase SHA-256 result fingerprint.
+- `BacktestResultRepository.ResultFingerprintInTx` exposes the immutable persisted result digest inside the caller's transaction, so a future success finalizer can bind the experiment trial to the exact M13 result without trusting caller-supplied digests.
+- PostgreSQL integration coverage exercises an atomic terminal failure across queue state, M13 run lifecycle, and experiment trial event.
+
+This increment supplies persistence primitives only. It does not yet add the application-level managed handler, success/failure finalization service, worker registration, or cancellation orchestration. Those remain subsequent M14.4.4 work; the experiment job type must remain unregistered until those paths are integrated.
+
 ## M14.4.4.1 — Atomic trial start and M13 run binding
 
 `internal/application/experiment.TrialStartService` establishes the worker-side start boundary without registering a worker handler or exposing a producer route.
