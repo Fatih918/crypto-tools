@@ -177,7 +177,9 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 		!confirmationCandle.OpenTime.Equal(candidate.DetectedAt) {
 		return Signal{}, errors.New("confirmation candle does not match the candidate and manifest scope")
 	}
-	input := StopResolutionInput{Candidate: candidate, Side: side, ExecutionAt: candle.OpenTime, EntryPrice: candle.Open}
+	resolverCandidate := candidate
+	resolverCandidate.Points = append([]patterns.SwingPoint(nil), candidate.Points...)
+	input := StopResolutionInput{Candidate: resolverCandidate, Side: side, ExecutionAt: candle.OpenTime, EntryPrice: candle.Open}
 	resolved, err := resolver.Resolve(input)
 	if err != nil {
 		return Signal{}, fmt.Errorf("resolve structural stop: %w", err)
