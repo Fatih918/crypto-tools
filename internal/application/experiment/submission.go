@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
-	" github.com/Fatih918/crypto-tools/internal/jobs"
-	" github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
