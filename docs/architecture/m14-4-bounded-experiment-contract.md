@@ -95,3 +95,8 @@ The experiment is complete only when every enumerated trial has a terminal state
 - Comparable trials share all non-parameter assumptions and dataset identity.
 - Real PostgreSQL worker acceptance proves the full path.
 - No profitability, out-of-sample, or live-trading claim is made.
+
+
+## M14.4.1 implementation status
+
+The domain-only implementation is being delivered in `internal/experiment`. It binds each trial to the exact M14.1 strategy identity and implementation ID, normalizes every full parameter configuration through the registered strategy definition, fingerprints each immutable M13 input, and derives deterministic trial IDs from the experiment fingerprint and ordinal. Grid dimensions are sorted by parameter name while each dimension's declared value order is preserved. The Cartesian product and aggregate dataset candle budget are checked before trial enumeration. Hard limits cap trials, per-trial candles, total candle evaluations, and parallel worker policy. This increment adds no persistence, API, queue dispatch, or backtest execution; those belong to M14.4.2 onward.
