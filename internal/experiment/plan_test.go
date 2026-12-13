@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/strategy"
@@ -55,7 +56,13 @@ func validExperimentInput(t *testing.T) backtest.BacktestReproducibilityInput {
 	// Reuse the M13 canonical defaults so the test stays aligned with the
 	// production contract instead of inventing execution assumptions.
 	input.Execution = backtest.DefaultExecutionPolicy()
-	input.Portfolio = backtest.DefaultPortfolioConfig()
+	input.Portfolio = backtest.PortfolioConfig{
+		QuoteCurrency: "USDT", InitialCash: "10000", AllowShort: false, MaxOpenPositions: 1,
+		Sizing: backtest.PositionSizingPolicy{
+			Method: "fixed_risk", RiskBudgetBPS: 100, MaxNotionalBPS: 10000,
+			QuantityStep: "0.000001", MinimumQuantity: "0.000001",
+		},
+	}
 	input.TradingCosts = backtest.DefaultTradingCostPolicy()
 	input.CarryCosts = backtest.DefaultCarryCostPolicy()
 	input.Performance = backtest.DefaultPerformancePolicy()
@@ -99,13 +106,16 @@ func TestBuildPlanEnumeratesDeterministicallyAndNormalizesParameters(t *testing.
 
 func TestBuildPlanPreservesDeclaredValueOrder(t *testing.T) {
 	input := validExperimentInput(t)
-	grid := []ParameterGridDimension{{Name: "window", Values: []json.RawMessage{json.RawMessage("5"), json.RawMessage("3")}}}
+	grid := []ParameterGridDimension{
+		{Name: "window", Values: []json.RawMessage{json.RawMessage("5"), json.RawMessage("3")}},
+		{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
+	}
 	plan, err := BuildPlan(experimentDefinition(), input, grid, 100, DefaultResourceLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(plan.Trials[0].Parameters) != `{"enabled":true,"threshold":0,"window":5}` && string(plan.Trials[0].Parameters) == "" {
-		t.Fatalf("unexpected first trial parameters: %s", plan.Trials[0].Parameters)
+	if !strings.Contains(string(plan.Trials[0].Parameters), `"window":5`) {
+		t.Fatalf("declared first value was not enumerated first: %s", plan.Trials[0].Parameters)
 	}
 }
 
