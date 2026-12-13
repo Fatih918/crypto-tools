@@ -16,6 +16,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type experimentAcceptanceExecutor struct {
@@ -223,9 +224,7 @@ func TestExperimentPostgresWorkerAcceptanceExecutesEveryDistinctTrial(t *testing
 	}
 }
 
-func acceptanceTrialResult(ctx context.Context, pool interface {
-	QueryRow(context.Context, string, ...any) interface{ Scan(...any) error }
-}, trialID string) (string, string, error) {
+func acceptanceTrialResult(ctx context.Context, pool *pgxpool.Pool, trialID string) (string, string, error) {
 	var runID, fingerprint string
 	err := pool.QueryRow(ctx, `
 		SELECT backtest_run_id, result_fingerprint
@@ -236,15 +235,70 @@ func acceptanceTrialResult(ctx context.Context, pool interface {
 	return runID, fingerprint, err
 }
 
-func insertExperimentAcceptanceFixture(t *testing.T, ctx context.Context, pool interface {
-	Begin(context.Context) (interface {
-		Exec(context.Context, string, ...any) (interface{}, error)
-		Commit(context.Context) error
-		Rollback(context.Context) error
-	}, error)
-}) (string, domainBacktest.InstrumentScope, domainBacktest.EvaluationRange, []marketdata.Candle) {
+func insertExperimentAcceptanceFixture(
+	t *testing.T,
+	ctx context.Context,
+	pool *pgxpool.Pool,
+) (string, domainBacktest.InstrumentScope, domainBacktest.EvaluationRange, []marketdata.Candle) {
 	t.Helper()
-	// This helper is intentionally implemented below with pgx-compatible
-	// concrete pool types; the interface above keeps fixture ownership local.
-	panic("unreachable")
+	providerID := "m14-experiment-acceptance-" + submissionUUID(t)
+	venueID, baseAssetID, quoteAssetID, instrumentID := submissionUUID(t), submissionUUID(t), submissionUUID(t), submissionUUID(t)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin experiment acceptance fixture: %v", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+
+	fixtures := []struct {
+		query string
+		args  []any
+	}{
+		{"INSERT INTO cip.assets (id, asset_kind, name, symbol) VALUES ($1, 'other', $2, $3)", []any{baseAssetID, "M14 Acceptance Base", "M14B" + baseAssetID[:8]}},
+		{"INSERT INTO cip.assets (id, asset_kind, name, symbol) VALUES ($1, 'other', $2, $3)", []any{quoteAssetID, "M14 Acceptance Quote", "M14Q" + quoteAssetID[:8]}},
+		{"INSERT INTO cip.venues (id, venue_code, name) VALUES ($1, $2, $3)", []any{venueID, providerID, "M14 Experiment Acceptance Venue"}},
+		{"INSERT INTO cip.instruments (id, venue_id, base_asset_id, quote_asset_id, market_type, venue_symbol, status) VALUES ($1, $2, $3, $4, 'spot', $5, 'active')", []any{instrumentID, venueID, baseAssetID, quoteAssetID, "M14-ACCEPTANCE-" + instrumentID[:8]}},
+	}
+	for _, fixture := range fixtures {
+		if _, err := tx.Exec(ctx, fixture.query, fixture.args...); err != nil {
+			t.Fatalf("insert experiment identity fixture: %v", err)
+		}
+	}
+
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	evaluationRange := domainBacktest.EvaluationRange{Start: start, End: start.Add(24 * time.Hour)}
+	candles := make([]marketdata.Candle, 24)
+	for i := range candles {
+		openTime := start.Add(time.Duration(i) * time.Hour)
+		candle := marketdata.Candle{
+			ID: submissionUUID(t), InstrumentID: instrumentID, ProviderID: providerID,
+			Timeframe: "1h", IntervalSeconds: 3600,
+			OpenTime: openTime, CloseTime: openTime.Add(time.Hour - time.Millisecond),
+			Open: "100", High: "101", Low: "99", Close: "100", Volume: "10",
+			IsFinal: true, QualityStatus: "valid",
+		}
+		candles[i] = candle
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO cip.market_candles (
+				id, instrument_id, provider_id, timeframe, interval_seconds,
+				open_time, close_time, open, high, low, close, volume,
+				is_final, quality_status
+			) VALUES (
+				$1, $2, $3, $4, $5, $6, $7,
+				$8::numeric, $9::numeric, $10::numeric, $11::numeric, $12::numeric,
+				$13, $14
+			)
+		`, candle.ID, candle.InstrumentID, candle.ProviderID, candle.Timeframe,
+			candle.IntervalSeconds, candle.OpenTime, candle.CloseTime, candle.Open,
+			candle.High, candle.Low, candle.Close, candle.Volume, candle.IsFinal,
+			candle.QualityStatus); err != nil {
+			t.Fatalf("insert experiment acceptance candle %d: %v", i, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit experiment acceptance fixture: %v", err)
+	}
+	scope := domainBacktest.InstrumentScope{
+		InstrumentID: instrumentID, VenueID: venueID, MarketType: "spot", Timeframe: "1h",
+	}
+	return providerID, scope, evaluationRange, candles
 }
