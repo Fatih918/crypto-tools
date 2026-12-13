@@ -121,7 +121,7 @@ func TestPostgresInverseHeadShouldersWorkerAcceptance(t *testing.T) {
 		t.Fatalf("create managed backtest handler: %v", err)
 	}
 	supervisor, err := workersupervisor.New(jobRepository, acceptanceUnusedExecutor{}, workersupervisor.Config{
-		WorkerID: "m14-3-inverse-head-shoulders-acceptance",
+		WorkerID:      "m14-3-inverse-head-shoulders-acceptance",
 		LeaseDuration: 5 * time.Second, HeartbeatInterval: 500 * time.Millisecond,
 		PollInterval: 10 * time.Millisecond, RetryDelay: 20 * time.Millisecond,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
