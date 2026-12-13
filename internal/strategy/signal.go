@@ -47,10 +47,10 @@ type ResolvedStop struct {
 // StopResolutionInput is a point-in-time request. Resolvers receive only the
 // confirmed candidate, execution timestamp, and entry open—not future candle OHLC.
 type StopResolutionInput struct {
-	Candidate  patterns.PatternCandidate
-	Side       backtest.PatternOutcomeSide
+	Candidate   patterns.PatternCandidate
+	Side        backtest.PatternOutcomeSide
 	ExecutionAt time.Time
-	EntryPrice string
+	EntryPrice  string
 }
 
 type StructuralStopResolver interface {
@@ -59,7 +59,7 @@ type StructuralStopResolver interface {
 }
 
 type StopResolverRegistry struct {
-	mu sync.RWMutex
+	mu        sync.RWMutex
 	resolvers map[string]StructuralStopResolver
 }
 
@@ -112,15 +112,15 @@ func resolverKey(identity ResolverIdentity) string {
 }
 
 type Signal struct {
-	Strategy          backtest.StrategyIdentity   `json:"strategy"`
-	CandidateID       string                      `json:"candidate_id"`
-	InstrumentID      string                      `json:"instrument_id"`
-	MarketType        string                      `json:"market_type"`
-	Timeframe         string                      `json:"timeframe"`
-	Side              backtest.PatternOutcomeSide `json:"side"`
-	EmittedAt         time.Time                   `json:"emitted_at"`
-	ExecutionAt       time.Time                   `json:"execution_at"`
-	Stop              ResolvedStop                `json:"stop"`
+	Strategy     backtest.StrategyIdentity   `json:"strategy"`
+	CandidateID  string                      `json:"candidate_id"`
+	InstrumentID string                      `json:"instrument_id"`
+	MarketType   string                      `json:"market_type"`
+	Timeframe    string                      `json:"timeframe"`
+	Side         backtest.PatternOutcomeSide `json:"side"`
+	EmittedAt    time.Time                   `json:"emitted_at"`
+	ExecutionAt  time.Time                   `json:"execution_at"`
+	Stop         ResolvedStop                `json:"stop"`
 }
 
 type SignalValidationContext struct {
@@ -163,16 +163,34 @@ func timeframeDuration(timeframe string) (time.Duration, error) {
 // BuildSignal binds one confirmed pattern candidate to the exact next candle
 // open and a resolver-produced, evidence-backed structural stop.
 func BuildSignal(definition Definition, candidate patterns.PatternCandidate, scope backtest.InstrumentScope, evaluationRange backtest.EvaluationRange, side backtest.PatternOutcomeSide, confirmationCandle, candle backtest.PortfolioCandle, resolver StructuralStopResolver) (Signal, error) {
-	if err := definition.Validate(); err != nil { return Signal{}, fmt.Errorf("strategy definition: %w", err) }
-	if err := candidate.Validate(); err != nil { return Signal{}, fmt.Errorf("pattern candidate: %w", err) }
-	if candidate.Status != patterns.CandidateConfirmed { return Signal{}, errors.New("strategy signal requires a confirmed pattern candidate") }
-	if err := scope.Validate(); err != nil { return Signal{}, fmt.Errorf("manifest scope: %w", err) }
-	if err := evaluationRange.Validate(); err != nil { return Signal{}, fmt.Errorf("manifest range: %w", err) }
-	if err := confirmationCandle.Validate(); err != nil { return Signal{}, fmt.Errorf("confirmation candle: %w", err) }
-	if err := candle.Validate(); err != nil { return Signal{}, fmt.Errorf("execution candle: %w", err) }
-	if resolver == nil { return Signal{}, errors.New("structural stop resolver is required") }
+	if err := definition.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("strategy definition: %w", err)
+	}
+	if err := candidate.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("pattern candidate: %w", err)
+	}
+	if candidate.Status != patterns.CandidateConfirmed {
+		return Signal{}, errors.New("strategy signal requires a confirmed pattern candidate")
+	}
+	if err := scope.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("manifest scope: %w", err)
+	}
+	if err := evaluationRange.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("manifest range: %w", err)
+	}
+	if err := confirmationCandle.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("confirmation candle: %w", err)
+	}
+	if err := candle.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("execution candle: %w", err)
+	}
+	if resolver == nil {
+		return Signal{}, errors.New("structural stop resolver is required")
+	}
 	resolverIdentity := resolver.Identity()
-	if err := resolverIdentity.Validate(); err != nil { return Signal{}, fmt.Errorf("stop resolver identity: %w", err) }
+	if err := resolverIdentity.Validate(); err != nil {
+		return Signal{}, fmt.Errorf("stop resolver identity: %w", err)
+	}
 	if confirmationCandle.InstrumentID != scope.InstrumentID || confirmationCandle.Timeframe != scope.Timeframe ||
 		!confirmationCandle.OpenTime.Equal(candidate.DetectedAt) {
 		return Signal{}, errors.New("confirmation candle does not match the candidate and manifest scope")
@@ -185,9 +203,13 @@ func BuildSignal(definition Definition, candidate patterns.PatternCandidate, sco
 		return Signal{}, fmt.Errorf("resolve structural stop: %w", err)
 	}
 	duration, err := timeframeDuration(scope.Timeframe)
-	if err != nil { return Signal{}, err }
+	if err != nil {
+		return Signal{}, err
+	}
 	availableAt := confirmationCandle.OpenTime.Add(duration)
-	if candidate.ResolvedAt.After(availableAt) { availableAt = *candidate.ResolvedAt }
+	if candidate.ResolvedAt.After(availableAt) {
+		availableAt = *candidate.ResolvedAt
+	}
 	signal := Signal{
 		Strategy: definition.Identity, CandidateID: candidate.ID,
 		InstrumentID: scope.InstrumentID, MarketType: scope.MarketType,
@@ -244,7 +266,9 @@ func (signal Signal) Validate(context SignalValidationContext) error {
 		return errors.New("signal emitted_at must be a non-zero UTC timestamp")
 	}
 	duration, err := timeframeDuration(signal.Timeframe)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if context.ConfirmationCandle.InstrumentID != signal.InstrumentID ||
 		context.ConfirmationCandle.Timeframe != signal.Timeframe ||
 		!context.ConfirmationCandle.OpenTime.Equal(context.Candidate.DetectedAt) {
@@ -332,9 +356,13 @@ func validateResolvedStop(stop ResolvedStop, candidate patterns.PatternCandidate
 		return errors.New("resolved structural stop must equal its cited swing price")
 	}
 	entry, ok := new(big.Rat).SetString(executionCandle.Open)
-	if !ok { return errors.New("execution entry price is invalid") }
+	if !ok {
+		return errors.New("execution entry price is invalid")
+	}
 	price, ok := new(big.Rat).SetString(stop.Price)
-	if !ok { return errors.New("resolved stop price is invalid") }
+	if !ok {
+		return errors.New("resolved stop price is invalid")
+	}
 	if side == backtest.OutcomeSideLong && price.Cmp(entry) >= 0 {
 		return errors.New("long structural stop must be below next-candle entry")
 	}
