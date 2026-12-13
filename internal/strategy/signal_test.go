@@ -58,7 +58,8 @@ func TestBuildSignalUsesConfirmationAndNextCandleOpen(t *testing.T) {
 	definition,candidate,scope,evaluationRange,candle,resolver:=signalFixture()
 	signal,err:=BuildSignal(definition,candidate,scope,evaluationRange,backtest.OutcomeSideLong,candle,resolver)
 	if err!=nil { t.Fatalf("BuildSignal: %v",err) }
-	if !signal.EmittedAt.Equal(candidate.DetectedAt) { t.Fatal("signal emitted before or after candidate confirmation") }
+	if !signal.EmittedAt.Equal(*candidate.ResolvedAt) { t.Fatal("signal availability does not match lifecycle confirmation") }
+	if !signal.EmittedAt.After(candidate.DetectedAt) { t.Fatal("fixture must distinguish geometric detection from strategy confirmation") }
 	if !signal.ExecutionAt.Equal(candle.OpenTime) { t.Fatal("signal did not use next candle open") }
 	portfolioSignal,err:=signal.ToPortfolioSignal(SignalValidationContext{Definition:definition,Candidate:candidate,Scope:scope,Range:evaluationRange,ExecutionCandle:candle})
 	if err!=nil { t.Fatalf("ToPortfolioSignal: %v",err) }
