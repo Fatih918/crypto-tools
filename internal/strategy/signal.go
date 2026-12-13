@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"regexp"
 	"strconv"
-	"sync"
-	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
@@ -81,6 +81,9 @@ func (registry *StopResolverRegistry) Register(resolver StructuralStopResolver) 
 	key := resolverKey(identity)
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
+	if registry.resolvers == nil {
+		registry.resolvers = make(map[string]StructuralStopResolver)
+	}
 	if _, exists := registry.resolvers[key]; exists {
 		return fmt.Errorf("stop resolver %s@%d is already registered", identity.ID, identity.Version)
 	}
