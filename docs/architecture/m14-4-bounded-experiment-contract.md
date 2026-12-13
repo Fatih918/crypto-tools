@@ -183,3 +183,16 @@ This increment only establishes atomic start and run binding. It does not execut
 - PostgreSQL success acceptance verifies queue completion, terminal M13 run state, persisted result reconstruction, and a trial event bound to the stored result digest.
 
 This increment adds application finalization services only. It does not register the experiment job type or execute the M13 pipeline from an experiment worker; the next increment owns the managed handler and full retry/cancellation worker integration.
+
+
+## M14.4.4.4 — Managed experiment trial handler
+
+`internal/application/experiment.ManagedHandler` adapts the experiment lifecycle services to `workersupervisor.ManagedJobHandler`.
+
+- It accepts only `experiment.trial.execute` with schema `cip.experiment.trial.execute.v1` and an exact three-field reference payload: experiment ID, trial ID, and ordinal. It rejects extra fields, non-canonical IDs, and fractional/negative ordinals.
+- `Start` delegates to `TrialStartService`, which verifies the current lease and resolves the immutable trial input/run binding. The handler retains only the lease-local `TrialStart` identity, never the M13 input or candle dataset.
+- `Execute` invokes the existing M13 `ExecutionPipeline` using the bound run ID. It does not implement a second strategy, simulator, or metrics engine.
+- `FinalizeSuccess`, `FinalizeFailure`, and `FinalizeCancellation` delegate to `TrialFinalizationService`. Retry clears only the in-memory lease binding; the durable running trial and M13 run remain available for a later lease to resume.
+- Worker supervisor now fails unregistered `experiment.*` jobs closed instead of forwarding them to the generic Python executor. Existing backtest fail-closed behavior is preserved.
+
+This increment deliberately does not register the handler in `apps/worker`. Registration requires the next PostgreSQL acceptance increment to prove the complete experiment queue -> trial start -> M13 execution -> atomic success/failure/cancellation lifecycle using the real worker supervisor. Until then, experiment jobs cannot accidentally execute through Python.
