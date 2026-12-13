@@ -1,0 +1,317 @@
+package strategy
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/patterns"
+)
+
+type ResolverIdentity struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+}
+
+func (identity ResolverIdentity) Validate() error {
+	if strings.TrimSpace(identity.ID) == "" {
+		return errors.New("stop resolver ID is required")
+	}
+	if identity.Version <= 0 {
+		return errors.New("stop resolver version must be positive")
+	}
+	return nil
+}
+
+type StopEvidence struct {
+	SwingType   patterns.SwingType `json:"swing_type"`
+	PivotIndex  int                `json:"pivot_index"`
+	PivotTime   time.Time          `json:"pivot_time"`
+	ConfirmedAt time.Time          `json:"confirmed_at"`
+	Price       string             `json:"price"`
+}
+
+type ResolvedStop struct {
+	Resolver ResolverIdentity `json:"resolver"`
+	Price    string           `json:"price"`
+	Evidence StopEvidence     `json:"evidence"`
+}
+
+// StopResolutionInput is a point-in-time request. Resolvers may use only the
+// confirmed candidate and the finalized execution candle supplied here.
+type StopResolutionInput struct {
+	Candidate       patterns.PatternCandidate
+	Side            backtest.PatternOutcomeSide
+	ExecutionCandle backtest.PortfolioCandle
+}
+
+type StructuralStopResolver interface {
+	Identity() ResolverIdentity
+	Resolve(StopResolutionInput) (ResolvedStop, error)
+}
+
+type StopResolverRegistry struct {
+	resolvers map[string]StructuralStopResolver
+}
+
+func NewStopResolverRegistry() *StopResolverRegistry {
+	return &StopResolverRegistry{resolvers: make(map[string]StructuralStopResolver)}
+}
+
+func (registry *StopResolverRegistry) Register(resolver StructuralStopResolver) error {
+	if registry == nil {
+		return errors.New("stop resolver registry is not initialized")
+	}
+	if resolver == nil {
+		return errors.New("stop resolver is required")
+	}
+	identity := resolver.Identity()
+	if err := identity.Validate(); err != nil {
+		return err
+	}
+	key := resolverKey(identity)
+	if _, exists := registry.resolvers[key]; exists {
+		return fmt.Errorf("stop resolver %s@%d is already registered", identity.ID, identity.Version)
+	}
+	registry.resolvers[key] = resolver
+	return nil
+}
+
+func (registry *StopResolverRegistry) Resolve(identity ResolverIdentity) (StructuralStopResolver, error) {
+	if registry == nil {
+		return nil, errors.New("stop resolver registry is not initialized")
+	}
+	if err := identity.Validate(); err != nil {
+		return nil, err
+	}
+	resolver, exists := registry.resolvers[resolverKey(identity)]
+	if !exists {
+		return nil, fmt.Errorf("stop resolver %s@%d not found", identity.ID, identity.Version)
+	}
+	return resolver, nil
+}
+
+func resolverKey(identity ResolverIdentity) string {
+	return fmt.Sprintf("%s\x00%d", identity.ID, identity.Version)
+}
+
+type Signal struct {
+	Strategy          backtest.StrategyIdentity   `json:"strategy"`
+	CandidateID       string                      `json:"candidate_id"`
+	InstrumentID      string                      `json:"instrument_id"`
+	MarketType        string                      `json:"market_type"`
+	Timeframe         string                      `json:"timeframe"`
+	Side              backtest.PatternOutcomeSide `json:"side"`
+	EmittedAt         time.Time                   `json:"emitted_at"`
+	ExecutionAt       time.Time                   `json:"execution_at"`
+	Stop              ResolvedStop                `json:"stop"`
+}
+
+type SignalValidationContext struct {
+	Definition      Definition
+	Candidate       patterns.PatternCandidate
+	Scope           backtest.InstrumentScope
+	Range           backtest.EvaluationRange
+	ExecutionCandle backtest.PortfolioCandle
+}
+
+var signalTimeframePattern = regexp.MustCompile(`^([1-9][0-9]*)(m|h|d|w)$`)
+
+func timeframeDuration(timeframe string) (time.Duration, error) {
+	parts := signalTimeframePattern.FindStringSubmatch(timeframe)
+	if len(parts) != 3 {
+		return 0, fmt.Errorf("invalid timeframe %q", timeframe)
+	}
+	value, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid timeframe %q", timeframe)
+	}
+	var unit time.Duration
+	switch parts[2] {
+	case "m":
+		unit = time.Minute
+	case "h":
+		unit = time.Hour
+	case "d":
+		unit = 24 * time.Hour
+	case "w":
+		unit = 7 * 24 * time.Hour
+	}
+	if value > math.MaxInt64/int64(unit) {
+		return 0, errors.New("timeframe duration overflows")
+	}
+	return time.Duration(value) * unit, nil
+}
+
+// BuildSignal binds one confirmed pattern candidate to the exact next candle
+// open and a resolver-produced, evidence-backed structural stop.
+func BuildSignal(definition Definition, candidate patterns.PatternCandidate, scope backtest.InstrumentScope, evaluationRange backtest.EvaluationRange, side backtest.PatternOutcomeSide, candle backtest.PortfolioCandle, resolver StructuralStopResolver) (Signal, error) {
+	if resolver == nil {
+		return Signal{}, errors.New("structural stop resolver is required")
+	}
+	input := StopResolutionInput{Candidate: candidate, Side: side, ExecutionCandle: candle}
+	resolved, err := resolver.Resolve(input)
+	if err != nil {
+		return Signal{}, fmt.Errorf("resolve structural stop: %w", err)
+	}
+	signal := Signal{
+		Strategy: definition.Identity, CandidateID: candidate.ID,
+		InstrumentID: scope.InstrumentID, MarketType: scope.MarketType,
+		Timeframe: scope.Timeframe, Side: side, EmittedAt: candidate.DetectedAt,
+		ExecutionAt: candle.OpenTime, Stop: resolved,
+	}
+	if err := signal.Validate(SignalValidationContext{
+		Definition: definition, Candidate: candidate, Scope: scope,
+		Range: evaluationRange, ExecutionCandle: candle,
+	}); err != nil {
+		return Signal{}, err
+	}
+	return signal, nil
+}
+
+func (signal Signal) Validate(context SignalValidationContext) error {
+	if err := context.Definition.Validate(); err != nil {
+		return fmt.Errorf("strategy definition: %w", err)
+	}
+	if err := context.Candidate.Validate(); err != nil {
+		return fmt.Errorf("pattern candidate: %w", err)
+	}
+	if context.Candidate.Status != patterns.CandidateConfirmed {
+		return errors.New("strategy signal requires a confirmed pattern candidate")
+	}
+	if signal.Strategy != context.Definition.Identity {
+		return errors.New("signal strategy identity does not match its definition")
+	}
+	if signal.CandidateID != context.Candidate.ID {
+		return errors.New("signal candidate ID does not match candidate")
+	}
+	if err := context.Scope.Validate(); err != nil {
+		return fmt.Errorf("manifest scope: %w", err)
+	}
+	if err := context.Range.Validate(); err != nil {
+		return fmt.Errorf("manifest range: %w", err)
+	}
+	if signal.InstrumentID != context.Scope.InstrumentID || signal.MarketType != context.Scope.MarketType ||
+		signal.Timeframe != context.Scope.Timeframe {
+		return errors.New("signal instrument, market type, or timeframe does not match manifest scope")
+	}
+	if !contains(context.Definition.MarketTypes, signal.MarketType) ||
+		!contains(context.Definition.Directions, string(signal.Side)) ||
+		!contains(context.Definition.Timeframes, signal.Timeframe) {
+		return errors.New("signal is outside the strategy's supported market, direction, or timeframe")
+	}
+	if signal.Side != backtest.OutcomeSideLong && signal.Side != backtest.OutcomeSideShort {
+		return errors.New("signal side must be long or short")
+	}
+	if signal.EmittedAt.IsZero() || signal.EmittedAt.Location() != time.UTC {
+		return errors.New("signal emitted_at must be a non-zero UTC timestamp")
+	}
+	if !signal.EmittedAt.Equal(context.Candidate.DetectedAt) {
+		return errors.New("signal emitted_at must equal the candidate's final confirmation time")
+	}
+	if signal.EmittedAt.Before(context.Range.Start) || !signal.EmittedAt.Before(context.Range.End) {
+		return errors.New("signal emission time is outside the manifest range")
+	}
+	duration, err := timeframeDuration(signal.Timeframe)
+	if err != nil {
+		return err
+	}
+	expectedExecution := signal.EmittedAt.Add(duration)
+	if !signal.ExecutionAt.Equal(expectedExecution) {
+		return errors.New("signal execution_at must be the next candle open after confirmation")
+	}
+	if !signal.ExecutionAt.Before(context.Range.End) {
+		return errors.New("signal execution time is outside the manifest range")
+	}
+	if !context.ExecutionCandle.OpenTime.Equal(signal.ExecutionAt) ||
+		context.ExecutionCandle.InstrumentID != signal.InstrumentID ||
+		context.ExecutionCandle.Timeframe != signal.Timeframe {
+		return errors.New("execution candle does not match signal instrument, timeframe, and execution time")
+	}
+	if err := context.ExecutionCandle.Validate(); err != nil {
+		return fmt.Errorf("execution candle: %w", err)
+	}
+	if err := validateResolvedStop(signal.Stop, context.Candidate, signal.Side, context.ExecutionCandle); err != nil {
+		return fmt.Errorf("structural stop: %w", err)
+	}
+	return nil
+}
+
+func validateResolvedStop(stop ResolvedStop, candidate patterns.PatternCandidate, side backtest.PatternOutcomeSide, executionCandle backtest.PortfolioCandle) error {
+	if err := stop.Resolver.Validate(); err != nil {
+		return err
+	}
+	if err := validatePositiveDecimal("resolved stop price", stop.Price); err != nil {
+		return err
+	}
+	evidence := stop.Evidence
+	expectedType := patterns.SwingLow
+	if side == backtest.OutcomeSideShort {
+		expectedType = patterns.SwingHigh
+	} else if side != backtest.OutcomeSideLong {
+		return errors.New("unsupported signal direction")
+	}
+	if evidence.SwingType != expectedType {
+		return errors.New("stop evidence swing type is inconsistent with signal direction")
+	}
+	if evidence.PivotIndex < 0 || evidence.PivotTime.IsZero() || evidence.ConfirmedAt.IsZero() {
+		return errors.New("stop evidence must identify a confirmed swing point")
+	}
+	if evidence.PivotTime.Location() != time.UTC || evidence.ConfirmedAt.Location() != time.UTC {
+		return errors.New("stop evidence timestamps must be UTC")
+	}
+	if evidence.ConfirmedAt.After(candidate.DetectedAt) {
+		return errors.New("stop evidence was not available when the signal was emitted")
+	}
+	found := false
+	for _, point := range candidate.Points {
+		if point.PivotIndex == evidence.PivotIndex && point.Type == evidence.SwingType &&
+			point.PivotTime.Equal(evidence.PivotTime) && point.ConfirmedAt.Equal(evidence.ConfirmedAt) &&
+			strconv.FormatFloat(point.Price, 'f', -1, 64) == evidence.Price {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return errors.New("stop evidence does not reference an exact swing point in the candidate")
+	}
+	if stop.Price != evidence.Price {
+		return errors.New("resolved structural stop must equal its cited swing price")
+	}
+	entry, _ := strconv.ParseFloat(executionCandle.Open, 64)
+	price, _ := strconv.ParseFloat(stop.Price, 64)
+	if side == backtest.OutcomeSideLong && price >= entry {
+		return errors.New("long structural stop must be below next-candle entry")
+	}
+	if side == backtest.OutcomeSideShort && price <= entry {
+		return errors.New("short structural stop must be above next-candle entry")
+	}
+	return nil
+}
+
+func contains(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+// ToPortfolioSignal adapts a validated strategy signal to M13's simulator
+// contract, whose ConfirmedAt field represents the next-open execution event.
+func (signal Signal) ToPortfolioSignal(context SignalValidationContext) (backtest.PortfolioSignal, error) {
+	if err := signal.Validate(context); err != nil {
+		return backtest.PortfolioSignal{}, err
+	}
+	return backtest.PortfolioSignal{
+		CandidateID: signal.CandidateID, InstrumentID: signal.InstrumentID,
+		Timeframe: signal.Timeframe, Side: signal.Side,
+		ConfirmedAt: signal.ExecutionAt, StructuralStop: signal.Stop.Price,
+	}, nil
+}
