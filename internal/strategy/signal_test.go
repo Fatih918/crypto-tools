@@ -43,6 +43,10 @@ func signalFixture() (Definition, patterns.PatternCandidate, backtest.Instrument
 		ExitSemantics:"Versioned exit policy.", UnsupportedBehavior:"Reject unsupported scope.",
 		ImplementationID:"reference.v1",
 	}
+	confirmationCandle := backtest.PortfolioCandle{
+		InstrumentID:"BTCUSDT",Timeframe:"1h",OpenTime:emitted,
+		Open:"98",High:"101",Low:"97",Close:"100",IsFinal:true,QualityStatus:"valid",
+	}
 	candle := backtest.PortfolioCandle{
 		InstrumentID:"BTCUSDT",Timeframe:"1h",OpenTime:execution,
 		Open:"100",High:"103",Low:"99",Close:"102",IsFinal:true,QualityStatus:"valid",
@@ -51,25 +55,25 @@ func signalFixture() (Definition, patterns.PatternCandidate, backtest.Instrument
 	resolver := fixedStopResolver{identity:ResolverIdentity{ID:"confirmed-swing",Version:1},
 		result:ResolvedStop{Resolver:ResolverIdentity{ID:"confirmed-swing",Version:1},Price:"95",Evidence:evidence}}
 	return definition,candidate,backtest.InstrumentScope{InstrumentID:"BTCUSDT",VenueID:"binance",MarketType:"spot",Timeframe:"1h"},
-		backtest.EvaluationRange{Start:emitted.Add(-24*time.Hour),End:emitted.Add(24*time.Hour)},candle,resolver
+		backtest.EvaluationRange{Start:emitted.Add(-24*time.Hour),End:emitted.Add(24*time.Hour)},confirmationCandle,candle,resolver
 }
 
 func TestBuildSignalUsesConfirmationAndNextCandleOpen(t *testing.T) {
-	definition,candidate,scope,evaluationRange,candle,resolver:=signalFixture()
-	signal,err:=BuildSignal(definition,candidate,scope,evaluationRange,backtest.OutcomeSideLong,candle,resolver)
+	definition,candidate,scope,evaluationRange,confirmationCandle,candle,resolver:=signalFixture()
+	signal,err:=BuildSignal(definition,candidate,scope,evaluationRange,backtest.OutcomeSideLong,confirmationCandle,candle,resolver)
 	if err!=nil { t.Fatalf("BuildSignal: %v",err) }
-	if !signal.EmittedAt.Equal(*candidate.ResolvedAt) { t.Fatal("signal availability does not match lifecycle confirmation") }
-	if !signal.EmittedAt.After(candidate.DetectedAt) { t.Fatal("fixture must distinguish geometric detection from strategy confirmation") }
+	if !signal.EmittedAt.Equal(confirmationCandle.OpenTime.Add(time.Hour)) { t.Fatal("signal availability does not wait for confirmation candle finality") }
+	if !signal.EmittedAt.After(*candidate.ResolvedAt) { t.Fatal("fixture must distinguish geometric detection from final data availability") }
 	if !signal.ExecutionAt.Equal(candle.OpenTime) { t.Fatal("signal did not use next candle open") }
-	portfolioSignal,err:=signal.ToPortfolioSignal(SignalValidationContext{Definition:definition,Candidate:candidate,Scope:scope,Range:evaluationRange,ExecutionCandle:candle})
+	portfolioSignal,err:=signal.ToPortfolioSignal(SignalValidationContext{Definition:definition,Candidate:candidate,Scope:scope,Range:evaluationRange,ConfirmationCandle:confirmationCandle,ExecutionCandle:candle})
 	if err!=nil { t.Fatalf("ToPortfolioSignal: %v",err) }
 	if !portfolioSignal.ConfirmedAt.Equal(candle.OpenTime) || portfolioSignal.StructuralStop!="95" { t.Fatalf("unexpected M13 adapter: %+v",portfolioSignal) }
 }
 
 func TestSignalRejectsUnconfirmedCandidate(t *testing.T) {
-	definition,candidate,scope,evaluationRange,candle,resolver:=signalFixture()
+	definition,candidate,scope,evaluationRange,confirmationCandle,candle,resolver:=signalFixture()
 	candidate.Status=patterns.CandidatePending
-	if _,err:=BuildSignal(definition,candidate,scope,evaluationRange,backtest.OutcomeSideLong,candle,resolver);err==nil { t.Fatal("pending candidate accepted") }
+	if _,err:=BuildSignal(definition,candidate,scope,evaluationRange,backtest.OutcomeSideLong,confirmationCandle,candle,resolver);err==nil { t.Fatal("pending candidate accepted") }
 }
 
 func TestSignalRejectsLookaheadAndScopeMismatches(t *testing.T) {
@@ -81,8 +85,8 @@ func TestSignalRejectsLookaheadAndScopeMismatches(t *testing.T) {
 		{"wrong market",func(d *Definition,_ *patterns.PatternCandidate,s *backtest.InstrumentScope,_ *backtest.PortfolioCandle,_ *fixedStopResolver){s.MarketType="perpetual";d.MarketTypes=[]string{"spot"}}},
 	}
 	for _,test:=range tests { t.Run(test.name,func(t *testing.T){
-		d,c,s,_,k,r:=signalFixture();test.mutate(&d,&c,&s,&k,&r)
-		if _,err:=BuildSignal(d,c,s,backtest.EvaluationRange{Start:c.DetectedAt.Add(-24*time.Hour),End:c.DetectedAt.Add(24*time.Hour)},backtest.OutcomeSideLong,k,r);err==nil { t.Fatal("invalid signal context accepted") }
+		d,c,s,_,confirmation,k,r:=signalFixture();test.mutate(&d,&c,&s,&k,&r)
+		if _,err:=BuildSignal(d,c,s,backtest.EvaluationRange{Start:c.DetectedAt.Add(-24*time.Hour),End:c.DetectedAt.Add(24*time.Hour)},backtest.OutcomeSideLong,confirmation,k,r);err==nil { t.Fatal("invalid signal context accepted") }
 	}) }
 }
 
@@ -96,8 +100,8 @@ func TestSignalRejectsInvalidStopEvidence(t *testing.T) {
 		{"missing resolver version",func(s *ResolvedStop){s.Resolver.Version=0}},
 	}
 	for _,test:=range tests { t.Run(test.name,func(t *testing.T){
-		d,c,s,r,k,resolver:=signalFixture();test.mutate(&resolver.result)
-		if _,err:=BuildSignal(d,c,s,r,backtest.OutcomeSideLong,k,resolver);err==nil { t.Fatal("invalid stop evidence accepted") }
+		d,c,s,r,confirmation,k,resolver:=signalFixture();test.mutate(&resolver.result)
+		if _,err:=BuildSignal(d,c,s,r,backtest.OutcomeSideLong,confirmation,k,resolver);err==nil { t.Fatal("invalid stop evidence accepted") }
 	}) }
 }
 
