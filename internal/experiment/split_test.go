@@ -129,6 +129,7 @@ func TestBuildChronologicalSplitRejectsInvalidInputs(t *testing.T) {
 		{"invalid fingerprint", "not-a-digest", validRange, validScopes, DefaultSplitRatios()},
 		{"empty scopes", validFingerprint, validRange, nil, DefaultSplitRatios()},
 		{"duplicate scopes", validFingerprint, validRange, []backtest.InstrumentScope{validScopes[0], validScopes[0]}, DefaultSplitRatios()},
+		{"duplicate instrument timeframe", validFingerprint, validRange, []backtest.InstrumentScope{validScopes[0], {InstrumentID: "BTCUSDT", VenueID: "other-venue", MarketType: "spot", Timeframe: "1h"}}, DefaultSplitRatios()},
 		{"invalid ratios", validFingerprint, validRange, validScopes, SplitRatios{TrainBPS: 7000, ValidationBPS: 1500, TestBPS: 1000}},
 		{"zero ratio", validFingerprint, validRange, validScopes, SplitRatios{TrainBPS: 8500, ValidationBPS: 1500}},
 		{"unaligned start", validFingerprint, backtest.EvaluationRange{Start: start.Add(time.Minute), End: validRange.End}, validScopes, DefaultSplitRatios()},
