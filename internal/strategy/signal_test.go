@@ -29,6 +29,8 @@ func signalFixture() (Definition, patterns.PatternCandidate, backtest.Instrument
 			{Type: patterns.SwingLow, PivotIndex: 4, PivotTime: emitted.Add(-2*time.Hour), Price: 95, ConfirmedAtIndex: 5, ConfirmedAt: emitted},
 		},
 		DetectedAt: emitted, Status: patterns.CandidateConfirmed,
+		ResolvedAt: func() *time.Time { value := emitted.Add(30*time.Minute); return &value }(),
+		ResolutionReason: "strategy confirmation condition satisfied",
 	}
 	definition := Definition{
 		Identity: backtest.StrategyIdentity{ID:"research.reference",Version:1},
