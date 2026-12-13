@@ -252,11 +252,12 @@ func insertInverseHeadShouldersAcceptanceFixture(
 }
 
 func inverseHeadShouldersAcceptanceCandles(instrumentID, providerID string, start time.Time) []marketdata.Candle {
+	suffix := time.Now().UTC().UnixNano() % 1_000_000_000_000
 	candles := make([]marketdata.Candle, 22)
 	for i := range candles {
 		openTime := start.Add(time.Duration(i) * time.Hour)
 		candles[i] = marketdata.Candle{
-			ID: fmt.Sprintf("candle-%02d", i), InstrumentID: instrumentID,
+			ID: fmt.Sprintf("7d000000-0000-4000-8000-%012d", (suffix+int64(i))%1_000_000_000_000), InstrumentID: instrumentID,
 			ProviderID: providerID, Timeframe: "1h", IntervalSeconds: 3600,
 			OpenTime: openTime, CloseTime: openTime.Add(time.Hour - time.Millisecond),
 			Open: "100", High: "101", Low: "99", Close: "100", Volume: "1",
