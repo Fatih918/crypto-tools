@@ -24,7 +24,8 @@ type trialPlanReader interface {
 }
 
 type trialAttemptStarter interface {
-	BeginTrialAttemptInTx(context.Context, pgx.Tx, string, string, int, string, time.Time) (database.TrialStartDecision, error)
+	ResolveTrialAttemptInTx(context.Context, pgx.Tx, string, string, int, string, time.Time) (database.TrialStartDecision, error)
+	AppendRunningTrialEventInTx(context.Context, pgx.Tx, string, int, string, time.Time) error
 }
 
 type trialRunWriter interface {
@@ -153,7 +154,7 @@ func (s *TrialStartService) Start(ctx context.Context, request TrialStartRequest
 	if err != nil {
 		return TrialStart{}, fmt.Errorf("generate M13 run ID: %w", err)
 	}
-	decision, err := s.trials.BeginTrialAttemptInTx(
+	decision, err := s.trials.ResolveTrialAttemptInTx(
 		ctx, tx, request.ExperimentID, request.TrialID, request.Ordinal, proposedRunID, request.StartedAt,
 	)
 	if err != nil {
@@ -172,6 +173,9 @@ func (s *TrialStartService) Start(ctx context.Context, request TrialStartRequest
 		}
 		if err := s.runs.CreateInTx(ctx, tx, manifest); err != nil {
 			return TrialStart{}, fmt.Errorf("persist M13 run manifest for trial: %w", err)
+		}
+		if err := s.trials.AppendRunningTrialEventInTx(ctx, tx, request.TrialID, decision.AttemptNumber, decision.BacktestRunID, request.StartedAt); err != nil {
+			return TrialStart{}, fmt.Errorf("append running trial event after M13 manifest creation: %w", err)
 		}
 	}
 	if err := s.runs.AssertInputFingerprintInTx(ctx, tx, decision.BacktestRunID, inputFingerprint); err != nil {
