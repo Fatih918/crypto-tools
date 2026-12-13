@@ -3,8 +3,8 @@ package backtest
 import (
 	"context"
 	"encoding/json"
-	"math/big"
 	"fmt"
+	"math/big"
 	"reflect"
 	"testing"
 	"time"
@@ -202,7 +202,6 @@ func TestInverseHeadShouldersV1HonorsCancellation(t *testing.T) {
 	}
 }
 
-
 func TestInverseHeadShouldersV1AcceptsBreakoutOnTwentiethWaitBar(t *testing.T) {
 	candles := inverseHeadShouldersFixture(40)
 	candles[37].Open, candles[37].High, candles[37].Low, candles[37].Close = "115", "117", "114", "116"
@@ -261,8 +260,8 @@ func TestInverseHeadShouldersV1RejectsShallowAndDeepHead(t *testing.T) {
 func TestInterpolatedNecklineSupportsRisingFallingAndFlatLines(t *testing.T) {
 	tests := []struct {
 		name string
-		n1 string
-		n2 string
+		n1   string
+		n2   string
 		want string
 	}{
 		{name: "rising", n1: "100", n2: "110", want: "105"},
