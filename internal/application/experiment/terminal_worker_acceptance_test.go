@@ -131,6 +131,18 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if persistedPlan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
 		t.Fatalf("persisted plan lost dataset fingerprint: base input=%q snapshot=%q", persistedPlan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
 	}
+	readTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction for persisted-plan read assertion: %v", err)
+	}
+	transactionPlan, readErr := experimentRepository.GetInTx(ctx, readTx, experimentID)
+	_ = readTx.Rollback(ctx)
+	if readErr != nil {
+		t.Fatalf("read persisted plan through worker transaction path: %v", readErr)
+	}
+	if transactionPlan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("transactional plan read lost dataset fingerprint: base input=%q snapshot=%q", transactionPlan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
+	}
 
 	queue, err := jobs.NewRepository(pool)
 	if err != nil {
