@@ -232,4 +232,13 @@ The terminal lifecycle acceptance test runs both scenarios through the real Post
 - Requested cancellation blocks execution until the durable queue cancellation request is observed by the worker heartbeat. It verifies cooperative context cancellation and atomic cancelled states for the queue job, M13 run, and experiment trial.
 - Both scenarios use a test-only strategy definition and finalized-candle fixture. They do not modify production strategy behavior or claim profitability.
 
-Together with M14.4.5.1 multi-trial success and M14.4.5.2 retry recovery, this closes the PostgreSQL worker lifecycle acceptance matrix. Production worker registration remains a separate integration increment.
+Together with M14.4.5.1 multi-trial success and M14.4.5.2 retry recovery, this closes the PostgreSQL worker lifecycle acceptance matrix. The next increment registers the same PostgreSQL-backed handler factory in the production `apps/worker` executable.
+
+
+## M14.4.6 — Production worker registration
+
+`apps/worker` now constructs the experiment handler through `experiment.NewPostgresManagedHandler`, using the production M13 execution pipeline and PostgreSQL pool. The handler is registered under the exact `experiment.trial.execute` job type in `workersupervisor.Config.ManagedHandlers`.
+
+The shared factory constructs `TrialStartService` and `TrialFinalizationService` from the worker's PostgreSQL pool and binds both terminal finalization interfaces to the same service instance. The existing supervisor continues to own claims, leases, heartbeats, cancellation, retry scheduling, and shutdown. Experiment trial execution reuses the existing M13 pipeline; the generic Python executor is not used for this job type.
+
+The three PostgreSQL worker acceptance scenarios (multi-trial success, retry recovery, and permanent failure/cancellation) now construct the handler through this same production factory before running the real `WorkerSupervisor`. This verifies the dependency composition used by `apps/worker` as well as the end-to-end lifecycle. Production registration is implemented; CI remains the acceptance authority for this change.

@@ -104,6 +104,7 @@ func TestExperimentPostgresWorkerAcceptanceRetriesSameM13Run(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create queue repository: %v", err)
 	}
+	cancelUnrelatedQueuedExperimentJobs(t, ctx, pool, queue, experimentID)
 	runs, err := database.NewBacktestRunRepository(pool)
 	if err != nil {
 		t.Fatalf("create M13 run repository: %v", err)
@@ -122,15 +123,7 @@ func TestExperimentPostgresWorkerAcceptanceRetriesSameM13Run(t *testing.T) {
 		t.Fatalf("create real M13 pipeline: %v", err)
 	}
 	faultPipeline := &retryOnceAcceptancePipeline{delegate: realPipeline}
-	startService, err := NewTrialStartService(pool)
-	if err != nil {
-		t.Fatalf("create trial start service: %v", err)
-	}
-	finalizer, err := NewTrialFinalizationService(pool)
-	if err != nil {
-		t.Fatalf("create trial finalizer: %v", err)
-	}
-	handler, err := NewManagedHandler(faultPipeline, startService, finalizer, finalizer)
+	handler, err := NewPostgresManagedHandler(pool, faultPipeline)
 	if err != nil {
 		t.Fatalf("create managed handler: %v", err)
 	}

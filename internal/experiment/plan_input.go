@@ -11,13 +11,20 @@ import (
 // It changes only the normalized strategy parameters and verifies the
 // resulting fingerprint before returning the input to an execution boundary.
 func (p Plan) InputForTrial(ordinal int) (backtest.BacktestReproducibilityInput, error) {
-	if p.SchemaVersion != ExperimentSchemaVersion ||
-		p.TrialCount <= 0 || p.TrialCount != len(p.Trials) ||
-		p.TrialCount > HardMaxTrials ||
-		p.BaseInput.Dataset.Fingerprint != p.DatasetFingerprint ||
-		p.BaseInput.Strategy.Identity != p.Strategy ||
-		p.BaseInput.Strategy.ImplementationID != p.ImplementationID {
-		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted plan metadata is inconsistent", ErrInvalidExperiment)
+	if p.SchemaVersion != ExperimentSchemaVersion {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted plan schema version %d is unsupported", ErrInvalidExperiment, p.SchemaVersion)
+	}
+	if p.TrialCount <= 0 || p.TrialCount != len(p.Trials) || p.TrialCount > HardMaxTrials {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted plan trial count %d does not match %d records", ErrInvalidExperiment, p.TrialCount, len(p.Trials))
+	}
+	if p.BaseInput.Dataset.Fingerprint != p.DatasetFingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted dataset fingerprint mismatch (base input %q, plan %q)", ErrInvalidExperiment, p.BaseInput.Dataset.Fingerprint, p.DatasetFingerprint)
+	}
+	if p.BaseInput.Strategy.Identity != p.Strategy {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted strategy identity mismatch (base input %+v, plan %+v)", ErrInvalidExperiment, p.BaseInput.Strategy.Identity, p.Strategy)
+	}
+	if p.BaseInput.Strategy.ImplementationID != p.ImplementationID {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: persisted strategy implementation mismatch (base input %q, plan %q)", ErrInvalidExperiment, p.BaseInput.Strategy.ImplementationID, p.ImplementationID)
 	}
 
 	var selected *Trial

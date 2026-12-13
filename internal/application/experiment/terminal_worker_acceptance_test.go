@@ -13,6 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type permanentFailureAcceptancePipeline struct{}
@@ -98,6 +99,9 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if err != nil {
 		t.Fatalf("build terminal acceptance plan: %v", err)
 	}
+	if plan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("built plan lost dataset fingerprint: base input=%q snapshot=%q", plan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
+	}
 
 	submitter, err := NewSubmissionService(pool, jobs.DefaultMaxPendingJobs)
 	if err != nil {
@@ -117,11 +121,35 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if len(submission.TrialJobs) != 1 {
 		t.Fatalf("submitted %d jobs, want one", len(submission.TrialJobs))
 	}
+	experimentRepository, err := database.NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatalf("create experiment repository for persisted-plan assertion: %v", err)
+	}
+	persistedPlan, err := experimentRepository.Get(ctx, experimentID)
+	if err != nil {
+		t.Fatalf("read persisted plan before worker start: %v", err)
+	}
+	if persistedPlan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("persisted plan lost dataset fingerprint: base input=%q snapshot=%q", persistedPlan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
+	}
+	readTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction for persisted-plan read assertion: %v", err)
+	}
+	transactionPlan, readErr := experimentRepository.GetInTx(ctx, readTx, experimentID)
+	_ = readTx.Rollback(ctx)
+	if readErr != nil {
+		t.Fatalf("read persisted plan through worker transaction path: %v", readErr)
+	}
+	if transactionPlan.BaseInput.Dataset.Fingerprint != snapshot.Fingerprint {
+		t.Fatalf("transactional plan read lost dataset fingerprint: base input=%q snapshot=%q", transactionPlan.BaseInput.Dataset.Fingerprint, snapshot.Fingerprint)
+	}
 
 	queue, err := jobs.NewRepository(pool)
 	if err != nil {
 		t.Fatalf("create queue repository: %v", err)
 	}
+	cancelUnrelatedQueuedExperimentJobs(t, ctx, pool, queue, experimentID)
 	runs, err := database.NewBacktestRunRepository(pool)
 	if err != nil {
 		t.Fatalf("create M13 run repository: %v", err)
@@ -142,15 +170,7 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 	if pipeline == nil {
 		pipeline = realPipeline
 	}
-	startService, err := NewTrialStartService(pool)
-	if err != nil {
-		t.Fatalf("create trial start service: %v", err)
-	}
-	finalizer, err := NewTrialFinalizationService(pool)
-	if err != nil {
-		t.Fatalf("create trial finalizer: %v", err)
-	}
-	handler, err := NewManagedHandler(pipeline, startService, finalizer, finalizer)
+	handler, err := NewPostgresManagedHandler(pool, pipeline)
 	if err != nil {
 		t.Fatalf("create managed handler: %v", err)
 	}
@@ -242,4 +262,40 @@ func runTerminalWorkerAcceptance(t *testing.T, pipeline terminalAcceptancePipeli
 		t.Fatalf("trial has %d terminal events, want exactly one", terminalEvents)
 	}
 	return terminalAcceptanceResult{job: completed, runStatus: manifest.Status, eventType: eventType, errorCode: errorCode}
+}
+
+// WorkerSupervisor claims from the shared durable queue, not from a job-type
+// or experiment-specific queue. Integration tests share one PostgreSQL DB, so
+// stale queued experiment jobs from producer-only tests must not be consumed by
+// this acceptance worker. The database advisory lock in
+// openExperimentSubmissionDatabase serializes these test fixtures.
+func cancelUnrelatedQueuedExperimentJobs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, queue *jobs.Repository, experimentID string) {
+	t.Helper()
+	rows, err := pool.Query(ctx, `
+		SELECT id::text FROM cip.compute_jobs
+		WHERE job_type=$1 AND status='queued' AND correlation_id <> $2::uuid
+		ORDER BY priority DESC, available_at, created_at
+	`, TrialExecuteJobType, experimentID)
+	if err != nil {
+		t.Fatalf("list unrelated queued experiment jobs: %v", err)
+	}
+	var staleIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			t.Fatalf("scan unrelated queued experiment job: %v", err)
+		}
+		staleIDs = append(staleIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		t.Fatalf("iterate unrelated queued experiment jobs: %v", err)
+	}
+	rows.Close()
+	for _, id := range staleIDs {
+		if err := queue.Cancel(ctx, id); err != nil {
+			t.Fatalf("cancel unrelated queued experiment job %s: %v", id, err)
+		}
+	}
 }
