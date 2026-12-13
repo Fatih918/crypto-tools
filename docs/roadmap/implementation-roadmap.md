@@ -292,3 +292,6 @@ Security review, load/performance tests, recovery drills, retention policies, an
 - Do not implement live trading before paper-trading and risk controls are validated.
 - Do not select a desktop framework or build a second backend before the desktop milestone.
 - Excel export is a required M13 capability and its contract is defined during M1.
+
+
+**M14.4.5.3 — Permanent failure and requested cancellation PostgreSQL acceptance (implemented in this PR):** real worker-supervisor acceptance verifies non-retryable failure is terminal after one claim and that requested cancellation propagates cooperatively, with queue, M13 run, and experiment trial ending in matching terminal states. Together with M14.4.5.1 success and M14.4.5.2 retry, the acceptance matrix is complete; production worker registration remains the next implementation increment.
