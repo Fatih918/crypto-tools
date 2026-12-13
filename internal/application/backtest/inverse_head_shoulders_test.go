@@ -20,7 +20,7 @@ func inverseHeadShouldersFixture(count int) []marketdata.Candle {
 		candles[i] = marketdata.Candle{
 			ID: fmt.Sprintf("candle-%02d", i), InstrumentID: "instrument-1",
 			ProviderID: "binance", Timeframe: "1h", IntervalSeconds: 3600,
-			OpenTime: openTime, CloseTime: openTime.Add(time.Hour-time.Millisecond),
+			OpenTime: openTime, CloseTime: openTime.Add(time.Hour - time.Millisecond),
 			Open: "100", High: "101", Low: "99", Close: "100",
 			Volume: "1", IsFinal: true, QualityStatus: "valid",
 		}
@@ -38,7 +38,7 @@ func inverseHeadShouldersManifest(candles []marketdata.Candle, parameters string
 		RunID: "run-1",
 		Input: domain.BacktestReproducibilityInput{
 			Strategy: domain.StrategyConfiguration{
-				Identity: domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
+				Identity:   domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
 				Parameters: json.RawMessage(parameters),
 			},
 			Scopes: []domain.InstrumentScope{{
@@ -57,7 +57,7 @@ func TestInverseHeadShouldersV1EmitsValidatedNextOpenSignal(t *testing.T) {
 	executor := NewInverseHeadShouldersV1Executor()
 	signals, err := executor.Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{"left_bars":2,"right_bars":2}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -80,7 +80,7 @@ func TestInverseHeadShouldersV1DoesNotEmitBeforeBreakout(t *testing.T) {
 	candles := inverseHeadShouldersFixture(18)
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -96,7 +96,7 @@ func TestInverseHeadShouldersV1InvalidationPrecedesSameCandleBreakout(t *testing
 	candles[19].Open = "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -112,7 +112,7 @@ func TestInverseHeadShouldersV1RejectsWickOnlyBreakout(t *testing.T) {
 	candles[19].Open = "112"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -129,7 +129,7 @@ func TestInverseHeadShouldersV1RejectsShoulderMismatch(t *testing.T) {
 	candles[19].Open = "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -145,7 +145,7 @@ func TestInverseHeadShouldersV1RejectsBreakoutOutsideTwentyBarWindow(t *testing.
 	candles[39].Open = "113"
 	signals, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -159,7 +159,7 @@ func TestInverseHeadShouldersV1RequiresFixedSwingParameters(t *testing.T) {
 	candles := inverseHeadShouldersFixture(22)
 	_, err := NewInverseHeadShouldersV1Executor().Execute(context.Background(), StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{"left_bars":3,"right_bars":2}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err == nil {
 		t.Fatal("Execute() error = nil, want fixed parameter rejection")
@@ -172,7 +172,7 @@ func TestInverseHeadShouldersV1IsDeterministic(t *testing.T) {
 	candles[19].Open = "113"
 	input := StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	}
 	executor := NewInverseHeadShouldersV1Executor()
 	first, err := executor.Execute(context.Background(), input)
@@ -194,7 +194,7 @@ func TestInverseHeadShouldersV1HonorsCancellation(t *testing.T) {
 	cancel()
 	_, err := NewInverseHeadShouldersV1Executor().Execute(ctx, StrategyExecutionInput{
 		Manifest: inverseHeadShouldersManifest(candles, `{}`),
-		Candles: candles,
+		Candles:  candles,
 	})
 	if err == nil {
 		t.Fatal("Execute() error = nil, want context cancellation")
