@@ -63,10 +63,8 @@ func run() error {
 	)
 
 	pool, err := database.Open(context.Background(), database.PoolConfig{
-		URL:           platformConfig.DatabaseURL,
-		MaxConns:      platformConfig.DatabaseMaxConns,
-		MinConns:      platformConfig.DatabaseMinConns,
-		HealthTimeout: platformConfig.DatabaseHealthTimeout,
+		URL: platformConfig.DatabaseURL, MaxConns: platformConfig.DatabaseMaxConns,
+		MinConns: platformConfig.DatabaseMinConns, HealthTimeout: platformConfig.DatabaseHealthTimeout,
 	})
 	if err != nil {
 		return fmt.Errorf("connect to database: %w", err)
@@ -79,9 +77,9 @@ func run() error {
 	}
 	executor, err := workerprocess.New(workerprocess.Config{
 		PythonExecutable: workerConfig.PythonExecutable,
-		Args:             []string{"-m", "cip_compute.worker"},
-		WorkingDir:       workerConfig.WorkingDir,
-		Env:              []string{"PYTHONPATH=" + workerConfig.PythonSourceDir},
+		Args: []string{"-m", "cip_compute.worker"},
+		WorkingDir: workerConfig.WorkingDir,
+		Env: []string{"PYTHONPATH=" + workerConfig.PythonSourceDir},
 	})
 	if err != nil {
 		return fmt.Errorf("initialize Python executor: %w", err)
@@ -96,9 +94,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize backtest dataset resolver: %w", err)
 	}
-	// Production strategy executors are registered by the M14 strategy module.
-	// Until then, unknown strategy IDs/versions fail closed as permanent errors.
 	strategies := backtest.NewStrategyExecutorRegistry()
+	if err := strategies.Register(backtest.NewInverseHeadShouldersV1Executor()); err != nil {
+		return fmt.Errorf("register inverse head-and-shoulders v1 strategy: %w", err)
+	}
 	executionPipeline, err := backtest.NewExecutionPipeline(runRepository, datasetResolver, strategies)
 	if err != nil {
 		return fmt.Errorf("initialize backtest execution pipeline: %w", err)
@@ -121,12 +120,9 @@ func run() error {
 	}
 
 	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
-		PythonExecutable: workerConfig.PythonExecutable,
-		WorkingDir:       workerConfig.WorkingDir,
-		PythonSourceDir:  workerConfig.PythonSourceDir,
-		StagingDir:       workerConfig.ExportStagingDir,
-		StorageRoot:      workerConfig.ExportStorageDir,
-		MaxArtifactBytes: workerConfig.ExportMaxArtifactBytes,
+		PythonExecutable: workerConfig.PythonExecutable, WorkingDir: workerConfig.WorkingDir,
+		PythonSourceDir: workerConfig.PythonSourceDir, StagingDir: workerConfig.ExportStagingDir,
+		StorageRoot: workerConfig.ExportStorageDir, MaxArtifactBytes: workerConfig.ExportMaxArtifactBytes,
 	})
 	if err != nil {
 		return fmt.Errorf("initialize XLSX export managed handler: %w", err)
@@ -134,14 +130,11 @@ func run() error {
 
 	metrics := workermetrics.New()
 	supervisor, err := workersupervisor.New(repository, executor, workersupervisor.Config{
-		WorkerID:          workerConfig.WorkerID,
-		LeaseDuration:     workerConfig.LeaseDuration,
-		HeartbeatInterval: workerConfig.HeartbeatInterval,
-		PollInterval:      workerConfig.PollInterval,
-		RetryDelay:        workerConfig.RetryDelay,
-		Observer:          metrics,
+		WorkerID: workerConfig.WorkerID, LeaseDuration: workerConfig.LeaseDuration,
+		HeartbeatInterval: workerConfig.HeartbeatInterval, PollInterval: workerConfig.PollInterval,
+		RetryDelay: workerConfig.RetryDelay, Observer: metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
-			backtest.BacktestExecuteJobType:  backtestHandler,
+			backtest.BacktestExecuteJobType: backtestHandler,
 			backtestExport.XLSXExportJobType: exportHandler,
 		},
 	})
@@ -151,12 +144,7 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", metrics)
-	metricsServer := &http.Server{
-		Addr:              workerConfig.MetricsAddr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout:       30 * time.Second,
-	}
+	metricsServer := &http.Server{Addr: workerConfig.MetricsAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
 	serverErr := make(chan error, 1)
 	go func() {
 		err := metricsServer.ListenAndServe()
@@ -169,9 +157,7 @@ func run() error {
 	defer stop()
 	logger.Info("compute worker is ready", "metrics_addr", workerConfig.MetricsAddr)
 	workerErr := make(chan error, 1)
-	go func() {
-		workerErr <- supervisor.Run(ctx)
-	}()
+	go func() { workerErr <- supervisor.Run(ctx) }()
 
 	var runErr error
 	select {
