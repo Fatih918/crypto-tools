@@ -44,8 +44,8 @@ type ResolvedStop struct {
 	Evidence StopEvidence     `json:"evidence"`
 }
 
-// StopResolutionInput is a point-in-time request. Resolvers may use only the
-// confirmed candidate and the finalized execution candle supplied here.
+// StopResolutionInput is a point-in-time request. Resolvers receive only the
+// confirmed candidate, execution timestamp, and entry open—not future candle OHLC.
 type StopResolutionInput struct {
 	Candidate  patterns.PatternCandidate
 	Side       backtest.PatternOutcomeSide
