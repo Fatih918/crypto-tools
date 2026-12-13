@@ -1,0 +1,191 @@
+package database
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+var (
+	ErrExperimentNotFound      = errors.New("experiment not found")
+	ErrExperimentConflict      = errors.New("experiment already exists")
+	ErrExperimentTrialNotFound = errors.New("experiment trial not found")
+	ErrInvalidExperimentRecord = errors.New("invalid experiment record")
+)
+
+type experimentDB interface {
+	Begin(context.Context) (pgx.Tx, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+type ExperimentRepository struct{ db experimentDB }
+
+func NewExperimentRepository(db experimentDB) (*ExperimentRepository, error) {
+	if db == nil {
+		return nil, errors.New("PostgreSQL database is required")
+	}
+	return &ExperimentRepository{db: db}, nil
+}
+
+// Create persists the immutable plan, every enumerated trial, and each initial
+// queued event in one transaction. It never executes a trial.
+func (r *ExperimentRepository) Create(ctx context.Context, experimentID string, plan experiment.Plan, createdAt time.Time) error {
+	if r == nil || r.db == nil {
+		return errors.New("experiment repository is not initialized")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
+		return fmt.Errorf("%w: canonical UUID and explicit UTC creation time are required", ErrInvalidExperimentRecord)
+	}
+	if plan.SchemaVersion != experiment.ExperimentSchemaVersion || len(plan.Fingerprint) != 64 ||
+		plan.TrialCount <= 0 || plan.TrialCount != len(plan.Trials) || plan.TrialCount > experiment.HardMaxTrials ||
+		plan.DatasetCandleCount <= 0 || plan.DatasetFingerprint == "" || plan.Strategy.ID == "" ||
+		plan.Strategy.Version <= 0 || plan.ImplementationID == "" {
+		return fmt.Errorf("%w: plan metadata is incomplete or inconsistent", ErrInvalidExperimentRecord)
+	}
+	if err := plan.Limits.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidExperimentRecord, err)
+	}
+	payload, err := json.Marshal(plan)
+	if err != nil {
+		return fmt.Errorf("serialize experiment plan: %w", err)
+	}
+	limits, err := json.Marshal(plan.Limits)
+	if err != nil {
+		return fmt.Errorf("serialize experiment limits: %w", err)
+	}
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin experiment creation: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	_, err = tx.Exec(ctx, `INSERT INTO cip.experiments
+        (experiment_id, experiment_schema_version, fingerprint, strategy_id, strategy_version,
+         implementation_id, dataset_fingerprint, dataset_candle_count, trial_count, resource_limits, plan_payload, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12)`,
+		experimentID, plan.SchemaVersion, plan.Fingerprint, plan.Strategy.ID, plan.Strategy.Version,
+		plan.ImplementationID, plan.DatasetFingerprint, plan.DatasetCandleCount, plan.TrialCount,
+		string(limits), string(payload), createdAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %s", ErrExperimentConflict, experimentID)
+		}
+		return fmt.Errorf("insert experiment definition: %w", err)
+	}
+	for _, trial := range plan.Trials {
+		if trial.ID == "" || trial.Ordinal < 0 || len(trial.ParameterFingerprint) != 64 || len(trial.BacktestInputFingerprint) != 64 || !json.Valid(trial.Parameters) {
+			return fmt.Errorf("%w: trial %d is incomplete", ErrInvalidExperimentRecord, trial.Ordinal)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trials
+            (trial_id, experiment_id, ordinal, parameters, parameter_fingerprint, backtest_input_fingerprint, created_at)
+            VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)`,
+			trial.ID, experimentID, trial.Ordinal, string(trial.Parameters), trial.ParameterFingerprint,
+			trial.BacktestInputFingerprint, createdAt); err != nil {
+			return fmt.Errorf("insert experiment trial %q: %w", trial.ID, err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trial_events
+            (trial_id, attempt_number, event_type, occurred_at) VALUES ($1, 0, 'queued', $2)`, trial.ID, createdAt); err != nil {
+			return fmt.Errorf("insert initial trial event %q: %w", trial.ID, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit experiment creation: %w", err)
+	}
+	return nil
+}
+
+// Get returns the bounded, immutable plan payload. Trial count is capped by M14.4.1.
+func (r *ExperimentRepository) Get(ctx context.Context, experimentID string) (experiment.Plan, error) {
+	if r == nil || r.db == nil {
+		return experiment.Plan{}, errors.New("experiment repository is not initialized")
+	}
+	var payload string
+	if err := r.db.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id = $1", experimentID).Scan(&payload); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return experiment.Plan{}, ErrExperimentNotFound
+		}
+		return experiment.Plan{}, fmt.Errorf("read experiment plan: %w", err)
+	}
+	var plan experiment.Plan
+	if err := json.Unmarshal([]byte(payload), &plan); err != nil {
+		return experiment.Plan{}, fmt.Errorf("decode experiment plan: %w", err)
+	}
+	if plan.TrialCount != len(plan.Trials) || plan.TrialCount > experiment.HardMaxTrials {
+		return experiment.Plan{}, fmt.Errorf("%w: persisted plan trial count is inconsistent", ErrInvalidExperimentRecord)
+	}
+	return plan, nil
+}
+
+// AppendEvent appends one legal lifecycle event. A failed attempt may be retried
+// with the next attempt number; successful/rejected/cancelled trials are terminal.
+func (r *ExperimentRepository) AppendEvent(ctx context.Context, trialID, eventType string, attemptNumber int, occurredAt time.Time, errorCode, backtestRunID, resultFingerprint string) error {
+	if r == nil || r.db == nil {
+		return errors.New("experiment repository is not initialized")
+	}
+	if strings.TrimSpace(trialID) != trialID || trialID == "" || occurredAt.IsZero() || occurredAt.Location() != time.UTC {
+		return fmt.Errorf("%w: canonical trial ID and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin trial event append: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var exists bool
+	if err := tx.QueryRow(ctx, "SELECT TRUE FROM cip.experiment_trials WHERE trial_id = $1 FOR UPDATE", trialID).Scan(&exists); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrExperimentTrialNotFound
+		}
+		return fmt.Errorf("lock experiment trial: %w", err)
+	}
+	var current string
+	var previousAttempt int
+	var previousAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT event_type, attempt_number, occurred_at FROM cip.experiment_trial_events
+        WHERE trial_id = $1 ORDER BY event_id DESC LIMIT 1`, trialID).Scan(&current, &previousAttempt, &previousAt); err != nil {
+		return fmt.Errorf("read latest trial event: %w", err)
+	}
+	if occurredAt.Before(previousAt.UTC()) {
+		return fmt.Errorf("%w: event timestamp precedes prior event", ErrInvalidExperimentRecord)
+	}
+	valid := false
+	switch current {
+	case "queued":
+		valid = (eventType == "running" && attemptNumber == 1) || (eventType == "rejected" && attemptNumber == 0) || (eventType == "cancelled" && attemptNumber == 0)
+	case "failed":
+		valid = eventType == "running" && attemptNumber == previousAttempt+1
+	case "running":
+		valid = (eventType == "succeeded" || eventType == "failed" || eventType == "cancelled") && attemptNumber == previousAttempt
+	}
+	if !valid {
+		return fmt.Errorf("%w: illegal trial transition %s -> %s at attempt %d", ErrInvalidExperimentRecord, current, eventType, attemptNumber)
+	}
+	if (eventType == "failed" || eventType == "rejected") != (errorCode != "") {
+		return fmt.Errorf("%w: failed/rejected events require an error code only", ErrInvalidExperimentRecord)
+	}
+	if (eventType == "succeeded") != (resultFingerprint != "") {
+		return fmt.Errorf("%w: succeeded events require a result fingerprint only", ErrInvalidExperimentRecord)
+	}
+	if eventType != "succeeded" && resultFingerprint != "" {
+		return fmt.Errorf("%w: result fingerprint is only valid for success", ErrInvalidExperimentRecord)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_trial_events
+        (trial_id, attempt_number, event_type, occurred_at, error_code, backtest_run_id, result_fingerprint)
+        VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''))`,
+		trialID, attemptNumber, eventType, occurredAt, errorCode, backtestRunID, resultFingerprint); err != nil {
+		return fmt.Errorf("append trial lifecycle event: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit trial event: %w", err)
+	}
+	return nil
+}

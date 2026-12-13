@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture contract for M14.4. This document does not claim that experiment orchestration or persistence is implemented.
+Architecture contract for M14.4. M14.4.1 domain planning and M14.4.2 PostgreSQL persistence are implemented; submission orchestration, worker execution, retries, cancellation, and end-to-end worker acceptance remain subsequent increments.
 
 ## Purpose
 
@@ -100,3 +100,17 @@ The experiment is complete only when every enumerated trial has a terminal state
 ## M14.4.1 implementation status
 
 The domain-only implementation is being delivered in `internal/experiment`. It binds each trial to the exact M14.1 strategy identity and implementation ID, normalizes every full parameter configuration through the registered strategy definition, fingerprints each immutable M13 input, and derives deterministic trial IDs from the experiment fingerprint and ordinal. Grid dimensions are sorted by parameter name while each dimension's declared value order is preserved. The Cartesian product and aggregate dataset candle budget are checked before trial enumeration. Hard limits cap trials, per-trial candles, total candle evaluations, and parallel worker policy. This increment adds no persistence, API, queue dispatch, or backtest execution; those belong to M14.4.2 onward.
+
+
+## M14.4.2 persistence implementation
+
+The PostgreSQL persistence layer is implemented in migration `000009_create_experiments` and `internal/platform/database/experiment_repository.go`.
+
+- The immutable experiment row stores the canonical plan payload, plan fingerprint, exact strategy/implementation identity, dataset fingerprint/count, and resource limits.
+- Every bounded trial is inserted in the same transaction, with a unique ordinal and normalized-parameter fingerprint per experiment.
+- Every trial receives an initial `queued` event. Lifecycle/attempt events are append-only and are the source of truth; retries append a new `running` event with the next attempt number rather than overwriting prior attempts.
+- Database triggers reject updates/deletes to experiment definitions, trial records, and trial events.
+- Repository creation is atomic: a failure inserting any trial or initial event rolls back the experiment and all sibling trials.
+- The plan is bounded by M14.4.1's hard limit of 256 trials; `Get` returns the bounded plan payload rather than loading an unbounded result set.
+
+This increment does not add an HTTP endpoint, idempotent client submission key, queue admission, worker claims/leases, automatic retries, cancellation orchestration, or M13 execution. Those remain M14.4.3 onward. PostgreSQL acceptance tests require the disposable `CIP_TEST_DATABASE_URL` CI database; no local database result is implied by this document.
