@@ -38,6 +38,7 @@ func TestTrialStartPostgresIntegrationIsAtomicAndIdempotent(t *testing.T) {
 		Plan: plan,
 		CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
 		MaxAttempts: 3,
+		Priority: 32767,
 	})
 	if err != nil {
 		t.Fatalf("submit experiment: %v", err)
