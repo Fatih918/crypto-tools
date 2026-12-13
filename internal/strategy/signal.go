@@ -329,19 +329,6 @@ func validatePositiveDecimal(name, value string) error {
 	return nil
 }
 
-// validatePositiveDecimal accepts a plain, positive base-10 decimal. Rational
-// fractions, exponent notation, signs, whitespace, zero, and negatives are rejected.
-func validatePositiveDecimal(name, value string) error {
-	if !positiveDecimalPattern.MatchString(value) {
-		return fmt.Errorf("%s must be a positive base-10 decimal", name)
-	}
-	parsed, ok := new(big.Rat).SetString(value)
-	if !ok || parsed.Sign() <= 0 {
-		return fmt.Errorf("%s must be greater than zero", name)
-	}
-	return nil
-}
-
 func validateResolvedStop(stop ResolvedStop, candidate patterns.PatternCandidate, side backtest.PatternOutcomeSide, executionCandle backtest.PortfolioCandle) error {
 	if err := stop.Resolver.Validate(); err != nil {
 		return err
