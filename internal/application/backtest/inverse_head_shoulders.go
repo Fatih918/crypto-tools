@@ -38,7 +38,7 @@ var ErrInverseHeadShouldersParameters = errors.New("invalid inverse head-and-sho
 func InverseHeadShouldersV1Definition() strategy.Definition {
 	two := float64(2)
 	return strategy.Definition{
-		Identity:    domain.StrategyIdentity{ID:      InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
+		Identity:    domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion},
 		Name:        "Inverse Head-and-Shoulders v1",
 		Hypothesis:  "A confirmed inverse head-and-shoulders structure followed by a finalized close above its interpolated neckline defines a testable spot-long breakout event.",
 		MarketTypes: []string{"spot"},
@@ -90,7 +90,7 @@ func NewInverseHeadShouldersV1Executor() *InverseHeadShouldersV1Executor {
 }
 
 func (*InverseHeadShouldersV1Executor) Identity() domain.StrategyIdentity {
-	return domain.StrategyIdentity{ID:      InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion}
+	return domain.StrategyIdentity{ID: InverseHeadShouldersStrategyID, Version: InverseHeadShouldersStrategyVersion}
 }
 
 type inverseHeadShouldersStopResolver struct{}
