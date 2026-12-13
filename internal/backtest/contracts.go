@@ -34,13 +34,17 @@ func (s StrategyIdentity) Validate() error {
 }
 
 type StrategyConfiguration struct {
-	Identity   StrategyIdentity `json:"identity"`
-	Parameters json.RawMessage  `json:"parameters"`
+	Identity         StrategyIdentity `json:"identity"`
+	ImplementationID string           `json:"implementation_id,omitempty"`
+	Parameters       json.RawMessage  `json:"parameters"`
 }
 
 func (s StrategyConfiguration) Validate() error {
 	if err := s.Identity.Validate(); err != nil {
 		return fmt.Errorf("strategy identity: %w", err)
+	}
+	if s.ImplementationID != "" && strings.TrimSpace(s.ImplementationID) == "" {
+		return errors.New("strategy implementation ID must not be blank")
 	}
 	if len(s.Parameters) == 0 || !json.Valid(s.Parameters) {
 		return errors.New("strategy parameters must be valid JSON")
