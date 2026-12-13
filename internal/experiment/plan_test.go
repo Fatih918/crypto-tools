@@ -128,7 +128,7 @@ func TestBuildPlanRejectsInvalidAndDuplicateGridValues(t *testing.T) {
 		{"empty values", []ParameterGridDimension{{Name: "window"}}},
 		{"invalid JSON", []ParameterGridDimension{{Name: "window", Values: []json.RawMessage{json.RawMessage("{")}}}},
 		{"duplicate dimension", []ParameterGridDimension{{Name: "window", Values: []json.RawMessage{json.RawMessage("2")}}, {Name: "window", Values: []json.RawMessage{json.RawMessage("3")}}}},
-		{"duplicate normalized configuration", []ParameterGridDimension{{Name: "window", Values: []json.RawMessage{json.RawMessage("3"), json.RawMessage("3")}}}},
+		{"duplicate normalized configuration", []ParameterGridDimension{{Name: "window", Values: []json.RawMessage{json.RawMessage("3"), json.RawMessage("3")}}, {Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
