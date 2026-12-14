@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
@@ -64,7 +65,8 @@ func (s *SelectionArtifactService) Persist(ctx context.Context, request Selectio
 	if s == nil || s.plans == nil || s.artifacts == nil {
 		return domain.SelectionArtifact{}, false, errors.New("selection artifact service is not initialized")
 	}
-	if request.ExperimentID == "" || request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
+	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
+		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
 		return domain.SelectionArtifact{}, false, fmt.Errorf("%w: experiment ID and explicit UTC creation time are required", ErrInvalidSelectionArtifactRequest)
 	}
 	plan, err := s.plans.Get(ctx, request.ExperimentID)
