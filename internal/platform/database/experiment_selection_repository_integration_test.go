@@ -70,8 +70,14 @@ func TestExperimentSelectionRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("missing artifact error = %v, want ErrSelectionArtifactNotFound", err)
 	}
 
-	tampered := artifact
-	tampered.Candidates = append([]experiment.SelectionCandidateReference(nil), artifact.Candidates...)
+	encodedArtifact, err := json.Marshal(artifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tampered experiment.SelectionArtifact
+	if err := json.Unmarshal(encodedArtifact, &tampered); err != nil {
+		t.Fatal(err)
+	}
 	tampered.Candidates[0].FailureReason = "altered after selection"
 	if _, err := repository.Store(ctx, experimentID, tampered, now.Add(3*time.Minute)); err == nil {
 		t.Fatal("tampered artifact was persisted")
