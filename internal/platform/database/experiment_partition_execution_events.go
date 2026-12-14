@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/jackc/pgx/v5"
@@ -94,4 +93,3 @@ func (r *ExperimentPartitionExecutionRepository) LatestEventInTx(
 	return event, nil
 }
 
-var _ = time.UTC
