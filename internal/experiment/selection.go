@@ -114,13 +114,20 @@ type SelectionTrialEvidence struct {
 }
 
 type SelectionCandidateResult struct {
-	TrialID             string             `json:"trial_id"`
-	Ordinal             int                `json:"ordinal"`
-	ParameterFingerprint string            `json:"parameter_fingerprint"`
-	Status              TrialTerminalStatus `json:"status"`
-	Eligible            bool               `json:"eligible"`
-	IneligibleReason    string             `json:"ineligible_reason,omitempty"`
-	ValidationMetric    string             `json:"validation_metric,omitempty"`
+	TrialID                              string              `json:"trial_id"`
+	Ordinal                              int                 `json:"ordinal"`
+	ParameterFingerprint                 string              `json:"parameter_fingerprint"`
+	Status                               TrialTerminalStatus `json:"status"`
+	TrainRunID                           string              `json:"train_run_id,omitempty"`
+	TrainResultFingerprint               string              `json:"train_result_fingerprint,omitempty"`
+	TrainSampleValidationFingerprint     string              `json:"train_sample_validation_fingerprint,omitempty"`
+	ValidationRunID                      string              `json:"validation_run_id,omitempty"`
+	ValidationResultFingerprint          string              `json:"validation_result_fingerprint,omitempty"`
+	ValidationSampleValidationFingerprint string             `json:"validation_sample_validation_fingerprint,omitempty"`
+	ExecutionFingerprint                 string              `json:"execution_fingerprint,omitempty"`
+	Eligible                             bool                `json:"eligible"`
+	IneligibleReason                     string              `json:"ineligible_reason,omitempty"`
+	ValidationMetric                     string              `json:"validation_metric,omitempty"`
 }
 
 type SelectionResult struct {
@@ -232,9 +239,23 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 			return SelectionResult{}, fmt.Errorf("%w: candidate execution or metric policies are not comparable", ErrInvalidExperiment)
 		}
 
+		candidate.TrainRunID = item.Train.BacktestRunID
+		candidate.TrainResultFingerprint = item.Train.ResultFingerprint
+		candidate.TrainSampleValidationFingerprint = item.Train.SampleValidation.Fingerprint
+		candidate.ValidationRunID = item.Validation.BacktestRunID
+		candidate.ValidationResultFingerprint = item.Validation.ResultFingerprint
+		candidate.ValidationSampleValidationFingerprint = item.Validation.SampleValidation.Fingerprint
+		candidate.ExecutionFingerprint = item.Validation.ExecutionFingerprint
 		trainCount := acceptedSampleCount(item.Train.SampleValidation, PartitionTrain)
 		validationCount := acceptedSampleCount(item.Validation.SampleValidation, PartitionValidation)
+		trainRejected := rejectedSampleCount(item.Train.SampleValidation, PartitionTrain)
+		validationRejected := rejectedSampleCount(item.Validation.SampleValidation, PartitionValidation)
 		switch {
+		case item.Train.Metrics.TradeCount != trainCount+trainRejected ||
+			item.Validation.Metrics.TradeCount != validationCount+validationRejected:
+			return SelectionResult{}, fmt.Errorf("%w: trial %q metric trade counts do not reconcile with sample provenance", ErrInvalidExperiment, trial.ID)
+		case trainRejected > 0 || validationRejected > 0:
+			candidate.IneligibleReason = "sample provenance rejected outcomes; aggregate metrics cannot isolate accepted samples"
 		case trainCount < policy.MinimumTrainSamples:
 			candidate.IneligibleReason = "minimum accepted training sample count not met"
 		case validationCount < policy.MinimumValidationSamples:
@@ -419,7 +440,7 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	if err != nil || fingerprint != validation.Fingerprint {
 		return errors.New("sample validation fingerprint mismatch")
 	}
-	if err := validatePartitionSampleValidation(validation, expected); err != nil {
+	if err := validatePartitionSampleValidation(validation, expected, split); err != nil {
 		return err
 	}
 	if item.Metrics.Policy.ID == "" || item.Metrics.Policy.Version <= 0 {
@@ -428,7 +449,7 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	return nil
 }
 
-func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName) error {
+func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName, split LeakageSafeSplit) error {
 	counts := make(map[PartitionName]PartitionSampleCount, len(validation.Counts))
 	for _, count := range validation.Counts {
 		if _, exists := counts[count.Partition]; exists {
@@ -451,6 +472,13 @@ func validatePartitionSampleValidation(validation SampleWindowValidation, expect
 			return errors.New("partition-specific sample validation contains samples from another partition")
 		}
 	}
+	partitionIndex := 0
+	if expected == PartitionValidation {
+		partitionIndex = 1
+	} else if expected == PartitionTest {
+		partitionIndex = 2
+	}
+	usable := backtestRange{start: split.Partitions[partitionIndex].UsableRange.Start, end: split.Partitions[partitionIndex].UsableRange.End}
 	accepted := 0
 	seen := make(map[string]struct{}, len(validation.Accepted)+len(validation.Rejected))
 	for _, sample := range validation.Accepted {
@@ -459,6 +487,9 @@ func validatePartitionSampleValidation(validation SampleWindowValidation, expect
 		}
 		if _, exists := seen[sample.SampleID]; exists {
 			return errors.New("duplicate sample ID in validation artifact")
+		}
+		if reason := validateSampleWindow(sample, usable); reason != "" {
+			return fmt.Errorf("accepted sample %q fails temporal validation: %s", sample.SampleID, reason)
 		}
 		seen[sample.SampleID] = struct{}{}
 		accepted++
