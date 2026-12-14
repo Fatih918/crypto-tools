@@ -39,9 +39,9 @@ func selectionFixture(t *testing.T) (Plan, LeakageSafeSplit, SelectionPolicy, []
 	}
 	candidates := make([]TrialSelectionEvidence, 0, len(plan.Trials))
 	for i, trial := range plan.Trials {
-		train := selectionEvidence(plan, split, trial, PartitionTrain, executionFingerprint, "2", "10")
+		train := selectionEvidence(plan, split, trial, PartitionTrain, executionFingerprint, "2")
 		validationReturn := []string{"5", "10", "10", "3"}[i]
-		validation := selectionEvidence(plan, split, trial, PartitionValidation, executionFingerprint, validationReturn, "8")
+		validation := selectionEvidence(plan, split, trial, PartitionValidation, executionFingerprint, validationReturn)
 		candidates = append(candidates, TrialSelectionEvidence{
 			TrialID: trial.ID, Ordinal: trial.Ordinal,
 			ParameterFingerprint: trial.ParameterFingerprint, Status: TrialSucceeded,
@@ -58,7 +58,6 @@ func selectionEvidence(
 	partitionName PartitionName,
 	executionFingerprint string,
 	totalReturn string,
-	acceptedSamples string,
 ) PartitionSelectionEvidence {
 	var partition LeakageSafePartition
 	for _, item := range split.Partitions {
@@ -67,7 +66,9 @@ func selectionEvidence(
 			break
 		}
 	}
-	inputFingerprint := strings.Repeat("a", 64)
+	input, _ := plan.InputForTrial(trial.Ordinal)
+	input.Range = partition.UsableRange
+	inputFingerprint, _ := backtest.FingerprintBacktestInput(input)
 	resultFingerprint := strings.Repeat("b", 64)
 	sampleFingerprint := strings.Repeat("c", 64)
 	metrics := backtest.PerformanceMetrics{
@@ -82,7 +83,6 @@ func selectionEvidence(
 		MaxDrawdownPercent: "5",
 		ExposurePercent: "20",
 	}
-	_ = acceptedSamples
 	return PartitionSelectionEvidence{
 		Partition: partitionName,
 		RunID: "run-" + trial.ID + "-" + string(partitionName),
