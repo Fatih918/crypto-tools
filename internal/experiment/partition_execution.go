@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
@@ -127,6 +126,12 @@ func validatePartitionExecutionSplit(plan Plan, split LeakageSafeSplit) error {
 	if plan.SchemaVersion != ExperimentSchemaVersion || plan.Fingerprint == "" ||
 		plan.DatasetFingerprint == "" || plan.BaseInput.Dataset.Fingerprint != plan.DatasetFingerprint {
 		return fmt.Errorf("%w: immutable experiment plan identity is incomplete", ErrInvalidExperiment)
+	}
+	if err := plan.Limits.Validate(); err != nil {
+		return fmt.Errorf("%w: plan resource limits: %v", ErrInvalidExperiment, err)
+	}
+	if err := split.Policy.Validate(); err != nil {
+		return fmt.Errorf("%w: split policy: %v", ErrInvalidExperiment, err)
 	}
 	if split.SchemaVersion != LeakageSafeSplitSchemaVersion || len(split.Partitions) != 3 ||
 		split.DatasetFingerprint != plan.DatasetFingerprint ||
