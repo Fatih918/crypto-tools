@@ -424,7 +424,9 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 		}
 	}
 	for _, sample := range evidence.SampleValidation.Rejected {
-		if sample.Partition != expectedPartition { return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition) }
+		if sample.Partition != expectedPartition {
+			return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition)
+		}
 	}
 	if len(evidence.SampleValidation.Counts) != 3 || evidence.SampleValidation.Counts[0].Partition != PartitionTrain || evidence.SampleValidation.Counts[1].Partition != PartitionValidation || evidence.SampleValidation.Counts[2].Partition != PartitionTest {
 		return fmt.Errorf("%w: trial %q %s sample validation partition counts are malformed", ErrInvalidExperiment, trial.ID, expectedPartition)
