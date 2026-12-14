@@ -79,7 +79,6 @@ func cloneBacktestInput(input backtest.BacktestReproducibilityInput) (backtest.B
 	return cloned, nil
 }
 
-
 // canonicalizeJSON returns stable compact JSON for values persisted through
 // PostgreSQL JSONB, which may reorder object keys and add insignificant spaces.
 // UseNumber preserves the original numeric representation during normalization.
