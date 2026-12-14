@@ -305,12 +305,23 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 func validateSelectionPlan(plan Plan) error {
 	if plan.SchemaVersion != ExperimentSchemaVersion || plan.TrialCount <= 0 ||
 		plan.TrialCount != len(plan.Trials) || plan.TrialCount > HardMaxTrials ||
-		plan.Fingerprint == "" || plan.DatasetFingerprint == "" ||
+		plan.Fingerprint == "" || plan.DatasetFingerprint == "" || plan.DatasetCandleCount <= 0 ||
 		plan.Strategy.ID == "" || plan.Strategy.Version <= 0 || plan.ImplementationID == "" {
 		return errors.New("plan identity or trial count is incomplete")
 	}
 	if err := plan.Limits.Validate(); err != nil {
 		return err
+	}
+	if plan.DatasetCandleCount > plan.Limits.MaxCandlesPerTrial {
+		return errors.New("dataset candle count exceeds per-trial plan limit")
+	}
+	if err := plan.BaseInput.Validate(); err != nil {
+		return fmt.Errorf("base backtest input: %w", err)
+	}
+	if plan.BaseInput.Dataset.Fingerprint != plan.DatasetFingerprint ||
+		plan.BaseInput.Strategy.Identity != plan.Strategy ||
+		plan.BaseInput.Strategy.ImplementationID != plan.ImplementationID {
+		return errors.New("base backtest input identity differs from experiment plan")
 	}
 	if err := validateSHA256(plan.Fingerprint); err != nil {
 		return fmt.Errorf("plan fingerprint: %w", err)
@@ -340,6 +351,9 @@ func validateSelectionPlan(plan Plan) error {
 		seenParameters[trial.ParameterFingerprint] = struct{}{}
 		if !json.Valid(trial.Parameters) {
 			return fmt.Errorf("trial %q parameters are invalid JSON", trial.ID)
+		}
+		if _, err := plan.InputForTrial(trial.Ordinal); err != nil {
+			return fmt.Errorf("trial %q input reconstruction: %w", trial.ID, err)
 		}
 	}
 	payload := struct {
