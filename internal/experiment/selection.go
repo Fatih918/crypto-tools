@@ -172,6 +172,10 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 	if plan.DatasetFingerprint != split.DatasetFingerprint {
 		return SelectionResult{}, fmt.Errorf("%w: plan and split dataset fingerprints differ", ErrInvalidExperiment)
 	}
+	if !split.Partitions[0].SourceRange.Start.Equal(plan.BaseInput.Range.Start) ||
+		!split.Partitions[2].SourceRange.End.Equal(plan.BaseInput.Range.End) {
+		return SelectionResult{}, fmt.Errorf("%w: chronological split source range differs from the immutable experiment input range", ErrInvalidExperiment)
+	}
 	if len(evidence) != plan.TrialCount || len(evidence) == 0 || len(evidence) > MaxSelectionCandidates {
 		return SelectionResult{}, fmt.Errorf("%w: evidence must contain every one of %d plan trials", ErrInvalidExperiment, plan.TrialCount)
 	}
@@ -436,6 +440,9 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	if expected == PartitionValidation {
 		partition = split.Partitions[1]
 	}
+	if err := item.Range.Validate(); err != nil {
+		return fmt.Errorf("partition evaluation range: %w", err)
+	}
 	if !item.Range.Start.Equal(partition.UsableRange.Start) || !item.Range.End.Equal(partition.UsableRange.End) {
 		return errors.New("partition result range does not exactly match usable split range")
 	}
@@ -539,6 +546,14 @@ func validatePartitionSampleValidation(validation SampleWindowValidation, expect
 func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
 	if metrics.TradeCount < 0 {
 		return errors.New("metric trade count cannot be negative")
+	}
+	if (metrics.TradeCount > 0 && metrics.TradeMetricsStatus != backtest.MetricAvailable) ||
+		(metrics.TradeCount == 0 && metrics.TradeMetricsStatus != backtest.MetricUnavailable) {
+		return errors.New("trade metric availability does not reconcile with trade count")
+	}
+	if (metrics.TradeCount > 0 && metrics.ProfitFactorStatus == backtest.MetricUnavailable) ||
+		(metrics.TradeCount == 0 && metrics.ProfitFactorStatus != backtest.MetricUnavailable) {
+		return errors.New("profit factor availability does not reconcile with trade count")
 	}
 	for name, status := range map[string]backtest.MetricAvailability{
 		"trade metrics": metrics.TradeMetricsStatus,
