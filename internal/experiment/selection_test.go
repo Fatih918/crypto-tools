@@ -200,7 +200,7 @@ func TestSelectParametersRejectsIncompleteOrNonTerminalCandidateSet(t *testing.T
 	plan, split := selectionPlanFixture(t)
 	base := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
 	tests := []struct {
-		name string
+		name     string
 		evidence []SelectionTrialEvidence
 	}{
 		{"missing trial", base[:1]},
@@ -229,7 +229,7 @@ func TestSelectParametersRejectsDatasetSplitExecutionAndPartitionMismatch(t *tes
 	plan, split := selectionPlanFixture(t)
 	base := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
 	tests := []struct {
-		name string
+		name   string
 		mutate func([]SelectionTrialEvidence)
 	}{
 		{"dataset mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.DatasetFingerprint = strings.Repeat("d", 64) }},
@@ -256,8 +256,8 @@ func TestSelectParametersRejectsDatasetSplitExecutionAndPartitionMismatch(t *tes
 func TestSelectParametersAppliesValidationConstraintsAndMetricAvailability(t *testing.T) {
 	plan, split := selectionPlanFixture(t)
 	tests := []struct {
-		name string
-		mutate func(*SelectionPolicy, []SelectionTrialEvidence)
+		name         string
+		mutate       func(*SelectionPolicy, []SelectionTrialEvidence)
 		wantSelected string
 	}{
 		{"drawdown limit", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.MaximumValidationDrawdownPercent = "4" }, ""},
@@ -286,7 +286,7 @@ func TestSelectParametersAppliesValidationConstraintsAndMetricAvailability(t *te
 
 func TestSelectionPolicyRejectsInvalidDefinitionsAndDecimalBounds(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*SelectionPolicy)
 	}{
 		{"unknown metric", func(p *SelectionPolicy) { p.PrimaryMetric = "win_rate" }},
