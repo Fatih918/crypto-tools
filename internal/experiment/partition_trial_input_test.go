@@ -79,8 +79,10 @@ func TestBuildPartitionTrialInputsPreservesExecutionAssumptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, got := range inputs {
-		if got.Input.Fees != plan.BaseInput.Fees ||
-			got.Input.Slippage != plan.BaseInput.Slippage ||
+		if got.Input.Execution != plan.BaseInput.Execution ||
+			got.Input.Portfolio != plan.BaseInput.Portfolio ||
+			got.Input.TradingCosts != plan.BaseInput.TradingCosts ||
+			got.Input.CarryCosts != plan.BaseInput.CarryCosts ||
 			got.Input.Performance != plan.BaseInput.Performance ||
 			got.Input.EngineVersion != plan.BaseInput.EngineVersion {
 			t.Fatalf("%s trial %d changed execution assumptions", got.Partition, got.Ordinal)
