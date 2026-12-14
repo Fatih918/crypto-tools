@@ -239,6 +239,7 @@ func (p PortfolioPosition) Validate() error {
 
 type TradeRecord struct {
 	TradeID            string             `json:"trade_id"`
+	CandidateID        string             `json:"candidate_id,omitempty"`
 	RunID              string             `json:"run_id"`
 	InstrumentID       string             `json:"instrument_id"`
 	Timeframe          string             `json:"timeframe"`
@@ -259,6 +260,9 @@ type TradeRecord struct {
 	InitialRiskAmount  string             `json:"initial_risk_amount"`
 	EntryAt            time.Time          `json:"entry_at"`
 	ExitAt             time.Time          `json:"exit_at"`
+	FeatureRangeStart  time.Time          `json:"feature_range_start,omitempty"`
+	FeatureRangeEnd    time.Time          `json:"feature_range_end,omitempty"`
+	AvailableAt        time.Time          `json:"available_at,omitempty"`
 	ExitReason         string             `json:"exit_reason"`
 	GrossPnL           string             `json:"gross_pnl"`
 	NetPnL             string             `json:"net_pnl"`
@@ -268,6 +272,9 @@ func (t TradeRecord) Validate() error {
 	if strings.TrimSpace(t.TradeID) == "" || strings.TrimSpace(t.RunID) == "" ||
 		strings.TrimSpace(t.InstrumentID) == "" {
 		return errors.New("trade, run, and instrument IDs are required")
+	}
+	if t.CandidateID != "" && strings.TrimSpace(t.CandidateID) == "" {
+		return errors.New("trade candidate ID must not be blank when provided")
 	}
 	if !timeframePattern.MatchString(t.Timeframe) {
 		return errors.New("trade timeframe must use a positive integer followed by m, h, d, or w")
@@ -325,6 +332,26 @@ func (t TradeRecord) Validate() error {
 	}
 	if !t.ExitAt.After(t.EntryAt) {
 		return errors.New("trade exit_at must follow entry_at")
+	}
+	if !t.FeatureRangeStart.IsZero() || !t.FeatureRangeEnd.IsZero() || !t.AvailableAt.IsZero() {
+		if strings.TrimSpace(t.CandidateID) == "" {
+			return errors.New("trade candidate ID is required when feature provenance is present")
+		}
+		if err := validateUTCTimestamp(t.FeatureRangeStart); err != nil {
+			return fmt.Errorf("trade feature range start: %w", err)
+		}
+		if err := validateUTCTimestamp(t.FeatureRangeEnd); err != nil {
+			return fmt.Errorf("trade feature range end: %w", err)
+		}
+		if err := validateUTCTimestamp(t.AvailableAt); err != nil {
+			return fmt.Errorf("trade feature availability: %w", err)
+		}
+		if !t.FeatureRangeStart.Before(t.FeatureRangeEnd) || !t.FeatureRangeEnd.Equal(t.AvailableAt) {
+			return errors.New("trade feature interval must be non-empty and end at availability")
+		}
+		if !t.EntryAt.After(t.AvailableAt) {
+			return errors.New("trade entry must follow feature availability")
+		}
 	}
 	switch t.ExitReason {
 	case "stop_loss", "take_profit", "signal", "end_of_test":
