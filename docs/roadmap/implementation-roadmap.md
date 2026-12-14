@@ -331,3 +331,12 @@ Implemented in `internal/experiment/selection.go` (PR #179), with the rejected-p
 ### M14.5.4.3 — Partition-specific trial execution inputs
 
 Implemented in `internal/experiment/partition_trial_input.go`. `BuildPartitionTrialInputs` reconstructs every exact normalized M14.4 trial input, derives one input for each leakage-safe train and validation usable range, validates M13 input and resource bounds, and fingerprints every derived input. It verifies dataset/split identity and partition candle-count reconciliation. Output ordering is deterministic: all train inputs by trial ordinal, followed by all validation inputs. The API deliberately never constructs a test-partition input and does not mutate the immutable plan. Tests verify exact trial identity/parameters, unchanged execution assumptions, deterministic partition ranges, fingerprint parity, dataset mismatch rejection, and invalid candle-count rejection. No execution or persistence is added.
+
+
+### M14.5.4.4 — Durable selection evidence
+
+Implemented in `internal/experiment/selection_artifact.go`, `internal/platform/database/experiment_selection_repository.go`, and `internal/application/experiment/selection_artifact.go`. The service rebuilds the deterministic selection from complete train/validation evidence and stores a compact immutable artifact. It retains every candidate outcome and binds the plan, dataset, source/leakage-safe split, policy, candidate-set, selection, M13 run/result/input, and sample-validation fingerprints. Raw M13 result payloads and sample windows are not duplicated; canonical source records remain authoritative. PostgreSQL verifies the artifact against the persisted experiment plan and every referenced successful M13 run/result, enforces append-only storage, and supports idempotent identical writes plus integrity-checked retrieval. Multiple distinct artifacts remain as append-only history; final-test evaluation must reference one exact frozen artifact fingerprint. Integration tests cover migration, persistence, idempotency, retrieval, missing records, tampering, and mutation rejection. No train/validation worker execution or test-partition execution is added in this increment.
+
+### M14.5.4.5 — PostgreSQL execution acceptance
+
+Remaining. Execute representative candidates on train and validation through the real worker pipeline, derive sample windows from persisted M13 outputs, enforce provenance gates, persist the frozen selection artifact, and prove test-partition data is never loaded or consulted by selection.

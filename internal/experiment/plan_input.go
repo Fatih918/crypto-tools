@@ -1,8 +1,10 @@
 package experiment
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
@@ -47,7 +49,11 @@ func (p Plan) InputForTrial(ordinal int) (backtest.BacktestReproducibilityInput,
 	if err != nil {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: copy trial input: %v", ErrInvalidExperiment, err)
 	}
-	input.Strategy.Parameters = append(json.RawMessage(nil), selected.Parameters...)
+	canonicalParameters, err := canonicalizeJSON(selected.Parameters)
+	if err != nil {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: canonicalize trial parameters: %v", ErrInvalidExperiment, err)
+	}
+	input.Strategy.Parameters = canonicalParameters
 	if err := input.Validate(); err != nil {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: reconstructed trial input: %v", ErrInvalidExperiment, err)
 	}
@@ -71,4 +77,27 @@ func cloneBacktestInput(input backtest.BacktestReproducibilityInput) (backtest.B
 		return backtest.BacktestReproducibilityInput{}, err
 	}
 	return cloned, nil
+}
+
+// canonicalizeJSON returns stable compact JSON for values persisted through
+// PostgreSQL JSONB, which may reorder object keys and add insignificant spaces.
+// UseNumber preserves the original numeric representation during normalization.
+func canonicalizeJSON(raw json.RawMessage) (json.RawMessage, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		if err == nil {
+			return nil, fmt.Errorf("multiple JSON values are not allowed")
+		}
+		return nil, err
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(encoded), nil
 }
