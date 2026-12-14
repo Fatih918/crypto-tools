@@ -2,6 +2,9 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"encoding/json"
 	"errors"
 	"os"
@@ -169,4 +172,194 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 		})
 	}
 	return plan, split, policy, candidates
+}
+
+func TestExperimentSelectionRepositoryVerifiesM13EvidenceReferences(t *testing.T) {
+	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("CIP_TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := Open(ctx, PoolConfig{URL: databaseURL, MaxConns: 4, MinConns: 0, HealthTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("open integration database: %v", err)
+	}
+	defer pool.Close()
+	if err := ApplyMigrations(ctx, pool); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+
+	plan, split, policy, candidates := selectionRepositoryFixture(t)
+	experimentID := integrationExperimentUUID(t)
+	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
+	plans, err := NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plans.Create(ctx, experimentID, plan, now); err != nil {
+		t.Fatalf("persist experiment plan: %v", err)
+	}
+	executionFingerprint := selectionRepositoryExecutionFingerprint(t, plan.BaseInput)
+	trial := plan.Trials[0]
+	train := createSelectionRepositoryEvidence(t, ctx, pool, plan, split, trial, experiment.PartitionTrain, executionFingerprint, "e")
+	validation := createSelectionRepositoryEvidence(t, ctx, pool, plan, split, trial, experiment.PartitionValidation, executionFingerprint, "f")
+	candidates[0] = experiment.TrialSelectionEvidence{
+		TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
+		Status: experiment.TrialSucceeded, Train: &train, Validation: &validation,
+	}
+	artifact, err := experiment.BuildSelectionArtifact(plan, split, policy, candidates)
+	if err != nil {
+		t.Fatalf("build selection artifact: %v", err)
+	}
+	repository, err := NewExperimentSelectionRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := repository.Store(ctx, experimentID, artifact, now.Add(time.Minute))
+	if err != nil || !created {
+		t.Fatalf("store selection with successful M13 evidence = (%v, %v)", created, err)
+	}
+	loaded, err := repository.Get(ctx, experimentID, artifact.Fingerprint)
+	if err != nil {
+		t.Fatalf("read selection with successful M13 evidence: %v", err)
+	}
+	if loaded.Candidates[0].Train.RunID != train.RunID ||
+		loaded.Candidates[0].Validation.RunID != validation.RunID {
+		t.Fatal("persisted evidence references changed")
+	}
+}
+
+func selectionRepositoryExecutionFingerprint(t *testing.T, input backtest.BacktestReproducibilityInput) string {
+	t.Helper()
+	payload := struct {
+		UniversePolicy string                     `json:"universe_policy"`
+		Execution      backtest.ExecutionPolicy   `json:"execution"`
+		Portfolio      backtest.PortfolioConfig   `json:"portfolio"`
+		TradingCosts   backtest.TradingCostPolicy `json:"trading_costs"`
+		CarryCosts     backtest.CarryCostPolicy   `json:"carry_costs"`
+		EngineVersion  string                     `json:"engine_version"`
+		Performance    backtest.PerformancePolicy `json:"performance"`
+	}{input.UniversePolicy, input.Execution, input.Portfolio, input.TradingCosts, input.CarryCosts, input.EngineVersion, input.Performance}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
+
+func createSelectionRepositoryEvidence(
+	t *testing.T,
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	plan experiment.Plan,
+	split experiment.LeakageSafeSplit,
+	trial experiment.Trial,
+	partitionName experiment.PartitionName,
+	executionFingerprint string,
+	resultDigestChar string,
+) experiment.PartitionSelectionEvidence {
+	t.Helper()
+	var partition experiment.LeakageSafePartition
+	for _, item := range split.Partitions {
+		if item.Name == partitionName {
+			partition = item
+			break
+		}
+	}
+	input, err := plan.InputForTrial(trial.Ordinal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Range = partition.UsableRange
+	inputFingerprint, err := backtest.FingerprintBacktestInput(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := fmt.Sprintf("selection-%s-%s", trial.ID, partitionName)
+	resultFingerprint := strings.Repeat(resultDigestChar, 64)
+	now := time.Date(2026, 12, 14, 5, 1, 0, 0, time.UTC)
+	startedAt, finishedAt := now.Add(time.Second), now.Add(2*time.Second)
+	manifest := backtest.BacktestRunManifest{
+		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
+		RunID: runID, Input: input, InputFingerprint: inputFingerprint,
+		Status: backtest.BacktestRunSucceeded, CreatedAt: now,
+		StartedAt: &startedAt, FinishedAt: &finishedAt,
+		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
+	}
+	manifestPayload, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tradingCosts, err := json.Marshal(input.TradingCosts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carryCosts, err := json.Marshal(input.CarryCosts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.backtest_runs
+		(run_id, manifest_schema_version, input_fingerprint, manifest, created_at)
+		VALUES ($1,$2,$3,$4::jsonb,$5)`,
+		runID, manifest.SchemaVersion, inputFingerprint, string(manifestPayload), now); err != nil {
+		t.Fatalf("insert M13 run manifest: %v", err)
+	}
+	for _, status := range []backtest.BacktestRunStatus{
+		backtest.BacktestRunQueued, backtest.BacktestRunRunning, backtest.BacktestRunSucceeded,
+	} {
+		occurredAt := now
+		if status == backtest.BacktestRunRunning {
+			occurredAt = startedAt
+		}
+		if status == backtest.BacktestRunSucceeded {
+			occurredAt = finishedAt
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO cip.backtest_run_events (run_id,status,occurred_at) VALUES ($1,$2,$3)`, runID, status, occurredAt); err != nil {
+			t.Fatalf("insert M13 run event %s: %v", status, err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.backtest_run_results
+		(run_id,result_schema_version,result_fingerprint,trading_cost_policy,carry_cost_policy)
+		VALUES ($1,1,$2,$3::jsonb,$4::jsonb)`,
+		runID, resultFingerprint, string(tradingCosts), string(carryCosts)); err != nil {
+		t.Fatalf("insert M13 result identity: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit M13 evidence fixture: %v", err)
+	}
+
+	sampleStart := partition.UsableRange.Start.Add(2 * time.Hour)
+	samples := []experiment.SampleWindow{{
+		SampleID: trial.ID + "-" + string(partitionName) + "-sample",
+		Partition: partitionName,
+		FeatureRange: experiment.UTCInterval{Start: sampleStart, End: sampleStart.Add(time.Hour)},
+		AvailableAt: sampleStart.Add(time.Hour),
+		OutcomeRange: experiment.UTCInterval{Start: sampleStart.Add(time.Hour), End: sampleStart.Add(2*time.Hour)},
+	}}
+	validation, err := experiment.ValidateSampleWindows(split, samples)
+	if err != nil {
+		t.Fatalf("validate trade-backed sample fixture: %v", err)
+	}
+	return experiment.PartitionSelectionEvidence{
+		Partition: partitionName, RunID: runID, ResultFingerprint: resultFingerprint,
+		InputFingerprint: inputFingerprint, Range: partition.UsableRange,
+		DatasetFingerprint: plan.DatasetFingerprint, Strategy: plan.Strategy,
+		ImplementationID: plan.ImplementationID, ParameterFingerprint: trial.ParameterFingerprint,
+		ExecutionAssumptionsFingerprint: executionFingerprint,
+		EngineVersion: plan.BaseInput.EngineVersion, PerformancePolicy: plan.BaseInput.Performance,
+		SampleValidation: validation,
+		Metrics: backtest.PerformanceMetrics{
+			Policy: plan.BaseInput.Performance, TradeMetricsStatus: backtest.MetricAvailable,
+			TradeCount: 1, NetExpectancyPerTrade: "1", AverageRealizedR: "1",
+			ProfitFactorStatus: backtest.MetricAvailable, ProfitFactor: "1",
+			TotalReturnPercent: "1", MaxDrawdownPercent: "0", ExposurePercent: "1",
+		},
+	}
 }
