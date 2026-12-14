@@ -87,20 +87,20 @@ const (
 // PartitionSelectionEvidence is immutable evidence from one M13 execution.
 // Range must equal the partition's usable range after purge/embargo.
 type PartitionSelectionEvidence struct {
-	Partition                    PartitionName                 `json:"partition"`
-	RunID                        string                        `json:"run_id"`
-	ResultFingerprint            string                        `json:"result_fingerprint"`
-	InputFingerprint             string                        `json:"input_fingerprint"`
-	Range                        backtest.EvaluationRange      `json:"range"`
-	DatasetFingerprint           string                        `json:"dataset_fingerprint"`
-	Strategy                     backtest.StrategyIdentity     `json:"strategy"`
-	ImplementationID             string                        `json:"implementation_id"`
-	ParameterFingerprint         string                        `json:"parameter_fingerprint"`
-	ExecutionAssumptionsFingerprint string                     `json:"execution_assumptions_fingerprint"`
-	EngineVersion                string                        `json:"engine_version"`
-	PerformancePolicy            backtest.PerformancePolicy    `json:"performance_policy"`
-	SampleValidation             SampleWindowValidation        `json:"sample_validation"`
-	Metrics                      backtest.PerformanceMetrics   `json:"metrics"`
+	Partition                       PartitionName               `json:"partition"`
+	RunID                           string                      `json:"run_id"`
+	ResultFingerprint               string                      `json:"result_fingerprint"`
+	InputFingerprint                string                      `json:"input_fingerprint"`
+	Range                           backtest.EvaluationRange    `json:"range"`
+	DatasetFingerprint              string                      `json:"dataset_fingerprint"`
+	Strategy                        backtest.StrategyIdentity   `json:"strategy"`
+	ImplementationID                string                      `json:"implementation_id"`
+	ParameterFingerprint            string                      `json:"parameter_fingerprint"`
+	ExecutionAssumptionsFingerprint string                      `json:"execution_assumptions_fingerprint"`
+	EngineVersion                   string                      `json:"engine_version"`
+	PerformancePolicy               backtest.PerformancePolicy  `json:"performance_policy"`
+	SampleValidation                SampleWindowValidation      `json:"sample_validation"`
+	Metrics                         backtest.PerformanceMetrics `json:"metrics"`
 }
 
 type TrialSelectionEvidence struct {
@@ -114,33 +114,33 @@ type TrialSelectionEvidence struct {
 }
 
 type SelectionDecision struct {
-	TrialID              string              `json:"trial_id"`
-	Ordinal              int                 `json:"ordinal"`
-	ParameterFingerprint string              `json:"parameter_fingerprint"`
-	Status               TrialTerminalStatus `json:"status"`
-	Eligible             bool                `json:"eligible"`
-	Reason               string              `json:"reason,omitempty"`
-	ValidationMetric     string              `json:"validation_metric,omitempty"`
-	TrainEvidence        string              `json:"train_evidence_fingerprint,omitempty"`
-	ValidationEvidence   string              `json:"validation_evidence_fingerprint,omitempty"`
-	TrainAcceptedSamples int                 `json:"train_accepted_samples"`
-	TrainRejectedSamples int                 `json:"train_rejected_samples"`
-	ValidationAcceptedSamples int            `json:"validation_accepted_samples"`
-	ValidationRejectedSamples int            `json:"validation_rejected_samples"`
+	TrialID                   string              `json:"trial_id"`
+	Ordinal                   int                 `json:"ordinal"`
+	ParameterFingerprint      string              `json:"parameter_fingerprint"`
+	Status                    TrialTerminalStatus `json:"status"`
+	Eligible                  bool                `json:"eligible"`
+	Reason                    string              `json:"reason,omitempty"`
+	ValidationMetric          string              `json:"validation_metric,omitempty"`
+	TrainEvidence             string              `json:"train_evidence_fingerprint,omitempty"`
+	ValidationEvidence        string              `json:"validation_evidence_fingerprint,omitempty"`
+	TrainAcceptedSamples      int                 `json:"train_accepted_samples"`
+	TrainRejectedSamples      int                 `json:"train_rejected_samples"`
+	ValidationAcceptedSamples int                 `json:"validation_accepted_samples"`
+	ValidationRejectedSamples int                 `json:"validation_rejected_samples"`
 }
 
 type SelectionResult struct {
-	SchemaVersion       int                 `json:"schema_version"`
-	PlanFingerprint     string              `json:"plan_fingerprint"`
-	DatasetFingerprint  string              `json:"dataset_fingerprint"`
-	SourceSplit         string              `json:"source_split_fingerprint"`
-	LeakageSafeSplit    string              `json:"leakage_safe_split_fingerprint"`
-	Policy              SelectionPolicy     `json:"policy"`
-	PolicyFingerprint   string              `json:"policy_fingerprint"`
-	CandidateSetFingerprint string          `json:"candidate_set_fingerprint"`
-	Decisions           []SelectionDecision `json:"decisions"`
-	SelectedTrialID     string              `json:"selected_trial_id,omitempty"`
-	Fingerprint         string              `json:"fingerprint"`
+	SchemaVersion           int                 `json:"schema_version"`
+	PlanFingerprint         string              `json:"plan_fingerprint"`
+	DatasetFingerprint      string              `json:"dataset_fingerprint"`
+	SourceSplit             string              `json:"source_split_fingerprint"`
+	LeakageSafeSplit        string              `json:"leakage_safe_split_fingerprint"`
+	Policy                  SelectionPolicy     `json:"policy"`
+	PolicyFingerprint       string              `json:"policy_fingerprint"`
+	CandidateSetFingerprint string              `json:"candidate_set_fingerprint"`
+	Decisions               []SelectionDecision `json:"decisions"`
+	SelectedTrialID         string              `json:"selected_trial_id,omitempty"`
+	Fingerprint             string              `json:"fingerprint"`
 }
 
 var selectionDecimalPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
@@ -349,13 +349,13 @@ func validatePlanForSelection(plan Plan) error {
 		}
 	}
 	payload := struct {
-		SchemaVersion int `json:"schema_version"`
-		Strategy backtest.StrategyIdentity `json:"strategy"`
-		ImplementationID string `json:"implementation_id"`
-		DatasetFingerprint string `json:"dataset_fingerprint"`
-		DatasetCandleCount int64 `json:"dataset_candle_count"`
-		Limits ResourceLimits `json:"limits"`
-		TrialInputs []string `json:"trial_inputs"`
+		SchemaVersion      int                       `json:"schema_version"`
+		Strategy           backtest.StrategyIdentity `json:"strategy"`
+		ImplementationID   string                    `json:"implementation_id"`
+		DatasetFingerprint string                    `json:"dataset_fingerprint"`
+		DatasetCandleCount int64                     `json:"dataset_candle_count"`
+		Limits             ResourceLimits            `json:"limits"`
+		TrialInputs        []string                  `json:"trial_inputs"`
 	}{ExperimentSchemaVersion, plan.Strategy, plan.ImplementationID, plan.DatasetFingerprint, plan.DatasetCandleCount, plan.Limits, make([]string, len(plan.Trials))}
 	for i := range plan.Trials {
 		payload.TrialInputs[i] = plan.Trials[i].BacktestInputFingerprint
@@ -516,12 +516,12 @@ func overLimit(value, limit string) bool {
 
 func selectionExecutionFingerprint(input backtest.BacktestReproducibilityInput) (string, error) {
 	payload := struct {
-		UniversePolicy string                    `json:"universe_policy"`
-		Execution      backtest.ExecutionPolicy  `json:"execution"`
-		Portfolio      backtest.PortfolioConfig  `json:"portfolio"`
+		UniversePolicy string                     `json:"universe_policy"`
+		Execution      backtest.ExecutionPolicy   `json:"execution"`
+		Portfolio      backtest.PortfolioConfig   `json:"portfolio"`
 		TradingCosts   backtest.TradingCostPolicy `json:"trading_costs"`
-		CarryCosts     backtest.CarryCostPolicy  `json:"carry_costs"`
-		EngineVersion  string                    `json:"engine_version"`
+		CarryCosts     backtest.CarryCostPolicy   `json:"carry_costs"`
+		EngineVersion  string                     `json:"engine_version"`
 		Performance    backtest.PerformancePolicy `json:"performance"`
 	}{input.UniversePolicy, input.Execution, input.Portfolio, input.TradingCosts, input.CarryCosts, input.EngineVersion, input.Performance}
 	return hashSelectionValue(payload)
@@ -538,15 +538,15 @@ func fingerprintEvidence(evidence PartitionSelectionEvidence) string {
 
 func fingerprintSelectionResult(result SelectionResult) (string, error) {
 	payload := struct {
-		SchemaVersion int                 `json:"schema_version"`
-		PlanFingerprint string            `json:"plan_fingerprint"`
-		DatasetFingerprint string         `json:"dataset_fingerprint"`
-		SourceSplit string                `json:"source_split_fingerprint"`
-		LeakageSafeSplit string           `json:"leakage_safe_split_fingerprint"`
-		PolicyFingerprint string          `json:"policy_fingerprint"`
-		CandidateSetFingerprint string    `json:"candidate_set_fingerprint"`
-		Decisions []SelectionDecision     `json:"decisions"`
-		SelectedTrialID string            `json:"selected_trial_id,omitempty"`
+		SchemaVersion           int                 `json:"schema_version"`
+		PlanFingerprint         string              `json:"plan_fingerprint"`
+		DatasetFingerprint      string              `json:"dataset_fingerprint"`
+		SourceSplit             string              `json:"source_split_fingerprint"`
+		LeakageSafeSplit        string              `json:"leakage_safe_split_fingerprint"`
+		PolicyFingerprint       string              `json:"policy_fingerprint"`
+		CandidateSetFingerprint string              `json:"candidate_set_fingerprint"`
+		Decisions               []SelectionDecision `json:"decisions"`
+		SelectedTrialID         string              `json:"selected_trial_id,omitempty"`
 	}{result.SchemaVersion, result.PlanFingerprint, result.DatasetFingerprint, result.SourceSplit, result.LeakageSafeSplit, result.PolicyFingerprint, result.CandidateSetFingerprint, result.Decisions, result.SelectedTrialID}
 	return hashSelectionValue(payload)
 }
