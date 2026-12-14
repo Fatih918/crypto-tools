@@ -33,6 +33,8 @@ For each candidate and each evaluated partition:
 
 The sample validation artifact fingerprint and counts become part of the selection evidence. A missing validation artifact, dataset mismatch, split mismatch, incomplete provenance, or malformed sample batch fails closed.
 
+M13 aggregate metrics currently cover all realized trades and cannot be recomputed over only the accepted provenance subset. Therefore, if either train or validation contains any rejected sample window, the candidate is ineligible; it must not be ranked using aggregate metrics that include outcomes whose provenance was rejected. Each partition's M13 trade count must also equal its accepted plus rejected trade-backed sample count.
+
 The current realized-trade label set is intentionally incomplete for signals that were rejected before execution. Those signals must not be treated as realized outcomes; a separate explicit labeling policy is required before they can be included.
 
 ## Selection policy

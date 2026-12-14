@@ -188,6 +188,42 @@ func TestBuildSelectionRejectsMismatchedEvidenceIdentity(t *testing.T) {
 	}
 }
 
+func TestBuildSelectionMakesRejectedProvenanceIneligible(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	validation := &candidates[0].Validation.SampleValidation
+	validation.Rejected = append(validation.Rejected, SampleWindowRejection{
+		SampleID: "rejected-validation-sample", Partition: PartitionValidation,
+		Reason: "outcome crosses validation boundary",
+	})
+	validation.Counts[1].Rejected++
+	fingerprint, err := fingerprintSampleWindowValidation(*validation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validation.Fingerprint = fingerprint
+	candidates[0].Validation.Metrics.TradeCount++
+
+	result, err := BuildSelection(plan, split, policy, candidates)
+	if err != nil {
+		t.Fatalf("build selection with rejected provenance: %v", err)
+	}
+	decision := result.Decisions[0]
+	if decision.Eligible || decision.Reason != "sample provenance rejected outcomes; aggregate metrics cannot isolate accepted samples" {
+		t.Fatalf("candidate with rejected outcome provenance was not excluded: %+v", decision)
+	}
+	if decision.ValidationRejectedSamples != 1 {
+		t.Fatalf("rejected sample count = %d, want 1", decision.ValidationRejectedSamples)
+	}
+}
+
+func TestBuildSelectionRejectsMetricTradeCountMismatch(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	candidates[0].Validation.Metrics.TradeCount++
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("metric trade count that does not reconcile to sample provenance was accepted")
+	}
+}
+
 func TestBuildSelectionMarksCandidatesBelowSampleMinimumIneligible(t *testing.T) {
 	plan, split, policy, candidates := selectionFixture(t)
 	policy.MinValidationSamples = 11
