@@ -363,8 +363,15 @@ func validatePlanForSelection(plan Plan) error {
 		if err := validateSelectionFingerprint(trial.BacktestInputFingerprint); err != nil {
 			return fmt.Errorf("%w: trial %d input fingerprint: %v", ErrInvalidExperiment, ordinal, err)
 		}
-		parameterSum := sha256.Sum256(trial.Parameters)
-		if hex.EncodeToString(parameterSum[:]) != trial.ParameterFingerprint || !json.Valid(trial.Parameters) {
+		if !json.Valid(trial.Parameters) {
+			return fmt.Errorf("%w: trial %q normalized parameters are invalid JSON", ErrInvalidExperiment, trial.ID)
+		}
+		canonicalParameters, err := canonicalizeJSON(trial.Parameters)
+		if err != nil {
+			return fmt.Errorf("%w: trial %q normalized parameters cannot be canonicalized: %v", ErrInvalidExperiment, trial.ID, err)
+		}
+		parameterSum := sha256.Sum256(canonicalParameters)
+		if hex.EncodeToString(parameterSum[:]) != trial.ParameterFingerprint {
 			return fmt.Errorf("%w: trial %q normalized parameters or fingerprint are invalid", ErrInvalidExperiment, trial.ID)
 		}
 		if _, exists := seenIDs[trial.ID]; exists {
