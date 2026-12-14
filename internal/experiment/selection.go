@@ -39,15 +39,15 @@ const (
 )
 
 type SelectionPolicy struct {
-	SchemaVersion                   int               `json:"schema_version"`
-	ID                              string            `json:"id"`
-	Version                         int               `json:"version"`
-	PrimaryMetric                   SelectionMetric   `json:"primary_metric"`
-	Direction                       SelectionDirection `json:"direction"`
-	MinimumTrainSamples             int               `json:"minimum_train_samples"`
-	MinimumValidationSamples        int               `json:"minimum_validation_samples"`
-	MaximumValidationDrawdownPercent string           `json:"maximum_validation_drawdown_percent,omitempty"`
-	MaximumValidationExposurePercent string          `json:"maximum_validation_exposure_percent,omitempty"`
+	SchemaVersion                    int                `json:"schema_version"`
+	ID                               string             `json:"id"`
+	Version                          int                `json:"version"`
+	PrimaryMetric                    SelectionMetric    `json:"primary_metric"`
+	Direction                        SelectionDirection `json:"direction"`
+	MinimumTrainSamples              int                `json:"minimum_train_samples"`
+	MinimumValidationSamples         int                `json:"minimum_validation_samples"`
+	MaximumValidationDrawdownPercent string             `json:"maximum_validation_drawdown_percent,omitempty"`
+	MaximumValidationExposurePercent string             `json:"maximum_validation_exposure_percent,omitempty"`
 }
 
 func (p SelectionPolicy) Validate() error {
@@ -91,58 +91,58 @@ const (
 )
 
 type SelectionPartitionEvidence struct {
-	Partition           PartitionName           `json:"partition"`
-	BacktestRunID       string                  `json:"backtest_run_id"`
-	ResultFingerprint   string                  `json:"result_fingerprint"`
-	PlanFingerprint     string                  `json:"plan_fingerprint"`
-	TrialID             string                  `json:"trial_id"`
-	BacktestInputFingerprint string              `json:"backtest_input_fingerprint"`
-	ParameterFingerprint string                 `json:"parameter_fingerprint"`
-	DatasetFingerprint  string                  `json:"dataset_fingerprint"`
-	SplitFingerprint    string                  `json:"split_fingerprint"`
-	ExecutionFingerprint string                 `json:"execution_fingerprint"`
-	Range               backtest.EvaluationRange `json:"range"`
-	SampleValidation    SampleWindowValidation  `json:"sample_validation"`
-	Metrics             backtest.PerformanceMetrics `json:"metrics"`
+	Partition                PartitionName               `json:"partition"`
+	BacktestRunID            string                      `json:"backtest_run_id"`
+	ResultFingerprint        string                      `json:"result_fingerprint"`
+	PlanFingerprint          string                      `json:"plan_fingerprint"`
+	TrialID                  string                      `json:"trial_id"`
+	BacktestInputFingerprint string                      `json:"backtest_input_fingerprint"`
+	ParameterFingerprint     string                      `json:"parameter_fingerprint"`
+	DatasetFingerprint       string                      `json:"dataset_fingerprint"`
+	SplitFingerprint         string                      `json:"split_fingerprint"`
+	ExecutionFingerprint     string                      `json:"execution_fingerprint"`
+	Range                    backtest.EvaluationRange    `json:"range"`
+	SampleValidation         SampleWindowValidation      `json:"sample_validation"`
+	Metrics                  backtest.PerformanceMetrics `json:"metrics"`
 }
 
 type SelectionTrialEvidence struct {
-	TrialID               string                       `json:"trial_id"`
-	Status                TrialTerminalStatus          `json:"status"`
-	FailureReason         string                       `json:"failure_reason,omitempty"`
-	Train                 *SelectionPartitionEvidence  `json:"train,omitempty"`
-	Validation            *SelectionPartitionEvidence  `json:"validation,omitempty"`
+	TrialID       string                      `json:"trial_id"`
+	Status        TrialTerminalStatus         `json:"status"`
+	FailureReason string                      `json:"failure_reason,omitempty"`
+	Train         *SelectionPartitionEvidence `json:"train,omitempty"`
+	Validation    *SelectionPartitionEvidence `json:"validation,omitempty"`
 }
 
 type SelectionCandidateResult struct {
-	TrialID                              string              `json:"trial_id"`
-	Ordinal                              int                 `json:"ordinal"`
-	ParameterFingerprint                 string              `json:"parameter_fingerprint"`
-	Status                               TrialTerminalStatus `json:"status"`
-	TrainRunID                           string              `json:"train_run_id,omitempty"`
-	TrainInputFingerprint                string              `json:"train_input_fingerprint,omitempty"`
-	TrainResultFingerprint               string              `json:"train_result_fingerprint,omitempty"`
-	TrainSampleValidationFingerprint     string              `json:"train_sample_validation_fingerprint,omitempty"`
-	ValidationRunID                      string              `json:"validation_run_id,omitempty"`
-	ValidationInputFingerprint           string              `json:"validation_input_fingerprint,omitempty"`
-	ValidationResultFingerprint          string              `json:"validation_result_fingerprint,omitempty"`
-	ValidationSampleValidationFingerprint string             `json:"validation_sample_validation_fingerprint,omitempty"`
-	ExecutionFingerprint                 string              `json:"execution_fingerprint,omitempty"`
-	Eligible                             bool                `json:"eligible"`
-	IneligibleReason                     string              `json:"ineligible_reason,omitempty"`
-	ValidationMetric                     string              `json:"validation_metric,omitempty"`
+	TrialID                               string              `json:"trial_id"`
+	Ordinal                               int                 `json:"ordinal"`
+	ParameterFingerprint                  string              `json:"parameter_fingerprint"`
+	Status                                TrialTerminalStatus `json:"status"`
+	TrainRunID                            string              `json:"train_run_id,omitempty"`
+	TrainInputFingerprint                 string              `json:"train_input_fingerprint,omitempty"`
+	TrainResultFingerprint                string              `json:"train_result_fingerprint,omitempty"`
+	TrainSampleValidationFingerprint      string              `json:"train_sample_validation_fingerprint,omitempty"`
+	ValidationRunID                       string              `json:"validation_run_id,omitempty"`
+	ValidationInputFingerprint            string              `json:"validation_input_fingerprint,omitempty"`
+	ValidationResultFingerprint           string              `json:"validation_result_fingerprint,omitempty"`
+	ValidationSampleValidationFingerprint string              `json:"validation_sample_validation_fingerprint,omitempty"`
+	ExecutionFingerprint                  string              `json:"execution_fingerprint,omitempty"`
+	Eligible                              bool                `json:"eligible"`
+	IneligibleReason                      string              `json:"ineligible_reason,omitempty"`
+	ValidationMetric                      string              `json:"validation_metric,omitempty"`
 }
 
 type SelectionResult struct {
-	SchemaVersion       int                         `json:"schema_version"`
-	Policy              SelectionPolicy             `json:"policy"`
-	PlanFingerprint     string                      `json:"plan_fingerprint"`
-	DatasetFingerprint  string                      `json:"dataset_fingerprint"`
-	SplitFingerprint    string                      `json:"split_fingerprint"`
-	Candidates          []SelectionCandidateResult  `json:"candidates"`
-	SelectedTrialID     string                      `json:"selected_trial_id,omitempty"`
-	NoSelectionReason   string                      `json:"no_selection_reason,omitempty"`
-	Fingerprint         string                      `json:"fingerprint"`
+	SchemaVersion      int                        `json:"schema_version"`
+	Policy             SelectionPolicy            `json:"policy"`
+	PlanFingerprint    string                     `json:"plan_fingerprint"`
+	DatasetFingerprint string                     `json:"dataset_fingerprint"`
+	SplitFingerprint   string                     `json:"split_fingerprint"`
+	Candidates         []SelectionCandidateResult `json:"candidates"`
+	SelectedTrialID    string                     `json:"selected_trial_id,omitempty"`
+	NoSelectionReason  string                     `json:"no_selection_reason,omitempty"`
+	Fingerprint        string                     `json:"fingerprint"`
 }
 
 type selectionFingerprintPayload struct {
@@ -198,7 +198,7 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 		SchemaVersion: SelectionResultSchemaVersion, Policy: policy,
 		PlanFingerprint: plan.Fingerprint, DatasetFingerprint: plan.DatasetFingerprint,
 		SplitFingerprint: split.Fingerprint,
-		Candidates: make([]SelectionCandidateResult, 0, len(plan.Trials)),
+		Candidates:       make([]SelectionCandidateResult, 0, len(plan.Trials)),
 	}
 	type rankedCandidate struct {
 		result SelectionCandidateResult
@@ -568,16 +568,16 @@ func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
 	for name, status := range map[string]backtest.MetricAvailability{
 		"trade metrics": metrics.TradeMetricsStatus,
 		"profit factor": metrics.ProfitFactorStatus,
-		"benchmark": metrics.BenchmarkStatus,
+		"benchmark":     metrics.BenchmarkStatus,
 	} {
 		if status != backtest.MetricAvailable && status != backtest.MetricUnavailable && status != backtest.MetricUndefined {
 			return fmt.Errorf("%s availability status is invalid", name)
 		}
 	}
 	for name, value := range map[string]string{
-		"total return": metrics.TotalReturnPercent,
+		"total return":     metrics.TotalReturnPercent,
 		"maximum drawdown": metrics.MaxDrawdownPercent,
-		"exposure": metrics.ExposurePercent,
+		"exposure":         metrics.ExposurePercent,
 	} {
 		if _, err := parseSelectionDecimal(value); err != nil {
 			return fmt.Errorf("%s metric: %w", name, err)
@@ -585,7 +585,7 @@ func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
 	}
 	if metrics.TradeMetricsStatus == backtest.MetricAvailable {
 		for name, value := range map[string]string{
-			"net expectancy": metrics.NetExpectancyPerTrade,
+			"net expectancy":     metrics.NetExpectancyPerTrade,
 			"average realized R": metrics.AverageRealizedR,
 		} {
 			if _, err := parseSelectionDecimal(value); err != nil {
