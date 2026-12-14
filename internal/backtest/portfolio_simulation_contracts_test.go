@@ -180,7 +180,6 @@ func TestPortfolioCarryRecordValidation(t *testing.T) {
 	}
 }
 
-
 func TestPortfolioSignalFeatureProvenanceMustBeCompleteAndChronological(t *testing.T) {
 	signal := PortfolioSignal{
 		CandidateID: "candidate-provenance", InstrumentID: "BTCUSDT", Timeframe: "1h",
