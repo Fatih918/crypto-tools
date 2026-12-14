@@ -139,3 +139,12 @@ Portfolio simulation results now retain the immutable dataset fingerprint. Every
 Source-range assignment is deliberate: samples whose availability falls in a purge/embargo exclusion are retained and then explicitly rejected by `ValidateSampleWindows` against the partition's `UsableRange`. The builder never silently filters these samples. Its output is sorted by candidate ID for deterministic downstream processing.
 
 Scope remains realized trades only. Portfolio-rejected signals are not represented as zero-return outcomes; they require a separately specified labeling policy. This increment derives windows but does not yet make validation a mandatory gate in parameter selection or OOS execution.
+
+
+### M14.5.4.2 — Deterministic chronological selection domain
+
+The `internal/experiment/selection.go` domain contract defines versioned `SelectionPolicy`, partition-specific M13 evidence, terminal trial outcomes, per-candidate eligibility decisions, and a fingerprinted `SelectionResult`. A selection request must cover every enumerated M14.4 trial exactly once and only with a terminal succeeded/failed/cancelled status. Successful candidates require both train and validation evidence. The domain recomputes each partition run's immutable M13 input fingerprint from the plan's exact normalized parameters and the partition's leakage-safe usable range; it also verifies dataset, strategy/implementation, execution assumptions, engine version, performance policy, and result/sample-validation fingerprints.
+
+The sample-validation artifact is carried as a complete `SampleWindowValidation`, not just caller-supplied counts. Its dataset/split identity and fingerprint are checked, accepted windows are independently revalidated, and accepted/rejected counts are retained. Portfolio-rejected signals remain outside the realized-trade sample set. Policy thresholds and metric values use canonical decimal strings and exact rational comparison. Only validation metrics rank candidates; ties use ascending stable trial ID. Every failed/cancelled/ineligible candidate remains in the result, and an all-ineligible candidate set produces an explicit no-selection result.
+
+This increment is pure domain logic. It does not persist selection artifacts, execute partition runs, expose an API, evaluate the test partition, or claim complete OOS leakage prevention. The final test partition is not accepted by the selection function.
