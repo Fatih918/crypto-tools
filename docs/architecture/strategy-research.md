@@ -130,3 +130,12 @@ The PortfolioSignal domain now optionally carries a complete UTC feature interva
 ### M14.5.3.5 — Bind signal provenance to realized portfolio outcomes
 
 Portfolio simulation results now retain the immutable dataset fingerprint. Every generated trade preserves its originating candidate ID and, when supplied by the strategy, the complete feature interval and availability timestamp from the originating signal. Trade validation rejects partial or temporally invalid provenance and requires entry after feature availability. This creates a verifiable signal-to-trade link for subsequent sample-window derivation. Rejected portfolio orders remain rejections and are not mislabeled as realized trade outcomes; sample coverage for non-executed signals requires a separate explicit outcome-labeling policy.
+
+
+### M14.5.3.6 — Derive sample windows from realized trade outcomes
+
+`BuildTradeSampleWindows` converts each realized `TradeRecord` into one `SampleWindow`, binding the candidate ID, feature interval, availability timestamp, and realized outcome interval `[EntryAt, ExitAt)`. It requires the simulation dataset fingerprint to exactly match the leakage-safe split, validates the simulation/trades, rejects missing provenance and duplicate candidate outcomes, and assigns each sample using the partition's original half-open `SourceRange`.
+
+Source-range assignment is deliberate: samples whose availability falls in a purge/embargo exclusion are retained and then explicitly rejected by `ValidateSampleWindows` against the partition's `UsableRange`. The builder never silently filters these samples. Its output is sorted by candidate ID for deterministic downstream processing.
+
+Scope remains realized trades only. Portfolio-rejected signals are not represented as zero-return outcomes; they require a separately specified labeling policy. This increment derives windows but does not yet make validation a mandatory gate in parameter selection or OOS execution.
