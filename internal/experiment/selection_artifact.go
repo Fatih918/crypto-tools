@@ -11,42 +11,42 @@ const SelectionArtifactSchemaVersion = 1
 // SelectionPartitionReference points to immutable M13 output and the exact
 // sample-provenance validation used for one partition decision.
 type SelectionPartitionReference struct {
-	Partition                  PartitionName `json:"partition"`
-	RunID                      string        `json:"run_id"`
-	ResultFingerprint          string        `json:"result_fingerprint"`
-	InputFingerprint           string        `json:"input_fingerprint"`
-	SampleValidationFingerprint string       `json:"sample_validation_fingerprint"`
-	AcceptedSamples            int           `json:"accepted_samples"`
-	RejectedSamples            int           `json:"rejected_samples"`
+	Partition                   PartitionName `json:"partition"`
+	RunID                       string        `json:"run_id"`
+	ResultFingerprint           string        `json:"result_fingerprint"`
+	InputFingerprint            string        `json:"input_fingerprint"`
+	SampleValidationFingerprint string        `json:"sample_validation_fingerprint"`
+	AcceptedSamples             int           `json:"accepted_samples"`
+	RejectedSamples             int           `json:"rejected_samples"`
 }
 
 // SelectionCandidateReference is the compact, durable index for one plan
 // candidate. Full M13 results and sample windows remain in their source stores.
 type SelectionCandidateReference struct {
-	TrialID              string                         `json:"trial_id"`
-	Ordinal              int                            `json:"ordinal"`
-	ParameterFingerprint string                         `json:"parameter_fingerprint"`
-	Status               TrialTerminalStatus            `json:"status"`
-	FailureReason        string                         `json:"failure_reason,omitempty"`
-	Train                *SelectionPartitionReference   `json:"train,omitempty"`
-	Validation           *SelectionPartitionReference   `json:"validation,omitempty"`
+	TrialID              string                       `json:"trial_id"`
+	Ordinal              int                          `json:"ordinal"`
+	ParameterFingerprint string                       `json:"parameter_fingerprint"`
+	Status               TrialTerminalStatus          `json:"status"`
+	FailureReason        string                       `json:"failure_reason,omitempty"`
+	Train                *SelectionPartitionReference `json:"train,omitempty"`
+	Validation           *SelectionPartitionReference `json:"validation,omitempty"`
 }
 
 // SelectionArtifact freezes the deterministic selection and durable references
 // to every train/validation evidence record. It deliberately contains no test
 // partition result or raw sample-window payload.
 type SelectionArtifact struct {
-	SchemaVersion           int                            `json:"schema_version"`
-	PlanFingerprint         string                         `json:"plan_fingerprint"`
-	DatasetFingerprint      string                         `json:"dataset_fingerprint"`
-	SourceSplitFingerprint  string                         `json:"source_split_fingerprint"`
-	LeakageSafeSplit        LeakageSafeSplit               `json:"leakage_safe_split"`
-	Policy                  SelectionPolicy                `json:"policy"`
-	PolicyFingerprint       string                         `json:"policy_fingerprint"`
-	CandidateSetFingerprint string                         `json:"candidate_set_fingerprint"`
-	Candidates              []SelectionCandidateReference  `json:"candidates"`
-	Selection               SelectionResult                `json:"selection"`
-	Fingerprint             string                         `json:"fingerprint"`
+	SchemaVersion           int                           `json:"schema_version"`
+	PlanFingerprint         string                        `json:"plan_fingerprint"`
+	DatasetFingerprint      string                        `json:"dataset_fingerprint"`
+	SourceSplitFingerprint  string                        `json:"source_split_fingerprint"`
+	LeakageSafeSplit        LeakageSafeSplit              `json:"leakage_safe_split"`
+	Policy                  SelectionPolicy               `json:"policy"`
+	PolicyFingerprint       string                        `json:"policy_fingerprint"`
+	CandidateSetFingerprint string                        `json:"candidate_set_fingerprint"`
+	Candidates              []SelectionCandidateReference `json:"candidates"`
+	Selection               SelectionResult               `json:"selection"`
+	Fingerprint             string                        `json:"fingerprint"`
 }
 
 // BuildSelectionArtifact validates all complete evidence through BuildSelection
@@ -73,7 +73,7 @@ func BuildSelectionArtifact(
 		ref := SelectionCandidateReference{
 			TrialID: candidate.TrialID, Ordinal: candidate.Ordinal,
 			ParameterFingerprint: candidate.ParameterFingerprint,
-			Status: candidate.Status, FailureReason: candidate.FailureReason,
+			Status:               candidate.Status, FailureReason: candidate.FailureReason,
 		}
 		if candidate.Train != nil {
 			ref.Train = selectionPartitionReference(*candidate.Train, PartitionTrain)
@@ -84,16 +84,16 @@ func BuildSelectionArtifact(
 		refs = append(refs, ref)
 	}
 	artifact := SelectionArtifact{
-		SchemaVersion: SelectionArtifactSchemaVersion,
-		PlanFingerprint: plan.Fingerprint,
-		DatasetFingerprint: plan.DatasetFingerprint,
-		SourceSplitFingerprint: split.SourceSplit,
-		LeakageSafeSplit: split,
-		Policy: policy,
-		PolicyFingerprint: selection.PolicyFingerprint,
+		SchemaVersion:           SelectionArtifactSchemaVersion,
+		PlanFingerprint:         plan.Fingerprint,
+		DatasetFingerprint:      plan.DatasetFingerprint,
+		SourceSplitFingerprint:  split.SourceSplit,
+		LeakageSafeSplit:        split,
+		Policy:                  policy,
+		PolicyFingerprint:       selection.PolicyFingerprint,
 		CandidateSetFingerprint: selection.CandidateSetFingerprint,
-		Candidates: refs,
-		Selection: selection,
+		Candidates:              refs,
+		Selection:               selection,
 	}
 	fingerprint, err := fingerprintSelectionArtifact(artifact)
 	if err != nil {
@@ -109,13 +109,13 @@ func BuildSelectionArtifact(
 func selectionPartitionReference(evidence PartitionSelectionEvidence, partition PartitionName) *SelectionPartitionReference {
 	accepted, rejected := sampleValidationCounts(evidence.SampleValidation, partition)
 	return &SelectionPartitionReference{
-		Partition: partition,
-		RunID: evidence.RunID,
-		ResultFingerprint: evidence.ResultFingerprint,
-		InputFingerprint: evidence.InputFingerprint,
+		Partition:                   partition,
+		RunID:                       evidence.RunID,
+		ResultFingerprint:           evidence.ResultFingerprint,
+		InputFingerprint:            evidence.InputFingerprint,
 		SampleValidationFingerprint: evidence.SampleValidation.Fingerprint,
-		AcceptedSamples: accepted,
-		RejectedSamples: rejected,
+		AcceptedSamples:             accepted,
+		RejectedSamples:             rejected,
 	}
 }
 
@@ -207,8 +207,8 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 				return fmt.Errorf("%w: candidate %q has malformed %s evidence reference", ErrInvalidExperiment, candidate.TrialID, item.partition)
 			}
 			for name, digest := range map[string]string{
-				"result": item.ref.ResultFingerprint,
-				"input": item.ref.InputFingerprint,
+				"result":            item.ref.ResultFingerprint,
+				"input":             item.ref.InputFingerprint,
 				"sample validation": item.ref.SampleValidationFingerprint,
 			} {
 				if err := validateSelectionFingerprint(digest); err != nil {
@@ -259,16 +259,16 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 
 func fingerprintSelectionArtifact(artifact SelectionArtifact) (string, error) {
 	payload := struct {
-		SchemaVersion int                           `json:"schema_version"`
-		PlanFingerprint string                      `json:"plan_fingerprint"`
-		DatasetFingerprint string                   `json:"dataset_fingerprint"`
-		SourceSplitFingerprint string               `json:"source_split_fingerprint"`
-		LeakageSafeSplit LeakageSafeSplit           `json:"leakage_safe_split"`
-		Policy SelectionPolicy                     `json:"policy"`
-		PolicyFingerprint string                    `json:"policy_fingerprint"`
-		CandidateSetFingerprint string              `json:"candidate_set_fingerprint"`
-		Candidates []SelectionCandidateReference    `json:"candidates"`
-		SelectionFingerprint string                 `json:"selection_fingerprint"`
+		SchemaVersion           int                           `json:"schema_version"`
+		PlanFingerprint         string                        `json:"plan_fingerprint"`
+		DatasetFingerprint      string                        `json:"dataset_fingerprint"`
+		SourceSplitFingerprint  string                        `json:"source_split_fingerprint"`
+		LeakageSafeSplit        LeakageSafeSplit              `json:"leakage_safe_split"`
+		Policy                  SelectionPolicy               `json:"policy"`
+		PolicyFingerprint       string                        `json:"policy_fingerprint"`
+		CandidateSetFingerprint string                        `json:"candidate_set_fingerprint"`
+		Candidates              []SelectionCandidateReference `json:"candidates"`
+		SelectionFingerprint    string                        `json:"selection_fingerprint"`
 	}{
 		artifact.SchemaVersion, artifact.PlanFingerprint, artifact.DatasetFingerprint,
 		artifact.SourceSplitFingerprint, artifact.LeakageSafeSplit, artifact.Policy,

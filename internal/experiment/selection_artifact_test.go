@@ -55,13 +55,17 @@ func TestValidateSelectionArtifactRejectsTampering(t *testing.T) {
 		name   string
 		mutate func(*SelectionArtifact)
 	}{
-		{"plan identity", func(a *SelectionArtifact) { a.PlanFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }},
+		{"plan identity", func(a *SelectionArtifact) {
+			a.PlanFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		}},
 		{"candidate run reference", func(a *SelectionArtifact) { a.Candidates[0].Train.RunID = "different-run" }},
 		{"sample count", func(a *SelectionArtifact) { a.Candidates[0].Validation.AcceptedSamples++ }},
 		{"partition", func(a *SelectionArtifact) { a.Candidates[0].Train.Partition = PartitionTest }},
 		{"policy", func(a *SelectionArtifact) { a.Policy.Version++ }},
 		{"selection result", func(a *SelectionArtifact) { a.Selection.SelectedTrialID = "other-trial" }},
-		{"artifact digest", func(a *SelectionArtifact) { a.Fingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }},
+		{"artifact digest", func(a *SelectionArtifact) {
+			a.Fingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

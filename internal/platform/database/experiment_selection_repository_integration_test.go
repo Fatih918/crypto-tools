@@ -4,9 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -104,13 +104,13 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 	minimum, maximum := 1.0, 10.0
 	definition := strategy.Definition{
 		Identity: backtest.StrategyIdentity{ID: "cip.test.selection-artifact", Version: 1},
-		Name: "Selection Artifact Test", Hypothesis: "Test-only immutable artifact persistence.",
+		Name:     "Selection Artifact Test", Hypothesis: "Test-only immutable artifact persistence.",
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
 			{Name: "enabled", Type: strategy.ParameterBoolean, Default: json.RawMessage("true")},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
 		SignalAvailability: "After confirmation.", EntrySemantics: "Next open.",
 		StopSemantics: "Structural.", InvalidationSemantics: "Structure invalidation.",
 		ExitSemantics: "Fixed risk multiple.", UnsupportedBehavior: "Reject unsupported inputs.",
@@ -128,10 +128,10 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 		Scopes: []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
 		Range: backtest.EvaluationRange{
 			Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: backtest.DefaultExecutionPolicy(),
+		Execution:      backtest.DefaultExecutionPolicy(),
 		Portfolio: backtest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
 			Sizing: backtest.PositionSizingPolicy{
@@ -139,10 +139,10 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 				QuantityStep: "0.000001", MinimumQuantity: "0.000001",
 			},
 		},
-		TradingCosts: backtest.DefaultTradingCostPolicy(),
-		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		TradingCosts:  backtest.DefaultTradingCostPolicy(),
+		CarryCosts:    backtest.DefaultCarryCostPolicy(),
 		EngineVersion: backtest.BacktestEngineVersionV1,
-		Performance: backtest.DefaultPerformancePolicy(),
+		Performance:   backtest.DefaultPerformancePolicy(),
 	}
 	plan, err := experiment.BuildPlan(definition, input, []experiment.ParameterGridDimension{
 		{Name: "window", Values: []json.RawMessage{json.RawMessage("3"), json.RawMessage("5")}},
@@ -161,14 +161,14 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 	policy := experiment.SelectionPolicy{
 		ID: "persisted-selection", Version: 1,
 		PrimaryMetric: experiment.SelectionMetricTotalReturnPercent,
-		Direction: experiment.SelectionMaximize, MinTrainSamples: 1, MinValidationSamples: 1,
+		Direction:     experiment.SelectionMaximize, MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	candidates := make([]experiment.TrialSelectionEvidence, 0, plan.TrialCount)
 	for _, trial := range plan.Trials {
 		candidates = append(candidates, experiment.TrialSelectionEvidence{
 			TrialID: trial.ID, Ordinal: trial.Ordinal,
 			ParameterFingerprint: trial.ParameterFingerprint,
-			Status: experiment.TrialFailed, FailureReason: "fixture failure",
+			Status:               experiment.TrialFailed, FailureReason: "fixture failure",
 		})
 	}
 	return plan, split, policy, candidates
@@ -283,7 +283,7 @@ func createSelectionRepositoryEvidence(
 	startedAt, finishedAt := now.Add(time.Second), now.Add(2*time.Second)
 	manifest := backtest.BacktestRunManifest{
 		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-		RunID: runID, Input: input, InputFingerprint: inputFingerprint,
+		RunID:         runID, Input: input, InputFingerprint: inputFingerprint,
 		Status: backtest.BacktestRunSucceeded, CreatedAt: now,
 		StartedAt: &startedAt, FinishedAt: &finishedAt,
 		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
@@ -337,11 +337,11 @@ func createSelectionRepositoryEvidence(
 
 	sampleStart := partition.UsableRange.Start.Add(2 * time.Hour)
 	samples := []experiment.SampleWindow{{
-		SampleID: trial.ID + "-" + string(partitionName) + "-sample",
-		Partition: partitionName,
+		SampleID:     trial.ID + "-" + string(partitionName) + "-sample",
+		Partition:    partitionName,
 		FeatureRange: experiment.UTCInterval{Start: sampleStart, End: sampleStart.Add(time.Hour)},
-		AvailableAt: sampleStart.Add(time.Hour),
-		OutcomeRange: experiment.UTCInterval{Start: sampleStart.Add(time.Hour), End: sampleStart.Add(2*time.Hour)},
+		AvailableAt:  sampleStart.Add(time.Hour),
+		OutcomeRange: experiment.UTCInterval{Start: sampleStart.Add(time.Hour), End: sampleStart.Add(2 * time.Hour)},
 	}}
 	validation, err := experiment.ValidateSampleWindows(split, samples)
 	if err != nil {
@@ -353,7 +353,7 @@ func createSelectionRepositoryEvidence(
 		DatasetFingerprint: plan.DatasetFingerprint, Strategy: plan.Strategy,
 		ImplementationID: plan.ImplementationID, ParameterFingerprint: trial.ParameterFingerprint,
 		ExecutionAssumptionsFingerprint: executionFingerprint,
-		EngineVersion: plan.BaseInput.EngineVersion, PerformancePolicy: plan.BaseInput.Performance,
+		EngineVersion:                   plan.BaseInput.EngineVersion, PerformancePolicy: plan.BaseInput.Performance,
 		SampleValidation: validation,
 		Metrics: backtest.PerformanceMetrics{
 			Policy: plan.BaseInput.Performance, TradeMetricsStatus: backtest.MetricAvailable,

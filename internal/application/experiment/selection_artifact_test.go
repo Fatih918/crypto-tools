@@ -48,7 +48,7 @@ func TestSelectionArtifactServiceRejectsIncompleteRequestBeforeReadingPlan(t *te
 	}
 	_, _, err = service.Persist(context.Background(), SelectionArtifactRequest{
 		ExperimentID: "experiment-1",
-		CreatedAt: time.Time{},
+		CreatedAt:    time.Time{},
 	})
 	if !errors.Is(err, ErrInvalidSelectionArtifactRequest) {
 		t.Fatalf("persist error = %v, want ErrInvalidSelectionArtifactRequest", err)
