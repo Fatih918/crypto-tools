@@ -339,4 +339,11 @@ Implemented in `internal/experiment/selection_artifact.go`, `internal/platform/d
 
 ### M14.5.4.5 — PostgreSQL execution acceptance
 
-Remaining. Execute representative candidates on train and validation through the real worker pipeline, derive sample windows from persisted M13 outputs, enforce provenance gates, persist the frozen selection artifact, and prove test-partition data is never loaded or consulted by selection.
+In progress.
+
+- **M14.5.4.5.1 — Partition-scoped execution identity:** implemented as a domain contract. One immutable candidate trial now derives separate deterministic train and validation execution identities and M13 inputs from the leakage-safe usable ranges. Each identity binds the plan, trial, dataset, split, partition, and exact M13 input fingerprint. The test partition is explicitly rejected as an execution target in this selection stage.
+- **M14.5.4.5.2 — Durable partition orchestration:** remaining. Persist and dispatch partition executions through PostgreSQL queue and the existing worker supervisor/M13 pipeline, without conflating the candidate trial lifecycle with per-partition run lifecycle.
+- **M14.5.4.5.3 — Evidence assembly:** remaining. Derive sample-window provenance from persisted M13 outputs and bind train/validation evidence to the exact candidate and partition execution identities.
+- **M14.5.4.5.4 — End-to-end leakage acceptance:** remaining. Persist the frozen selection artifact and prove through PostgreSQL-backed acceptance that test-partition candle data is not resolved, loaded, or consulted during selection.
+
+The domain contract alone is not proof of execution isolation. Do not mark M14.5.4.5 complete until the real worker acceptance verifies partition-specific run inputs, evidence references, durable artifact creation, and absence of test-partition data access.
