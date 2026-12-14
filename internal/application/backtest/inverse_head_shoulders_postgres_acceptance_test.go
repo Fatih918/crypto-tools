@@ -174,6 +174,9 @@ func TestPostgresInverseHeadShouldersWorkerAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reconstruct and verify persisted strategy result: %v", err)
 	}
+	if result.DatasetFingerprint != snapshot.Fingerprint {
+		t.Fatalf("persisted strategy result dataset fingerprint = %q, want %q", result.DatasetFingerprint, snapshot.Fingerprint)
+	}
 	if len(result.Trades) != 1 {
 		t.Fatalf("persisted strategy produced %d trades, want exactly 1: %+v", len(result.Trades), result.Trades)
 	}
