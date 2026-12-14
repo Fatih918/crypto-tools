@@ -16,16 +16,16 @@ const PartitionExecutionSchemaVersion = 1
 // one leakage-safe research partition. It is deliberately distinct from Trial:
 // a candidate has one Trial identity but separate train and validation runs.
 type PartitionExecution struct {
-	SchemaVersion      int           `json:"schema_version"`
-	ID                 string        `json:"id"`
-	TrialID            string        `json:"trial_id"`
-	Partition          PartitionName `json:"partition"`
-	PlanFingerprint    string        `json:"plan_fingerprint"`
-	DatasetFingerprint string        `json:"dataset_fingerprint"`
-	SplitFingerprint   string        `json:"split_fingerprint"`
-	InputFingerprint   string        `json:"input_fingerprint"`
+	SchemaVersion      int                      `json:"schema_version"`
+	ID                 string                   `json:"id"`
+	TrialID            string                   `json:"trial_id"`
+	Partition          PartitionName            `json:"partition"`
+	PlanFingerprint    string                   `json:"plan_fingerprint"`
+	DatasetFingerprint string                   `json:"dataset_fingerprint"`
+	SplitFingerprint   string                   `json:"split_fingerprint"`
+	InputFingerprint   string                   `json:"input_fingerprint"`
 	Range              backtest.EvaluationRange `json:"range"`
-	CandleCount        int64         `json:"candle_count"`
+	CandleCount        int64                    `json:"candle_count"`
 }
 
 // BuildPartitionExecution reconstructs a trial's exact M13 input, narrows only
@@ -108,16 +108,16 @@ func BuildPartitionExecution(
 	sum := sha256.Sum256(encoded)
 	digest := hex.EncodeToString(sum[:])
 	execution := PartitionExecution{
-		SchemaVersion: PartitionExecutionSchemaVersion,
-		ID: "partition_" + digest,
-		TrialID: trialID,
-		Partition: partitionName,
-		PlanFingerprint: plan.Fingerprint,
+		SchemaVersion:      PartitionExecutionSchemaVersion,
+		ID:                 "partition_" + digest,
+		TrialID:            trialID,
+		Partition:          partitionName,
+		PlanFingerprint:    plan.Fingerprint,
 		DatasetFingerprint: plan.DatasetFingerprint,
-		SplitFingerprint: split.Fingerprint,
-		InputFingerprint: inputFingerprint,
-		Range: selectedPartition.UsableRange,
-		CandleCount: selectedPartition.CandleCount,
+		SplitFingerprint:   split.Fingerprint,
+		InputFingerprint:   inputFingerprint,
+		Range:              selectedPartition.UsableRange,
+		CandleCount:        selectedPartition.CandleCount,
 	}
 	return execution, input, nil
 }

@@ -10,7 +10,9 @@ func partitionTestPlan(t *testing.T) Plan {
 	t.Helper()
 	input := validExperimentInput(t)
 	plan, err := BuildPlan(experimentDefinition(), input, validGrid(), 744, DefaultResourceLimits())
-	if err != nil { t.Fatalf("build plan: %v", err) }
+	if err != nil {
+		t.Fatalf("build plan: %v", err)
+	}
 	return plan
 }
 
@@ -18,11 +20,15 @@ func partitionTestSplit(t *testing.T, plan Plan) LeakageSafeSplit {
 	t.Helper()
 	chronological, err := BuildChronologicalSplit(plan.DatasetFingerprint, plan.BaseInput.Range,
 		plan.BaseInput.Scopes, DefaultSplitRatios())
-	if err != nil { t.Fatalf("build chronological split: %v", err) }
+	if err != nil {
+		t.Fatalf("build chronological split: %v", err)
+	}
 	split, err := ApplyPurgeEmbargo(chronological, PurgeEmbargoPolicy{
 		PurgeDuration: time.Hour, EmbargoDuration: time.Hour,
 	})
-	if err != nil { t.Fatalf("apply purge/embargo: %v", err) }
+	if err != nil {
+		t.Fatalf("apply purge/embargo: %v", err)
+	}
 	return split
 }
 
@@ -32,11 +38,17 @@ func TestBuildPartitionExecutionCreatesDistinctDeterministicTrainAndValidationRu
 	trial := plan.Trials[0]
 
 	train, trainInput, err := BuildPartitionExecution(plan, trial.ID, split, PartitionTrain)
-	if err != nil { t.Fatalf("build train execution: %v", err) }
+	if err != nil {
+		t.Fatalf("build train execution: %v", err)
+	}
 	trainAgain, _, err := BuildPartitionExecution(plan, trial.ID, split, PartitionTrain)
-	if err != nil { t.Fatalf("rebuild train execution: %v", err) }
+	if err != nil {
+		t.Fatalf("rebuild train execution: %v", err)
+	}
 	validation, validationInput, err := BuildPartitionExecution(plan, trial.ID, split, PartitionValidation)
-	if err != nil { t.Fatalf("build validation execution: %v", err) }
+	if err != nil {
+		t.Fatalf("build validation execution: %v", err)
+	}
 
 	if train.ID != trainAgain.ID || train.InputFingerprint != trainAgain.InputFingerprint {
 		t.Fatal("same immutable train inputs did not produce a deterministic identity")
