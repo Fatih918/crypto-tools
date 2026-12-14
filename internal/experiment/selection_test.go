@@ -53,6 +53,7 @@ func selectionPartitionFixture(t *testing.T, plan Plan, split LeakageSafeSplit, 
 		Policy: backtest.DefaultPerformancePolicy(),
 		TradeCount: 1,
 		TradeMetricsStatus: backtest.MetricAvailable,
+		BenchmarkStatus: backtest.MetricUnavailable,
 		ProfitFactorStatus: backtest.MetricAvailable,
 		TotalReturnPercent: returnPercent,
 		NetExpectancyPerTrade: "2.5",
@@ -61,9 +62,19 @@ func selectionPartitionFixture(t *testing.T, plan Plan, split LeakageSafeSplit, 
 		MaxDrawdownPercent: "5",
 		ExposurePercent: "20",
 	}
+	partitionInput, err := plan.InputForTrial(trial.Ordinal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	partitionInput.Range = partition.UsableRange
+	inputFingerprint, err := backtest.FingerprintBacktestInput(partitionInput)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &SelectionPartitionEvidence{
 		Partition: partitionName,
 		BacktestRunID: "run-"+string(partitionName)+"-"+trial.ID,
+		BacktestInputFingerprint: inputFingerprint,
 		ResultFingerprint: strings.Repeat("b", 64),
 		PlanFingerprint: plan.Fingerprint,
 		TrialID: trial.ID,
