@@ -363,6 +363,10 @@ func validateSelectionPlan(plan Plan) error {
 		if err := validateSHA256(trial.ParameterFingerprint); err != nil {
 			return fmt.Errorf("trial %q parameter fingerprint: %w", trial.ID, err)
 		}
+		parameterSum := sha256.Sum256(trial.Parameters)
+		if hex.EncodeToString(parameterSum[:]) != trial.ParameterFingerprint {
+			return fmt.Errorf("trial %q parameter fingerprint does not match normalized parameters", trial.ID)
+		}
 		if err := validateSHA256(trial.BacktestInputFingerprint); err != nil {
 			return fmt.Errorf("trial %q input fingerprint: %w", trial.ID, err)
 		}
@@ -516,6 +520,15 @@ func acceptedSampleCount(validation SampleWindowValidation, partition PartitionN
 	for _, count := range validation.Counts {
 		if count.Partition == partition {
 			return count.Accepted
+		}
+	}
+	return 0
+}
+
+func rejectedSampleCount(validation SampleWindowValidation, partition PartitionName) int {
+	for _, count := range validation.Counts {
+		if count.Partition == partition {
+			return count.Rejected
 		}
 	}
 	return 0
