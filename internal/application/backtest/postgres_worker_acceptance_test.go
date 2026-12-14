@@ -302,8 +302,13 @@ func TestPostgresBacktestWorkerEndToEndAcceptance(t *testing.T) {
 	if summary.ResultFingerprint == "" || summary.EquityPointCount == 0 {
 		t.Fatalf("persisted result summary is incomplete: %+v", summary)
 	}
-	if _, _, err := resultRepository.Get(ctx, successManifest.RunID); err != nil {
+	persistedSimulation, _, err := resultRepository.Get(ctx, successManifest.RunID)
+	if err != nil {
 		t.Fatalf("reconstruct and verify persisted result digest: %v", err)
+	}
+	if persistedSimulation.DatasetFingerprint != successManifest.Input.Dataset.Fingerprint {
+		t.Fatalf("reconstructed result dataset fingerprint = %q, want %q",
+			persistedSimulation.DatasetFingerprint, successManifest.Input.Dataset.Fingerprint)
 	}
 	if _, err := resultRepository.ReadSummary(ctx, retryManifest.RunID); err != nil {
 		t.Fatalf("read result from successful retry: %v", err)

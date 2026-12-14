@@ -57,11 +57,6 @@ func (r *BacktestResultRepository) Store(ctx context.Context, simulation backtes
 		return fmt.Errorf("%w: canonical run ID is required", ErrInvalidBacktestResult)
 	}
 
-	snapshot := backtestResultSnapshot{Simulation: simulation, Metrics: metrics}
-	fingerprint, err := fingerprintBacktestResult(snapshot)
-	if err != nil {
-		return fmt.Errorf("%w: fingerprint: %v", ErrInvalidBacktestResult, err)
-	}
 	tradingPolicy, err := json.Marshal(simulation.TradingCosts)
 	if err != nil {
 		return err
@@ -100,6 +95,18 @@ func (r *BacktestResultRepository) Store(ctx context.Context, simulation backtes
 		manifest.Input.CarryCosts != simulation.CarryCosts ||
 		manifest.Input.Performance != metrics.Policy {
 		return fmt.Errorf("%w: result policies or run identity differ from immutable manifest", ErrInvalidBacktestResult)
+	}
+
+	if simulation.DatasetFingerprint != "" && simulation.DatasetFingerprint != manifest.Input.Dataset.Fingerprint {
+		return fmt.Errorf("%w: result dataset fingerprint differs from immutable run manifest", ErrInvalidBacktestResult)
+	}
+	// The immutable run manifest is authoritative for result dataset identity.
+	// Bind it before hashing so Store and Get reconstruct the same snapshot.
+	simulation.DatasetFingerprint = manifest.Input.Dataset.Fingerprint
+	snapshot := backtestResultSnapshot{Simulation: simulation, Metrics: metrics}
+	fingerprint, err := fingerprintBacktestResult(snapshot)
+	if err != nil {
+		return fmt.Errorf("%w: fingerprint: %v", ErrInvalidBacktestResult, err)
 	}
 
 	_, err = tx.Exec(ctx, `INSERT INTO cip.backtest_run_results
@@ -187,11 +194,6 @@ func (r *BacktestResultRepository) StoreInTx(ctx context.Context, tx pgx.Tx, sim
 		return fmt.Errorf("%w: canonical run ID is required", ErrInvalidBacktestResult)
 	}
 
-	snapshot := backtestResultSnapshot{Simulation: simulation, Metrics: metrics}
-	fingerprint, err := fingerprintBacktestResult(snapshot)
-	if err != nil {
-		return fmt.Errorf("%w: fingerprint: %v", ErrInvalidBacktestResult, err)
-	}
 	tradingPolicy, err := json.Marshal(simulation.TradingCosts)
 	if err != nil {
 		return err
@@ -224,6 +226,18 @@ func (r *BacktestResultRepository) StoreInTx(ctx context.Context, tx pgx.Tx, sim
 		manifest.Input.CarryCosts != simulation.CarryCosts ||
 		manifest.Input.Performance != metrics.Policy {
 		return fmt.Errorf("%w: result policies or run identity differ from immutable manifest", ErrInvalidBacktestResult)
+	}
+
+	if simulation.DatasetFingerprint != "" && simulation.DatasetFingerprint != manifest.Input.Dataset.Fingerprint {
+		return fmt.Errorf("%w: result dataset fingerprint differs from immutable run manifest", ErrInvalidBacktestResult)
+	}
+	// The immutable run manifest is authoritative for result dataset identity.
+	// Bind it before hashing so Store and Get reconstruct the same snapshot.
+	simulation.DatasetFingerprint = manifest.Input.Dataset.Fingerprint
+	snapshot := backtestResultSnapshot{Simulation: simulation, Metrics: metrics}
+	fingerprint, err := fingerprintBacktestResult(snapshot)
+	if err != nil {
+		return fmt.Errorf("%w: fingerprint: %v", ErrInvalidBacktestResult, err)
 	}
 
 	_, err = tx.Exec(ctx, `INSERT INTO cip.backtest_run_results
@@ -298,9 +312,14 @@ func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backt
 		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, fmt.Errorf("%w: canonical run ID is required", ErrInvalidBacktestResult)
 	}
 	var schemaVersion int
-	var expectedFingerprint, tradingPolicyJSON, carryPolicyJSON string
-	err := r.db.QueryRow(ctx, `SELECT result_schema_version, result_fingerprint, trading_cost_policy::text, carry_cost_policy::text
-		FROM cip.backtest_run_results WHERE run_id = $1`, runID).Scan(&schemaVersion, &expectedFingerprint, &tradingPolicyJSON, &carryPolicyJSON)
+	var expectedFingerprint, tradingPolicyJSON, carryPolicyJSON, manifestJSON string
+	err := r.db.QueryRow(ctx, `SELECT result.result_schema_version, result.result_fingerprint,
+		result.trading_cost_policy::text, result.carry_cost_policy::text, run.manifest::text
+		FROM cip.backtest_run_results result
+		JOIN cip.backtest_runs run ON run.run_id = result.run_id
+		WHERE result.run_id = $1`, runID).Scan(
+		&schemaVersion, &expectedFingerprint, &tradingPolicyJSON, &carryPolicyJSON, &manifestJSON,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, ErrBacktestResultNotFound
 	}
@@ -311,7 +330,19 @@ func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backt
 		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, fmt.Errorf("%w: unsupported result schema version %d", ErrInvalidBacktestResult, schemaVersion)
 	}
 
-	simulation := backtest.PortfolioSimulationResult{RunID: runID, Trades: []backtest.TradeRecord{}, Equity: []backtest.PortfolioEquityPoint{}, CarryRecords: []backtest.PortfolioCarryRecord{}, Rejections: []backtest.PortfolioOrderRejection{}}
+	manifest, err := decodeBacktestRunManifest([]byte(manifestJSON))
+	if err != nil {
+		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, fmt.Errorf("%w: decode parent run manifest: %v", ErrInvalidBacktestResult, err)
+	}
+	if manifest.RunID != runID || manifest.Input.Dataset.Fingerprint == "" {
+		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, fmt.Errorf("%w: parent run dataset identity is missing or mismatched", ErrInvalidBacktestResult)
+	}
+
+	simulation := backtest.PortfolioSimulationResult{
+		RunID: runID, DatasetFingerprint: manifest.Input.Dataset.Fingerprint,
+		Trades: []backtest.TradeRecord{}, Equity: []backtest.PortfolioEquityPoint{},
+		CarryRecords: []backtest.PortfolioCarryRecord{}, Rejections: []backtest.PortfolioOrderRejection{},
+	}
 	if err := json.Unmarshal([]byte(tradingPolicyJSON), &simulation.TradingCosts); err != nil {
 		return simulation, backtest.PerformanceMetrics{}, err
 	}

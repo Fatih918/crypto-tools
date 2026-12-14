@@ -308,18 +308,24 @@ func (r PortfolioOrderRejection) Validate() error {
 }
 
 type PortfolioSimulationResult struct {
-	RunID        string                    `json:"run_id"`
-	TradingCosts TradingCostPolicy         `json:"trading_costs"`
-	CarryCosts   CarryCostPolicy           `json:"carry_costs"`
-	CarryRecords []PortfolioCarryRecord    `json:"carry_records"`
-	Trades       []TradeRecord             `json:"trades"`
-	Equity       []PortfolioEquityPoint    `json:"equity"`
-	Rejections   []PortfolioOrderRejection `json:"rejections"`
+	RunID              string                    `json:"run_id"`
+	DatasetFingerprint string                    `json:"dataset_fingerprint,omitempty"`
+	TradingCosts       TradingCostPolicy         `json:"trading_costs"`
+	CarryCosts         CarryCostPolicy           `json:"carry_costs"`
+	CarryRecords       []PortfolioCarryRecord    `json:"carry_records"`
+	Trades             []TradeRecord             `json:"trades"`
+	Equity             []PortfolioEquityPoint    `json:"equity"`
+	Rejections         []PortfolioOrderRejection `json:"rejections"`
 }
 
 func (r PortfolioSimulationResult) Validate() error {
 	if strings.TrimSpace(r.RunID) == "" {
 		return errors.New("portfolio simulation result run ID is required")
+	}
+	if r.DatasetFingerprint != "" {
+		if err := validateSHA256Fingerprint(r.DatasetFingerprint); err != nil {
+			return fmt.Errorf("portfolio simulation result dataset fingerprint: %w", err)
+		}
 	}
 	if err := r.TradingCosts.Validate(); err != nil {
 		return fmt.Errorf("result trading cost policy: %w", err)

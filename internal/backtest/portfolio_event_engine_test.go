@@ -8,6 +8,9 @@ import (
 
 func TestSimulatePortfolioLongTakeProfitAndLedger(t *testing.T) {
 	request := validPortfolioSimulationRequest()
+	request.Signals[0].FeatureRangeStart = portfolioContractTime(-1)
+	request.Signals[0].FeatureRangeEnd = portfolioContractTime(0)
+	request.Signals[0].AvailableAt = portfolioContractTime(0)
 	request.Candles[1].High = "114"
 	request.Candles[1].Close = "112"
 	result, err := SimulatePortfolio(request)
@@ -26,6 +29,15 @@ func TestSimulatePortfolioLongTakeProfitAndLedger(t *testing.T) {
 	}
 	if trade.GrossPnL == "0" {
 		t.Fatal("expected positive gross PnL")
+	}
+	if trade.CandidateID != request.Signals[0].CandidateID ||
+		!trade.FeatureRangeStart.Equal(request.Signals[0].FeatureRangeStart) ||
+		!trade.FeatureRangeEnd.Equal(request.Signals[0].FeatureRangeEnd) ||
+		!trade.AvailableAt.Equal(request.Signals[0].AvailableAt) {
+		t.Fatalf("trade did not preserve signal identity and feature provenance: %+v", trade)
+	}
+	if result.DatasetFingerprint != request.DatasetFingerprint {
+		t.Fatalf("result dataset fingerprint = %q, want %q", result.DatasetFingerprint, request.DatasetFingerprint)
 	}
 	if trade.InitialRiskAmount == "0" {
 		t.Fatal("expected structural initial risk amount to be retained")

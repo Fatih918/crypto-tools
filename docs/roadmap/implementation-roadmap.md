@@ -304,3 +304,8 @@ Security review, load/performance tests, recovery drills, retention policies, an
 ### M14.5.3.4 — Strategy signal feature provenance
 
 Add feature-window start/end and feature availability to emitted strategy signals. The reference inverse-head-and-shoulders executor derives the interval from the first swing's left-side context through breakout close. This is a prerequisite for authoritative sample-window construction; OOS gating remains incomplete until outcomes are also bound and sample-window validation is mandatory in the evaluation workflow.
+
+
+### M14.5.3.5 — Signal-to-trade provenance
+
+Persist candidate identity, feature interval, and availability on each realized portfolio trade, and retain the dataset fingerprint on the simulation result. This enables deterministic trade-backed sample-window construction. Rejected signals do not have realized trade outcomes and are not silently converted into samples; coverage for non-executed candidates remains an explicit follow-up decision.
