@@ -279,6 +279,13 @@ func TestBuildSelectionReturnsExplicitNoSelectionWhenAllCandidatesIneligible(t *
 	if result.SelectedTrialID != "" {
 		t.Fatalf("expected no selection, got %q", result.SelectedTrialID)
 	}
+	if result.NoSelectionReason == "" {
+		t.Fatal("expected an explicit no-selection reason")
+	}
+	fingerprint, err := fingerprintSelectionResult(result)
+	if err != nil || fingerprint != result.Fingerprint {
+		t.Fatal("no-selection reason is not bound to the result fingerprint")
+	}
 	for _, decision := range result.Decisions {
 		if decision.Eligible {
 			t.Fatalf("candidate unexpectedly eligible: %+v", decision)
@@ -313,5 +320,132 @@ func TestBuildSelectionSupportsMinimizeDirection(t *testing.T) {
 	}
 	if result.SelectedTrialID != candidates[1].TrialID {
 		t.Fatalf("minimize selected %q, want %q", result.SelectedTrialID, candidates[1].TrialID)
+	}
+}
+
+
+func TestBuildSelectionRejectsTerminalStatusWithPartitionEvidence(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	candidates[0].Status = TrialCancelled
+	candidates[0].FailureReason = "cancelled by operator"
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("cancelled trial with partition evidence was accepted")
+	}
+}
+
+func TestBuildSelectionRejectsSuccessfulTrialWithFailureReason(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	candidates[0].FailureReason = "stale failure reason"
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("successful trial with failure reason was accepted")
+	}
+}
+
+func TestBuildSelectionRejectsOversizedFailureReason(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	candidates[0].Status = TrialFailed
+	candidates[0].FailureReason = strings.Repeat("x", 2049)
+	candidates[0].Train, candidates[0].Validation = nil, nil
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("oversized terminal failure reason was accepted")
+	}
+}
+
+func TestBuildSelectionRejectsMalformedSampleValidationRecords(t *testing.T) {
+	tests := []struct {
+		name string
+		mutate func(*SampleWindowValidation)
+	}{
+		{
+			name: "duplicate sample ID",
+			mutate: func(v *SampleWindowValidation) {
+				v.Accepted[1].SampleID = v.Accepted[0].SampleID
+			},
+		},
+		{
+			name: "negative count",
+			mutate: func(v *SampleWindowValidation) {
+				v.Counts[1].Accepted = -1
+			},
+		},
+		{
+			name: "wrong partition",
+			mutate: func(v *SampleWindowValidation) {
+				v.Accepted[0].Partition = PartitionTrain
+			},
+		},
+		{
+			name: "rejected sample without reason",
+			mutate: func(v *SampleWindowValidation) {
+				v.Rejected = append(v.Rejected, SampleWindowRejection{
+					SampleID: "rejected-without-reason", Partition: PartitionValidation,
+				})
+				v.Counts[1].Rejected++
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, split, policy, candidates := selectionFixture(t)
+			validation := &candidates[0].Validation.SampleValidation
+			tc.mutate(validation)
+			fingerprint, err := fingerprintSampleWindowValidation(*validation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			validation.Fingerprint = fingerprint
+			if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+				t.Fatal("malformed sample-validation artifact was accepted")
+			}
+		})
+	}
+}
+
+func TestBuildSelectionRejectsInvalidMetricStructure(t *testing.T) {
+	tests := []struct {
+		name string
+		mutate func(*backtest.PerformanceMetrics)
+	}{
+		{
+			name: "invalid trade count",
+			mutate: func(m *backtest.PerformanceMetrics) { m.TradeCount = -1 },
+		},
+		{
+			name: "trade metric status mismatch",
+			mutate: func(m *backtest.PerformanceMetrics) { m.TradeMetricsStatus = backtest.MetricUnavailable },
+		},
+		{
+			name: "invalid required decimal",
+			mutate: func(m *backtest.PerformanceMetrics) { m.MaxDrawdownPercent = "NaN" },
+		},
+		{
+			name: "invalid available trade metric",
+			mutate: func(m *backtest.PerformanceMetrics) { m.NetExpectancyPerTrade = "" },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, split, policy, candidates := selectionFixture(t)
+			tc.mutate(&candidates[0].Validation.Metrics)
+			if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+				t.Fatal("invalid metric structure was accepted")
+			}
+		})
+	}
+}
+
+func TestBuildSelectionRejectsTamperedNormalizedTrialParameters(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	plan.Trials[0].Parameters = []byte(`{"tampered":true}`)
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("trial parameters that do not match their immutable fingerprint were accepted")
+	}
+}
+
+func TestBuildSelectionRejectsNonDeterministicTrialID(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	plan.Trials[0].ID = "unexpected-trial-id"
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("trial ID that does not derive from the plan fingerprint was accepted")
 	}
 }
