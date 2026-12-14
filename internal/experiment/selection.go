@@ -419,7 +419,9 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 		return fmt.Errorf("%w: trial %q %s sample validation has no partition samples", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
 	for _, sample := range evidence.SampleValidation.Accepted {
-		if sample.Partition != expectedPartition { return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition) }
+		if sample.Partition != expectedPartition {
+			return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition)
+		}
 	}
 	for _, sample := range evidence.SampleValidation.Rejected {
 		if sample.Partition != expectedPartition { return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition) }
@@ -444,7 +446,9 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 
 func sampleValidationCounts(validation SampleWindowValidation, partition PartitionName) (int, int) {
 	for _, count := range validation.Counts {
-		if count.Partition == partition { return count.Accepted, count.Rejected }
+		if count.Partition == partition {
+			return count.Accepted, count.Rejected
+		}
 	}
 	return 0, 0
 }
