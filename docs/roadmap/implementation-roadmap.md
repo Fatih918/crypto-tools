@@ -313,7 +313,7 @@ Persist candidate identity, feature interval, and availability on each realized 
 
 ### M14.5.3.6 — Derive trade-backed sample windows
 
-Implemented in `internal/experiment/sample_windows.go`: `BuildTradeSampleWindows` binds realized trade records to candidate feature provenance and outcome intervals, verifies immutable dataset identity, assigns partitions by source ranges, and fails closed on missing/duplicate candidate provenance or timestamps outside the split. Purge/embargo samples remain present for explicit rejection by `ValidateSampleWindows`; they are not silently discarded. PostgreSQL is not required for this pure domain transformation. OOS selection is still not allowed to claim leakage safety until sample validation becomes a mandatory execution gate. Non-executed signals remain outside this realized-trade-only label set.
+Implemented in `internal/experiment/sample_window_contracts.go`: `BuildTradeSampleWindows` binds realized trade records to candidate feature provenance and outcome intervals, verifies immutable dataset identity, assigns partitions by source ranges, and fails closed on missing/duplicate candidate provenance or timestamps outside the split. Purge/embargo samples remain present for explicit rejection by `ValidateSampleWindows`; they are not silently discarded. PostgreSQL is not required for this pure domain transformation. OOS selection is still not allowed to claim leakage safety until sample validation becomes a mandatory execution gate. Non-executed signals remain outside this realized-trade-only label set.
 
 
 ### M14.5.4.1 — Chronological parameter selection contract
