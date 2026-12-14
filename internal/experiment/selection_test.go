@@ -51,6 +51,7 @@ func selectionPartitionFixture(t *testing.T, plan Plan, split LeakageSafeSplit, 
 	}
 	metrics := backtest.PerformanceMetrics{
 		Policy: backtest.DefaultPerformancePolicy(),
+		TradeCount: 1,
 		TradeMetricsStatus: backtest.MetricAvailable,
 		ProfitFactorStatus: backtest.MetricAvailable,
 		TotalReturnPercent: returnPercent,
@@ -285,5 +286,39 @@ func TestSelectParametersRejectsTamperedPlanFingerprint(t *testing.T) {
 	evidence := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
 	if _, err := SelectParameters(plan, split, validSelectionPolicy(), evidence); err == nil {
 		t.Fatal("tampered plan fingerprint must be rejected")
+	}
+}
+
+func TestSelectParametersMakesRejectedOutcomeSamplesIneligible(t *testing.T) {
+	plan, split := selectionPlanFixture(t)
+	evidence := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
+	validationRange := split.Partitions[1].UsableRange
+	rejected := sampleWindow("rejected-validation", PartitionValidation,
+		validationRange.End.Add(-2*time.Hour), validationRange.End, validationRange.End,
+		validationRange.End, validationRange.End.Add(time.Hour))
+	validation, err := ValidateSampleWindows(split, []SampleWindow{rejected})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence[0].Validation.SampleValidation = validation
+	result, err := SelectParameters(plan, split, validSelectionPolicy(), evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Candidates[0].Eligible ||
+		result.Candidates[0].IneligibleReason != "sample provenance rejected outcomes; aggregate metrics cannot isolate accepted samples" {
+		t.Fatalf("rejected sample candidate was not made ineligible: %+v", result.Candidates[0])
+	}
+	if result.Candidates[0].ValidationSampleValidationFingerprint != validation.Fingerprint {
+		t.Fatal("selection artifact did not bind the rejected sample validation artifact")
+	}
+}
+
+func TestSelectParametersRejectsMetricTradeCountMismatch(t *testing.T) {
+	plan, split := selectionPlanFixture(t)
+	evidence := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
+	evidence[0].Validation.Metrics.TradeCount++
+	if _, err := SelectParameters(plan, split, validSelectionPolicy(), evidence); err == nil {
+		t.Fatal("metric trade count that does not reconcile to sample provenance was accepted")
 	}
 }
