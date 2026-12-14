@@ -20,7 +20,7 @@ func tradeSampleFixture(candidateID string, availableAt, entryAt, exitAt time.Ti
 		TotalTradingCost: "0", TotalCarryCost: "0", InitialRiskAmount: "10",
 		EntryAt: entryAt, ExitAt: exitAt,
 		FeatureRangeStart: availableAt.Add(-time.Hour),
-		FeatureRangeEnd: availableAt, AvailableAt: availableAt,
+		FeatureRangeEnd:   availableAt, AvailableAt: availableAt,
 		ExitReason: "take_profit", GrossPnL: "10", NetPnL: "10",
 	}
 }
@@ -29,9 +29,9 @@ func tradeSimulationFixture(datasetFingerprint string, trades ...backtest.TradeR
 	return backtest.PortfolioSimulationResult{
 		RunID: "sample-run", DatasetFingerprint: datasetFingerprint,
 		TradingCosts: backtest.DefaultTradingCostPolicy(),
-		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		CarryCosts:   backtest.DefaultCarryCostPolicy(),
 		CarryRecords: []backtest.PortfolioCarryRecord{},
-		Trades: trades, Equity: []backtest.PortfolioEquityPoint{},
+		Trades:       trades, Equity: []backtest.PortfolioEquityPoint{},
 		Rejections: []backtest.PortfolioOrderRejection{},
 	}
 }
@@ -102,12 +102,18 @@ func TestBuildTradeSampleWindowsFailsClosedOnIdentityAndProvenanceGaps(t *testin
 	valid := tradeSampleFixture("candidate-a", availableAt, availableAt.Add(time.Hour), availableAt.Add(2*time.Hour))
 
 	tests := []struct {
-		name       string
+		name        string
 		fingerprint string
-		trades     []backtest.TradeRecord
+		trades      []backtest.TradeRecord
 	}{
 		{name: "dataset mismatch", fingerprint: strings.Repeat("b", 64), trades: []backtest.TradeRecord{valid}},
-		{name: "missing provenance", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{func() backtest.TradeRecord { v := valid; v.FeatureRangeStart = time.Time{}; v.FeatureRangeEnd = time.Time{}; v.AvailableAt = time.Time{}; return v }()}},
+		{name: "missing provenance", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{func() backtest.TradeRecord {
+			v := valid
+			v.FeatureRangeStart = time.Time{}
+			v.FeatureRangeEnd = time.Time{}
+			v.AvailableAt = time.Time{}
+			return v
+		}()}},
 		{name: "duplicate candidate", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{valid, func() backtest.TradeRecord { v := valid; v.TradeID = "trade-duplicate"; return v }()}},
 		{name: "availability outside source", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{tradeSampleFixture("candidate-outside", split.Partitions[2].SourceRange.End, split.Partitions[2].SourceRange.End.Add(time.Hour), split.Partitions[2].SourceRange.End.Add(2*time.Hour))}},
 		{name: "no trades", fingerprint: split.DatasetFingerprint, trades: nil},

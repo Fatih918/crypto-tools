@@ -258,7 +258,6 @@ func fingerprintSampleWindowValidation(result SampleWindowValidation) (string, e
 	return hex.EncodeToString(sum[:]), nil
 }
 
-
 // BuildTradeSampleWindows derives one realized-outcome sample per executed
 // trade. Partition assignment uses the original source ranges so observations
 // in purge/embargo exclusions remain visible to ValidateSampleWindows as
