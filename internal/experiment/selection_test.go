@@ -70,7 +70,6 @@ func selectionEvidence(
 	input.Range = partition.UsableRange
 	inputFingerprint, _ := backtest.FingerprintBacktestInput(input)
 	resultFingerprint := strings.Repeat("b", 64)
-	sampleFingerprint := strings.Repeat("c", 64)
 	metrics := backtest.PerformanceMetrics{
 		Policy: plan.BaseInput.Performance,
 		TradeMetricsStatus: backtest.MetricAvailable,
@@ -83,6 +82,18 @@ func selectionEvidence(
 		MaxDrawdownPercent: "5",
 		ExposurePercent: "20",
 	}
+	samples := make([]SampleWindow, 0, 10)
+	for i := 0; i < 10; i++ {
+		start := partition.UsableRange.Start.Add(time.Duration(i*3) * time.Hour)
+		samples = append(samples, SampleWindow{
+			SampleID: trial.ID + "-" + string(partitionName) + "-" + string(rune('a'+i)),
+			Partition: partitionName,
+			FeatureRange: UTCInterval{Start: start, End: start.Add(time.Hour)},
+			AvailableAt: start.Add(time.Hour),
+			OutcomeRange: UTCInterval{Start: start.Add(time.Hour), End: start.Add(2*time.Hour)},
+		})
+	}
+	validation, _ := ValidateSampleWindows(split, samples)
 	return PartitionSelectionEvidence{
 		Partition: partitionName,
 		RunID: "run-" + trial.ID + "-" + string(partitionName),
@@ -96,9 +107,7 @@ func selectionEvidence(
 		ExecutionAssumptionsFingerprint: executionFingerprint,
 		EngineVersion: plan.BaseInput.EngineVersion,
 		PerformancePolicy: plan.BaseInput.Performance,
-		SampleValidationFingerprint: sampleFingerprint,
-		AcceptedSamples: 10,
-		RejectedSamples: 1,
+		SampleValidation: validation,
 		Metrics: metrics,
 	}
 }
@@ -181,7 +190,7 @@ func TestBuildSelectionRejectsMismatchedEvidenceIdentity(t *testing.T) {
 
 func TestBuildSelectionMarksCandidatesBelowSampleMinimumIneligible(t *testing.T) {
 	plan, split, policy, candidates := selectionFixture(t)
-	candidates[0].Validation.AcceptedSamples = policy.MinValidationSamples - 1
+	policy.MinValidationSamples = 11
 	result, err := BuildSelection(plan, split, policy, candidates)
 	if err != nil {
 		t.Fatal(err)
