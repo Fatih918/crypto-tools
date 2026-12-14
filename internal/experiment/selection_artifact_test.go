@@ -1,6 +1,9 @@
 package experiment
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestBuildSelectionArtifactIsDeterministicAndStoresCompactReferences(t *testing.T) {
 	plan, split, policy, candidates := selectionFixture(t)
@@ -62,9 +65,14 @@ func TestValidateSelectionArtifactRejectsTampering(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			tampered := artifact
-			tampered.Candidates = append([]SelectionCandidateReference(nil), artifact.Candidates...)
-			tampered.Selection.Decisions = append([]SelectionDecision(nil), artifact.Selection.Decisions...)
+			encoded, err := json.Marshal(artifact)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var tampered SelectionArtifact
+			if err := json.Unmarshal(encoded, &tampered); err != nil {
+				t.Fatal(err)
+			}
 			test.mutate(&tampered)
 			if err := ValidateSelectionArtifact(tampered, plan); err == nil {
 				t.Fatal("tampered selection artifact was accepted")
