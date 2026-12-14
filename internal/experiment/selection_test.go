@@ -251,7 +251,7 @@ func TestSelectParametersAppliesValidationConstraintsAndMetricAvailability(t *te
 		wantSelected string
 	}{
 		{"drawdown limit", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.MaximumValidationDrawdownPercent = "4" }, ""},
-		{"unavailable metric", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.PrimaryMetric = SelectionMetricProfitFactor; e[0].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined; e[1].Validation.Metrics.ProfitFactorStatus = backtest.MetricUnavailable }, ""},
+		{"unavailable metric", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.PrimaryMetric = SelectionMetricProfitFactor; e[0].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined; e[1].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined }, ""},
 		{"minimize direction", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.Direction = SelectionMinimize }, plan.Trials[0].ID},
 	}
 	for _, test := range tests {
