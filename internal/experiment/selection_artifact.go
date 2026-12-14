@@ -122,6 +122,9 @@ func selectionPartitionReference(evidence PartitionSelectionEvidence, partition 
 // ValidateSelectionArtifact verifies the compact artifact envelope against the
 // immutable plan. Original full evidence is validated before artifact creation.
 func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
+	if err := validatePlanForSelection(plan); err != nil {
+		return fmt.Errorf("%w: selection artifact plan: %v", ErrInvalidExperiment, err)
+	}
 	if artifact.SchemaVersion != SelectionArtifactSchemaVersion ||
 		artifact.PlanFingerprint != plan.Fingerprint ||
 		artifact.DatasetFingerprint != plan.DatasetFingerprint ||
