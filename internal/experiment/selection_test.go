@@ -323,7 +323,6 @@ func TestBuildSelectionSupportsMinimizeDirection(t *testing.T) {
 	}
 }
 
-
 func TestBuildSelectionRejectsTerminalStatusWithPartitionEvidence(t *testing.T) {
 	plan, split, policy, candidates := selectionFixture(t)
 	candidates[0].Status = TrialCancelled
@@ -353,7 +352,7 @@ func TestBuildSelectionRejectsOversizedFailureReason(t *testing.T) {
 
 func TestBuildSelectionRejectsMalformedSampleValidationRecords(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*SampleWindowValidation)
 	}{
 		{
@@ -403,23 +402,23 @@ func TestBuildSelectionRejectsMalformedSampleValidationRecords(t *testing.T) {
 
 func TestBuildSelectionRejectsInvalidMetricStructure(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*backtest.PerformanceMetrics)
 	}{
 		{
-			name: "invalid trade count",
+			name:   "invalid trade count",
 			mutate: func(m *backtest.PerformanceMetrics) { m.TradeCount = -1 },
 		},
 		{
-			name: "trade metric status mismatch",
+			name:   "trade metric status mismatch",
 			mutate: func(m *backtest.PerformanceMetrics) { m.TradeMetricsStatus = backtest.MetricUnavailable },
 		},
 		{
-			name: "invalid required decimal",
+			name:   "invalid required decimal",
 			mutate: func(m *backtest.PerformanceMetrics) { m.MaxDrawdownPercent = "NaN" },
 		},
 		{
-			name: "invalid available trade metric",
+			name:   "invalid available trade metric",
 			mutate: func(m *backtest.PerformanceMetrics) { m.NetExpectancyPerTrade = "" },
 		},
 	}

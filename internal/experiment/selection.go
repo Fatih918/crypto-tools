@@ -464,7 +464,6 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 	return nil
 }
 
-
 func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName, split LeakageSafeSplit) error {
 	if validation.SchemaVersion != SampleWindowValidationSchemaVersion ||
 		len(validation.Accepted)+len(validation.Rejected) == 0 ||
@@ -543,9 +542,9 @@ func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
 		}
 	}
 	for name, value := range map[string]string{
-		"total return": metrics.TotalReturnPercent,
+		"total return":     metrics.TotalReturnPercent,
 		"maximum drawdown": metrics.MaxDrawdownPercent,
-		"exposure": metrics.ExposurePercent,
+		"exposure":         metrics.ExposurePercent,
 	} {
 		if _, err := parseSelectionDecimal(value); err != nil {
 			return fmt.Errorf("%s metric: %w", name, err)
@@ -553,7 +552,7 @@ func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
 	}
 	if metrics.TradeMetricsStatus == backtest.MetricAvailable {
 		for name, value := range map[string]string{
-			"net expectancy": metrics.NetExpectancyPerTrade,
+			"net expectancy":     metrics.NetExpectancyPerTrade,
 			"average realized R": metrics.AverageRealizedR,
 		} {
 			if _, err := parseSelectionDecimal(value); err != nil {
