@@ -94,15 +94,11 @@ func (s *PartitionDispatchService) DispatchAll(ctx context.Context, request Part
 	if s == nil || s.beginner == nil || s.plans == nil || s.executions == nil || s.queue == nil {
 		return PartitionDispatch{}, errors.New("partition dispatch service is not initialized")
 	}
-	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
-		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
-		return PartitionDispatch{}, fmt.Errorf("%w: canonical experiment ID and explicit UTC creation time are required", ErrInvalidPartitionDispatch)
+	if err := validatePartitionDispatchRequest(request); err != nil {
+		return PartitionDispatch{}, err
 	}
 	if request.MaxAttempts == 0 {
 		request.MaxAttempts = 3
-	}
-	if request.MaxAttempts < 1 || request.MaxAttempts > 100 {
-		return PartitionDispatch{}, fmt.Errorf("%w: max attempts must be between 1 and 100", ErrInvalidPartitionDispatch)
 	}
 
 	tx, err := s.beginner.Begin(ctx)
@@ -176,4 +172,15 @@ func validPartitionQueueBinding(job jobs.Job, experimentID, executionID string) 
 			"experiment_id": experimentID,
 			"partition_execution_id": executionID,
 		})
+}
+
+func validatePartitionDispatchRequest(request PartitionDispatchRequest) error {
+	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
+		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
+		return fmt.Errorf("%w: canonical experiment ID and explicit UTC creation time are required", ErrInvalidPartitionDispatch)
+	}
+	if request.MaxAttempts < 0 || request.MaxAttempts > 100 {
+		return fmt.Errorf("%w: max attempts must be between zero (default) and 100", ErrInvalidPartitionDispatch)
+	}
+	return nil
 }
