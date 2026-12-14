@@ -145,8 +145,8 @@ func validatePartitionExecutionSplit(plan Plan, split LeakageSafeSplit) error {
 		split.Partitions[2].Name != PartitionTest {
 		return fmt.Errorf("%w: leakage-safe partitions must be ordered train, validation, test", ErrInvalidExperiment)
 	}
-	if split.Partitions[0].SourceRange.Start != plan.BaseInput.Range.Start ||
-		split.Partitions[2].SourceRange.End != plan.BaseInput.Range.End {
+	if !split.Partitions[0].SourceRange.Start.Equal(plan.BaseInput.Range.Start) ||
+		!split.Partitions[2].SourceRange.End.Equal(plan.BaseInput.Range.End) {
 		return fmt.Errorf("%w: split source range does not match immutable plan range", ErrInvalidExperiment)
 	}
 	for i := range split.Partitions {
@@ -165,7 +165,7 @@ func validatePartitionExecutionSplit(plan Plan, split LeakageSafeSplit) error {
 		if len(partition.ScopeCandleCounts) != len(plan.BaseInput.Scopes) {
 			return fmt.Errorf("%w: partition %s scope candle counts are incomplete", ErrInvalidExperiment, partition.Name)
 		}
-		if err := validatePartitionScopeCounts(partition); err != nil {
+		if err := validatePartitionScopeCounts(partition, plan.BaseInput.Scopes); err != nil {
 			return fmt.Errorf("%w: partition %s: %v", ErrInvalidExperiment, partition.Name, err)
 		}
 	}
@@ -180,8 +180,16 @@ func validatePartitionExecutionSplit(plan Plan, split LeakageSafeSplit) error {
 	return nil
 }
 
-func validatePartitionScopeCounts(partition LeakageSafePartition) error {
-	counts := make(map[string]int64, len(partition.ScopeCandleCounts))
+func validatePartitionScopeCounts(partition LeakageSafePartition, expectedScopes []backtest.InstrumentScope) error {
+	expected := make(map[string]struct{}, len(expectedScopes))
+	for _, scope := range expectedScopes {
+		encoded, err := json.Marshal(scope)
+		if err != nil {
+			return err
+		}
+		expected[string(encoded)] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(partition.ScopeCandleCounts))
 	var total int64
 	for _, item := range partition.ScopeCandleCounts {
 		encoded, err := json.Marshal(item.Scope)
@@ -189,9 +197,13 @@ func validatePartitionScopeCounts(partition LeakageSafePartition) error {
 			return err
 		}
 		key := string(encoded)
-		if _, duplicate := counts[key]; duplicate || item.Count <= 0 {
+		if _, duplicate := seen[key]; duplicate || item.Count <= 0 {
 			return fmt.Errorf("duplicate scope or non-positive candle count")
 		}
+		if _, exists := expected[key]; !exists {
+			return fmt.Errorf("scope is not part of the immutable experiment input")
+		}
+		seen[key] = struct{}{}
 		seconds, err := timeframeSeconds(item.Scope.Timeframe)
 		if err != nil {
 			return err
@@ -201,30 +213,13 @@ func validatePartitionScopeCounts(partition LeakageSafePartition) error {
 		if duration <= 0 || duration%interval != 0 || int64(duration/interval) != item.Count {
 			return fmt.Errorf("scope %s candle count does not match usable range", item.Scope.Timeframe)
 		}
-		counts[key] = item.Count
 		total += item.Count
+	}
+	if len(seen) != len(expected) {
+		return fmt.Errorf("scope set does not match immutable experiment input")
 	}
 	if total != partition.CandleCount {
 		return fmt.Errorf("aggregate candle count does not match scope counts")
 	}
 	return nil
-}
-
-// CanonicalScopes returns a stable copy for callers that need to compare the
-// plan's scope set with split metadata without depending on input ordering.
-func CanonicalScopes(scopes []backtest.InstrumentScope) ([]backtest.InstrumentScope, error) {
-	result := append([]backtest.InstrumentScope(nil), scopes...)
-	for _, scope := range result {
-		if err := scope.Validate(); err != nil {
-			return nil, err
-		}
-	}
-	sort.Slice(result, func(i, j int) bool {
-		left, right := result[i], result[j]
-		if left.InstrumentID != right.InstrumentID { return left.InstrumentID < right.InstrumentID }
-		if left.VenueID != right.VenueID { return left.VenueID < right.VenueID }
-		if left.MarketType != right.MarketType { return left.MarketType < right.MarketType }
-		return left.Timeframe < right.Timeframe
-	})
-	return result, nil
 }
