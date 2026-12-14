@@ -157,3 +157,12 @@ Each immutable train/validation partition execution has its own append-only life
 The domain transition contract is `queued → running → succeeded|failed|cancelled`. A retry after a terminal failed attempt starts a new monotonically numbered attempt with a new M13 run ID; within one running attempt, terminal accounting must retain the exact run ID. Event timestamps are explicit UTC and monotonic. Success requires a lowercase SHA-256 M13 result fingerprint; failure requires a structured error code. Events reject UPDATE/DELETE at the database layer.
 
 This ledger is only the persistence/state-machine foundation. It does not yet enqueue partition jobs, create or start M13 manifests, coordinate leases, finalize queue/run state, or register a worker handler. The test partition remains non-executable in this stage.
+
+
+### M14.5.4.5.2 — Partition-scoped M13 run start
+
+`PartitionStartService` is the application boundary for starting a durable partition execution under a currently owned queue lease. It reloads the immutable experiment plan and persisted execution/split, reconstructs the exact M13 input through `BuildPartitionExecution`, verifies the rebuilt execution identity, and rechecks engine/carry support before creating a run. The M13 manifest, partition `running` event, and M13 `running` event are committed in one caller-owned PostgreSQL transaction.
+
+A lease retry while the partition event is `running` reuses the same M13 run after verifying its input fingerprint. A new attempt and new run are created only after a terminal `failed` event. Succeeded and cancelled executions cannot be started again. Lock order remains queue lease → partition execution → M13 run.
+
+This service is not yet wired to a managed handler or queue admission. Success/failure/cancellation finalization and real worker acceptance remain separate work; no partition job is dispatched by this change.
