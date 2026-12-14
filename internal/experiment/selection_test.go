@@ -19,8 +19,7 @@ func selectionPlanFixture(t *testing.T) (Plan, LeakageSafeSplit) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := input.Range.Start
-	source, err := BuildChronologicalSplit(input.Dataset.Fingerprint, splitRange(start, 400),
+	source, err := BuildChronologicalSplit(input.Dataset.Fingerprint, input.Range,
 		input.Scopes, DefaultSplitRatios())
 	if err != nil {
 		t.Fatal(err)
