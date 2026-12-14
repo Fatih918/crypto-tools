@@ -96,6 +96,7 @@ type SelectionPartitionEvidence struct {
 	ResultFingerprint   string                  `json:"result_fingerprint"`
 	PlanFingerprint     string                  `json:"plan_fingerprint"`
 	TrialID             string                  `json:"trial_id"`
+	BacktestInputFingerprint string              `json:"backtest_input_fingerprint"`
 	ParameterFingerprint string                 `json:"parameter_fingerprint"`
 	DatasetFingerprint  string                  `json:"dataset_fingerprint"`
 	SplitFingerprint    string                  `json:"split_fingerprint"`
@@ -119,9 +120,11 @@ type SelectionCandidateResult struct {
 	ParameterFingerprint                 string              `json:"parameter_fingerprint"`
 	Status                               TrialTerminalStatus `json:"status"`
 	TrainRunID                           string              `json:"train_run_id,omitempty"`
+	TrainInputFingerprint                string              `json:"train_input_fingerprint,omitempty"`
 	TrainResultFingerprint               string              `json:"train_result_fingerprint,omitempty"`
 	TrainSampleValidationFingerprint     string              `json:"train_sample_validation_fingerprint,omitempty"`
 	ValidationRunID                      string              `json:"validation_run_id,omitempty"`
+	ValidationInputFingerprint           string              `json:"validation_input_fingerprint,omitempty"`
 	ValidationResultFingerprint          string              `json:"validation_result_fingerprint,omitempty"`
 	ValidationSampleValidationFingerprint string             `json:"validation_sample_validation_fingerprint,omitempty"`
 	ExecutionFingerprint                 string              `json:"execution_fingerprint,omitempty"`
@@ -240,9 +243,11 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 		}
 
 		candidate.TrainRunID = item.Train.BacktestRunID
+		candidate.TrainInputFingerprint = item.Train.BacktestInputFingerprint
 		candidate.TrainResultFingerprint = item.Train.ResultFingerprint
 		candidate.TrainSampleValidationFingerprint = item.Train.SampleValidation.Fingerprint
 		candidate.ValidationRunID = item.Validation.BacktestRunID
+		candidate.ValidationInputFingerprint = item.Validation.BacktestInputFingerprint
 		candidate.ValidationResultFingerprint = item.Validation.ResultFingerprint
 		candidate.ValidationSampleValidationFingerprint = item.Validation.SampleValidation.Fingerprint
 		candidate.ExecutionFingerprint = item.Validation.ExecutionFingerprint
@@ -415,7 +420,7 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	}
 	for name, value := range map[string]string{
 		"result": item.ResultFingerprint, "plan": item.PlanFingerprint,
-		"parameter": item.ParameterFingerprint, "dataset": item.DatasetFingerprint,
+		"input": item.BacktestInputFingerprint, "parameter": item.ParameterFingerprint, "dataset": item.DatasetFingerprint,
 		"split": item.SplitFingerprint, "execution": item.ExecutionFingerprint,
 	} {
 		if err := validateSHA256(value); err != nil {
@@ -434,6 +439,18 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	if !item.Range.Start.Equal(partition.UsableRange.Start) || !item.Range.End.Equal(partition.UsableRange.End) {
 		return errors.New("partition result range does not exactly match usable split range")
 	}
+	partitionInput, err := plan.InputForTrial(trial.Ordinal)
+	if err != nil {
+		return fmt.Errorf("reconstruct trial input: %w", err)
+	}
+	partitionInput.Range = partition.UsableRange
+	expectedInputFingerprint, err := backtest.FingerprintBacktestInput(partitionInput)
+	if err != nil {
+		return fmt.Errorf("fingerprint partition input: %w", err)
+	}
+	if item.BacktestInputFingerprint != expectedInputFingerprint {
+		return errors.New("partition backtest input fingerprint does not match exact plan trial and usable range")
+	}
 	validation := item.SampleValidation
 	if validation.SchemaVersion != SampleWindowValidationSchemaVersion ||
 		validation.DatasetFingerprint != split.DatasetFingerprint ||
@@ -447,8 +464,11 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 	if err := validatePartitionSampleValidation(validation, expected, split); err != nil {
 		return err
 	}
-	if item.Metrics.Policy.ID == "" || item.Metrics.Policy.Version <= 0 {
-		return errors.New("performance metric policy identity is required")
+	if err := item.Metrics.Policy.Validate(); err != nil {
+		return fmt.Errorf("performance metric policy: %w", err)
+	}
+	if err := validateSelectionMetrics(item.Metrics); err != nil {
+		return err
 	}
 	return nil
 }
@@ -512,6 +532,46 @@ func validatePartitionSampleValidation(validation SampleWindowValidation, expect
 	count := counts[expected]
 	if count.Accepted != accepted || count.Rejected != rejected || accepted+rejected == 0 {
 		return errors.New("sample validation counts do not reconcile to the accepted/rejected records")
+	}
+	return nil
+}
+
+func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
+	if metrics.TradeCount < 0 {
+		return errors.New("metric trade count cannot be negative")
+	}
+	for name, status := range map[string]backtest.MetricAvailability{
+		"trade metrics": metrics.TradeMetricsStatus,
+		"profit factor": metrics.ProfitFactorStatus,
+		"benchmark": metrics.BenchmarkStatus,
+	} {
+		if status != backtest.MetricAvailable && status != backtest.MetricUnavailable && status != backtest.MetricUndefined {
+			return fmt.Errorf("%s availability status is invalid", name)
+		}
+	}
+	for name, value := range map[string]string{
+		"total return": metrics.TotalReturnPercent,
+		"maximum drawdown": metrics.MaxDrawdownPercent,
+		"exposure": metrics.ExposurePercent,
+	} {
+		if _, err := parseSelectionDecimal(value); err != nil {
+			return fmt.Errorf("%s metric: %w", name, err)
+		}
+	}
+	if metrics.TradeMetricsStatus == backtest.MetricAvailable {
+		for name, value := range map[string]string{
+			"net expectancy": metrics.NetExpectancyPerTrade,
+			"average realized R": metrics.AverageRealizedR,
+		} {
+			if _, err := parseSelectionDecimal(value); err != nil {
+				return fmt.Errorf("%s metric: %w", name, err)
+			}
+		}
+	}
+	if metrics.ProfitFactorStatus == backtest.MetricAvailable {
+		if _, err := parseSelectionDecimal(metrics.ProfitFactor); err != nil {
+			return fmt.Errorf("profit factor metric: %w", err)
+		}
 	}
 	return nil
 }
