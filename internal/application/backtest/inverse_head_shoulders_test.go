@@ -76,6 +76,14 @@ func TestInverseHeadShouldersV1EmitsValidatedNextOpenSignal(t *testing.T) {
 	if !signals[0].ConfirmedAt.Equal(candles[19].OpenTime) {
 		t.Fatalf("execution timestamp = %s, want next candle open %s", signals[0].ConfirmedAt, candles[19].OpenTime)
 	}
+	if !signals[0].FeatureRangeStart.Equal(candles[1].OpenTime) {
+		t.Fatalf("feature range start = %s, want first swing left-context candle %s", signals[0].FeatureRangeStart, candles[1].OpenTime)
+	}
+	if !signals[0].FeatureRangeEnd.Equal(candles[18].CloseTime) ||
+		!signals[0].AvailableAt.Equal(candles[18].CloseTime) {
+		t.Fatalf("feature range end/availability = %s/%s, want breakout close %s",
+			signals[0].FeatureRangeEnd, signals[0].AvailableAt, candles[18].CloseTime)
+	}
 }
 
 func TestInverseHeadShouldersV1DoesNotEmitBeforeBreakout(t *testing.T) {

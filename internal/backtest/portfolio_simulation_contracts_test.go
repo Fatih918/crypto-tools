@@ -179,3 +179,29 @@ func TestPortfolioCarryRecordValidation(t *testing.T) {
 		t.Fatal("borrow credit must be rejected")
 	}
 }
+
+func TestPortfolioSignalFeatureProvenanceMustBeCompleteAndChronological(t *testing.T) {
+	signal := PortfolioSignal{
+		CandidateID: "candidate-provenance", InstrumentID: "BTCUSDT", Timeframe: "1h",
+		Side: OutcomeSideLong, ConfirmedAt: portfolioContractTime(2), StructuralStop: "95",
+		FeatureRangeStart: portfolioContractTime(0), FeatureRangeEnd: portfolioContractTime(1),
+		AvailableAt: portfolioContractTime(1),
+	}
+	if err := signal.Validate(); err != nil {
+		t.Fatalf("valid feature provenance rejected: %v", err)
+	}
+	signal.AvailableAt = time.Time{}
+	if err := signal.Validate(); err == nil {
+		t.Fatal("partial feature provenance must be rejected")
+	}
+	signal.AvailableAt = portfolioContractTime(1)
+	signal.FeatureRangeStart = portfolioContractTime(1)
+	if err := signal.Validate(); err == nil {
+		t.Fatal("empty feature interval must be rejected")
+	}
+	signal.FeatureRangeStart = portfolioContractTime(0)
+	signal.ConfirmedAt = portfolioContractTime(1)
+	if err := signal.Validate(); err == nil {
+		t.Fatal("execution at or before feature availability must be rejected")
+	}
+}

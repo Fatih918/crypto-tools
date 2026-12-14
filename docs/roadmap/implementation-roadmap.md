@@ -299,3 +299,8 @@ Security review, load/performance tests, recovery drills, retention policies, an
 
 
 **M14.5.1 — Chronological dataset split contract (implemented in PR):** `internal/experiment/split.go` creates deterministic, dataset-fingerprint-bound train/validation/test ranges. Ratios are configurable in basis points (default 70/15/15), all boundaries align to the least common multiple of declared timeframe intervals, and each partition records expected candle counts per scope. Ranges are contiguous and half-open; rounding remainder is assigned to test. This is a pure domain contract only. It does not verify persisted candle rows, apply purge/embargo, execute OOS runs, or implement walk-forward windows. Do not call these splits leakage-safe until the subsequent purge/embargo work is applied.
+
+
+### M14.5.3.4 — Strategy signal feature provenance
+
+Add feature-window start/end and feature availability to emitted strategy signals. The reference inverse-head-and-shoulders executor derives the interval from the first swing's left-side context through breakout close. This is a prerequisite for authoritative sample-window construction; OOS gating remains incomplete until outcomes are also bound and sample-window validation is mandatory in the evaluation workflow.
