@@ -490,7 +490,7 @@ func acceptedSampleCount(validation SampleWindowValidation, partition PartitionN
 	return 0
 }
 
-func selectionMetricValue(metrics backtest.PerformanceMetrics, metric SelectionMetric) (*big.Rat, bool, error) {
+func selectionMetricValue(metrics backtest.PerformanceMetrics, metric SelectionMetric) (*big.Rat, string, bool, error) {
 	value := ""
 	available := true
 	switch metric {
@@ -510,25 +510,34 @@ func selectionMetricValue(metrics backtest.PerformanceMetrics, metric SelectionM
 	case SelectionMetricExposurePercent:
 		value = metrics.ExposurePercent
 	default:
-		return nil, false, fmt.Errorf("unsupported metric %q", metric)
+		return nil, "", false, fmt.Errorf("unsupported metric %q", metric)
 	}
 	if !available || value == "" {
-		return nil, false, nil
+		return nil, "", false, nil
 	}
 	number, err := parseSelectionDecimal(value)
 	if err != nil {
-		return nil, false, fmt.Errorf("invalid metric decimal %q", value)
+		return nil, "", false, fmt.Errorf("invalid metric decimal %q", value)
 	}
-	return number, true, nil
+	return number, value, true, nil
 }
 
-func exceedsOptionalLimit(value, limit string) bool {
+func exceedsOptionalLimit(value, limit string) (bool, error) {
 	if limit == "" {
-		return false
+		return false, nil
 	}
-	actual, actualErr := parseSelectionDecimal(value)
-	maximum, maxErr := parseSelectionDecimal(limit)
-	return actualErr != nil || maxErr != nil || actual.Cmp(maximum) > 0
+	if value == "" {
+		return false, errors.New("constrained validation metric is unavailable")
+	}
+	actual, err := parseSelectionDecimal(value)
+	if err != nil {
+		return false, fmt.Errorf("invalid validation metric decimal %q", value)
+	}
+	maximum, err := parseSelectionDecimal(limit)
+	if err != nil {
+		return false, fmt.Errorf("invalid policy limit decimal %q", limit)
+	}
+	return actual.Cmp(maximum) > 0, nil
 }
 
 var selectionDecimalPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
