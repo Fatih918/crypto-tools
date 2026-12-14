@@ -212,7 +212,7 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 
 	type ranked struct {
 		decision SelectionDecision
-		value *big.Rat
+		value    *big.Rat
 	}
 	eligible := make([]ranked, 0, len(ordered))
 	for _, candidate := range ordered {
