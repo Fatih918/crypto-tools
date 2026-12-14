@@ -40,6 +40,33 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 	if r == nil || r.db == nil {
 		return false, errors.New("partition execution repository is not initialized")
 	}
+	if tx == nil {
+		return false, errors.New("partition execution transaction is required")
+	}
+	created, err := r.StoreInTx(ctx, tx, experimentID, execution, split, createdAt)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit partition execution: %w", err)
+	}
+	return created, nil
+}
+
+// StoreInTx persists an immutable partition execution within a caller-owned
+// transaction. This allows partition identity and its compute-job admission to
+// commit or roll back atomically.
+func (r *ExperimentPartitionExecutionRepository) StoreInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	experimentID string,
+	execution experiment.PartitionExecution,
+	split experiment.LeakageSafeSplit,
+	createdAt time.Time,
+) (bool, error) {
+	if r == nil || r.db == nil {
+		return false, errors.New("partition execution repository is not initialized")
+	}
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
 		createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: canonical experiment ID and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
@@ -91,9 +118,6 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 		return false, fmt.Errorf("insert immutable partition execution: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
-		if err := tx.Commit(ctx); err != nil {
-			return false, fmt.Errorf("commit partition execution: %w", err)
-		}
 		return true, nil
 	}
 
@@ -123,9 +147,6 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 		existingSplit.Fingerprint != split.Fingerprint {
 		return false, ErrPartitionExecutionConflict
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit idempotent partition execution lookup: %w", err)
-	}
 	return false, nil
 }
 
@@ -133,6 +154,26 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 // the persisted plan so JSON/column tampering cannot silently alter execution.
 func (r *ExperimentPartitionExecutionRepository) Get(
 	ctx context.Context,
+	experimentID, executionID string,
+) (experiment.PartitionExecution, experiment.LeakageSafeSplit, error) {
+	if r == nil || r.db == nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution repository is not initialized")
+	}
+	if tx == nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution transaction is required")
+	}
+	execution, split, err := r.GetInTx(ctx, tx, experimentID, executionID)
+	if err != nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, err
+	}
+	return execution, split, nil
+}
+
+// GetInTx loads and integrity-checks a partition execution using a caller-owned
+// transaction, enabling consistent orchestration and evidence reads.
+func (r *ExperimentPartitionExecutionRepository) GetInTx(
+	ctx context.Context,
+	tx pgx.Tx,
 	experimentID, executionID string,
 ) (experiment.PartitionExecution, experiment.LeakageSafeSplit, error) {
 	if r == nil || r.db == nil {
