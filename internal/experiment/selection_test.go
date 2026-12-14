@@ -50,17 +50,17 @@ func selectionPartitionFixture(t *testing.T, plan Plan, split LeakageSafeSplit, 
 		t.Fatal(err)
 	}
 	metrics := backtest.PerformanceMetrics{
-		Policy: backtest.DefaultPerformancePolicy(),
-		TradeCount: 1,
-		TradeMetricsStatus: backtest.MetricAvailable,
-		BenchmarkStatus: backtest.MetricUnavailable,
-		ProfitFactorStatus: backtest.MetricAvailable,
-		TotalReturnPercent: returnPercent,
+		Policy:                backtest.DefaultPerformancePolicy(),
+		TradeCount:            1,
+		TradeMetricsStatus:    backtest.MetricAvailable,
+		BenchmarkStatus:       backtest.MetricUnavailable,
+		ProfitFactorStatus:    backtest.MetricAvailable,
+		TotalReturnPercent:    returnPercent,
 		NetExpectancyPerTrade: "2.5",
-		AverageRealizedR: "1.25",
-		ProfitFactor: "1.5",
-		MaxDrawdownPercent: "5",
-		ExposurePercent: "20",
+		AverageRealizedR:      "1.25",
+		ProfitFactor:          "1.5",
+		MaxDrawdownPercent:    "5",
+		ExposurePercent:       "20",
 	}
 	partitionInput, err := plan.InputForTrial(trial.Ordinal)
 	if err != nil {
@@ -72,19 +72,19 @@ func selectionPartitionFixture(t *testing.T, plan Plan, split LeakageSafeSplit, 
 		t.Fatal(err)
 	}
 	return &SelectionPartitionEvidence{
-		Partition: partitionName,
-		BacktestRunID: "run-"+string(partitionName)+"-"+trial.ID,
+		Partition:                partitionName,
+		BacktestRunID:            "run-" + string(partitionName) + "-" + trial.ID,
 		BacktestInputFingerprint: inputFingerprint,
-		ResultFingerprint: strings.Repeat("b", 64),
-		PlanFingerprint: plan.Fingerprint,
-		TrialID: trial.ID,
-		ParameterFingerprint: trial.ParameterFingerprint,
-		DatasetFingerprint: plan.DatasetFingerprint,
-		SplitFingerprint: split.Fingerprint,
-		ExecutionFingerprint: executionFingerprint,
-		Range: partition.UsableRange,
-		SampleValidation: validation,
-		Metrics: metrics,
+		ResultFingerprint:        strings.Repeat("b", 64),
+		PlanFingerprint:          plan.Fingerprint,
+		TrialID:                  trial.ID,
+		ParameterFingerprint:     trial.ParameterFingerprint,
+		DatasetFingerprint:       plan.DatasetFingerprint,
+		SplitFingerprint:         split.Fingerprint,
+		ExecutionFingerprint:     executionFingerprint,
+		Range:                    partition.UsableRange,
+		SampleValidation:         validation,
+		Metrics:                  metrics,
 	}
 }
 
@@ -94,9 +94,9 @@ func selectionEvidenceFixture(t *testing.T, plan Plan, split LeakageSafeSplit, r
 	evidence := make([]SelectionTrialEvidence, 0, len(plan.Trials))
 	for i, trial := range plan.Trials {
 		evidence = append(evidence, SelectionTrialEvidence{
-			TrialID: trial.ID,
-			Status: TrialSucceeded,
-			Train: selectionPartitionFixture(t, plan, split, trial, PartitionTrain, "1", executionFingerprint),
+			TrialID:    trial.ID,
+			Status:     TrialSucceeded,
+			Train:      selectionPartitionFixture(t, plan, split, trial, PartitionTrain, "1", executionFingerprint),
 			Validation: selectionPartitionFixture(t, plan, split, trial, PartitionValidation, returns[i], executionFingerprint),
 		})
 	}
@@ -105,12 +105,12 @@ func selectionEvidenceFixture(t *testing.T, plan Plan, split LeakageSafeSplit, r
 
 func validSelectionPolicy() SelectionPolicy {
 	return SelectionPolicy{
-		SchemaVersion: SelectionPolicySchemaVersion,
-		ID: "test.validation-return",
-		Version: 1,
-		PrimaryMetric: SelectionMetricTotalReturnPercent,
-		Direction: SelectionMaximize,
-		MinimumTrainSamples: 1,
+		SchemaVersion:            SelectionPolicySchemaVersion,
+		ID:                       "test.validation-return",
+		Version:                  1,
+		PrimaryMetric:            SelectionMetricTotalReturnPercent,
+		Direction:                SelectionMaximize,
+		MinimumTrainSamples:      1,
 		MinimumValidationSamples: 1,
 	}
 }
@@ -204,8 +204,16 @@ func TestSelectParametersRejectsIncompleteOrNonTerminalCandidateSet(t *testing.T
 		evidence []SelectionTrialEvidence
 	}{
 		{"missing trial", base[:1]},
-		{"non-terminal", func() []SelectionTrialEvidence { v := append([]SelectionTrialEvidence(nil), base...); v[0].Status = "running"; return v }()},
-		{"failed without reason", func() []SelectionTrialEvidence { v := append([]SelectionTrialEvidence(nil), base...); v[0] = SelectionTrialEvidence{TrialID: plan.Trials[0].ID, Status: TrialFailed}; return v }()},
+		{"non-terminal", func() []SelectionTrialEvidence {
+			v := append([]SelectionTrialEvidence(nil), base...)
+			v[0].Status = "running"
+			return v
+		}()},
+		{"failed without reason", func() []SelectionTrialEvidence {
+			v := append([]SelectionTrialEvidence(nil), base...)
+			v[0] = SelectionTrialEvidence{TrialID: plan.Trials[0].ID, Status: TrialFailed}
+			return v
+		}()},
 		{"duplicate trial", append(append([]SelectionTrialEvidence(nil), base...), base[0])},
 	}
 	for _, test := range tests {
@@ -230,7 +238,9 @@ func TestSelectParametersRejectsDatasetSplitExecutionAndPartitionMismatch(t *tes
 		{"partition input mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.BacktestInputFingerprint = strings.Repeat("d", 64) }},
 		{"test partition evidence", func(v []SelectionTrialEvidence) { v[0].Validation.Partition = PartitionTest }},
 		{"result fingerprint missing", func(v []SelectionTrialEvidence) { v[0].Validation.ResultFingerprint = "" }},
-		{"sample validation tampered", func(v []SelectionTrialEvidence) { v[0].Validation.SampleValidation.Fingerprint = strings.Repeat("d", 64) }},
+		{"sample validation tampered", func(v []SelectionTrialEvidence) {
+			v[0].Validation.SampleValidation.Fingerprint = strings.Repeat("d", 64)
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -251,7 +261,11 @@ func TestSelectParametersAppliesValidationConstraintsAndMetricAvailability(t *te
 		wantSelected string
 	}{
 		{"drawdown limit", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.MaximumValidationDrawdownPercent = "4" }, ""},
-		{"unavailable metric", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.PrimaryMetric = SelectionMetricProfitFactor; e[0].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined; e[1].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined }, ""},
+		{"unavailable metric", func(p *SelectionPolicy, e []SelectionTrialEvidence) {
+			p.PrimaryMetric = SelectionMetricProfitFactor
+			e[0].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined
+			e[1].Validation.Metrics.ProfitFactorStatus = backtest.MetricUndefined
+		}, ""},
 		{"minimize direction", func(p *SelectionPolicy, e []SelectionTrialEvidence) { p.Direction = SelectionMinimize }, plan.Trials[0].ID},
 	}
 	for _, test := range tests {
