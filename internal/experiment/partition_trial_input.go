@@ -9,11 +9,11 @@ import (
 // PartitionTrialInput is an immutable, reproducible M13 input for one
 // experiment trial and one leakage-safe train or validation partition.
 type PartitionTrialInput struct {
-	Partition        PartitionName                       `json:"partition"`
-	TrialID          string                              `json:"trial_id"`
-	Ordinal          int                                 `json:"ordinal"`
+	Partition        PartitionName                         `json:"partition"`
+	TrialID          string                                `json:"trial_id"`
+	Ordinal          int                                   `json:"ordinal"`
 	Input            backtest.BacktestReproducibilityInput `json:"input"`
-	InputFingerprint string                              `json:"input_fingerprint"`
+	InputFingerprint string                                `json:"input_fingerprint"`
 }
 
 // BuildPartitionTrialInputs derives train and validation inputs from the
