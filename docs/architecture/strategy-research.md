@@ -125,3 +125,8 @@ This is a fixed-duration boundary guard, not complete sample-specific leakage pr
 ### M14.5.3.4 — Strategy signal feature provenance
 
 The PortfolioSignal domain now optionally carries a complete UTC feature interval and an explicit availability timestamp. The inverse-head-and-shoulders v1 executor derives the interval from the first swing's required left-context candle through the finalized breakout candle close; availability is the breakout close, while the existing signal execution timestamp remains the following candle open. Partial, empty, non-UTC, or temporally inconsistent provenance is rejected. This is the provenance source needed by the subsequent OOS sample-window integration; it does not yet run sample-window validation or certify an OOS evaluation as leakage-safe.
+
+
+### M14.5.3.5 — Bind signal provenance to realized portfolio outcomes
+
+Portfolio simulation results now retain the immutable dataset fingerprint. Every generated trade preserves its originating candidate ID and, when supplied by the strategy, the complete feature interval and availability timestamp from the originating signal. Trade validation rejects partial or temporally invalid provenance and requires entry after feature availability. This creates a verifiable signal-to-trade link for subsequent sample-window derivation. Rejected portfolio orders remain rejections and are not mislabeled as realized trade outcomes; sample coverage for non-executed signals requires a separate explicit outcome-labeling policy.
