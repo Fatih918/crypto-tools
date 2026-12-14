@@ -227,6 +227,7 @@ func TestSelectParametersRejectsDatasetSplitExecutionAndPartitionMismatch(t *tes
 		{"dataset mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.DatasetFingerprint = strings.Repeat("d", 64) }},
 		{"split mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.SplitFingerprint = strings.Repeat("d", 64) }},
 		{"execution mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.ExecutionFingerprint = strings.Repeat("d", 64) }},
+		{"partition input mismatch", func(v []SelectionTrialEvidence) { v[0].Validation.BacktestInputFingerprint = strings.Repeat("d", 64) }},
 		{"test partition evidence", func(v []SelectionTrialEvidence) { v[0].Validation.Partition = PartitionTest }},
 		{"result fingerprint missing", func(v []SelectionTrialEvidence) { v[0].Validation.ResultFingerprint = "" }},
 		{"sample validation tampered", func(v []SelectionTrialEvidence) { v[0].Validation.SampleValidation.Fingerprint = strings.Repeat("d", 64) }},
@@ -331,5 +332,31 @@ func TestSelectParametersRejectsMetricTradeCountMismatch(t *testing.T) {
 	evidence[0].Validation.Metrics.TradeCount++
 	if _, err := SelectParameters(plan, split, validSelectionPolicy(), evidence); err == nil {
 		t.Fatal("metric trade count that does not reconcile to sample provenance was accepted")
+	}
+}
+
+func TestSelectParametersRevalidatesAcceptedSampleIntervals(t *testing.T) {
+	plan, split := selectionPlanFixture(t)
+	evidence := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
+	accepted := evidence[0].Validation.SampleValidation.Accepted[0]
+	accepted.FeatureRange.Start = split.Partitions[1].UsableRange.Start.Add(-time.Hour)
+	evidence[0].Validation.SampleValidation.Accepted[0] = accepted
+	fingerprint, err := fingerprintSampleWindowValidation(evidence[0].Validation.SampleValidation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence[0].Validation.SampleValidation.Fingerprint = fingerprint
+	if _, err := SelectParameters(plan, split, validSelectionPolicy(), evidence); err == nil {
+		t.Fatal("accepted sample outside the usable range was trusted because its artifact was re-fingerprinted")
+	}
+}
+
+func TestSelectParametersRejectsSplitOutsidePlanSourceRange(t *testing.T) {
+	plan, split := selectionPlanFixture(t)
+	split.Partitions[2].SourceRange.End = split.Partitions[2].SourceRange.End.Add(time.Hour)
+	split.Fingerprint, _ = fingerprintLeakageSafeSplit(split)
+	evidence := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
+	if _, err := SelectParameters(plan, split, validSelectionPolicy(), evidence); err == nil {
+		t.Fatal("split extending beyond the immutable plan range was accepted")
 	}
 }
