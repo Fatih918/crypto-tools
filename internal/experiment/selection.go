@@ -286,9 +286,6 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 			return SelectionResult{}, fmt.Errorf("%w: trial %q is non-terminal or has unknown status %q", ErrInvalidExperiment, candidate.TrialID, candidate.Status)
 		}
 		result.Decisions = append(result.Decisions, decision)
-	default:
-		return SelectionResult{}, fmt.Errorf("%w: unsupported trial status", ErrInvalidExperiment)
-		}
 	}
 	if len(eligible) > 0 {
 		sort.Slice(eligible, func(i, j int) bool {
