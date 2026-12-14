@@ -117,6 +117,7 @@ type SelectionDecision struct {
 	TrialID              string              `json:"trial_id"`
 	Ordinal              int                 `json:"ordinal"`
 	ParameterFingerprint string              `json:"parameter_fingerprint"`
+	Status               TrialTerminalStatus `json:"status"`
 	Eligible             bool                `json:"eligible"`
 	Reason               string              `json:"reason,omitempty"`
 	ValidationMetric     string              `json:"validation_metric,omitempty"`
@@ -145,7 +146,8 @@ type SelectionResult struct {
 var selectionDecimalPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
 func parseSelectionDecimal(value string) (*big.Rat, error) {
-	if !selectionDecimalPattern.MatchString(value) {
+	if !selectionDecimalPattern.MatchString(value) || value == "-0" ||
+		(strings.Contains(value, ".") && strings.HasSuffix(value, "0")) {
 		return nil, fmt.Errorf("invalid decimal %q", value)
 	}
 	number, ok := new(big.Rat).SetString(value)
@@ -229,7 +231,7 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 
 		decision := SelectionDecision{
 			TrialID: candidate.TrialID, Ordinal: candidate.Ordinal,
-			ParameterFingerprint: candidate.ParameterFingerprint,
+			ParameterFingerprint: candidate.ParameterFingerprint, Status: candidate.Status,
 		}
 		switch candidate.Status {
 		case TrialFailed, TrialCancelled:
