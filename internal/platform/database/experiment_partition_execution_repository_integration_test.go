@@ -62,14 +62,49 @@ func TestExperimentPartitionExecutionRepositoryPostgresIntegration(t *testing.T)
 		t.Fatalf("loaded partition execution differs: execution=%+v split=%+v", loaded, loadedSplit)
 	}
 
+	// A caller-owned transaction can atomically compose partition persistence
+	// with queue admission. Rolling it back must leave no partition record.
+	validation, _, err := experiment.BuildPartitionExecution(plan, plan.Trials[0].ID, split, experiment.PartitionValidation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin caller-owned partition transaction: %v", err)
+	}
+	if created, err := repository.StoreInTx(ctx, tx, experimentID, validation, split, now.Add(3*time.Minute)); err != nil || !created {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("transactional partition store = (%v, %v), want (true, nil)", created, err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatalf("rollback caller-owned partition transaction: %v", err)
+	}
+	if _, _, err := repository.Get(ctx, experimentID, validation.ID); !errors.Is(err, ErrPartitionExecutionNotFound) {
+		t.Fatalf("rolled-back partition execution lookup error = %v, want ErrPartitionExecutionNotFound", err)
+	}
+
+	// GetInTx participates in a caller-owned read transaction without committing it.
+	readTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin caller-owned partition read: %v", err)
+	}
+	readExecution, readSplit, err := repository.GetInTx(ctx, readTx, experimentID, execution.ID)
+	if err != nil {
+		_ = readTx.Rollback(ctx)
+		t.Fatalf("get partition execution in transaction: %v", err)
+	}
+	if readExecution.ID != execution.ID || readSplit.Fingerprint != split.Fingerprint {
+		_ = readTx.Rollback(ctx)
+		t.Fatalf("transactional partition read differs: %+v", readExecution)
+	}
+	if err := readTx.Commit(ctx); err != nil {
+		t.Fatalf("commit caller-owned partition read: %v", err)
+	}
+
 	tampered := execution
 	tampered.Range.End = tampered.Range.End.Add(time.Hour)
 	if _, err := repository.Store(ctx, experimentID, tampered, split, now.Add(3*time.Minute)); !errors.Is(err, ErrInvalidExperimentRecord) {
 		t.Fatalf("tampered execution store error = %v, want ErrInvalidExperimentRecord", err)
-	}
-	validation, _, err := experiment.BuildPartitionExecution(plan, plan.Trials[0].ID, split, experiment.PartitionValidation)
-	if err != nil {
-		t.Fatal(err)
 	}
 	if _, err := repository.Store(ctx, integrationExperimentUUID(t), validation, split, now.Add(4*time.Minute)); !errors.Is(err, ErrExperimentNotFound) {
 		t.Fatalf("unknown experiment store error = %v, want ErrExperimentNotFound", err)
@@ -78,7 +113,7 @@ func TestExperimentPartitionExecutionRepositoryPostgresIntegration(t *testing.T)
 		t.Fatalf("missing execution error = %v, want ErrPartitionExecutionNotFound", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_executions
-		SET created_at=$1 WHERE partition_execution_id=$2`, now.Add(5*time.Minute), execution.ID); err == nil {
+		SET created_at=$1 WHERE partition_execution_id=$2`, now.Add(6*time.Minute), execution.ID); err == nil {
 		t.Fatal("immutable partition execution update was accepted")
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM cip.experiment_partition_executions
