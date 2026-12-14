@@ -130,8 +130,13 @@ func (r *ExperimentSelectionRepository) Get(ctx context.Context, experimentID, a
 		strings.TrimSpace(artifactFingerprint) != artifactFingerprint || len(artifactFingerprint) != 64 {
 		return experiment.SelectionArtifact{}, fmt.Errorf("%w: canonical experiment ID and artifact fingerprint are required", ErrInvalidExperimentRecord)
 	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return experiment.SelectionArtifact{}, fmt.Errorf("begin selection artifact read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
 	var planPayload, artifactPayload string
-	err := r.db.QueryRow(ctx, `SELECT e.plan_payload::text, a.artifact_payload::text
+	err = tx.QueryRow(ctx, `SELECT e.plan_payload::text, a.artifact_payload::text
 		FROM cip.experiment_selection_artifacts a
 		JOIN cip.experiments e ON e.experiment_id=a.experiment_id
 		WHERE a.experiment_id=$1 AND a.artifact_fingerprint=$2`,
@@ -152,6 +157,12 @@ func (r *ExperimentSelectionRepository) Get(ctx context.Context, experimentID, a
 	}
 	if err := experiment.ValidateSelectionArtifact(artifact, plan); err != nil {
 		return experiment.SelectionArtifact{}, fmt.Errorf("validate stored selection artifact: %w", err)
+	}
+	if err := r.validateEvidenceReferences(ctx, tx, artifact); err != nil {
+		return experiment.SelectionArtifact{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.SelectionArtifact{}, fmt.Errorf("commit selection artifact read: %w", err)
 	}
 	return artifact, nil
 }
