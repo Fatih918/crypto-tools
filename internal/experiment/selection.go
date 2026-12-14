@@ -328,10 +328,39 @@ func validatePlanForSelection(plan Plan) error {
 		plan.BaseInput.Strategy.ImplementationID != plan.ImplementationID {
 		return fmt.Errorf("%w: experiment plan immutable identity mismatch", ErrInvalidExperiment)
 	}
-	for _, trial := range plan.Trials {
-		if trial.ID == "" || trial.Ordinal < 0 || trial.ParameterFingerprint == "" {
+	seenIDs := make(map[string]struct{}, len(plan.Trials))
+	seenParameters := make(map[string]struct{}, len(plan.Trials))
+	for ordinal, trial := range plan.Trials {
+		if trial.ID == "" || trial.Ordinal != ordinal || trial.ParameterFingerprint == "" || trial.BacktestInputFingerprint == "" {
 			return fmt.Errorf("%w: experiment plan contains invalid trial identity", ErrInvalidExperiment)
 		}
+		if _, exists := seenIDs[trial.ID]; exists {
+			return fmt.Errorf("%w: experiment plan contains duplicate trial IDs", ErrInvalidExperiment)
+		}
+		if _, exists := seenParameters[trial.ParameterFingerprint]; exists {
+			return fmt.Errorf("%w: experiment plan contains duplicate parameter fingerprints", ErrInvalidExperiment)
+		}
+		seenIDs[trial.ID] = struct{}{}
+		seenParameters[trial.ParameterFingerprint] = struct{}{}
+		if _, err := plan.InputForTrial(ordinal); err != nil {
+			return fmt.Errorf("%w: invalid plan trial %d: %v", ErrInvalidExperiment, ordinal, err)
+		}
+	}
+	payload := struct {
+		SchemaVersion int `json:"schema_version"`
+		Strategy backtest.StrategyIdentity `json:"strategy"`
+		ImplementationID string `json:"implementation_id"`
+		DatasetFingerprint string `json:"dataset_fingerprint"`
+		DatasetCandleCount int64 `json:"dataset_candle_count"`
+		Limits ResourceLimits `json:"limits"`
+		TrialInputs []string `json:"trial_inputs"`
+	}{ExperimentSchemaVersion, plan.Strategy, plan.ImplementationID, plan.DatasetFingerprint, plan.DatasetCandleCount, plan.Limits, make([]string, len(plan.Trials))}
+	for i := range plan.Trials {
+		payload.TrialInputs[i] = plan.Trials[i].BacktestInputFingerprint
+	}
+	fingerprint, err := hashSelectionValue(payload)
+	if err != nil || fingerprint != plan.Fingerprint {
+		return fmt.Errorf("%w: experiment plan fingerprint mismatch", ErrInvalidExperiment)
 	}
 	return nil
 }
