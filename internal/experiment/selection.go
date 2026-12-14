@@ -239,21 +239,32 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 			candidate.IneligibleReason = "minimum accepted training sample count not met"
 		case validationCount < policy.MinimumValidationSamples:
 			candidate.IneligibleReason = "minimum accepted validation sample count not met"
-		case exceedsOptionalLimit(item.Validation.Metrics.MaxDrawdownPercent, policy.MaximumValidationDrawdownPercent):
-			candidate.IneligibleReason = "maximum validation drawdown constraint exceeded"
-		case exceedsOptionalLimit(item.Validation.Metrics.ExposurePercent, policy.MaximumValidationExposurePercent):
-			candidate.IneligibleReason = "maximum validation exposure constraint exceeded"
 		default:
-			value, available, err := selectionMetricValue(item.Validation.Metrics, policy.PrimaryMetric)
+			drawdownExceeded, err := exceedsOptionalLimit(item.Validation.Metrics.MaxDrawdownPercent, policy.MaximumValidationDrawdownPercent)
 			if err != nil {
-				return SelectionResult{}, fmt.Errorf("%w: trial %q validation metric: %v", ErrInvalidExperiment, trial.ID, err)
+				return SelectionResult{}, fmt.Errorf("%w: trial %q validation drawdown: %v", ErrInvalidExperiment, trial.ID, err)
 			}
-			if !available {
-				candidate.IneligibleReason = "primary validation metric is unavailable or undefined"
-			} else {
-				candidate.Eligible = true
-				candidate.ValidationMetric = value.RatString()
-				ranked = append(ranked, rankedCandidate{result: candidate, value: value})
+			exposureExceeded, err := exceedsOptionalLimit(item.Validation.Metrics.ExposurePercent, policy.MaximumValidationExposurePercent)
+			if err != nil {
+				return SelectionResult{}, fmt.Errorf("%w: trial %q validation exposure: %v", ErrInvalidExperiment, trial.ID, err)
+			}
+			switch {
+			case drawdownExceeded:
+				candidate.IneligibleReason = "maximum validation drawdown constraint exceeded"
+			case exposureExceeded:
+				candidate.IneligibleReason = "maximum validation exposure constraint exceeded"
+			default:
+				value, decimal, available, err := selectionMetricValue(item.Validation.Metrics, policy.PrimaryMetric)
+				if err != nil {
+					return SelectionResult{}, fmt.Errorf("%w: trial %q validation metric: %v", ErrInvalidExperiment, trial.ID, err)
+				}
+				if !available {
+					candidate.IneligibleReason = "primary validation metric is unavailable or undefined"
+				} else {
+					candidate.Eligible = true
+					candidate.ValidationMetric = decimal
+					ranked = append(ranked, rankedCandidate{result: candidate, value: value})
+				}
 			}
 		}
 		result.Candidates = append(result.Candidates, candidate)
