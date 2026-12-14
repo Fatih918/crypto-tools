@@ -249,3 +249,33 @@ func TestBuildSelectionReturnsExplicitNoSelectionWhenAllCandidatesIneligible(t *
 		}
 	}
 }
+
+func TestBuildSelectionRejectsTamperedPlanAndSampleValidation(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	plan.Fingerprint = strings.Repeat("f", 64)
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("tampered plan fingerprint accepted")
+	}
+	plan, split, policy, candidates = selectionFixture(t)
+	candidates[0].Validation.SampleValidation.Fingerprint = strings.Repeat("e", 64)
+	if _, err := BuildSelection(plan, split, policy, candidates); err == nil {
+		t.Fatal("tampered sample validation artifact accepted")
+	}
+}
+
+func TestBuildSelectionSupportsMinimizeDirection(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	policy.PrimaryMetric = SelectionMetricMaxDrawdownPercent
+	policy.Direction = SelectionMinimize
+	candidates[0].Validation.Metrics.MaxDrawdownPercent = "4"
+	candidates[1].Validation.Metrics.MaxDrawdownPercent = "2"
+	candidates[2].Validation.Metrics.MaxDrawdownPercent = "3"
+	candidates[3].Validation.Metrics.MaxDrawdownPercent = "5"
+	result, err := BuildSelection(plan, split, policy, candidates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.SelectedTrialID != candidates[1].TrialID {
+		t.Fatalf("minimize selected %q, want %q", result.SelectedTrialID, candidates[1].TrialID)
+	}
+}
