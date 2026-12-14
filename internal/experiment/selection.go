@@ -268,9 +268,11 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 			decision.TrainAcceptedSamples, decision.TrainRejectedSamples = sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
 			decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
 
-			trainAccepted, _ := sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
-			validationAccepted, _ := sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
-			if trainAccepted < policy.MinTrainSamples {
+			trainAccepted, trainRejected := sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
+			validationAccepted, validationRejected := sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
+			if trainRejected > 0 || validationRejected > 0 {
+				decision.Reason = "sample provenance rejected outcomes; aggregate metrics cannot isolate accepted samples"
+			} else if trainAccepted < policy.MinTrainSamples {
 				decision.Reason = "train accepted sample count is below policy minimum"
 			} else if validationAccepted < policy.MinValidationSamples {
 				decision.Reason = "validation accepted sample count is below policy minimum"
@@ -417,6 +419,9 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 	accepted, rejected := sampleValidationCounts(evidence.SampleValidation, expectedPartition)
 	if accepted+rejected <= 0 || len(evidence.SampleValidation.Accepted) != accepted || len(evidence.SampleValidation.Rejected) != rejected {
 		return fmt.Errorf("%w: trial %q %s sample validation has no partition samples", ErrInvalidExperiment, trial.ID, expectedPartition)
+	}
+	if evidence.Metrics.TradeCount != accepted+rejected {
+		return fmt.Errorf("%w: trial %q %s metric trade count does not reconcile with trade-backed sample provenance", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
 	for _, sample := range evidence.SampleValidation.Accepted {
 		if sample.Partition != expectedPartition {
