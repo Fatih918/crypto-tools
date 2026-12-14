@@ -78,3 +78,18 @@ The candidate set must be bound to the immutable M14.4 experiment plan and inclu
 - Automatic/adaptive/AI-generated parameter search.
 - Re-labeling portfolio-rejected signals as zero-return samples.
 - Live trading or profitability guarantees.
+
+
+## M14.5.4.2 implementation notes
+
+The in-memory domain implementation is in `internal/experiment/selection.go`.
+
+- The policy is schema-versioned and requires a stable ID/version, one supported primary metric, explicit maximize/minimize direction, positive minimum accepted train/validation sample counts, and optional non-negative validation drawdown/exposure limits.
+- Supported primary metrics are total return percent, net expectancy per trade, average realized R, profit factor, maximum drawdown percent, and exposure percent. Undefined/unavailable metrics make a candidate ineligible; malformed metric decimals fail closed. Values are compared using exact rational arithmetic, not floating point.
+- The evidence set must contain every enumerated M14.4 trial exactly once, and every trial must be terminal. Successful trials require both train and validation evidence. Failed/cancelled trials require an explicit reason and remain in the result as ineligible candidates.
+- Partition evidence binds the exact plan, trial, normalized parameter fingerprint, dataset, leakage-safe split, execution assumptions, partition range, M13 run/result identity, and sample-validation artifact. Train and validation must use the exact usable ranges and share comparable execution and metric policies across all candidates.
+- The sample-validation artifact fingerprint is recomputed, accepted/rejected sample IDs and partition counts are reconciled, and partition-specific evidence cannot include samples from another partition.
+- The selector ranks only the primary validation metric. Training evidence is used for provenance and the predeclared minimum sample threshold. Ties resolve by lexicographically smaller immutable trial ID. Candidate input order does not affect the output artifact fingerprint.
+- If no candidate is eligible, the result contains an explicit no-selection reason. The result fingerprint binds policy, plan/dataset/split identity, all candidate dispositions and validation scores, and the selected trial (if any).
+
+This stage deliberately does not execute train/validation runs, persist selection artifacts, read or evaluate the test partition, or implement rolling walk-forward. Those are later increments. The selector accepts only caller-supplied immutable evidence references; persistence and verification of those references are responsibilities of the subsequent application/repository layer.
