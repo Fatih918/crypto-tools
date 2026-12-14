@@ -19,7 +19,7 @@ var ErrInvalidPartitionJob = errors.New("invalid experiment partition job")
 // train/validation partition execution. It intentionally carries no candles,
 // strategy parameters, split snapshot, or M13 input payload.
 type PartitionJobReference struct {
-	ExperimentID        string
+	ExperimentID         string
 	PartitionExecutionID string
 }
 

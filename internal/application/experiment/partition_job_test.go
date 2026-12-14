@@ -9,11 +9,11 @@ import (
 
 func validPartitionJob() jobs.Job {
 	return jobs.Job{
-		ID: "job-1",
-		JobType: PartitionExecuteJobType,
+		ID:            "job-1",
+		JobType:       PartitionExecuteJobType,
 		SchemaVersion: PartitionExecuteJobSchema,
 		Payload: map[string]any{
-			"experiment_id": "experiment-1",
+			"experiment_id":          "experiment-1",
 			"partition_execution_id": "partition_abc",
 		},
 	}
@@ -31,7 +31,7 @@ func TestParsePartitionJobAcceptsReferenceOnlyPayload(t *testing.T) {
 
 func TestParsePartitionJobRejectsInvalidEnvelope(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*jobs.Job)
 	}{
 		{name: "wrong type", mutate: func(job *jobs.Job) { job.JobType = TrialExecuteJobType }},
