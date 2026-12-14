@@ -17,6 +17,13 @@ CREATE TABLE cip.experiment_partition_execution_events (
         OR (event_type IN ('succeeded', 'failed', 'cancelled') AND attempt_number > 0))
 );
 
+-- Existing partition identities may have been persisted before this ledger
+-- existed. Seed their canonical initial state without rewriting the identities.
+INSERT INTO cip.experiment_partition_execution_events
+    (partition_execution_id, attempt_number, event_type, occurred_at)
+SELECT partition_execution_id, 0, 'queued', created_at
+FROM cip.experiment_partition_executions;
+
 CREATE INDEX experiment_partition_execution_events_order
     ON cip.experiment_partition_execution_events(partition_execution_id, event_id);
 CREATE INDEX experiment_partition_execution_events_run
