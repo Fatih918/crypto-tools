@@ -309,3 +309,8 @@ Add feature-window start/end and feature availability to emitted strategy signal
 ### M14.5.3.5 — Signal-to-trade provenance
 
 Persist candidate identity, feature interval, and availability on each realized portfolio trade, and retain the dataset fingerprint on the simulation result. This enables deterministic trade-backed sample-window construction. Rejected signals do not have realized trade outcomes and are not silently converted into samples; coverage for non-executed candidates remains an explicit follow-up decision.
+
+
+### M14.5.3.6 — Derive trade-backed sample windows
+
+Implemented in `internal/experiment/sample_windows.go`: `BuildTradeSampleWindows` binds realized trade records to candidate feature provenance and outcome intervals, verifies immutable dataset identity, assigns partitions by source ranges, and fails closed on missing/duplicate candidate provenance or timestamps outside the split. Purge/embargo samples remain present for explicit rejection by `ValidateSampleWindows`; they are not silently discarded. PostgreSQL is not required for this pure domain transformation. OOS selection is still not allowed to claim leakage safety until sample validation becomes a mandatory execution gate. Non-executed signals remain outside this realized-trade-only label set.

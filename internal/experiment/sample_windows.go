@@ -257,3 +257,80 @@ func fingerprintSampleWindowValidation(result SampleWindowValidation) (string, e
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
+
+// BuildTradeSampleWindows derives one realized-outcome sample per executed
+// trade. Partition assignment uses the original source ranges so observations
+// in purge/embargo exclusions remain visible to ValidateSampleWindows as
+// rejected samples instead of being silently dropped.
+//
+// This builder intentionally covers realized trades only. Portfolio-rejected
+// signals have no realized trade outcome and require a separate labeling
+// policy; they are never synthesized as zero-return samples here.
+func BuildTradeSampleWindows(
+	split LeakageSafeSplit,
+	simulation backtest.PortfolioSimulationResult,
+) ([]SampleWindow, error) {
+	if err := validateLeakageSafeSplit(split); err != nil {
+		return nil, fmt.Errorf("%w: validate leakage-safe split: %v", ErrInvalidExperiment, err)
+	}
+	if simulation.DatasetFingerprint == "" || simulation.DatasetFingerprint != split.DatasetFingerprint {
+		return nil, fmt.Errorf("%w: simulation dataset fingerprint does not match leakage-safe split", ErrInvalidExperiment)
+	}
+	if err := simulation.Validate(); err != nil {
+		return nil, fmt.Errorf("%w: validate portfolio simulation result: %v", ErrInvalidExperiment, err)
+	}
+	if len(simulation.Trades) == 0 {
+		return nil, fmt.Errorf("%w: no realized trades are available for sample-window construction", ErrInvalidExperiment)
+	}
+
+	windows := make([]SampleWindow, 0, len(simulation.Trades))
+	seenCandidates := make(map[string]struct{}, len(simulation.Trades))
+	for i, trade := range simulation.Trades {
+		if err := trade.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: trade %d: %v", ErrInvalidExperiment, i, err)
+		}
+		candidateID := strings.TrimSpace(trade.CandidateID)
+		if candidateID == "" || candidateID != trade.CandidateID {
+			return nil, fmt.Errorf("%w: trade %d has no canonical candidate identity", ErrInvalidExperiment, i)
+		}
+		if trade.FeatureRangeStart.IsZero() || trade.FeatureRangeEnd.IsZero() || trade.AvailableAt.IsZero() {
+			return nil, fmt.Errorf("%w: trade %q has no complete feature provenance", ErrInvalidExperiment, trade.TradeID)
+		}
+		if _, exists := seenCandidates[candidateID]; exists {
+			return nil, fmt.Errorf("%w: duplicate realized outcome for candidate %q", ErrInvalidExperiment, candidateID)
+		}
+		seenCandidates[candidateID] = struct{}{}
+
+		var assigned PartitionName
+		matches := 0
+		for _, partition := range split.Partitions {
+			if !trade.AvailableAt.Before(partition.SourceRange.Start) &&
+				trade.AvailableAt.Before(partition.SourceRange.End) {
+				assigned = partition.Name
+				matches++
+			}
+		}
+		if matches != 1 {
+			return nil, fmt.Errorf("%w: trade %q availability timestamp does not belong to exactly one source partition", ErrInvalidExperiment, trade.TradeID)
+		}
+
+		windows = append(windows, SampleWindow{
+			SampleID:  candidateID,
+			Partition: assigned,
+			FeatureRange: UTCInterval{
+				Start: trade.FeatureRangeStart,
+				End:   trade.FeatureRangeEnd,
+			},
+			AvailableAt: trade.AvailableAt,
+			OutcomeRange: UTCInterval{
+				Start: trade.EntryAt,
+				End:   trade.ExitAt,
+			},
+		})
+	}
+
+	sort.Slice(windows, func(i, j int) bool {
+		return windows[i].SampleID < windows[j].SampleID
+	})
+	return windows, nil
+}
