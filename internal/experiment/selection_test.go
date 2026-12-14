@@ -71,44 +71,44 @@ func selectionEvidence(
 	inputFingerprint, _ := backtest.FingerprintBacktestInput(input)
 	resultFingerprint := strings.Repeat("b", 64)
 	metrics := backtest.PerformanceMetrics{
-		Policy: plan.BaseInput.Performance,
-		TradeMetricsStatus: backtest.MetricAvailable,
-		TradeCount: 10,
+		Policy:                plan.BaseInput.Performance,
+		TradeMetricsStatus:    backtest.MetricAvailable,
+		TradeCount:            10,
 		NetExpectancyPerTrade: "1.5",
-		AverageRealizedR: "1.2",
-		ProfitFactorStatus: backtest.MetricAvailable,
-		ProfitFactor: "2.5",
-		TotalReturnPercent: totalReturn,
-		MaxDrawdownPercent: "5",
-		ExposurePercent: "20",
+		AverageRealizedR:      "1.2",
+		ProfitFactorStatus:    backtest.MetricAvailable,
+		ProfitFactor:          "2.5",
+		TotalReturnPercent:    totalReturn,
+		MaxDrawdownPercent:    "5",
+		ExposurePercent:       "20",
 	}
 	samples := make([]SampleWindow, 0, 10)
 	for i := 0; i < 10; i++ {
 		start := partition.UsableRange.Start.Add(time.Duration(i*3) * time.Hour)
 		samples = append(samples, SampleWindow{
-			SampleID: trial.ID + "-" + string(partitionName) + "-" + string(rune('a'+i)),
-			Partition: partitionName,
+			SampleID:     trial.ID + "-" + string(partitionName) + "-" + string(rune('a'+i)),
+			Partition:    partitionName,
 			FeatureRange: UTCInterval{Start: start, End: start.Add(time.Hour)},
-			AvailableAt: start.Add(time.Hour),
-			OutcomeRange: UTCInterval{Start: start.Add(time.Hour), End: start.Add(2*time.Hour)},
+			AvailableAt:  start.Add(time.Hour),
+			OutcomeRange: UTCInterval{Start: start.Add(time.Hour), End: start.Add(2 * time.Hour)},
 		})
 	}
 	validation, _ := ValidateSampleWindows(split, samples)
 	return PartitionSelectionEvidence{
-		Partition: partitionName,
-		RunID: "run-" + trial.ID + "-" + string(partitionName),
-		ResultFingerprint: resultFingerprint,
-		InputFingerprint: inputFingerprint,
-		Range: partition.UsableRange,
-		DatasetFingerprint: plan.DatasetFingerprint,
-		Strategy: plan.Strategy,
-		ImplementationID: plan.ImplementationID,
-		ParameterFingerprint: trial.ParameterFingerprint,
+		Partition:                       partitionName,
+		RunID:                           "run-" + trial.ID + "-" + string(partitionName),
+		ResultFingerprint:               resultFingerprint,
+		InputFingerprint:                inputFingerprint,
+		Range:                           partition.UsableRange,
+		DatasetFingerprint:              plan.DatasetFingerprint,
+		Strategy:                        plan.Strategy,
+		ImplementationID:                plan.ImplementationID,
+		ParameterFingerprint:            trial.ParameterFingerprint,
 		ExecutionAssumptionsFingerprint: executionFingerprint,
-		EngineVersion: plan.BaseInput.EngineVersion,
-		PerformancePolicy: plan.BaseInput.Performance,
-		SampleValidation: validation,
-		Metrics: metrics,
+		EngineVersion:                   plan.BaseInput.EngineVersion,
+		PerformancePolicy:               plan.BaseInput.Performance,
+		SampleValidation:                validation,
+		Metrics:                         metrics,
 	}
 }
 
