@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 )
@@ -48,7 +47,3 @@ func TestPartitionStartServiceRequiresAllDependencies(t *testing.T) {
 	if err==nil {t.Fatal("expected missing dependency error")}
 }
 
-func TestPartitionStartRequestRequiresUTC(t *testing.T) {
-	nonUTC:=time.Date(2026,12,14,10,0,0,0,time.FixedZone("offset",3600))
-	if nonUTC.Location()==time.UTC {t.Fatal("test requires non-UTC location")}
-}
