@@ -148,3 +148,12 @@ The `internal/experiment/selection.go` domain contract defines versioned `Select
 The sample-validation artifact is carried as a complete `SampleWindowValidation`, not just caller-supplied counts. Its dataset/split identity and fingerprint are checked, accepted windows are independently revalidated, and accepted/rejected counts are retained. Portfolio-rejected signals remain outside the realized-trade sample set. Policy thresholds and metric values use canonical decimal strings and exact rational comparison. Only validation metrics rank candidates; ties use ascending stable trial ID. Every failed/cancelled/ineligible candidate remains in the result, and an all-ineligible candidate set produces an explicit no-selection result.
 
 This increment is pure domain logic. It does not persist selection artifacts, execute partition runs, expose an API, evaluate the test partition, or claim complete OOS leakage prevention. The final test partition is not accepted by the selection function.
+
+
+### M14.5.4.5.2 — Durable partition lifecycle ledger
+
+Each immutable train/validation partition execution has its own append-only lifecycle event stream in `cip.experiment_partition_execution_events`. The first `queued` event is inserted in the same transaction as its partition execution identity. Later writers use caller-owned transactions and lock the immutable execution row before reading the latest event and appending the next transition.
+
+The domain transition contract is `queued → running → succeeded|failed|cancelled`. A retry after a terminal failed attempt starts a new monotonically numbered attempt with a new M13 run ID; within one running attempt, terminal accounting must retain the exact run ID. Event timestamps are explicit UTC and monotonic. Success requires a lowercase SHA-256 M13 result fingerprint; failure requires a structured error code. Events reject UPDATE/DELETE at the database layer.
+
+This ledger is only the persistence/state-machine foundation. It does not yet enqueue partition jobs, create or start M13 manifests, coordinate leases, finalize queue/run state, or register a worker handler. The test partition remains non-executable in this stage.

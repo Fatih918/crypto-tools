@@ -113,6 +113,11 @@ func (r *ExperimentPartitionExecutionRepository) StoreInTx(
 		return false, fmt.Errorf("insert immutable partition execution: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
+		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_partition_execution_events
+			(partition_execution_id, attempt_number, event_type, occurred_at)
+			VALUES ($1, 0, 'queued', $2)`, execution.ID, createdAt); err != nil {
+			return false, fmt.Errorf("append initial queued partition event: %w", err)
+		}
 		return true, nil
 	}
 
