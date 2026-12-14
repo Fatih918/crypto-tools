@@ -205,6 +205,8 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 			positions[key] = &simulatedPosition{
 				tradeID: signal.CandidateID, candidateID: signal.CandidateID,
 				instrumentID: signal.InstrumentID, timeframe: signal.Timeframe, side: signal.Side,
+				featureRangeStart: signal.FeatureRangeStart, featureRangeEnd: signal.FeatureRangeEnd,
+				availableAt: signal.AvailableAt,
 				quantity: quantity, entry: entry, entryReference: mustRat(candle.Open),
 				entryCosts: entryCosts, carryCost: new(big.Rat), stop: stop, target: target, openedAt: at,
 				collateral: new(big.Rat).Set(notional),
@@ -272,6 +274,7 @@ func SimulatePortfolio(request PortfolioSimulationRequest) (PortfolioSimulationR
 
 type simulatedPosition struct {
 	tradeID, candidateID, instrumentID, timeframe             string
+	featureRangeStart, featureRangeEnd, availableAt            time.Time
 	side                                                      PatternOutcomeSide
 	quantity, entry, entryReference, stop, target, collateral *big.Rat
 	entryCosts                                                FillCostBreakdown
@@ -449,7 +452,8 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 	net := new(big.Rat).Sub(new(big.Rat).Sub(gross, totalCost), carryCost)
 
 	result.Trades = append(result.Trades, TradeRecord{
-		TradeID: position.tradeID, RunID: result.RunID, InstrumentID: position.instrumentID,
+		TradeID: position.tradeID, CandidateID: position.candidateID,
+		RunID: result.RunID, InstrumentID: position.instrumentID,
 		Timeframe: position.timeframe, Side: position.side, Quantity: canonicalDecimalRat(position.quantity),
 		EntryPrice: canonicalDecimalRat(position.entryReference), ExitPrice: canonicalDecimalRat(exitReference),
 		ExecutedEntryPrice: canonicalDecimalRat(position.entry), ExecutedExitPrice: canonicalDecimalRat(exitExecuted),
@@ -459,6 +463,8 @@ func closePosition(result *PortfolioSimulationResult, positions map[string]*simu
 		TotalTradingCost: canonicalDecimalRat(totalCost), TotalCarryCost: canonicalDecimalRat(carryCost),
 		InitialRiskAmount: canonicalDecimalRat(initialRiskAmount),
 		EntryAt:           position.openedAt, ExitAt: exitAt, ExitReason: reason,
+		FeatureRangeStart: position.featureRangeStart, FeatureRangeEnd: position.featureRangeEnd,
+		AvailableAt:       position.availableAt,
 		GrossPnL: canonicalDecimalRat(gross), NetPnL: canonicalDecimalRat(net),
 	})
 	delete(positions, key)
