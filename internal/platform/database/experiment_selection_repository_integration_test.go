@@ -122,8 +122,8 @@ func selectionRepositoryFixture(t *testing.T) (experiment.Plan, experiment.Leaka
 			Parameters: json.RawMessage(`{}`),
 		},
 		Dataset: backtest.DatasetIdentity{
-			ID: "selection-artifact-dataset", ProviderID: "binance",
-			Fingerprint: backtest.FingerprintDataset([]byte("selection-artifact-fixed-candles")),
+			ID: "selection-artifact-dataset-" + integrationExperimentUUID(t), ProviderID: "binance",
+			Fingerprint: backtest.FingerprintDataset([]byte(integrationExperimentUUID(t))),
 		},
 		Scopes: []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
 		Range: backtest.EvaluationRange{
@@ -277,7 +277,7 @@ func createSelectionRepositoryEvidence(
 	if err != nil {
 		t.Fatal(err)
 	}
-	runID := fmt.Sprintf("selection-%s-%s", trial.ID, partitionName)
+	runID := fmt.Sprintf("selection-%s-%s-%s", integrationExperimentUUID(t), trial.ID, partitionName)
 	resultFingerprint := strings.Repeat(resultDigestChar, 64)
 	now := time.Date(2026, 12, 14, 5, 1, 0, 0, time.UTC)
 	startedAt, finishedAt := now.Add(time.Second), now.Add(2*time.Second)
