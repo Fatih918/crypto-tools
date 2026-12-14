@@ -99,9 +99,7 @@ type PartitionSelectionEvidence struct {
 	ExecutionAssumptionsFingerprint string                     `json:"execution_assumptions_fingerprint"`
 	EngineVersion                string                        `json:"engine_version"`
 	PerformancePolicy            backtest.PerformancePolicy    `json:"performance_policy"`
-	SampleValidationFingerprint  string                        `json:"sample_validation_fingerprint"`
-	AcceptedSamples              int                           `json:"accepted_samples"`
-	RejectedSamples              int                           `json:"rejected_samples"`
+	SampleValidation             SampleWindowValidation        `json:"sample_validation"`
 	Metrics                      backtest.PerformanceMetrics   `json:"metrics"`
 }
 
@@ -244,14 +242,14 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 					return SelectionResult{}, err
 				}
 				decision.TrainEvidence = fingerprintEvidence(*candidate.Train)
-				decision.TrainAcceptedSamples, decision.TrainRejectedSamples = candidate.Train.AcceptedSamples, candidate.Train.RejectedSamples
+				decision.TrainAcceptedSamples, decision.TrainRejectedSamples = sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
 			}
 			if candidate.Validation != nil {
 				if err := validatePartitionEvidence(*candidate.Validation, PartitionValidation, plan, split, trial, executionFingerprint); err != nil {
 					return SelectionResult{}, err
 				}
 				decision.ValidationEvidence = fingerprintEvidence(*candidate.Validation)
-				decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = candidate.Validation.AcceptedSamples, candidate.Validation.RejectedSamples
+				decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
 			}
 		case TrialSucceeded:
 			if candidate.Train == nil || candidate.Validation == nil {
@@ -268,9 +266,11 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 			decision.TrainAcceptedSamples, decision.TrainRejectedSamples = candidate.Train.AcceptedSamples, candidate.Train.RejectedSamples
 			decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = candidate.Validation.AcceptedSamples, candidate.Validation.RejectedSamples
 
-			if candidate.Train.AcceptedSamples < policy.MinTrainSamples {
+			trainAccepted, _ := sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
+			validationAccepted, _ := sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
+			if trainAccepted < policy.MinTrainSamples {
 				decision.Reason = "train accepted sample count is below policy minimum"
-			} else if candidate.Validation.AcceptedSamples < policy.MinValidationSamples {
+			} else if validationAccepted < policy.MinValidationSamples {
 				decision.Reason = "validation accepted sample count is below policy minimum"
 			} else if overLimit(candidate.Validation.Metrics.MaxDrawdownPercent, policy.MaxValidationDrawdownPct) {
 				decision.Reason = "validation maximum drawdown exceeds policy limit"
@@ -361,7 +361,7 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 	}
 	for name, fingerprint := range map[string]string{
 		"result": evidence.ResultFingerprint, "input": evidence.InputFingerprint,
-		"sample validation": evidence.SampleValidationFingerprint,
+		"sample validation": evidence.SampleValidation.Fingerprint,
 	} {
 		if err := validateSelectionFingerprint(fingerprint); err != nil {
 			return fmt.Errorf("%w: trial %q %s %s fingerprint: %v", ErrInvalidExperiment, trial.ID, expectedPartition, name, err)
@@ -376,9 +376,22 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 	if err != nil || evidence.InputFingerprint != expectedInputFingerprint {
 		return fmt.Errorf("%w: trial %q %s run input fingerprint mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
-	if evidence.AcceptedSamples < 0 || evidence.RejectedSamples < 0 ||
-		evidence.AcceptedSamples+evidence.RejectedSamples <= 0 {
-		return fmt.Errorf("%w: trial %q %s sample counts are invalid", ErrInvalidExperiment, trial.ID, expectedPartition)
+	if evidence.SampleValidation.DatasetFingerprint != plan.DatasetFingerprint || evidence.SampleValidation.LeakageSplit != split.Fingerprint {
+		return fmt.Errorf("%w: trial %q %s sample validation identity mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
+	}
+	validationFingerprint, err := fingerprintSampleWindowValidation(evidence.SampleValidation)
+	if err != nil || validationFingerprint != evidence.SampleValidation.Fingerprint {
+		return fmt.Errorf("%w: trial %q %s sample validation fingerprint mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
+	}
+	accepted, rejected := sampleValidationCounts(evidence.SampleValidation, expectedPartition)
+	if accepted+rejected <= 0 {
+		return fmt.Errorf("%w: trial %q %s sample validation has no partition samples", ErrInvalidExperiment, trial.ID, expectedPartition)
+	}
+	for _, sample := range evidence.SampleValidation.Accepted {
+		if sample.Partition != expectedPartition { return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition) }
+	}
+	for _, sample := range evidence.SampleValidation.Rejected {
+		if sample.Partition != expectedPartition { return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition) }
 	}
 	if evidence.Metrics.Policy != plan.BaseInput.Performance {
 		return fmt.Errorf("%w: trial %q %s metrics policy mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
@@ -387,6 +400,13 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 		return fmt.Errorf("%w: trial %q %s total return metric: %v", ErrInvalidExperiment, trial.ID, expectedPartition, err)
 	}
 	return nil
+}
+
+func sampleValidationCounts(validation SampleWindowValidation, partition PartitionName) (int, int) {
+	for _, count := range validation.Counts {
+		if count.Partition == partition { return count.Accepted, count.Rejected }
+	}
+	return 0, 0
 }
 
 func selectionMetricValue(metrics backtest.PerformanceMetrics, metric SelectionMetric) (*big.Rat, error) {
