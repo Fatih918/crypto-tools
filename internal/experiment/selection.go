@@ -174,6 +174,10 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 	if split.DatasetFingerprint != plan.DatasetFingerprint {
 		return SelectionResult{}, fmt.Errorf("%w: split dataset does not match experiment plan", ErrInvalidExperiment)
 	}
+	if !split.Partitions[0].SourceRange.Start.Equal(plan.BaseInput.Range.Start) ||
+		!split.Partitions[len(split.Partitions)-1].SourceRange.End.Equal(plan.BaseInput.Range.End) {
+		return SelectionResult{}, fmt.Errorf("%w: chronological split range does not match experiment plan", ErrInvalidExperiment)
+	}
 	if len(candidates) != plan.TrialCount {
 		return SelectionResult{}, fmt.Errorf("%w: candidate outcome count %d does not cover all %d plan trials", ErrInvalidExperiment, len(candidates), plan.TrialCount)
 	}
@@ -278,7 +282,7 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 					decision.Reason = "validation primary metric unavailable: " + metricErr.Error()
 				} else {
 					decision.Eligible = true
-					decision.ValidationMetric = value.RatString()
+					decision.ValidationMetric = selectionMetricRawValue(candidate.Validation.Metrics, policy.PrimaryMetric)
 					eligible = append(eligible, ranked{decision: decision, value: value})
 				}
 			}
@@ -363,6 +367,15 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 			return fmt.Errorf("%w: trial %q %s %s fingerprint: %v", ErrInvalidExperiment, trial.ID, expectedPartition, name, err)
 		}
 	}
+	expectedInput, err := plan.InputForTrial(trial.Ordinal)
+	if err != nil {
+		return fmt.Errorf("%w: trial %q input reconstruction: %v", ErrInvalidExperiment, trial.ID, err)
+	}
+	expectedInput.Range = partition.UsableRange
+	expectedInputFingerprint, err := backtest.FingerprintBacktestInput(expectedInput)
+	if err != nil || evidence.InputFingerprint != expectedInputFingerprint {
+		return fmt.Errorf("%w: trial %q %s run input fingerprint mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
+	}
 	if evidence.AcceptedSamples < 0 || evidence.RejectedSamples < 0 ||
 		evidence.AcceptedSamples+evidence.RejectedSamples <= 0 {
 		return fmt.Errorf("%w: trial %q %s sample counts are invalid", ErrInvalidExperiment, trial.ID, expectedPartition)
@@ -408,6 +421,25 @@ func selectionMetricValue(metrics backtest.PerformanceMetrics, metric SelectionM
 		return nil, fmt.Errorf("metric value is missing or invalid")
 	}
 	return number, nil
+}
+
+func selectionMetricRawValue(metrics backtest.PerformanceMetrics, metric SelectionMetric) string {
+	switch metric {
+	case SelectionMetricTotalReturnPercent:
+		return metrics.TotalReturnPercent
+	case SelectionMetricNetExpectancyPerTrade:
+		return metrics.NetExpectancyPerTrade
+	case SelectionMetricAverageRealizedR:
+		return metrics.AverageRealizedR
+	case SelectionMetricMaxDrawdownPercent:
+		return metrics.MaxDrawdownPercent
+	case SelectionMetricExposurePercent:
+		return metrics.ExposurePercent
+	case SelectionMetricProfitFactor:
+		return metrics.ProfitFactor
+	default:
+		return ""
+	}
 }
 
 func overLimit(value, limit string) bool {
