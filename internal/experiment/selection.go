@@ -13,7 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
-const SelectionSchemaVersion = 1
+const SelectionSchemaVersion = 2
 
 type SelectionMetric string
 
@@ -140,6 +140,7 @@ type SelectionResult struct {
 	CandidateSetFingerprint string              `json:"candidate_set_fingerprint"`
 	Decisions               []SelectionDecision `json:"decisions"`
 	SelectedTrialID         string              `json:"selected_trial_id,omitempty"`
+	NoSelectionReason       string              `json:"no_selection_reason,omitempty"`
 	Fingerprint             string              `json:"fingerprint"`
 }
 
@@ -235,7 +236,7 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 		}
 		switch candidate.Status {
 		case TrialFailed, TrialCancelled:
-			if strings.TrimSpace(candidate.FailureReason) == "" {
+			if strings.TrimSpace(candidate.FailureReason) == "" || len(candidate.FailureReason) > 2048 || candidate.Train != nil || candidate.Validation != nil {
 				return SelectionResult{}, fmt.Errorf("%w: unsuccessful trial %q requires a failure reason", ErrInvalidExperiment, candidate.TrialID)
 			}
 			decision.Reason = string(candidate.Status) + ": " + strings.TrimSpace(candidate.FailureReason)
@@ -254,7 +255,7 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 				decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
 			}
 		case TrialSucceeded:
-			if candidate.Train == nil || candidate.Validation == nil {
+			if candidate.FailureReason != "" || candidate.Train == nil || candidate.Validation == nil {
 				return SelectionResult{}, fmt.Errorf("%w: successful trial %q requires train and validation evidence", ErrInvalidExperiment, candidate.TrialID)
 			}
 			if err := validatePartitionEvidence(*candidate.Train, PartitionTrain, plan, split, trial, executionFingerprint); err != nil {
@@ -295,7 +296,9 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 		}
 		result.Decisions = append(result.Decisions, decision)
 	}
-	if len(eligible) > 0 {
+	if len(eligible) == 0 {
+		result.NoSelectionReason = "no candidate satisfies the declared eligibility policy"
+	} else {
 		sort.Slice(eligible, func(i, j int) bool {
 			comparison := eligible[i].value.Cmp(eligible[j].value)
 			if comparison == 0 {
@@ -324,19 +327,45 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 func validatePlanForSelection(plan Plan) error {
 	if plan.SchemaVersion != ExperimentSchemaVersion || plan.TrialCount <= 0 ||
 		plan.TrialCount != len(plan.Trials) || plan.TrialCount > HardMaxTrials ||
-		plan.Fingerprint == "" || plan.DatasetFingerprint == "" {
+		plan.Fingerprint == "" || plan.DatasetFingerprint == "" || plan.DatasetCandleCount <= 0 ||
+		plan.Strategy.ID == "" || plan.Strategy.Version <= 0 || plan.ImplementationID == "" {
 		return fmt.Errorf("%w: experiment plan is incomplete", ErrInvalidExperiment)
+	}
+	if err := plan.Limits.Validate(); err != nil {
+		return fmt.Errorf("%w: resource limits: %v", ErrInvalidExperiment, err)
+	}
+	if plan.DatasetCandleCount > plan.Limits.MaxCandlesPerTrial {
+		return fmt.Errorf("%w: dataset candle count exceeds per-trial limit", ErrExperimentTooLarge)
+	}
+	if err := plan.BaseInput.Validate(); err != nil {
+		return fmt.Errorf("%w: base backtest input: %v", ErrInvalidExperiment, err)
 	}
 	if plan.BaseInput.Dataset.Fingerprint != plan.DatasetFingerprint ||
 		plan.BaseInput.Strategy.Identity != plan.Strategy ||
 		plan.BaseInput.Strategy.ImplementationID != plan.ImplementationID {
 		return fmt.Errorf("%w: experiment plan immutable identity mismatch", ErrInvalidExperiment)
 	}
+	if err := validateSelectionFingerprint(plan.Fingerprint); err != nil {
+		return fmt.Errorf("%w: plan fingerprint: %v", ErrInvalidExperiment, err)
+	}
+	if err := validateSelectionFingerprint(plan.DatasetFingerprint); err != nil {
+		return fmt.Errorf("%w: dataset fingerprint: %v", ErrInvalidExperiment, err)
+	}
 	seenIDs := make(map[string]struct{}, len(plan.Trials))
 	seenParameters := make(map[string]struct{}, len(plan.Trials))
 	for ordinal, trial := range plan.Trials {
-		if trial.ID == "" || trial.Ordinal != ordinal || trial.ParameterFingerprint == "" || trial.BacktestInputFingerprint == "" {
+		if trial.ID != trialID(plan.Fingerprint, ordinal) || trial.Ordinal != ordinal || trial.ParameterFingerprint == "" || trial.BacktestInputFingerprint == "" {
 			return fmt.Errorf("%w: experiment plan contains invalid trial identity", ErrInvalidExperiment)
+		}
+		if err := validateSelectionFingerprint(trial.ParameterFingerprint); err != nil {
+			return fmt.Errorf("%w: trial %d parameter fingerprint: %v", ErrInvalidExperiment, ordinal, err)
+		}
+		if err := validateSelectionFingerprint(trial.BacktestInputFingerprint); err != nil {
+			return fmt.Errorf("%w: trial %d input fingerprint: %v", ErrInvalidExperiment, ordinal, err)
+		}
+		parameterSum := sha256.Sum256(trial.Parameters)
+		if hex.EncodeToString(parameterSum[:]) != trial.ParameterFingerprint || !json.Valid(trial.Parameters) {
+			return fmt.Errorf("%w: trial %q normalized parameters or fingerprint are invalid", ErrInvalidExperiment, trial.ID)
 		}
 		if _, exists := seenIDs[trial.ID]; exists {
 			return fmt.Errorf("%w: experiment plan contains duplicate trial IDs", ErrInvalidExperiment)
@@ -416,37 +445,126 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 	if err != nil || validationFingerprint != evidence.SampleValidation.Fingerprint {
 		return fmt.Errorf("%w: trial %q %s sample validation fingerprint mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
+	if err := validatePartitionSampleValidation(evidence.SampleValidation, expectedPartition, split); err != nil {
+		return fmt.Errorf("%w: trial %q %s sample validation: %v", ErrInvalidExperiment, trial.ID, expectedPartition, err)
+	}
 	accepted, rejected := sampleValidationCounts(evidence.SampleValidation, expectedPartition)
-	if accepted+rejected <= 0 || len(evidence.SampleValidation.Accepted) != accepted || len(evidence.SampleValidation.Rejected) != rejected {
-		return fmt.Errorf("%w: trial %q %s sample validation has no partition samples", ErrInvalidExperiment, trial.ID, expectedPartition)
-	}
 	if evidence.Metrics.TradeCount != accepted+rejected {
-		return fmt.Errorf("%w: trial %q %s metric trade count does not reconcile with trade-backed sample provenance", ErrInvalidExperiment, trial.ID, expectedPartition)
-	}
-	for _, sample := range evidence.SampleValidation.Accepted {
-		if sample.Partition != expectedPartition {
-			return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition)
-		}
-	}
-	for _, sample := range evidence.SampleValidation.Rejected {
-		if sample.Partition != expectedPartition {
-			return fmt.Errorf("%w: trial %q %s sample validation contains another partition", ErrInvalidExperiment, trial.ID, expectedPartition)
-		}
-	}
-	if len(evidence.SampleValidation.Counts) != 3 || evidence.SampleValidation.Counts[0].Partition != PartitionTrain || evidence.SampleValidation.Counts[1].Partition != PartitionValidation || evidence.SampleValidation.Counts[2].Partition != PartitionTest {
-		return fmt.Errorf("%w: trial %q %s sample validation partition counts are malformed", ErrInvalidExperiment, trial.ID, expectedPartition)
-	}
-	if len(evidence.SampleValidation.Accepted) > 0 {
-		acceptedCheck, err := ValidateSampleWindows(split, evidence.SampleValidation.Accepted)
-		if err != nil || len(acceptedCheck.Rejected) != 0 {
-			return fmt.Errorf("%w: trial %q %s accepted sample windows do not pass temporal validation", ErrInvalidExperiment, trial.ID, expectedPartition)
-		}
+		return fmt.Errorf("%w: trial %q %s metric trade count does not reconcile with sample provenance", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
 	if evidence.Metrics.Policy != plan.BaseInput.Performance {
 		return fmt.Errorf("%w: trial %q %s metrics policy mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
+	if err := validateSelectionMetrics(evidence.Metrics); err != nil {
+		return fmt.Errorf("%w: trial %q %s metrics: %v", ErrInvalidExperiment, trial.ID, expectedPartition, err)
+	}
 	if _, err := selectionMetricValue(evidence.Metrics, SelectionMetricTotalReturnPercent); err != nil {
 		return fmt.Errorf("%w: trial %q %s total return metric: %v", ErrInvalidExperiment, trial.ID, expectedPartition, err)
+	}
+	return nil
+}
+
+
+func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName, split LeakageSafeSplit) error {
+	if validation.SchemaVersion != SampleWindowValidationSchemaVersion ||
+		len(validation.Accepted)+len(validation.Rejected) == 0 ||
+		len(validation.Accepted)+len(validation.Rejected) > MaxSampleWindows {
+		return fmt.Errorf("sample validation schema or sample count is invalid")
+	}
+	counts := make(map[PartitionName]PartitionSampleCount, len(validation.Counts))
+	for _, count := range validation.Counts {
+		if _, exists := counts[count.Partition]; exists || count.Accepted < 0 || count.Rejected < 0 {
+			return fmt.Errorf("sample validation partition counts are duplicated or negative")
+		}
+		counts[count.Partition] = count
+	}
+	if len(counts) != 3 {
+		return fmt.Errorf("sample validation must contain exactly three partition counts")
+	}
+	for _, name := range []PartitionName{PartitionTrain, PartitionValidation, PartitionTest} {
+		count, exists := counts[name]
+		if !exists {
+			return fmt.Errorf("sample validation partition counts are incomplete")
+		}
+		if name != expected && (count.Accepted != 0 || count.Rejected != 0) {
+			return fmt.Errorf("partition evidence contains samples from another partition")
+		}
+	}
+	partitionIndex := map[PartitionName]int{PartitionTrain: 0, PartitionValidation: 1, PartitionTest: 2}[expected]
+	usable := backtestRange{start: split.Partitions[partitionIndex].UsableRange.Start, end: split.Partitions[partitionIndex].UsableRange.End}
+	seen := make(map[string]struct{}, len(validation.Accepted)+len(validation.Rejected))
+	for _, sample := range validation.Accepted {
+		if sample.Partition != expected || strings.TrimSpace(sample.SampleID) == "" || sample.SampleID != strings.TrimSpace(sample.SampleID) {
+			return fmt.Errorf("accepted sample has invalid identity or partition")
+		}
+		if _, exists := seen[sample.SampleID]; exists {
+			return fmt.Errorf("sample ID is duplicated")
+		}
+		seen[sample.SampleID] = struct{}{}
+		if reason := validateSampleWindow(sample, usable); reason != "" {
+			return fmt.Errorf("accepted sample %q fails temporal validation: %s", sample.SampleID, reason)
+		}
+	}
+	for _, sample := range validation.Rejected {
+		if sample.Partition != expected || strings.TrimSpace(sample.SampleID) == "" ||
+			sample.SampleID != strings.TrimSpace(sample.SampleID) || strings.TrimSpace(sample.Reason) == "" {
+			return fmt.Errorf("rejected sample has invalid identity, partition, or reason")
+		}
+		if _, exists := seen[sample.SampleID]; exists {
+			return fmt.Errorf("sample ID is duplicated")
+		}
+		seen[sample.SampleID] = struct{}{}
+	}
+	count := counts[expected]
+	if count.Accepted != len(validation.Accepted) || count.Rejected != len(validation.Rejected) {
+		return fmt.Errorf("partition counts do not reconcile with sample records")
+	}
+	return nil
+}
+
+func validateSelectionMetrics(metrics backtest.PerformanceMetrics) error {
+	if metrics.TradeCount < 0 {
+		return fmt.Errorf("trade count cannot be negative")
+	}
+	if (metrics.TradeCount > 0 && metrics.TradeMetricsStatus != backtest.MetricAvailable) ||
+		(metrics.TradeCount == 0 && metrics.TradeMetricsStatus != backtest.MetricUnavailable) {
+		return fmt.Errorf("trade metric availability does not reconcile with trade count")
+	}
+	if (metrics.TradeCount > 0 && metrics.ProfitFactorStatus == backtest.MetricUnavailable) ||
+		(metrics.TradeCount == 0 && metrics.ProfitFactorStatus != backtest.MetricUnavailable) {
+		return fmt.Errorf("profit factor availability does not reconcile with trade count")
+	}
+	for name, status := range map[string]backtest.MetricAvailability{
+		"trade metrics": metrics.TradeMetricsStatus,
+		"profit factor": metrics.ProfitFactorStatus,
+	} {
+		if status != backtest.MetricAvailable && status != backtest.MetricUnavailable && status != backtest.MetricUndefined {
+			return fmt.Errorf("%s availability status is invalid", name)
+		}
+	}
+	for name, value := range map[string]string{
+		"total return": metrics.TotalReturnPercent,
+		"maximum drawdown": metrics.MaxDrawdownPercent,
+		"exposure": metrics.ExposurePercent,
+	} {
+		if _, err := parseSelectionDecimal(value); err != nil {
+			return fmt.Errorf("%s metric: %w", name, err)
+		}
+	}
+	if metrics.TradeMetricsStatus == backtest.MetricAvailable {
+		for name, value := range map[string]string{
+			"net expectancy": metrics.NetExpectancyPerTrade,
+			"average realized R": metrics.AverageRealizedR,
+		} {
+			if _, err := parseSelectionDecimal(value); err != nil {
+				return fmt.Errorf("%s metric: %w", name, err)
+			}
+		}
+	}
+	if metrics.ProfitFactorStatus == backtest.MetricAvailable {
+		if _, err := parseSelectionDecimal(metrics.ProfitFactor); err != nil {
+			return fmt.Errorf("profit factor metric: %w", err)
+		}
 	}
 	return nil
 }
@@ -558,7 +676,8 @@ func fingerprintSelectionResult(result SelectionResult) (string, error) {
 		CandidateSetFingerprint string              `json:"candidate_set_fingerprint"`
 		Decisions               []SelectionDecision `json:"decisions"`
 		SelectedTrialID         string              `json:"selected_trial_id,omitempty"`
-	}{result.SchemaVersion, result.PlanFingerprint, result.DatasetFingerprint, result.SourceSplit, result.LeakageSafeSplit, result.PolicyFingerprint, result.CandidateSetFingerprint, result.Decisions, result.SelectedTrialID}
+		NoSelectionReason       string              `json:"no_selection_reason,omitempty"`
+	}{result.SchemaVersion, result.PlanFingerprint, result.DatasetFingerprint, result.SourceSplit, result.LeakageSafeSplit, result.PolicyFingerprint, result.CandidateSetFingerprint, result.Decisions, result.SelectedTrialID, result.NoSelectionReason}
 	return hashSelectionValue(payload)
 }
 
