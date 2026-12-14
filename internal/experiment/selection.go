@@ -34,14 +34,14 @@ const (
 )
 
 type SelectionPolicy struct {
-	ID                         string            `json:"id"`
-	Version                    int               `json:"version"`
-	PrimaryMetric              SelectionMetric   `json:"primary_metric"`
-	Direction                  SelectionDirection `json:"direction"`
-	MinTrainSamples            int               `json:"min_train_samples"`
-	MinValidationSamples       int               `json:"min_validation_samples"`
-	MaxValidationDrawdownPct   string            `json:"max_validation_drawdown_percent,omitempty"`
-	MaxValidationExposurePct   string            `json:"max_validation_exposure_percent,omitempty"`
+	ID                       string             `json:"id"`
+	Version                  int                `json:"version"`
+	PrimaryMetric            SelectionMetric    `json:"primary_metric"`
+	Direction                SelectionDirection `json:"direction"`
+	MinTrainSamples          int                `json:"min_train_samples"`
+	MinValidationSamples     int                `json:"min_validation_samples"`
+	MaxValidationDrawdownPct string             `json:"max_validation_drawdown_percent,omitempty"`
+	MaxValidationExposurePct string             `json:"max_validation_exposure_percent,omitempty"`
 }
 
 func (p SelectionPolicy) Validate() error {
@@ -104,13 +104,13 @@ type PartitionSelectionEvidence struct {
 }
 
 type TrialSelectionEvidence struct {
-	TrialID              string                        `json:"trial_id"`
-	Ordinal              int                           `json:"ordinal"`
-	ParameterFingerprint string                        `json:"parameter_fingerprint"`
-	Status               TrialTerminalStatus            `json:"status"`
-	FailureReason        string                        `json:"failure_reason,omitempty"`
-	Train                *PartitionSelectionEvidence   `json:"train,omitempty"`
-	Validation           *PartitionSelectionEvidence   `json:"validation,omitempty"`
+	TrialID              string                      `json:"trial_id"`
+	Ordinal              int                         `json:"ordinal"`
+	ParameterFingerprint string                      `json:"parameter_fingerprint"`
+	Status               TrialTerminalStatus         `json:"status"`
+	FailureReason        string                      `json:"failure_reason,omitempty"`
+	Train                *PartitionSelectionEvidence `json:"train,omitempty"`
+	Validation           *PartitionSelectionEvidence `json:"validation,omitempty"`
 }
 
 type SelectionDecision struct {
