@@ -28,8 +28,7 @@ func NewExperimentPartitionExecutionRepository(db experimentDB) (*ExperimentPart
 }
 
 // Store persists a deterministic train/validation execution identity and its
-// leakage-safe split as immutable JSON. The identity is rebuilt against the
-// persisted plan before any write; callers cannot persist a hand-crafted range.
+// leakage-safe split as immutable JSON.
 func (r *ExperimentPartitionExecutionRepository) Store(
 	ctx context.Context,
 	experimentID string,
@@ -40,9 +39,11 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 	if r == nil || r.db == nil {
 		return false, errors.New("partition execution repository is not initialized")
 	}
-	if tx == nil {
-		return false, errors.New("partition execution transaction is required")
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin partition execution persistence: %w", err)
 	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
 	created, err := r.StoreInTx(ctx, tx, experimentID, execution, split, createdAt)
 	if err != nil {
 		return false, err
@@ -54,8 +55,7 @@ func (r *ExperimentPartitionExecutionRepository) Store(
 }
 
 // StoreInTx persists an immutable partition execution within a caller-owned
-// transaction. This allows partition identity and its compute-job admission to
-// commit or roll back atomically.
+// transaction. Partition identity and later queue admission can commit atomically.
 func (r *ExperimentPartitionExecutionRepository) StoreInTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -64,18 +64,13 @@ func (r *ExperimentPartitionExecutionRepository) StoreInTx(
 	split experiment.LeakageSafeSplit,
 	createdAt time.Time,
 ) (bool, error) {
-	if r == nil || r.db == nil {
-		return false, errors.New("partition execution repository is not initialized")
+	if r == nil || r.db == nil || tx == nil {
+		return false, errors.New("partition execution repository and transaction are required")
 	}
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
 		createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: canonical experiment ID and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
 	}
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return false, fmt.Errorf("begin partition execution persistence: %w", err)
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
 
 	var planPayload string
 	if err := tx.QueryRow(ctx, `SELECT plan_payload::text FROM cip.experiments
@@ -150,8 +145,7 @@ func (r *ExperimentPartitionExecutionRepository) StoreInTx(
 	return false, nil
 }
 
-// Get loads the immutable identity and split, then rebuilds the identity against
-// the persisted plan so JSON/column tampering cannot silently alter execution.
+// Get loads and integrity-checks an immutable partition execution.
 func (r *ExperimentPartitionExecutionRepository) Get(
 	ctx context.Context,
 	experimentID, executionID string,
@@ -159,38 +153,37 @@ func (r *ExperimentPartitionExecutionRepository) Get(
 	if r == nil || r.db == nil {
 		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution repository is not initialized")
 	}
-	if tx == nil {
-		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution transaction is required")
-	}
-	execution, split, err := r.GetInTx(ctx, tx, experimentID, executionID)
-	if err != nil {
-		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, err
-	}
-	return execution, split, nil
-}
-
-// GetInTx loads and integrity-checks a partition execution using a caller-owned
-// transaction, enabling consistent orchestration and evidence reads.
-func (r *ExperimentPartitionExecutionRepository) GetInTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	experimentID, executionID string,
-) (experiment.PartitionExecution, experiment.LeakageSafeSplit, error) {
-	if r == nil || r.db == nil {
-		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution repository is not initialized")
-	}
-	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
-		strings.TrimSpace(executionID) != executionID || executionID == "" {
-		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("%w: experiment and execution IDs are required", ErrInvalidExperimentRecord)
-	}
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("begin partition execution read: %w", err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
+	execution, split, err := r.GetInTx(ctx, tx, experimentID, executionID)
+	if err != nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("commit partition execution read: %w", err)
+	}
+	return execution, split, nil
+}
+
+// GetInTx loads and verifies a partition execution using a caller-owned transaction.
+func (r *ExperimentPartitionExecutionRepository) GetInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	experimentID, executionID string,
+) (experiment.PartitionExecution, experiment.LeakageSafeSplit, error) {
+	if r == nil || r.db == nil || tx == nil {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, errors.New("partition execution repository and transaction are required")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
+		strings.TrimSpace(executionID) != executionID || executionID == "" {
+		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("%w: experiment and execution IDs are required", ErrInvalidExperimentRecord)
+	}
 
 	var planPayload, executionPayload, splitPayload string
-	err = tx.QueryRow(ctx, `SELECT e.plan_payload::text, p.execution_payload::text, p.split_payload::text
+	err := tx.QueryRow(ctx, `SELECT e.plan_payload::text, p.execution_payload::text, p.split_payload::text
 		FROM cip.experiment_partition_executions p
 		JOIN cip.experiments e ON e.experiment_id=p.experiment_id
 		WHERE p.experiment_id=$1 AND p.partition_execution_id=$2`,
@@ -216,9 +209,6 @@ func (r *ExperimentPartitionExecutionRepository) GetInTx(
 	expected, _, err := experiment.BuildPartitionExecution(plan, execution.TrialID, split, execution.Partition)
 	if err != nil || !reflect.DeepEqual(expected, execution) {
 		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("%w: persisted partition execution failed identity verification", ErrInvalidExperimentRecord)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return experiment.PartitionExecution{}, experiment.LeakageSafeSplit{}, fmt.Errorf("commit partition execution read: %w", err)
 	}
 	return execution, split, nil
 }
