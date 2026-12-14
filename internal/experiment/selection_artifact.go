@@ -143,6 +143,14 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 	if err := artifact.Policy.Validate(); err != nil {
 		return err
 	}
+	expectedPolicyFingerprint, err := fingerprintSelectionPolicy(artifact.Policy)
+	if err != nil || expectedPolicyFingerprint != artifact.PolicyFingerprint {
+		return fmt.Errorf("%w: selection policy fingerprint mismatch", ErrInvalidExperiment)
+	}
+	if !artifact.LeakageSafeSplit.Partitions[0].SourceRange.Start.Equal(plan.BaseInput.Range.Start) ||
+		!artifact.LeakageSafeSplit.Partitions[len(artifact.LeakageSafeSplit.Partitions)-1].SourceRange.End.Equal(plan.BaseInput.Range.End) {
+		return fmt.Errorf("%w: selection artifact split does not cover immutable plan range", ErrInvalidExperiment)
+	}
 	if err := validateSelectionFingerprint(artifact.PolicyFingerprint); err != nil {
 		return fmt.Errorf("%w: policy fingerprint: %v", ErrInvalidExperiment, err)
 	}
@@ -209,6 +217,20 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 			if decision.Reason != string(candidate.Status)+": "+strings.TrimSpace(candidate.FailureReason) {
 				return fmt.Errorf("%w: unsuccessful candidate %q failure reason differs from selection decision", ErrInvalidExperiment, candidate.TrialID)
 			}
+		}
+		if (candidate.Train == nil) != (decision.TrainEvidence == "") ||
+			(candidate.Validation == nil) != (decision.ValidationEvidence == "") {
+			return fmt.Errorf("%w: candidate %q evidence references differ from selection decision", ErrInvalidExperiment, candidate.TrialID)
+		}
+		if candidate.Train != nil &&
+			(candidate.Train.AcceptedSamples != decision.TrainAcceptedSamples ||
+				candidate.Train.RejectedSamples != decision.TrainRejectedSamples) {
+			return fmt.Errorf("%w: candidate %q train sample counts differ from selection decision", ErrInvalidExperiment, candidate.TrialID)
+		}
+		if candidate.Validation != nil &&
+			(candidate.Validation.AcceptedSamples != decision.ValidationAcceptedSamples ||
+				candidate.Validation.RejectedSamples != decision.ValidationRejectedSamples) {
+			return fmt.Errorf("%w: candidate %q validation sample counts differ from selection decision", ErrInvalidExperiment, candidate.TrialID)
 		}
 	}
 	fingerprint, err := fingerprintSelectionArtifact(artifact)
