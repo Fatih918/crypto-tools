@@ -207,6 +207,7 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 	ranked := make([]rankedCandidate, 0, len(plan.Trials))
 	var commonExecutionFingerprint string
 	var commonMetricPolicy backtest.PerformancePolicy
+	var aggregateSampleCount int64
 	for _, trial := range plan.Trials {
 		item, exists := byID[trial.ID]
 		if !exists {
@@ -217,7 +218,7 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 			ParameterFingerprint: trial.ParameterFingerprint, Status: item.Status,
 		}
 		if item.Status != TrialSucceeded {
-			if strings.TrimSpace(item.FailureReason) == "" || item.Train != nil || item.Validation != nil {
+			if strings.TrimSpace(item.FailureReason) == "" || len(item.FailureReason) > 2048 || item.Train != nil || item.Validation != nil {
 				return SelectionResult{}, fmt.Errorf("%w: unsuccessful trial %q must have a reason and no partition results", ErrInvalidExperiment, trial.ID)
 			}
 			candidate.IneligibleReason = item.FailureReason
@@ -255,6 +256,11 @@ func SelectParameters(plan Plan, split LeakageSafeSplit, policy SelectionPolicy,
 		candidate.ValidationResultFingerprint = item.Validation.ResultFingerprint
 		candidate.ValidationSampleValidationFingerprint = item.Validation.SampleValidation.Fingerprint
 		candidate.ExecutionFingerprint = item.Validation.ExecutionFingerprint
+		aggregateSampleCount += int64(len(item.Train.SampleValidation.Accepted) + len(item.Train.SampleValidation.Rejected) +
+			len(item.Validation.SampleValidation.Accepted) + len(item.Validation.SampleValidation.Rejected))
+		if aggregateSampleCount > plan.Limits.MaxTotalCandles {
+			return SelectionResult{}, fmt.Errorf("%w: selection sample evidence exceeds the experiment aggregate candle budget", ErrExperimentTooLarge)
+		}
 		trainCount := acceptedSampleCount(item.Train.SampleValidation, PartitionTrain)
 		validationCount := acceptedSampleCount(item.Validation.SampleValidation, PartitionValidation)
 		trainRejected := rejectedSampleCount(item.Train.SampleValidation, PartitionTrain)
@@ -481,6 +487,10 @@ func validateSelectionPartitionEvidence(item SelectionPartitionEvidence, expecte
 }
 
 func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName, split LeakageSafeSplit) error {
+	if len(validation.Accepted)+len(validation.Rejected) == 0 ||
+		len(validation.Accepted)+len(validation.Rejected) > MaxSampleWindows {
+		return errors.New("sample validation evidence count is outside supported bounds")
+	}
 	counts := make(map[PartitionName]PartitionSampleCount, len(validation.Counts))
 	for _, count := range validation.Counts {
 		if _, exists := counts[count.Partition]; exists {
