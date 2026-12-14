@@ -227,7 +227,6 @@ func TestSelectParametersRejectsIncompleteOrNonTerminalCandidateSet(t *testing.T
 
 func TestSelectParametersRejectsDatasetSplitExecutionAndPartitionMismatch(t *testing.T) {
 	plan, split := selectionPlanFixture(t)
-	base := selectionEvidenceFixture(t, plan, split, []string{"10", "12"})
 	tests := []struct {
 		name   string
 		mutate func([]SelectionTrialEvidence)
