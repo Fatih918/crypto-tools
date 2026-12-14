@@ -212,6 +212,20 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 					return fmt.Errorf("%w: candidate %q %s %s fingerprint: %v", ErrInvalidExperiment, candidate.TrialID, item.partition, name, err)
 				}
 			}
+			expectedInput, err := plan.InputForTrial(candidate.Ordinal)
+			if err != nil {
+				return fmt.Errorf("%w: reconstruct candidate %q input: %v", ErrInvalidExperiment, candidate.TrialID, err)
+			}
+			for _, partition := range artifact.LeakageSafeSplit.Partitions {
+				if partition.Name == item.partition {
+					expectedInput.Range = partition.UsableRange
+					break
+				}
+			}
+			expectedInputFingerprint, err := backtest.FingerprintBacktestInput(expectedInput)
+			if err != nil || expectedInputFingerprint != item.ref.InputFingerprint {
+				return fmt.Errorf("%w: candidate %q %s input fingerprint does not match immutable plan", ErrInvalidExperiment, candidate.TrialID, item.partition)
+			}
 		}
 		if candidate.Status == TrialFailed || candidate.Status == TrialCancelled {
 			if decision.Reason != string(candidate.Status)+": "+strings.TrimSpace(candidate.FailureReason) {
