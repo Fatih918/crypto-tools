@@ -310,12 +310,12 @@ func (r PortfolioOrderRejection) Validate() error {
 type PortfolioSimulationResult struct {
 	RunID              string                    `json:"run_id"`
 	DatasetFingerprint string                    `json:"dataset_fingerprint,omitempty"`
-	TradingCosts TradingCostPolicy         `json:"trading_costs"`
-	CarryCosts   CarryCostPolicy           `json:"carry_costs"`
-	CarryRecords []PortfolioCarryRecord    `json:"carry_records"`
-	Trades       []TradeRecord             `json:"trades"`
-	Equity       []PortfolioEquityPoint    `json:"equity"`
-	Rejections   []PortfolioOrderRejection `json:"rejections"`
+	TradingCosts       TradingCostPolicy         `json:"trading_costs"`
+	CarryCosts         CarryCostPolicy           `json:"carry_costs"`
+	CarryRecords       []PortfolioCarryRecord    `json:"carry_records"`
+	Trades             []TradeRecord             `json:"trades"`
+	Equity             []PortfolioEquityPoint    `json:"equity"`
+	Rejections         []PortfolioOrderRejection `json:"rejections"`
 }
 
 func (r PortfolioSimulationResult) Validate() error {
