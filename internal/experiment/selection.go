@@ -263,8 +263,8 @@ func BuildSelection(plan Plan, split LeakageSafeSplit, policy SelectionPolicy, c
 			}
 			decision.TrainEvidence = fingerprintEvidence(*candidate.Train)
 			decision.ValidationEvidence = fingerprintEvidence(*candidate.Validation)
-			decision.TrainAcceptedSamples, decision.TrainRejectedSamples = candidate.Train.AcceptedSamples, candidate.Train.RejectedSamples
-			decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = candidate.Validation.AcceptedSamples, candidate.Validation.RejectedSamples
+			decision.TrainAcceptedSamples, decision.TrainRejectedSamples = sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
+			decision.ValidationAcceptedSamples, decision.ValidationRejectedSamples = sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
 
 			trainAccepted, _ := sampleValidationCounts(candidate.Train.SampleValidation, PartitionTrain)
 			validationAccepted, _ := sampleValidationCounts(candidate.Validation.SampleValidation, PartitionValidation)
@@ -384,7 +384,7 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 		return fmt.Errorf("%w: trial %q %s sample validation fingerprint mismatch", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
 	accepted, rejected := sampleValidationCounts(evidence.SampleValidation, expectedPartition)
-	if accepted+rejected <= 0 {
+	if accepted+rejected <= 0 || len(evidence.SampleValidation.Accepted) != accepted || len(evidence.SampleValidation.Rejected) != rejected {
 		return fmt.Errorf("%w: trial %q %s sample validation has no partition samples", ErrInvalidExperiment, trial.ID, expectedPartition)
 	}
 	for _, sample := range evidence.SampleValidation.Accepted {
