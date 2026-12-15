@@ -15,8 +15,8 @@ import (
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
-	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type partitionRetryOncePipeline struct {
@@ -232,4 +232,3 @@ func executePartitionTerminalAcceptance(
 	return partitionTerminalAcceptanceResult{job:completed,runID:runID,eventType:eventType,errorCode:errorCode,runStatus:manifest.Status}
 }
 
-var _ = workerprotocol.JobEnvelope{}
