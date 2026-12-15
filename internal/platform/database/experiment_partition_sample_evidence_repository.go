@@ -23,10 +23,10 @@ var (
 // ExperimentPartitionSampleEvidenceRepository stores the compact provenance
 // artifact. The M13 result repository remains the authoritative trade ledger.
 type ExperimentPartitionSampleEvidenceRepository struct {
-	db          backtestRunDB
-	executions  *ExperimentPartitionExecutionRepository
-	results     *BacktestResultRepository
-	runs        *BacktestRunRepository
+	db         backtestRunDB
+	executions *ExperimentPartitionExecutionRepository
+	results    *BacktestResultRepository
+	runs       *BacktestRunRepository
 }
 
 func NewExperimentPartitionSampleEvidenceRepository(db backtestRunDB) (*ExperimentPartitionSampleEvidenceRepository, error) {
