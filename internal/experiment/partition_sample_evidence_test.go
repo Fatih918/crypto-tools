@@ -157,3 +157,31 @@ func partitionEvidenceSimulationFixture(datasetFingerprint string, trades ...bac
 		Rejections: []backtest.PortfolioOrderRejection{},
 	}
 }
+
+
+func TestBuildPartitionSampleEvidencePreservesSuccessfulZeroTradeRun(t *testing.T) {
+	execution, event, split, _ := partitionSampleEvidenceFixture(t, PartitionTrain)
+	simulation := partitionEvidenceSimulationFixture(split.DatasetFingerprint)
+	event.BacktestRunID = simulation.RunID
+
+	artifact, err := BuildPartitionSampleEvidence("experiment-zero-trades", execution, event, split, simulation)
+	if err != nil {
+		t.Fatalf("build zero-trade evidence: %v", err)
+	}
+	if len(artifact.Windows) != 0 ||
+		len(artifact.Validation.Accepted) != 0 ||
+		len(artifact.Validation.Rejected) != 0 {
+		t.Fatalf("zero-trade evidence must remain explicitly empty: %+v", artifact)
+	}
+	if len(artifact.Validation.Counts) != 3 {
+		t.Fatalf("zero-trade evidence lost partition counts: %+v", artifact.Validation.Counts)
+	}
+	for _, count := range artifact.Validation.Counts {
+		if count.Accepted != 0 || count.Rejected != 0 {
+			t.Fatalf("zero-trade evidence has non-zero count: %+v", count)
+		}
+	}
+	if err := ValidatePartitionSampleEvidence(artifact, execution, event, split, simulation); err != nil {
+		t.Fatalf("validate reconstructed zero-trade evidence: %v", err)
+	}
+}
