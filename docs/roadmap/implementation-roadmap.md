@@ -359,3 +359,8 @@ Implemented in this increment: migration `000016_create_partition_evidence_assem
 ### M14.5.4.5.3.6 — Automatic evidence assembly processor
 
 Implemented in this increment: the worker runs a bounded PostgreSQL outbox processor alongside the compute supervisor. Claims use `FOR UPDATE SKIP LOCKED`, a per-claim fencing token, a ten-minute lease, and crash recovery for expired processing rows. Evidence is reconstructed only through the integrity-verifying partition evidence repository; successful zero-trade runs therefore produce explicit empty evidence without fabricated samples. Successful assembly marks the outbox completed. Failures use bounded exponential retry (maximum eight attempts); exhausted attempts become terminal failed records with the error retained. The processor does not mutate successful partition or M13 lifecycle records. The next acceptance increment must exercise PostgreSQL concurrency, lease recovery, retry exhaustion, and worker shutdown behavior before this processor is treated as fully validated.
+
+
+### M14.5.4.5.3.7 — Evidence assembly processor PostgreSQL acceptance
+
+Acceptance coverage now exercises two concurrent processor instances claiming separate rows, recovery of an expired processing lease, a transient evidence persistence failure followed by retry, and successful assembly of zero-trade train/validation results. The test reads each persisted artifact through the integrity-verifying repository and checks that zero samples are explicitly represented with `sample_count = 0`. It also confirms that both partition jobs and M13 runs were already successful before evidence assembly. Retry exhaustion and worker-process shutdown remain separate hardening checks; this test does not claim those paths are certified.
