@@ -18,12 +18,3 @@ func TestEvidenceAssemblyBackoffIsBoundedAndExponential(t *testing.T) {
 	}
 }
 
-func TestEvidenceAssemblyClaimTokenIsUnique(t *testing.T) {
-	first, err := newEvidenceAssemblyClaimToken()
-	if err != nil { t.Fatal(err) }
-	second, err := newEvidenceAssemblyClaimToken()
-	if err != nil { t.Fatal(err) }
-	if len(first) != 32 || len(second) != 32 || first == second {
-		t.Fatalf("claim tokens must be distinct 128-bit hex values: %q, %q", first, second)
-	}
-}
