@@ -17,6 +17,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type concurrentEvidenceStore struct {
@@ -601,9 +602,7 @@ func (s *cancellationEvidenceStore) Store(ctx context.Context, _, _ string, _ ti
 	return domainExperiment.PartitionSampleEvidence{}, false, ctx.Err()
 }
 
-func resetEvidenceOutboxTask(t *testing.T, ctx context.Context, pool interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, experimentID, executionID string) {
+func resetEvidenceOutboxTask(t *testing.T, ctx context.Context, pool *pgxpool.Pool, experimentID, executionID string) {
 	t.Helper()
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
 		SET status='pending', attempts=0, available_at=NOW()-INTERVAL '1 second',
