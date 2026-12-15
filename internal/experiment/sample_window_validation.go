@@ -67,8 +67,8 @@ func ValidateSampleWindows(split LeakageSafeSplit, samples []SampleWindow) (Samp
 	if err := validateLeakageSafeSplit(split); err != nil {
 		return SampleWindowValidation{}, fmt.Errorf("%w: validate leakage-safe split: %v", ErrInvalidExperiment, err)
 	}
-	if len(samples) == 0 || len(samples) > MaxSampleWindows {
-		return SampleWindowValidation{}, fmt.Errorf("%w: sample window count must be between 1 and %d", ErrInvalidExperiment, MaxSampleWindows)
+	if len(samples) > MaxSampleWindows {
+		return SampleWindowValidation{}, fmt.Errorf("%w: sample window count must not exceed %d", ErrInvalidExperiment, MaxSampleWindows)
 	}
 
 	partitions := make(map[PartitionName]backtestRange, len(split.Partitions))
@@ -279,10 +279,6 @@ func BuildTradeSampleWindows(
 	if err := simulation.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: validate portfolio simulation result: %v", ErrInvalidExperiment, err)
 	}
-	if len(simulation.Trades) == 0 {
-		return nil, fmt.Errorf("%w: no realized trades are available for sample-window construction", ErrInvalidExperiment)
-	}
-
 	windows := make([]SampleWindow, 0, len(simulation.Trades))
 	seenCandidates := make(map[string]struct{}, len(simulation.Trades))
 	for i, trade := range simulation.Trades {
