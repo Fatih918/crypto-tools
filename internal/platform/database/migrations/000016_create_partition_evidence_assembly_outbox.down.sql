@@ -1,1 +1,3 @@
 DROP TABLE IF EXISTS cip.experiment_partition_evidence_assembly_outbox;
+ALTER TABLE cip.experiment_partition_executions
+    DROP CONSTRAINT IF EXISTS experiment_partition_executions_experiment_id_pair_unique;
