@@ -10,7 +10,8 @@ Bind realized trade-backed sample provenance to the exact successful M13 run pro
 
 - experiment, partition execution, and candidate trial IDs;
 - exact train or validation partition;
-- M13 run ID and successful partition event result fingerprint;
+- M13 run ID, successful attempt number, UTC completion timestamp, and event result fingerprint;
+- immutable experiment plan fingerprint;
 - immutable partition M13 input fingerprint;
 - dataset and leakage-safe split fingerprints;
 - deterministically ordered raw sample windows;
