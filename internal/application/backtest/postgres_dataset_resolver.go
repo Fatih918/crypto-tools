@@ -214,7 +214,7 @@ func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db dat
 
 	// The fingerprint identifies the full immutable source dataset, while the
 	// strategy and portfolio must see only candles in the partition range.
-	if input.Range != sourceRange {
+	if !input.Range.Start.Equal(sourceRange.Start) || !input.Range.End.Equal(sourceRange.End) {
 		partitionObservations := make([]marketdata.Candle, 0, len(snapshot.Observations))
 		for _, candle := range snapshot.Observations {
 			if !candle.OpenTime.Before(input.Range.Start) && candle.OpenTime.Before(input.Range.End) {
