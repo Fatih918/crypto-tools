@@ -205,7 +205,7 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 		p.lease.Microseconds(),
 		p.maxAttempts,
 		p.experimentID,
-		)
+	)
 	if err != nil {
 		return nil, fmt.Errorf("expire exhausted evidence claims: %w", err)
 	}
@@ -234,7 +234,7 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 		p.maxAttempts,
 		p.batchSize,
 		p.experimentID,
-		)
+	)
 	if err != nil {
 		return nil, fmt.Errorf("claim evidence outbox tasks: %w", err)
 	}
