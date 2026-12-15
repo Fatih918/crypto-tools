@@ -2,8 +2,6 @@ package experiment
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,7 +9,6 @@ import (
 	"time"
 
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -46,7 +43,6 @@ type PartitionEvidenceAssemblyProcessor struct {
 	maxAttempts int
 	lease time.Duration
 	pollInterval time.Duration
-	now func() time.Time
 }
 
 type PartitionEvidenceAssemblyConfig struct {
@@ -77,7 +73,7 @@ func NewPartitionEvidenceAssemblyProcessor(pool *pgxpool.Pool, store partitionEv
 	return &PartitionEvidenceAssemblyProcessor{
 		pool: pool, store: store, logger: cfg.Logger, workerID: cfg.WorkerID,
 		batchSize: cfg.BatchSize, maxAttempts: cfg.MaxAttempts, lease: cfg.Lease,
-		pollInterval: cfg.PollInterval, now: time.Now,
+		pollInterval: cfg.PollInterval,
 	}, nil
 }
 
@@ -136,8 +132,8 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 	_, err = tx.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
 		SET status='failed', locked_at=NULL, claim_token=NULL,
 		    last_error=COALESCE(last_error, 'claim lease expired after maximum attempts')
-		WHERE status='processing' AND locked_at < NOW() - $1::interval AND attempts >= $2`,
-		p.lease.String(), p.maxAttempts)
+		WHERE status='processing' AND locked_at < NOW() - ($1::bigint * INTERVAL '1 microsecond') AND attempts >= $2`,
+		p.lease.Microseconds(), p.maxAttempts)
 	if err != nil { return nil, fmt.Errorf("expire exhausted evidence claims: %w", err) }
 
 	rows, err := tx.Query(ctx, `WITH candidates AS (
@@ -145,7 +141,7 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 		FROM cip.experiment_partition_evidence_assembly_outbox
 		WHERE attempts < $2 AND (
 			(status IN ('pending','failed') AND available_at <= NOW())
-			OR (status='processing' AND locked_at < NOW() - $1::interval)
+			OR (status='processing' AND locked_at < NOW() - ($1::bigint * INTERVAL '1 microsecond'))
 		)
 		ORDER BY available_at, created_at, experiment_id, partition_execution_id
 		FOR UPDATE SKIP LOCKED
@@ -159,7 +155,7 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 	  AND outbox.partition_execution_id=candidates.partition_execution_id
 	RETURNING outbox.experiment_id::text, outbox.partition_execution_id,
 	          outbox.attempts, outbox.claim_token, outbox.created_at`,
-		p.lease.String(), p.maxAttempts, p.batchSize)
+		p.lease.Microseconds(), p.maxAttempts, p.batchSize)
 	if err != nil { return nil, fmt.Errorf("claim evidence outbox tasks: %w", err) }
 	defer rows.Close()
 	var tasks []evidenceAssemblyTask
@@ -193,11 +189,11 @@ func (p *PartitionEvidenceAssemblyProcessor) retry(ctx context.Context, task evi
 	delay := evidenceAssemblyBackoff(task.attempt)
 	if task.attempt >= p.maxAttempts { nextStatus = "failed"; delay = 0 }
 	tag, err := p.pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
-		SET status=$4, available_at=NOW()+$5::interval, locked_at=NULL,
+		SET status=$4, available_at=NOW()+($5::bigint * INTERVAL '1 microsecond'), locked_at=NULL,
 		    claim_token=NULL, last_error=$6
 		WHERE experiment_id=$1 AND partition_execution_id=$2
 		  AND status='processing' AND claim_token=$3`,
-		task.experimentID, task.executionID, task.token, nextStatus, delay.String(), message)
+		task.experimentID, task.executionID, task.token, nextStatus, delay.Microseconds(), message)
 	if err != nil { return fmt.Errorf("persist evidence assembly retry: %w", err) }
 	if tag.RowsAffected() != 1 { return errors.New("evidence outbox claim was lost before retry transition") }
 	if nextStatus == "failed" {
@@ -213,10 +209,3 @@ func evidenceAssemblyBackoff(attempt int) time.Duration {
 	return delay
 }
 
-func newEvidenceAssemblyClaimToken() (string, error) {
-	var token [16]byte
-	if _, err := rand.Read(token[:]); err != nil { return "", err }
-	return hex.EncodeToString(token[:]), nil
-}
-
-var _ = pgx.ErrNoRows
