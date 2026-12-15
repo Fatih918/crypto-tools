@@ -78,6 +78,19 @@ func TestBuildPartitionSampleEvidenceBindsM13ResultToExactPartition(t *testing.T
 	}
 }
 
+func TestBuildPartitionSampleEvidenceAcceptsZeroOffsetDatabaseTimezone(t *testing.T) {
+	execution, event, split, simulation := partitionSampleEvidenceFixture(t, PartitionTrain)
+	event.OccurredAt = event.OccurredAt.In(time.FixedZone("Etc/UTC", 0))
+
+	artifact, err := BuildPartitionSampleEvidence("experiment-utc-zone", execution, event, split, simulation)
+	if err != nil {
+		t.Fatalf("zero-offset UTC database timestamp should be accepted: %v", err)
+	}
+	if artifact.CompletedAt.Location() != time.UTC {
+		t.Fatalf("artifact completion timestamp location = %v, want canonical UTC", artifact.CompletedAt.Location())
+	}
+}
+
 func TestBuildPartitionSampleEvidenceFailsClosedOnMismatchedBindings(t *testing.T) {
 	execution, event, split, simulation := partitionSampleEvidenceFixture(t, PartitionTrain)
 	tests := []struct {
