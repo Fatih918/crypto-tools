@@ -349,3 +349,8 @@ In progress.
 - **M14.5.4.5.4 — End-to-end leakage acceptance:** remaining. Persist the frozen selection artifact and prove through PostgreSQL-backed acceptance that test-partition candle data is not resolved, loaded, or consulted during selection.
 
 The domain contract alone is not proof of execution isolation. Do not mark M14.5.4.5 complete until the real worker acceptance verifies partition-specific run inputs, evidence references, durable artifact creation, and absence of test-partition data access.
+
+
+### M14.5.4.5.3.5 — Durable evidence assembly outbox
+
+Implemented in this increment: migration `000016_create_partition_evidence_assembly_outbox` creates a durable per-partition evidence assembly task ledger. Successful train/validation partition finalization inserts one pending task in the same PostgreSQL transaction that commits the M13 result, succeeded partition event, and queue completion. The outbox is keyed by experiment + partition execution, so duplicate finalization cannot create duplicate assembly work. Failed, cancelled, and test partitions do not enqueue evidence work. The PostgreSQL worker acceptance now verifies one pending task for each successful train/validation execution. This increment establishes atomic durable handoff only; task claiming, retries, evidence generation, and completion processing are the next implementation step. Do not describe evidence as automatically assembled until that processor is implemented and registered.
