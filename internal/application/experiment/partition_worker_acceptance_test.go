@@ -218,6 +218,15 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 		t.Fatalf("M13 strategy executor called %d times, want 2", got)
 	}
 
+	var pendingEvidence int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND status='pending'`, experimentID).Scan(&pendingEvidence); err != nil {
+		t.Fatalf("count durable evidence assembly outbox tasks: %v", err)
+	}
+	if pendingEvidence != 2 {
+		t.Fatalf("pending evidence assembly tasks = %d, want one for each successful train/validation partition", pendingEvidence)
+	}
+
 	rows, err := pool.Query(ctx, `
 		SELECT execution.partition_name, latest.event_type, COALESCE(latest.backtest_run_id,'')
 		FROM cip.experiment_partition_executions execution
