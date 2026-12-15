@@ -87,7 +87,6 @@ func TestValidateSampleWindowsRejectsMalformedBatch(t *testing.T) {
 		name    string
 		samples []SampleWindow
 	}{
-		{"empty", nil},
 		{"duplicate IDs", []SampleWindow{valid, valid}},
 		{"blank ID", []SampleWindow{{Partition: PartitionTrain}}},
 		{"unknown partition", []SampleWindow{func() SampleWindow { v := valid; v.SampleID = "unknown"; v.Partition = "test-set"; return v }()}},
@@ -138,5 +137,39 @@ func TestValidateSampleWindowsFingerprintIsOrderIndependent(t *testing.T) {
 	}
 	if one.Fingerprint != two.Fingerprint {
 		t.Fatalf("input order changed fingerprint: %s != %s", one.Fingerprint, two.Fingerprint)
+	}
+}
+
+
+func TestValidateSampleWindowsAcceptsExplicitZeroSampleResult(t *testing.T) {
+	split := leakageSafeFixture(t)
+	result, err := ValidateSampleWindows(split, nil)
+	if err != nil {
+		t.Fatalf("validate explicit zero-sample result: %v", err)
+	}
+	if len(result.Accepted) != 0 || len(result.Rejected) != 0 {
+		t.Fatalf("zero-sample validation contains samples: %+v", result)
+	}
+	if len(result.Counts) != 3 || result.Fingerprint == "" ||
+		result.DatasetFingerprint != split.DatasetFingerprint ||
+		result.LeakageSplit != split.Fingerprint {
+		t.Fatalf("zero-sample validation identity is incomplete: %+v", result)
+	}
+	for _, count := range result.Counts {
+		if count.Accepted != 0 || count.Rejected != 0 {
+			t.Fatalf("zero-sample partition count is not zero: %+v", count)
+		}
+	}
+}
+
+func TestBuildTradeSampleWindowsAcceptsSimulationWithoutRealizedTrades(t *testing.T) {
+	split := leakageSafeFixture(t)
+	simulation := partitionEvidenceSimulationFixture(split.DatasetFingerprint)
+	windows, err := BuildTradeSampleWindows(split, simulation)
+	if err != nil {
+		t.Fatalf("build zero-trade sample windows: %v", err)
+	}
+	if len(windows) != 0 {
+		t.Fatalf("zero-trade simulation produced %d sample windows", len(windows))
 	}
 }
