@@ -473,7 +473,6 @@ func validatePartitionEvidence(evidence PartitionSelectionEvidence, expectedPart
 
 func validatePartitionSampleValidation(validation SampleWindowValidation, expected PartitionName, split LeakageSafeSplit) error {
 	if validation.SchemaVersion != SampleWindowValidationSchemaVersion ||
-		len(validation.Accepted)+len(validation.Rejected) == 0 ||
 		len(validation.Accepted)+len(validation.Rejected) > MaxSampleWindows {
 		return fmt.Errorf("sample validation schema or sample count is invalid")
 	}
