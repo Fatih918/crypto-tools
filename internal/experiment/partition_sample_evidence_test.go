@@ -22,9 +22,9 @@ func partitionSampleEvidenceFixture(t *testing.T, partition PartitionName) (Part
 		t.Fatalf("missing fixture partition %q", partition)
 	}
 	availableAt := selected.UsableRange.Start.Add(2 * time.Hour)
-	trade := tradeSampleFixture("candidate-"+string(partition), availableAt,
+	trade := partitionEvidenceTradeFixture("candidate-"+string(partition), availableAt,
 		availableAt.Add(time.Hour), availableAt.Add(2*time.Hour))
-	simulation := tradeSimulationFixture(split.DatasetFingerprint, trade)
+	simulation := partitionEvidenceSimulationFixture(split.DatasetFingerprint, trade)
 	execution := PartitionExecution{
 		SchemaVersion: PartitionExecutionSchemaVersion,
 		ID:            "partition-execution-" + string(partition), TrialID: "trial-001",
@@ -106,7 +106,7 @@ func TestBuildPartitionSampleEvidenceFailsClosedOnMismatchedBindings(t *testing.
 		{name: "trade from foreign partition", execution: execution, event: event, split: split, simulation: func() backtest.PortfolioSimulationResult {
 			other := split.Partitions[1].UsableRange
 			available := other.Start.Add(2 * time.Hour)
-			return tradeSimulationFixture(split.DatasetFingerprint, tradeSampleFixture("foreign-candidate", available, available.Add(time.Hour), available.Add(2*time.Hour)))
+			return partitionEvidenceSimulationFixture(split.DatasetFingerprint, partitionEvidenceTradeFixture("foreign-candidate", available, available.Add(time.Hour), available.Add(2*time.Hour)))
 		}()},
 	}
 	for _, test := range tests {
@@ -127,5 +127,33 @@ func TestValidatePartitionSampleEvidenceRejectsTampering(t *testing.T) {
 	artifact.Windows[0].OutcomeRange.End = artifact.Windows[0].OutcomeRange.End.Add(time.Hour)
 	if err := ValidatePartitionSampleEvidence(artifact, execution, event, split, simulation); err == nil {
 		t.Fatal("tampered sample window must be rejected")
+	}
+}
+
+func partitionEvidenceTradeFixture(candidateID string, availableAt, entryAt, exitAt time.Time) backtest.TradeRecord {
+	return backtest.TradeRecord{
+		TradeID: "trade-" + candidateID, CandidateID: candidateID,
+		RunID: "sample-run", InstrumentID: "BTCUSDT", Timeframe: "1h",
+		Side: backtest.OutcomeSideLong, Quantity: "1",
+		EntryPrice: "100", ExitPrice: "110",
+		ExecutedEntryPrice: "100", ExecutedExitPrice: "110",
+		EntryFee: "0", ExitFee: "0", EntrySpreadCost: "0", ExitSpreadCost: "0",
+		EntrySlippageCost: "0", ExitSlippageCost: "0",
+		TotalTradingCost: "0", TotalCarryCost: "0", InitialRiskAmount: "10",
+		EntryAt: entryAt, ExitAt: exitAt,
+		FeatureRangeStart: availableAt.Add(-time.Hour),
+		FeatureRangeEnd: availableAt, AvailableAt: availableAt,
+		ExitReason: "take_profit", GrossPnL: "10", NetPnL: "10",
+	}
+}
+
+func partitionEvidenceSimulationFixture(datasetFingerprint string, trades ...backtest.TradeRecord) backtest.PortfolioSimulationResult {
+	return backtest.PortfolioSimulationResult{
+		RunID: "sample-run", DatasetFingerprint: datasetFingerprint,
+		TradingCosts: backtest.DefaultTradingCostPolicy(),
+		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		CarryRecords: []backtest.PortfolioCarryRecord{},
+		Trades: trades, Equity: []backtest.PortfolioEquityPoint{},
+		Rejections: []backtest.PortfolioOrderRejection{},
 	}
 }
