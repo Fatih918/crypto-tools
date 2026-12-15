@@ -57,10 +57,16 @@ func BuildPartitionSampleEvidence(
 		return PartitionSampleEvidence{}, fmt.Errorf("%w: only versioned train/validation executions can produce selection evidence", ErrInvalidExperiment)
 	}
 	if event.Type != "succeeded" || event.AttemptNumber <= 0 || event.OccurredAt.IsZero() ||
-		event.OccurredAt.Location() != time.UTC || strings.TrimSpace(event.BacktestRunID) == "" ||
+		event.OccurredAt.IsZero() || strings.TrimSpace(event.BacktestRunID) == "" ||
 		event.BacktestRunID != simulation.RunID || !validSHA256Fingerprint(event.ResultFingerprint) {
 		return PartitionSampleEvidence{}, fmt.Errorf("%w: evidence requires the exact successful partition event and M13 run", ErrInvalidExperiment)
 	}
+	_, eventOffset := event.OccurredAt.Zone()
+	if eventOffset != 0 {
+		return PartitionSampleEvidence{}, fmt.Errorf("%w: successful partition event timestamp must represent UTC", ErrInvalidExperiment)
+	}
+	event.OccurredAt = event.OccurredAt.UTC()
+
 	if !validSHA256Fingerprint(execution.PlanFingerprint) ||
 		execution.DatasetFingerprint != split.DatasetFingerprint ||
 		execution.SplitFingerprint != split.Fingerprint ||
