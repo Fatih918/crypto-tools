@@ -24,6 +24,9 @@ type PartitionSampleEvidence struct {
 	TrialID            string                 `json:"trial_id"`
 	Partition          PartitionName           `json:"partition"`
 	RunID              string                 `json:"run_id"`
+	AttemptNumber      int                    `json:"attempt_number"`
+	CompletedAt        time.Time              `json:"completed_at"`
+	PlanFingerprint    string                 `json:"plan_fingerprint"`
 	ResultFingerprint  string                 `json:"result_fingerprint"`
 	InputFingerprint   string                 `json:"input_fingerprint"`
 	DatasetFingerprint string                 `json:"dataset_fingerprint"`
@@ -102,6 +105,8 @@ func BuildPartitionSampleEvidence(
 		SchemaVersion: PartitionSampleEvidenceSchemaVersion,
 		ExperimentID: experimentID, ExecutionID: execution.ID, TrialID: execution.TrialID,
 		Partition: execution.Partition, RunID: simulation.RunID,
+		AttemptNumber: event.AttemptNumber, CompletedAt: event.OccurredAt,
+		PlanFingerprint: execution.PlanFingerprint,
 		ResultFingerprint: event.ResultFingerprint, InputFingerprint: execution.InputFingerprint,
 		DatasetFingerprint: execution.DatasetFingerprint, SplitFingerprint: execution.SplitFingerprint,
 		Windows: windows, Validation: validation,
@@ -152,6 +157,9 @@ func fingerprintPartitionSampleEvidence(artifact PartitionSampleEvidence) (strin
 		TrialID            string                 `json:"trial_id"`
 		Partition          PartitionName           `json:"partition"`
 		RunID              string                 `json:"run_id"`
+		AttemptNumber      int                    `json:"attempt_number"`
+		CompletedAt        time.Time              `json:"completed_at"`
+		PlanFingerprint    string                 `json:"plan_fingerprint"`
 		ResultFingerprint  string                 `json:"result_fingerprint"`
 		InputFingerprint   string                 `json:"input_fingerprint"`
 		DatasetFingerprint string                 `json:"dataset_fingerprint"`
@@ -160,7 +168,8 @@ func fingerprintPartitionSampleEvidence(artifact PartitionSampleEvidence) (strin
 		Validation         SampleWindowValidation `json:"validation"`
 	}{
 		artifact.SchemaVersion, artifact.ExperimentID, artifact.ExecutionID,
-		artifact.TrialID, artifact.Partition, artifact.RunID, artifact.ResultFingerprint,
+		artifact.TrialID, artifact.Partition, artifact.RunID, artifact.AttemptNumber,
+		artifact.CompletedAt, artifact.PlanFingerprint, artifact.ResultFingerprint,
 		artifact.InputFingerprint, artifact.DatasetFingerprint, artifact.SplitFingerprint,
 		artifact.Windows, artifact.Validation,
 	}
