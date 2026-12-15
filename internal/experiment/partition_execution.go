@@ -78,6 +78,12 @@ func BuildPartitionExecution(
 	}
 
 	input.Range = selectedPartition.UsableRange
+	// Keep the immutable full-dataset range alongside the narrowed execution
+	// range. The worker verifies the parent fingerprint against the complete
+	// source snapshot, then exposes only this partition's candles to strategy
+	// and portfolio execution.
+	sourceRange := plan.BaseInput.Range
+	input.Dataset.SourceRange = &sourceRange
 	if err := input.Validate(); err != nil {
 		return PartitionExecution{}, backtest.BacktestReproducibilityInput{},
 			fmt.Errorf("%w: partition-scoped M13 input: %v", ErrInvalidExperiment, err)
