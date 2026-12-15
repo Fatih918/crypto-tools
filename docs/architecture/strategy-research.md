@@ -166,3 +166,12 @@ This ledger is only the persistence/state-machine foundation. It does not yet en
 A lease retry while the partition event is `running` reuses the same M13 run after verifying its input fingerprint. A new attempt and new run are created only after a terminal `failed` event. Succeeded and cancelled executions cannot be started again. Lock order remains queue lease → partition execution → M13 run.
 
 This service is not yet wired to a managed handler or queue admission. Success/failure/cancellation finalization and real worker acceptance remain separate work; no partition job is dispatched by this change.
+
+
+### M14.5.4.5.2 — Atomic partition finalization
+
+`PartitionFinalizationService` completes the durable partition lifecycle without introducing a second simulation engine. Successful finalization persists the M13 result through `BacktestResultRepository.StoreInTx`, reads the persisted result fingerprint, transitions the M13 run to succeeded, appends the partition success event, and completes the leased queue job in one PostgreSQL transaction.
+
+Failure finalization first applies the queue's retry/cancellation policy. A retryable failure that returns the job to `queued` leaves the same partition attempt and M13 run in `running`, allowing the next lease to resume that exact run. Exhausted/permanent failure and requested cancellation append matching terminal events to the M13 run and partition ledger atomically. Cancellation takes precedence when the queue has a durable cancellation request.
+
+Finalization preserves lock order: queue lease/job → partition execution identity → M13 run. `LockRunningInTx` verifies the exact attempt and run binding while holding the partition identity lock before any result/run mutation. The finalizer is an application service only; queue admission, managed handler registration, and real worker acceptance remain separate increments. No test-partition execution is introduced.
