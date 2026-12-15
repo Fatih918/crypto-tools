@@ -142,7 +142,7 @@ func partitionEvidenceTradeFixture(candidateID string, availableAt, entryAt, exi
 		TotalTradingCost: "0", TotalCarryCost: "0", InitialRiskAmount: "10",
 		EntryAt: entryAt, ExitAt: exitAt,
 		FeatureRangeStart: availableAt.Add(-time.Hour),
-		FeatureRangeEnd: availableAt, AvailableAt: availableAt,
+		FeatureRangeEnd:   availableAt, AvailableAt: availableAt,
 		ExitReason: "take_profit", GrossPnL: "10", NetPnL: "10",
 	}
 }
@@ -151,9 +151,9 @@ func partitionEvidenceSimulationFixture(datasetFingerprint string, trades ...bac
 	return backtest.PortfolioSimulationResult{
 		RunID: "sample-run", DatasetFingerprint: datasetFingerprint,
 		TradingCosts: backtest.DefaultTradingCostPolicy(),
-		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		CarryCosts:   backtest.DefaultCarryCostPolicy(),
 		CarryRecords: []backtest.PortfolioCarryRecord{},
-		Trades: trades, Equity: []backtest.PortfolioEquityPoint{},
+		Trades:       trades, Equity: []backtest.PortfolioEquityPoint{},
 		Rejections: []backtest.PortfolioOrderRejection{},
 	}
 }
