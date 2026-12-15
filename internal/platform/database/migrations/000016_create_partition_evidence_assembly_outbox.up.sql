@@ -1,3 +1,7 @@
+ALTER TABLE cip.experiment_partition_executions
+    ADD CONSTRAINT experiment_partition_executions_experiment_id_pair_unique
+    UNIQUE (experiment_id, partition_execution_id);
+
 CREATE TABLE cip.experiment_partition_evidence_assembly_outbox (
     experiment_id UUID NOT NULL,
     partition_execution_id TEXT NOT NULL,
