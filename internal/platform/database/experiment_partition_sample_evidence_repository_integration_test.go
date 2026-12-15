@@ -99,7 +99,6 @@ func TestExperimentPartitionSampleEvidenceRejectsMismatchedM13Digest(t *testing.
 	}
 }
 
-
 func TestExperimentPartitionSampleEvidencePostgresPositivePaths(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -153,8 +152,8 @@ func TestExperimentPartitionSampleEvidencePostgresPositivePaths(t *testing.T) {
 					Timeframe: input.Scopes[0].Timeframe, Side: backtest.OutcomeSideLong,
 					ConfirmedAt: entryAt, StructuralStop: "95",
 					FeatureRangeStart: entryAt.Add(-2 * time.Hour),
-					FeatureRangeEnd: entryAt.Add(-time.Hour),
-					AvailableAt: entryAt.Add(-time.Hour),
+					FeatureRangeEnd:   entryAt.Add(-time.Hour),
+					AvailableAt:       entryAt.Add(-time.Hour),
 				})
 			}
 			candles := []backtest.PortfolioCandle{
@@ -197,7 +196,7 @@ func TestExperimentPartitionSampleEvidencePostgresPositivePaths(t *testing.T) {
 			startedAt, finishedAt := now.Add(time.Second), now.Add(2*time.Second)
 			manifest := backtest.BacktestRunManifest{
 				SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-				RunID: runID, Input: input, InputFingerprint: inputFingerprint,
+				RunID:         runID, Input: input, InputFingerprint: inputFingerprint,
 				Status: backtest.BacktestRunQueued, CreatedAt: now,
 				Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
 			}
