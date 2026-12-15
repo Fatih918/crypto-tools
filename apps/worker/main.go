@@ -152,10 +152,10 @@ func run() error {
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
-			backtest.BacktestExecuteJobType:   backtestHandler,
-			appExperiment.TrialExecuteJobType:          experimentHandler,
-			appExperiment.PartitionExecuteJobType:      partitionHandler,
-			backtestExport.XLSXExportJobType:           exportHandler,
+			backtest.BacktestExecuteJobType:       backtestHandler,
+			appExperiment.TrialExecuteJobType:     experimentHandler,
+			appExperiment.PartitionExecuteJobType: partitionHandler,
+			backtestExport.XLSXExportJobType:      exportHandler,
 		},
 	})
 	if err != nil {
