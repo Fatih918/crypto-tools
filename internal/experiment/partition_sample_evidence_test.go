@@ -27,12 +27,12 @@ func partitionSampleEvidenceFixture(t *testing.T, partition PartitionName) (Part
 	simulation := tradeSimulationFixture(split.DatasetFingerprint, trade)
 	execution := PartitionExecution{
 		SchemaVersion: PartitionExecutionSchemaVersion,
-		ID: "partition-execution-"+string(partition), TrialID: "trial-001",
+		ID:            "partition-execution-" + string(partition), TrialID: "trial-001",
 		Partition: partition, PlanFingerprint: strings.Repeat("a", 64),
 		DatasetFingerprint: split.DatasetFingerprint, SplitFingerprint: split.Fingerprint,
 		InputFingerprint: strings.Repeat("b", 64),
-		Range: backtest.EvaluationRange{Start: selected.UsableRange.Start, End: selected.UsableRange.End},
-		CandleCount: selected.CandleCount,
+		Range:            backtest.EvaluationRange{Start: selected.UsableRange.Start, End: selected.UsableRange.End},
+		CandleCount:      selected.CandleCount,
 	}
 	event := PartitionExecutionEvent{
 		AttemptNumber: 1, Type: "succeeded", OccurredAt: availableAt.Add(4 * time.Hour),
@@ -81,20 +81,28 @@ func TestBuildPartitionSampleEvidenceBindsM13ResultToExactPartition(t *testing.T
 func TestBuildPartitionSampleEvidenceFailsClosedOnMismatchedBindings(t *testing.T) {
 	execution, event, split, simulation := partitionSampleEvidenceFixture(t, PartitionTrain)
 	tests := []struct {
-		name      string
-		execution PartitionExecution
-		event     PartitionExecutionEvent
-		split     LeakageSafeSplit
+		name       string
+		execution  PartitionExecution
+		event      PartitionExecutionEvent
+		split      LeakageSafeSplit
 		simulation backtest.PortfolioSimulationResult
 	}{
 		{name: "non-success event", execution: execution, event: func() PartitionExecutionEvent { v := event; v.Type = "failed"; return v }(), split: split, simulation: simulation},
 		{name: "run binding mismatch", execution: execution, event: func() PartitionExecutionEvent { v := event; v.BacktestRunID = "other-run"; return v }(), split: split, simulation: simulation},
 		{name: "missing result fingerprint", execution: execution, event: func() PartitionExecutionEvent { v := event; v.ResultFingerprint = ""; return v }(), split: split, simulation: simulation},
-		{name: "non-UTC event time", execution: execution, event: func() PartitionExecutionEvent { v := event; v.OccurredAt = v.OccurredAt.In(time.FixedZone("UTC+7", 7*60*60)); return v }(), split: split, simulation: simulation},
+		{name: "non-UTC event time", execution: execution, event: func() PartitionExecutionEvent {
+			v := event
+			v.OccurredAt = v.OccurredAt.In(time.FixedZone("UTC+7", 7*60*60))
+			return v
+		}(), split: split, simulation: simulation},
 		{name: "test partition", execution: func() PartitionExecution { v := execution; v.Partition = PartitionTest; return v }(), event: event, split: split, simulation: simulation},
 		{name: "input fingerprint missing", execution: func() PartitionExecution { v := execution; v.InputFingerprint = ""; return v }(), event: event, split: split, simulation: simulation},
 		{name: "dataset mismatch", execution: execution, event: event, split: func() LeakageSafeSplit { v := split; v.DatasetFingerprint = strings.Repeat("d", 64); return v }(), simulation: simulation},
-		{name: "M13 dataset mismatch", execution: execution, event: event, split: split, simulation: func() backtest.PortfolioSimulationResult { v := simulation; v.DatasetFingerprint = strings.Repeat("d", 64); return v }()},
+		{name: "M13 dataset mismatch", execution: execution, event: event, split: split, simulation: func() backtest.PortfolioSimulationResult {
+			v := simulation
+			v.DatasetFingerprint = strings.Repeat("d", 64)
+			return v
+		}()},
 		{name: "trade from foreign partition", execution: execution, event: event, split: split, simulation: func() backtest.PortfolioSimulationResult {
 			other := split.Partitions[1].UsableRange
 			available := other.Start.Add(2 * time.Hour)

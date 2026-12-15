@@ -22,7 +22,7 @@ type PartitionSampleEvidence struct {
 	ExperimentID       string                 `json:"experiment_id"`
 	ExecutionID        string                 `json:"partition_execution_id"`
 	TrialID            string                 `json:"trial_id"`
-	Partition          PartitionName           `json:"partition"`
+	Partition          PartitionName          `json:"partition"`
 	RunID              string                 `json:"run_id"`
 	AttemptNumber      int                    `json:"attempt_number"`
 	CompletedAt        time.Time              `json:"completed_at"`
@@ -103,10 +103,10 @@ func BuildPartitionSampleEvidence(
 	}
 	artifact := PartitionSampleEvidence{
 		SchemaVersion: PartitionSampleEvidenceSchemaVersion,
-		ExperimentID: experimentID, ExecutionID: execution.ID, TrialID: execution.TrialID,
+		ExperimentID:  experimentID, ExecutionID: execution.ID, TrialID: execution.TrialID,
 		Partition: execution.Partition, RunID: simulation.RunID,
 		AttemptNumber: event.AttemptNumber, CompletedAt: event.OccurredAt,
-		PlanFingerprint: execution.PlanFingerprint,
+		PlanFingerprint:   execution.PlanFingerprint,
 		ResultFingerprint: event.ResultFingerprint, InputFingerprint: execution.InputFingerprint,
 		DatasetFingerprint: execution.DatasetFingerprint, SplitFingerprint: execution.SplitFingerprint,
 		Windows: windows, Validation: validation,
@@ -155,7 +155,7 @@ func fingerprintPartitionSampleEvidence(artifact PartitionSampleEvidence) (strin
 		ExperimentID       string                 `json:"experiment_id"`
 		ExecutionID        string                 `json:"partition_execution_id"`
 		TrialID            string                 `json:"trial_id"`
-		Partition          PartitionName           `json:"partition"`
+		Partition          PartitionName          `json:"partition"`
 		RunID              string                 `json:"run_id"`
 		AttemptNumber      int                    `json:"attempt_number"`
 		CompletedAt        time.Time              `json:"completed_at"`
