@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS cip.experiment_partition_evidence_assembly_outbox;
