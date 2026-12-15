@@ -50,40 +50,54 @@ type PartitionStartRequest struct {
 }
 
 type PartitionStart struct {
-	ExperimentID     string
-	ExecutionID      string
-	TrialID          string
-	Partition        domainExperiment.PartitionName
-	Attempt          int
-	BacktestRunID    string
-	InputFingerprint string
+	ExperimentID      string
+	ExecutionID       string
+	TrialID           string
+	Partition         domainExperiment.PartitionName
+	Attempt           int
+	BacktestRunID     string
+	InputFingerprint  string
 	ReusedExistingRun bool
 }
 
 type PartitionStartService struct {
-	beginner interface { Begin(context.Context) (pgx.Tx, error) }
-	plans partitionPlanReader
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	}
+	plans      partitionPlanReader
 	executions partitionExecutionReader
-	lifecycle partitionLifecycleWriter
-	runs partitionRunWriter
-	queue partitionLeaseVerifier
+	lifecycle  partitionLifecycleWriter
+	runs       partitionRunWriter
+	queue      partitionLeaseVerifier
 }
 
 func NewPartitionStartService(pool *pgxpool.Pool) (*PartitionStartService, error) {
-	if pool == nil { return nil, errors.New("PostgreSQL pool is required") }
+	if pool == nil {
+		return nil, errors.New("PostgreSQL pool is required")
+	}
 	plans, err := database.NewExperimentRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize experiment repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize experiment repository: %w", err)
+	}
 	executions, err := database.NewExperimentPartitionExecutionRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize partition execution repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize partition execution repository: %w", err)
+	}
 	runs, err := database.NewBacktestRunRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize M13 run repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize M13 run repository: %w", err)
+	}
 	queue, err := jobs.NewRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize compute queue repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize compute queue repository: %w", err)
+	}
 	return NewPartitionStartServiceWithRepositories(pool, plans, executions, executions, runs, queue)
 }
 
 func NewPartitionStartServiceWithRepositories(
-	beginner interface { Begin(context.Context) (pgx.Tx, error) },
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
 	plans partitionPlanReader,
 	executions partitionExecutionReader,
 	lifecycle partitionLifecycleWriter,
@@ -114,7 +128,9 @@ func (s *PartitionStartService) Start(ctx context.Context, request PartitionStar
 	}
 
 	tx, err := s.beginner.Begin(ctx)
-	if err != nil { return PartitionStart{}, fmt.Errorf("begin partition start: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("begin partition start: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
 	// Preserve global lock order: queue lease -> partition execution -> M13 run.
@@ -122,11 +138,17 @@ func (s *PartitionStartService) Start(ctx context.Context, request PartitionStar
 		return PartitionStart{}, fmt.Errorf("verify partition queue lease: %w", err)
 	}
 	plan, err := s.plans.GetInTx(ctx, tx, request.ExperimentID)
-	if err != nil { return PartitionStart{}, fmt.Errorf("load immutable experiment plan: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("load immutable experiment plan: %w", err)
+	}
 	execution, split, err := s.executions.GetInTx(ctx, tx, request.ExperimentID, request.ExecutionID)
-	if err != nil { return PartitionStart{}, fmt.Errorf("load immutable partition execution: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("load immutable partition execution: %w", err)
+	}
 	expected, input, err := domainExperiment.BuildPartitionExecution(plan, execution.TrialID, split, execution.Partition)
-	if err != nil { return PartitionStart{}, fmt.Errorf("reconstruct partition-scoped M13 input: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("reconstruct partition-scoped M13 input: %w", err)
+	}
 	if !reflect.DeepEqual(expected, execution) {
 		return PartitionStart{}, fmt.Errorf("%w: persisted partition identity differs from reconstructed input", ErrInvalidPartitionStart)
 	}
@@ -137,19 +159,27 @@ func (s *PartitionStartService) Start(ctx context.Context, request PartitionStar
 		return PartitionStart{}, fmt.Errorf("validate M13 carry support: %w", err)
 	}
 	inputFingerprint, err := domainBacktest.FingerprintBacktestInput(input)
-	if err != nil { return PartitionStart{}, fmt.Errorf("fingerprint partition M13 input: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("fingerprint partition M13 input: %w", err)
+	}
 
 	latest, err := s.lifecycle.LatestEventInTx(ctx, tx, request.ExperimentID, request.ExecutionID)
-	if err != nil { return PartitionStart{}, fmt.Errorf("read partition lifecycle state: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("read partition lifecycle state: %w", err)
+	}
 	proposedRunID, err := newTrialRunID()
-	if err != nil { return PartitionStart{}, fmt.Errorf("generate partition M13 run ID: %w", err) }
+	if err != nil {
+		return PartitionStart{}, fmt.Errorf("generate partition M13 run ID: %w", err)
+	}
 	decision, err := resolvePartitionStart(latest, proposedRunID)
-	if err != nil { return PartitionStart{}, err }
+	if err != nil {
+		return PartitionStart{}, err
+	}
 
 	if decision.Created {
 		manifest := domainBacktest.BacktestRunManifest{
 			SchemaVersion: domainBacktest.BacktestRunManifestSchemaVersion,
-			RunID: decision.BacktestRunID, Input: input, InputFingerprint: inputFingerprint,
+			RunID:         decision.BacktestRunID, Input: input, InputFingerprint: inputFingerprint,
 			Status: domainBacktest.BacktestRunQueued, CreatedAt: request.StartedAt,
 			Warnings: []string{}, MissingData: []domainBacktest.BacktestMissingData{},
 		}
@@ -170,7 +200,9 @@ func (s *PartitionStartService) Start(ctx context.Context, request PartitionStar
 	if err := s.runs.EnsureRunningInTx(ctx, tx, decision.BacktestRunID, request.StartedAt); err != nil {
 		return PartitionStart{}, fmt.Errorf("start M13 partition run: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil { return PartitionStart{}, fmt.Errorf("commit atomic partition start: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return PartitionStart{}, fmt.Errorf("commit atomic partition start: %w", err)
+	}
 	return PartitionStart{
 		ExperimentID: request.ExperimentID, ExecutionID: request.ExecutionID,
 		TrialID: execution.TrialID, Partition: execution.Partition,
@@ -182,7 +214,7 @@ func (s *PartitionStartService) Start(ctx context.Context, request PartitionStar
 type partitionStartDecision struct {
 	BacktestRunID string
 	AttemptNumber int
-	Created bool
+	Created       bool
 }
 
 func resolvePartitionStart(latest domainExperiment.PartitionExecutionEvent, proposedRunID string) (partitionStartDecision, error) {
