@@ -734,11 +734,10 @@ Acceptance coverage now exercises two concurrent processor instances claiming se
 
 ### M14.5.4.5.3.8 — Evidence processor acceptance isolation
 
-### M14.5.4.5.3.9 — Evidence processor retry exhaustion and shutdown recovery
-
-PostgreSQL acceptance now verifies that a persistence failure on the final configured attempt transitions the outbox task to terminal `failed` while retaining the error, and that an expired processing lease already at the attempt limit is terminalized rather than stranded. Cancellation during evidence persistence stops the processor promptly without clearing or completing a claim it no longer owns; after lease expiry, another processor recovers the same task and completes evidence idempotently. This validates processor cancellation and lease recovery, not an OS-level signal test of the complete worker executable. Full worker-process shutdown orchestration remains subject to deployment-level acceptance.
-
-
 - Added an optional experiment scope to the durable evidence assembly processor. An empty scope preserves the production global-outbox behavior; a configured scope limits both claim selection and exhausted-lease cleanup to that experiment.
 - The PostgreSQL concurrency/retry acceptance configures its processors with the fixture experiment ID, preventing concurrently running integration tests from consuming each other's outbox tasks.
 - This is test isolation, not a change to the production worker's default queue semantics.
+
+### M14.5.4.5.3.9 — Evidence processor retry exhaustion and shutdown recovery
+
+PostgreSQL acceptance now verifies that a persistence failure on the final configured attempt transitions the outbox task to terminal `failed` while retaining the error, and that an expired processing lease already at the attempt limit is terminalized rather than stranded. Cancellation during evidence persistence stops the processor promptly without clearing or completing a claim it no longer owns; after lease expiry, another processor recovers the same task and completes evidence idempotently. This validates processor cancellation and lease recovery, not an OS-level signal test of the complete worker executable. Full worker-process shutdown orchestration remains subject to deployment-level acceptance.
