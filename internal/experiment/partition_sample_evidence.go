@@ -53,12 +53,13 @@ func BuildPartitionSampleEvidence(
 		(execution.Partition != PartitionTrain && execution.Partition != PartitionValidation) {
 		return PartitionSampleEvidence{}, fmt.Errorf("%w: only versioned train/validation executions can produce selection evidence", ErrInvalidExperiment)
 	}
-	if event.Type != "succeeded" || event.AttemptNumber <= 0 ||
-		strings.TrimSpace(event.BacktestRunID) == "" || event.BacktestRunID != simulation.RunID ||
-		!validSHA256Fingerprint(event.ResultFingerprint) {
+	if event.Type != "succeeded" || event.AttemptNumber <= 0 || event.OccurredAt.IsZero() ||
+		event.OccurredAt.Location() != time.UTC || strings.TrimSpace(event.BacktestRunID) == "" ||
+		event.BacktestRunID != simulation.RunID || !validSHA256Fingerprint(event.ResultFingerprint) {
 		return PartitionSampleEvidence{}, fmt.Errorf("%w: evidence requires the exact successful partition event and M13 run", ErrInvalidExperiment)
 	}
-	if execution.DatasetFingerprint != split.DatasetFingerprint ||
+	if !validSHA256Fingerprint(execution.PlanFingerprint) ||
+		execution.DatasetFingerprint != split.DatasetFingerprint ||
 		execution.SplitFingerprint != split.Fingerprint ||
 		!validSHA256Fingerprint(execution.InputFingerprint) {
 		return PartitionSampleEvidence{}, fmt.Errorf("%w: partition execution does not match the leakage-safe dataset/split identity", ErrInvalidExperiment)
