@@ -20,13 +20,17 @@ import (
 )
 
 type concurrentEvidenceStore struct {
-	inner partitionEvidenceStore
-	calls atomic.Int64
-	ready chan struct{}
+	inner   partitionEvidenceStore
+	calls   atomic.Int64
+	ready   chan struct{}
 	release chan struct{}
 }
 
-func (s *concurrentEvidenceStore) Store(ctx context.Context, experimentID, executionID string, createdAt time.Time) (domainExperiment.PartitionSampleEvidence, bool, error) {
+func (s *concurrentEvidenceStore) Store(
+	ctx context.Context,
+	experimentID, executionID string,
+	createdAt time.Time,
+) (domainExperiment.PartitionSampleEvidence, bool, error) {
 	call := s.calls.Add(1)
 	s.ready <- struct{}{}
 	select {
@@ -307,8 +311,11 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 	// Simulate one worker crash after claim. Two processors must claim distinct
 	// rows: one expired lease and one ordinary pending task.
 	var expiredExecutionID string
-	if err := pool.QueryRow(ctx, `SELECT partition_execution_id FROM cip.experiment_partition_evidence_assembly_outbox
-		WHERE experiment_id=$1 ORDER BY partition_execution_id LIMIT 1`, experimentID).Scan(&expiredExecutionID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT partition_execution_id
+		FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1
+		ORDER BY partition_execution_id
+		LIMIT 1`, experimentID).Scan(&expiredExecutionID); err != nil {
 		t.Fatalf("select evidence task for lease recovery: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
@@ -319,69 +326,126 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 	}
 
 	evidenceRepository, err := database.NewExperimentPartitionSampleEvidenceRepository(pool)
-	if err != nil { t.Fatalf("create evidence repository: %v", err) }
-	blockingStore := &concurrentEvidenceStore{inner:evidenceRepository, ready:make(chan struct{},2), release:make(chan struct{})}
+	if err != nil {
+		t.Fatalf("create evidence repository: %v", err)
+	}
+	blockingStore := &concurrentEvidenceStore{
+		inner:   evidenceRepository,
+		ready:   make(chan struct{}, 2),
+		release: make(chan struct{}),
+	}
 	processorA, err := NewPartitionEvidenceAssemblyProcessor(pool, blockingStore, PartitionEvidenceAssemblyConfig{
-		WorkerID:"evidence-acceptance-a", BatchSize:1, MaxAttempts:3, Lease:time.Minute,
+		WorkerID: "evidence-acceptance-a",
+		BatchSize: 1,
+		MaxAttempts: 3,
+		Lease: time.Minute,
 	})
-	if err != nil { t.Fatalf("create processor A: %v", err) }
+	if err != nil {
+		t.Fatalf("create processor A: %v", err)
+	}
 	processorB, err := NewPartitionEvidenceAssemblyProcessor(pool, blockingStore, PartitionEvidenceAssemblyConfig{
-		WorkerID:"evidence-acceptance-b", BatchSize:1, MaxAttempts:3, Lease:time.Minute,
+		WorkerID: "evidence-acceptance-b",
+		BatchSize: 1,
+		MaxAttempts: 3,
+		Lease: time.Minute,
 	})
-	if err != nil { t.Fatalf("create processor B: %v", err) }
-	results := make(chan error,2)
-	go func(){ _, e := processorA.RunOnce(ctx); results <- e }()
-	go func(){ _, e := processorB.RunOnce(ctx); results <- e }()
-	for i:=0;i<2;i++ {
-		select { case <-blockingStore.ready: case <-ctx.Done(): t.Fatalf("processors did not claim concurrently: %v",ctx.Err()) }
+	if err != nil {
+		t.Fatalf("create processor B: %v", err)
+	}
+	results := make(chan error, 2)
+	go func() {
+		_, runErr := processorA.RunOnce(ctx)
+		results <- runErr
+	}()
+	go func() {
+		_, runErr := processorB.RunOnce(ctx)
+		results <- runErr
+	}()
+	for i := 0; i < 2; i++ {
+		select {
+		case <-blockingStore.ready:
+		case <-ctx.Done():
+			t.Fatalf("processors did not claim concurrently: %v", ctx.Err())
+		}
 	}
 	close(blockingStore.release)
-	for i:=0;i<2;i++ { if e:=<-results; e!=nil { t.Fatalf("concurrent processor: %v",e) } }
-	if got:=blockingStore.calls.Load(); got!=2 { t.Fatalf("concurrent store calls=%d, want 2",got) }
+	for i := 0; i < 2; i++ {
+		if runErr := <-results; runErr != nil {
+			t.Fatalf("concurrent processor: %v", runErr)
+		}
+	}
+	if got := blockingStore.calls.Load(); got != 2 {
+		t.Fatalf("concurrent store calls = %d, want 2", got)
+	}
 
 	var pendingCount, completedCount int
-	if err:=pool.QueryRow(ctx,`SELECT COUNT(*) FILTER (WHERE status='pending'),
+	if err := pool.QueryRow(ctx, `SELECT
+		COUNT(*) FILTER (WHERE status='pending'),
 		COUNT(*) FILTER (WHERE status='completed')
-		FROM cip.experiment_partition_evidence_assembly_outbox WHERE experiment_id=$1`,experimentID).Scan(&pendingCount,&completedCount); err!=nil {
-		t.Fatalf("inspect processor states: %v",err)
+		FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1`, experimentID).Scan(&pendingCount, &completedCount); err != nil {
+		t.Fatalf("inspect processor states: %v", err)
 	}
-	if pendingCount!=1 || completedCount!=1 { t.Fatalf("pending=%d completed=%d; want one retry and one completion",pendingCount,completedCount) }
+	if pendingCount != 1 || completedCount != 1 {
+		t.Fatalf("pending=%d completed=%d; want one retry and one completion", pendingCount, completedCount)
+	}
 
 	var pendingExecutionID, pendingError string
 	var pendingAttempts int
-	if err:=pool.QueryRow(ctx,`SELECT partition_execution_id,attempts,COALESCE(last_error,'')
+	if err := pool.QueryRow(ctx, `SELECT partition_execution_id, attempts, COALESCE(last_error, '')
 		FROM cip.experiment_partition_evidence_assembly_outbox
-		WHERE experiment_id=$1 AND status='pending'`,experimentID).Scan(&pendingExecutionID,&pendingAttempts,&pendingError); err!=nil {
-		t.Fatalf("read retry state: %v",err)
+		WHERE experiment_id=$1 AND status='pending'`, experimentID).Scan(
+		&pendingExecutionID, &pendingAttempts, &pendingError,
+	); err != nil {
+		t.Fatalf("read retry state: %v", err)
 	}
-	if pendingAttempts<1 || !strings.Contains(pendingError,"injected transient") { t.Fatalf("attempts=%d error=%q",pendingAttempts,pendingError) }
-	if _,err:=pool.Exec(ctx,`UPDATE cip.experiment_partition_evidence_assembly_outbox SET available_at=NOW()-INTERVAL '1 second'
-		WHERE experiment_id=$1 AND partition_execution_id=$2 AND status='pending'`,experimentID,pendingExecutionID); err!=nil {
-		t.Fatalf("make retry immediately eligible: %v",err)
+	if pendingAttempts < 1 || !strings.Contains(pendingError, "injected transient") {
+		t.Fatalf("attempts=%d error=%q", pendingAttempts, pendingError)
 	}
-	retryProcessor,err:=NewPartitionEvidenceAssemblyProcessor(pool,evidenceRepository,PartitionEvidenceAssemblyConfig{
-		WorkerID:"evidence-acceptance-retry",BatchSize:2,MaxAttempts:3,Lease:time.Minute,
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
+		SET available_at=NOW()-INTERVAL '1 second'
+		WHERE experiment_id=$1 AND partition_execution_id=$2 AND status='pending'`,
+		experimentID, pendingExecutionID); err != nil {
+		t.Fatalf("make retry immediately eligible: %v", err)
+	}
+	retryProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, PartitionEvidenceAssemblyConfig{
+		WorkerID: "evidence-acceptance-retry",
+		BatchSize: 2,
+		MaxAttempts: 3,
+		Lease: time.Minute,
 	})
-	if err!=nil { t.Fatalf("create retry processor: %v",err) }
-	if claimed,e:=retryProcessor.RunOnce(ctx); e!=nil || claimed!=1 { t.Fatalf("retry claimed=%d error=%v; want one",claimed,e) }
-	if err:=pool.QueryRow(ctx,`SELECT COUNT(*) FROM cip.experiment_partition_evidence_assembly_outbox
-		WHERE experiment_id=$1 AND status='completed'`,experimentID).Scan(&completedCount); err!=nil {
-		t.Fatalf("count completed tasks: %v",err)
+	if err != nil {
+		t.Fatalf("create retry processor: %v", err)
 	}
-	if completedCount!=2 { t.Fatalf("completed evidence tasks=%d, want 2",completedCount) }
+	if claimed, runErr := retryProcessor.RunOnce(ctx); runErr != nil || claimed != 1 {
+		t.Fatalf("retry claimed=%d error=%v; want one", claimed, runErr)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND status='completed'`, experimentID).Scan(&completedCount); err != nil {
+		t.Fatalf("count completed tasks: %v", err)
+	}
+	if completedCount != 2 {
+		t.Fatalf("completed evidence tasks = %d, want 2", completedCount)
+	}
 
 	// Both synthetic M13 executions intentionally produced no trades. The
 	// durable evidence must preserve this as sample_count=0, not omit evidence.
 	for _, execution := range dispatch.Executions {
-		artifact,e:=evidenceRepository.Get(ctx,experimentID,execution.ID)
-		if e!=nil { t.Fatalf("retrieve %s evidence: %v",execution.Partition,e) }
-		if len(artifact.Windows)!=0 { t.Fatalf("%s evidence windows=%d, want zero",execution.Partition,len(artifact.Windows)) }
-		var count int
-		if e:=pool.QueryRow(ctx,`SELECT sample_count FROM cip.experiment_partition_sample_evidence
-			WHERE experiment_id=$1 AND partition_execution_id=$2`,experimentID,execution.ID).Scan(&count); e!=nil {
-			t.Fatalf("read %s sample count: %v",execution.Partition,e)
+		artifact, getErr := evidenceRepository.Get(ctx, experimentID, execution.ID)
+		if getErr != nil {
+			t.Fatalf("retrieve %s evidence: %v", execution.Partition, getErr)
 		}
-		if count!=0 { t.Fatalf("%s sample_count=%d, want 0",execution.Partition,count) }
+		if len(artifact.Windows) != 0 {
+			t.Fatalf("%s evidence windows = %d, want zero", execution.Partition, len(artifact.Windows))
+		}
+		var count int
+		if err := pool.QueryRow(ctx, `SELECT sample_count FROM cip.experiment_partition_sample_evidence
+			WHERE experiment_id=$1 AND partition_execution_id=$2`, experimentID, execution.ID).Scan(&count); err != nil {
+			t.Fatalf("read %s sample count: %v", execution.Partition, err)
+		}
+		if count != 0 {
+			t.Fatalf("%s sample_count = %d, want 0", execution.Partition, count)
+		}
 	}
 
 }
