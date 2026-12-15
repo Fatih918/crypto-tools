@@ -61,14 +61,14 @@ func TestExperimentPartitionSampleEvidenceRejectsMismatchedM13Digest(t *testing.
 		t.Fatalf("begin partition event transaction: %v", err)
 	}
 	if err := executions.AppendEventInTx(ctx, tx, experimentID, execution.ID, experiment.PartitionExecutionEvent{
-		AttemptNumber: 1, Type: "running", OccurredAt: now.Add(2 * time.Minute),
+		AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute + time.Second),
 		BacktestRunID: m13.RunID,
 	}); err != nil {
 		_ = tx.Rollback(ctx)
 		t.Fatalf("append running partition event: %v", err)
 	}
 	if err := executions.AppendEventInTx(ctx, tx, experimentID, execution.ID, experiment.PartitionExecutionEvent{
-		AttemptNumber: 1, Type: "succeeded", OccurredAt: now.Add(2*time.Minute + time.Second),
+		AttemptNumber: 1, Type: "succeeded", OccurredAt: now.Add(time.Minute + 2*time.Second),
 		BacktestRunID: m13.RunID, ResultFingerprint: strings.Repeat("f", 64),
 	}); err != nil {
 		_ = tx.Rollback(ctx)
