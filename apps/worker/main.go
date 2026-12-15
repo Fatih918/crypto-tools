@@ -126,6 +126,11 @@ func run() error {
 		return fmt.Errorf("initialize experiment managed handler: %w", err)
 	}
 
+	partitionHandler, err := appExperiment.NewPostgresManagedPartitionHandler(pool, executionPipeline)
+	if err != nil {
+		return fmt.Errorf("initialize experiment partition managed handler: %w", err)
+	}
+
 	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
 		PythonExecutable: workerConfig.PythonExecutable,
 		WorkingDir:       workerConfig.WorkingDir,
@@ -148,8 +153,9 @@ func run() error {
 		Observer:          metrics,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
 			backtest.BacktestExecuteJobType:   backtestHandler,
-			appExperiment.TrialExecuteJobType: experimentHandler,
-			backtestExport.XLSXExportJobType:  exportHandler,
+			appExperiment.TrialExecuteJobType:          experimentHandler,
+			appExperiment.PartitionExecuteJobType:      partitionHandler,
+			backtestExport.XLSXExportJobType:           exportHandler,
 		},
 	})
 	if err != nil {
