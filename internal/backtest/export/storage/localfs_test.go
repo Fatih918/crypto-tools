@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,10 @@ func TestLocalFSPutAndOpenVerified(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat published artifact: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// On Unix, Go exposes the POSIX permission bits set by OpenFile(0600).
+	// Windows reports its normalized file mode here; access restrictions are
+	// represented by ACLs and cannot be asserted through FileMode.Perm().
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("artifact permissions = %o, want 600", info.Mode().Perm())
 	}
 
