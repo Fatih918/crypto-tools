@@ -131,6 +131,18 @@ func run() error {
 		return fmt.Errorf("initialize experiment partition managed handler: %w", err)
 	}
 
+	evidenceRepository, err := database.NewExperimentPartitionSampleEvidenceRepository(pool)
+	if err != nil {
+		return fmt.Errorf("initialize partition sample evidence repository: %w", err)
+	}
+	evidenceProcessor, err := appExperiment.NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, appExperiment.PartitionEvidenceAssemblyConfig{
+		WorkerID: workerConfig.WorkerID,
+		Logger: logger,
+	})
+	if err != nil {
+		return fmt.Errorf("initialize partition evidence assembly processor: %w", err)
+	}
+
 	exportHandler, err := backtestExport.NewManagedHandler(pool, backtestExport.ManagedHandlerConfig{
 		PythonExecutable: workerConfig.PythonExecutable,
 		WorkingDir:       workerConfig.WorkingDir,
@@ -185,6 +197,10 @@ func run() error {
 	go func() {
 		workerErr <- supervisor.Run(ctx)
 	}()
+	evidenceErr := make(chan error, 1)
+	go func() {
+		evidenceErr <- evidenceProcessor.Run(ctx)
+	}()
 
 	var runErr error
 	select {
@@ -194,11 +210,19 @@ func run() error {
 		runErr = fmt.Errorf("serve worker metrics: %w", err)
 	case err := <-workerErr:
 		stop()
-		if err != nil {
+		<-evidenceErr
+		if err != nil && !errors.Is(err, context.Canceled) {
 			runErr = fmt.Errorf("run worker supervisor: %w", err)
+		}
+	case err := <-evidenceErr:
+		stop()
+		<-workerErr
+		if err != nil && !errors.Is(err, context.Canceled) {
+			runErr = fmt.Errorf("run partition evidence assembly processor: %w", err)
 		}
 	case <-ctx.Done():
 		<-workerErr
+		<-evidenceErr
 	}
 
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
