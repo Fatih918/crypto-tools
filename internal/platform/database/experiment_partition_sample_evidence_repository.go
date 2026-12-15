@@ -212,10 +212,6 @@ func (r *ExperimentPartitionSampleEvidenceRepository) rebuild(
 		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: M13 run is not succeeded at the partition completion timestamp", ErrInvalidPartitionSampleEvidence)
 	}
 
-	simulation, _, err := r.results.Get(ctx, event.BacktestRunID)
-	if err != nil {
-		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: load integrity-verified M13 result: %v", ErrInvalidPartitionSampleEvidence, err)
-	}
 	var persistedResultFingerprint string
 	if err := tx.QueryRow(ctx, `SELECT result_fingerprint FROM cip.backtest_run_results WHERE run_id=$1`,
 		event.BacktestRunID).Scan(&persistedResultFingerprint); err != nil {
@@ -226,6 +222,10 @@ func (r *ExperimentPartitionSampleEvidenceRepository) rebuild(
 	}
 	if persistedResultFingerprint != event.ResultFingerprint {
 		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: partition event result fingerprint differs from persisted M13 digest", ErrInvalidPartitionSampleEvidence)
+	}
+	simulation, _, err := r.results.Get(ctx, event.BacktestRunID)
+	if err != nil {
+		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: load integrity-verified M13 result: %v", ErrInvalidPartitionSampleEvidence, err)
 	}
 	artifact, err := experiment.BuildPartitionSampleEvidence(experimentID, execution, event, split, simulation)
 	if err != nil {
