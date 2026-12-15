@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	defaultEvidenceAssemblyBatchSize  = 4
+	defaultEvidenceAssemblyBatchSize   = 4
 	defaultEvidenceAssemblyMaxAttempts = 8
-	defaultEvidenceAssemblyLease      = 10 * time.Minute
-	maxEvidenceAssemblyBackoff        = 15 * time.Minute
+	defaultEvidenceAssemblyLease       = 10 * time.Minute
+	maxEvidenceAssemblyBackoff         = 15 * time.Minute
 )
 
 type partitionEvidenceStore interface {

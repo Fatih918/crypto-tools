@@ -137,7 +137,7 @@ func run() error {
 	}
 	evidenceProcessor, err := appExperiment.NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, appExperiment.PartitionEvidenceAssemblyConfig{
 		WorkerID: workerConfig.WorkerID,
-		Logger: logger,
+		Logger:   logger,
 	})
 	if err != nil {
 		return fmt.Errorf("initialize partition evidence assembly processor: %w", err)

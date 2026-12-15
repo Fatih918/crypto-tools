@@ -6,9 +6,12 @@ import (
 )
 
 func TestEvidenceAssemblyBackoffIsBoundedAndExponential(t *testing.T) {
-	cases := []struct { attempt int; want time.Duration }{
-		{0, time.Second}, {1, time.Second}, {2, 2*time.Second},
-		{3, 4*time.Second}, {4, 8*time.Second}, {5, 16*time.Second},
+	cases := []struct {
+		attempt int
+		want    time.Duration
+	}{
+		{0, time.Second}, {1, time.Second}, {2, 2 * time.Second},
+		{3, 4 * time.Second}, {4, 8 * time.Second}, {5, 16 * time.Second},
 		{20, maxEvidenceAssemblyBackoff},
 	}
 	for _, tc := range cases {
@@ -17,4 +20,3 @@ func TestEvidenceAssemblyBackoffIsBoundedAndExponential(t *testing.T) {
 		}
 	}
 }
-
