@@ -39,10 +39,11 @@ func tradeSimulationFixture(datasetFingerprint string, trades ...backtest.TradeR
 func TestBuildTradeSampleWindowsBindsRealizedTradesToSourcePartitions(t *testing.T) {
 	split := leakageSafeFixture(t)
 	trades := make([]backtest.TradeRecord, 0, len(split.Partitions))
+	candidateIDs := []string{"candidate-train", "candidate-validation", "candidate-test"}
 	for i, partition := range split.Partitions {
 		availableAt := partition.UsableRange.Start.Add(2 * time.Hour)
 		trades = append(trades, tradeSampleFixture(
-			[]string{"candidate-train", "candidate-validation", "candidate-test"}[i],
+			candidateIDs[i],
 			availableAt, availableAt.Add(time.Hour), availableAt.Add(2*time.Hour),
 		))
 	}
@@ -54,12 +55,32 @@ func TestBuildTradeSampleWindowsBindsRealizedTradesToSourcePartitions(t *testing
 	if len(windows) != 3 {
 		t.Fatalf("window count = %d, want 3", len(windows))
 	}
-	for i, expected := range []PartitionName{PartitionTrain, PartitionValidation, PartitionTest} {
-		if windows[i].Partition != expected {
-			t.Errorf("window %d partition = %q, want %q", i, windows[i].Partition, expected)
+
+	// The builder returns windows in stable SampleID order, not partition order.
+	// Assert the semantic association by sample identity rather than slice index.
+	wantPartitions := map[string]PartitionName{
+		"candidate-train":      PartitionTrain,
+		"candidate-validation": PartitionValidation,
+		"candidate-test":       PartitionTest,
+	}
+	seen := make(map[string]bool, len(windows))
+	for _, window := range windows {
+		expected, exists := wantPartitions[window.SampleID]
+		if !exists {
+			t.Errorf("unexpected sample ID %q", window.SampleID)
+			continue
 		}
-		if windows[i].SampleID == "" || !windows[i].OutcomeRange.Start.Before(windows[i].OutcomeRange.End) {
-			t.Errorf("window %d has incomplete sample/outcome identity: %+v", i, windows[i])
+		seen[window.SampleID] = true
+		if window.Partition != expected {
+			t.Errorf("sample %q partition = %q, want %q", window.SampleID, window.Partition, expected)
+		}
+		if window.SampleID == "" || !window.OutcomeRange.Start.Before(window.OutcomeRange.End) {
+			t.Errorf("sample %q has incomplete sample/outcome identity: %+v", window.SampleID, window)
+		}
+	}
+	for sampleID := range wantPartitions {
+		if !seen[sampleID] {
+			t.Errorf("missing sample %q", sampleID)
 		}
 	}
 
