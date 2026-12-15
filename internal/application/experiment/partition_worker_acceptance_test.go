@@ -451,4 +451,164 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 		}
 	}
 
+	// Retry exhaustion is terminal and preserves the final error.
+	exhaustedExecutionID := dispatch.Executions[0].ID
+	resetEvidenceOutboxTask(t, ctx, pool, experimentID, exhaustedExecutionID)
+	exhaustionProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, failingEvidenceStore{
+		err: errors.New("injected permanent evidence persistence failure"),
+	}, PartitionEvidenceAssemblyConfig{
+		WorkerID: "evidence-acceptance-exhaustion", ExperimentID: experimentID,
+		BatchSize: 1, MaxAttempts: 1, Lease: time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("create exhaustion processor: %v", err)
+	}
+	if claimed, runErr := exhaustionProcessor.RunOnce(ctx); runErr != nil || claimed != 1 {
+		t.Fatalf("exhaustion processor claimed=%d error=%v; want one", claimed, runErr)
+	}
+	var exhaustedStatus, exhaustedError string
+	var exhaustedAttempts int
+	if err := pool.QueryRow(ctx, `SELECT status, attempts, COALESCE(last_error, '')
+		FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, exhaustedExecutionID,
+	).Scan(&exhaustedStatus, &exhaustedAttempts, &exhaustedError); err != nil {
+		t.Fatalf("read exhausted evidence task: %v", err)
+	}
+	if exhaustedStatus != "failed" || exhaustedAttempts != 1 ||
+		!strings.Contains(exhaustedError, "injected permanent") {
+		t.Fatalf("exhausted task status=%q attempts=%d error=%q", exhaustedStatus, exhaustedAttempts, exhaustedError)
+	}
+
+	// A worker that crashes on its last allowed attempt is terminalized when
+	// its processing lease expires; it must not remain stranded indefinitely.
+	expiredExecutionID := dispatch.Executions[1].ID
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
+		SET status='processing', attempts=1, locked_at=NOW()-INTERVAL '11 minutes',
+		    claim_token=gen_random_uuid()::text, completed_at=NULL
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, expiredExecutionID,
+	); err != nil {
+		t.Fatalf("create exhausted expired claim: %v", err)
+	}
+	cleanupProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, PartitionEvidenceAssemblyConfig{
+		WorkerID: "evidence-acceptance-expired-exhaustion", ExperimentID: experimentID,
+		BatchSize: 1, MaxAttempts: 1, Lease: time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("create expired exhaustion processor: %v", err)
+	}
+	if claimed, runErr := cleanupProcessor.RunOnce(ctx); runErr != nil || claimed != 0 {
+		t.Fatalf("expired exhaustion cleanup claimed=%d error=%v; want zero work", claimed, runErr)
+	}
+	var expiredStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, expiredExecutionID,
+	).Scan(&expiredStatus); err != nil {
+		t.Fatalf("read expired exhausted task: %v", err)
+	}
+	if expiredStatus != "failed" {
+		t.Fatalf("expired exhausted task status=%q, want failed", expiredStatus)
+	}
+
+	// Cancellation during evidence persistence stops the processor promptly.
+	// The in-flight claim remains fenced and is recovered only after lease expiry.
+	resetEvidenceOutboxTask(t, ctx, pool, experimentID, exhaustedExecutionID)
+	cancellationStore := &cancellationEvidenceStore{started: make(chan struct{}, 1)}
+	shutdownProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, cancellationStore, PartitionEvidenceAssemblyConfig{
+		WorkerID: "evidence-acceptance-shutdown", ExperimentID: experimentID,
+		BatchSize: 1, MaxAttempts: 3, Lease: time.Minute, PollInterval: 100 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("create shutdown processor: %v", err)
+	}
+	shutdownCtx, cancelShutdown := context.WithCancel(ctx)
+	shutdownDone := make(chan error, 1)
+	go func() { shutdownDone <- shutdownProcessor.Run(shutdownCtx) }()
+	select {
+	case <-cancellationStore.started:
+	case <-ctx.Done():
+		cancelShutdown()
+		t.Fatalf("processor did not begin evidence persistence: %v", ctx.Err())
+	}
+	cancelShutdown()
+	select {
+	case shutdownErr := <-shutdownDone:
+		if !errors.Is(shutdownErr, context.Canceled) {
+			t.Fatalf("processor shutdown error = %v, want context.Canceled", shutdownErr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("evidence processor did not stop promptly after cancellation")
+	}
+	var shutdownStatus string
+	var shutdownAttempts int
+	var shutdownToken string
+	if err := pool.QueryRow(ctx, `SELECT status, attempts, COALESCE(claim_token, '')
+		FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, exhaustedExecutionID,
+	).Scan(&shutdownStatus, &shutdownAttempts, &shutdownToken); err != nil {
+		t.Fatalf("read in-flight task after shutdown: %v", err)
+	}
+	if shutdownStatus != "processing" || shutdownAttempts != 1 || shutdownToken == "" {
+		t.Fatalf("shutdown task status=%q attempts=%d token_present=%t; want fenced processing lease", shutdownStatus, shutdownAttempts, shutdownToken != "")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
+		SET locked_at=NOW()-INTERVAL '11 minutes'
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, exhaustedExecutionID,
+	); err != nil {
+		t.Fatalf("expire shutdown claim for recovery: %v", err)
+	}
+	recoveryProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, PartitionEvidenceAssemblyConfig{
+		WorkerID: "evidence-acceptance-shutdown-recovery", ExperimentID: experimentID,
+		BatchSize: 1, MaxAttempts: 3, Lease: time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("create shutdown recovery processor: %v", err)
+	}
+	if claimed, runErr := recoveryProcessor.RunOnce(ctx); runErr != nil || claimed != 1 {
+		t.Fatalf("shutdown recovery claimed=%d error=%v; want one", claimed, runErr)
+	}
+	var recoveredStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.experiment_partition_evidence_assembly_outbox
+		WHERE experiment_id=$1 AND partition_execution_id=$2`,
+		experimentID, exhaustedExecutionID,
+	).Scan(&recoveredStatus); err != nil {
+		t.Fatalf("read recovered shutdown task: %v", err)
+	}
+	if recoveredStatus != "completed" {
+		t.Fatalf("shutdown-recovered task status=%q, want completed", recoveredStatus)
+	}
+
+}
+
+type failingEvidenceStore struct{ err error }
+
+func (s failingEvidenceStore) Store(context.Context, string, string, time.Time) (domainExperiment.PartitionSampleEvidence, bool, error) {
+	return domainExperiment.PartitionSampleEvidence{}, false, s.err
+}
+
+type cancellationEvidenceStore struct{ started chan struct{} }
+
+func (s *cancellationEvidenceStore) Store(ctx context.Context, _, _ string, _ time.Time) (domainExperiment.PartitionSampleEvidence, bool, error) {
+	select {
+	case s.started <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return domainExperiment.PartitionSampleEvidence{}, false, ctx.Err()
+}
+
+func resetEvidenceOutboxTask(t *testing.T, ctx context.Context, pool interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, experimentID, executionID string) {
+	t.Helper()
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
+		SET status='pending', attempts=0, available_at=NOW()-INTERVAL '1 second',
+		    locked_at=NULL, claim_token=NULL, last_error=NULL, completed_at=NULL
+		WHERE experiment_id=$1 AND partition_execution_id=$2`, experimentID, executionID); err != nil {
+		t.Fatalf("reset evidence outbox task: %v", err)
+	}
 }
