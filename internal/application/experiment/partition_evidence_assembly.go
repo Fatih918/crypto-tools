@@ -43,6 +43,7 @@ type PartitionEvidenceAssemblyProcessor struct {
 	maxAttempts  int
 	lease        time.Duration
 	pollInterval time.Duration
+	experimentID string
 }
 
 type PartitionEvidenceAssemblyConfig struct {
@@ -51,6 +52,7 @@ type PartitionEvidenceAssemblyConfig struct {
 	MaxAttempts  int
 	Lease        time.Duration
 	PollInterval time.Duration
+	ExperimentID string // Optional scope; empty processes the global outbox.
 	Logger       *slog.Logger
 }
 
@@ -95,6 +97,7 @@ func NewPartitionEvidenceAssemblyProcessor(
 		maxAttempts:  cfg.MaxAttempts,
 		lease:        cfg.Lease,
 		pollInterval: cfg.PollInterval,
+		experimentID: strings.TrimSpace(cfg.ExperimentID),
 	}, nil
 }
 
@@ -195,12 +198,14 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 	_, err = tx.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
 		SET status='failed', locked_at=NULL, claim_token=NULL,
 		    last_error=COALESCE(last_error, 'claim lease expired after maximum attempts')
-		WHERE status='processing'
+		WHERE ($3::text = '' OR experiment_id::text = $3)
+		  AND status='processing'
 		  AND locked_at < NOW() - ($1::bigint * INTERVAL '1 microsecond')
 		  AND attempts >= $2`,
 		p.lease.Microseconds(),
 		p.maxAttempts,
-	)
+		p.experimentID,
+)
 	if err != nil {
 		return nil, fmt.Errorf("expire exhausted evidence claims: %w", err)
 	}
@@ -208,7 +213,8 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 	rows, err := tx.Query(ctx, `WITH candidates AS (
 		SELECT experiment_id, partition_execution_id
 		FROM cip.experiment_partition_evidence_assembly_outbox
-		WHERE attempts < $2 AND (
+		WHERE ($4::text = '' OR experiment_id::text = $4)
+		  AND attempts < $2 AND (
 			(status IN ('pending','failed') AND available_at <= NOW())
 			OR (status='processing' AND locked_at < NOW() - ($1::bigint * INTERVAL '1 microsecond'))
 		)
@@ -227,7 +233,8 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 		p.lease.Microseconds(),
 		p.maxAttempts,
 		p.batchSize,
-	)
+		p.experimentID,
+)
 	if err != nil {
 		return nil, fmt.Errorf("claim evidence outbox tasks: %w", err)
 	}
