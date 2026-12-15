@@ -167,6 +167,16 @@ func (s *PartitionFinalizationService) FinalizeSuccess(ctx context.Context, requ
 		}); err != nil {
 		return fmt.Errorf("append successful partition event: %w", err)
 	}
+	// Durable outbox insertion is part of the same commit as the successful
+	// partition/M13 lifecycle. Evidence generation runs asynchronously and can
+	// be retried without reopening or mutating the completed partition.
+	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_partition_evidence_assembly_outbox
+		(experiment_id, partition_execution_id, status, available_at, created_at)
+		VALUES ($1, $2, 'pending', $3, $3)
+		ON CONFLICT (experiment_id, partition_execution_id) DO NOTHING`,
+		request.ExperimentID, request.ExecutionID, request.FinishedAt); err != nil {
+		return fmt.Errorf("enqueue durable partition evidence assembly: %w", err)
+	}
 	if err := s.queue.CompleteInTx(ctx, tx, request.JobID, request.WorkerID, map[string]any{
 		"experiment_id": request.ExperimentID, "partition_execution_id": request.ExecutionID,
 		"run_id": request.BacktestRunID, "status": "succeeded", "result_fingerprint": fingerprint,
