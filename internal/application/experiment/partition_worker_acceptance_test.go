@@ -335,19 +335,21 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 		release: make(chan struct{}),
 	}
 	processorA, err := NewPartitionEvidenceAssemblyProcessor(pool, blockingStore, PartitionEvidenceAssemblyConfig{
-		WorkerID:    "evidence-acceptance-a",
-		BatchSize:   1,
-		MaxAttempts: 3,
-		Lease:       time.Minute,
+		WorkerID:     "evidence-acceptance-a",
+		ExperimentID: experimentID,
+		BatchSize:    1,
+		MaxAttempts:  3,
+		Lease:        time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("create processor A: %v", err)
 	}
 	processorB, err := NewPartitionEvidenceAssemblyProcessor(pool, blockingStore, PartitionEvidenceAssemblyConfig{
-		WorkerID:    "evidence-acceptance-b",
-		BatchSize:   1,
-		MaxAttempts: 3,
-		Lease:       time.Minute,
+		WorkerID:     "evidence-acceptance-b",
+		ExperimentID: experimentID,
+		BatchSize:    1,
+		MaxAttempts:  3,
+		Lease:        time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("create processor B: %v", err)
@@ -409,10 +411,11 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 		t.Fatalf("make retry immediately eligible: %v", err)
 	}
 	retryProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, evidenceRepository, PartitionEvidenceAssemblyConfig{
-		WorkerID:    "evidence-acceptance-retry",
-		BatchSize:   2,
-		MaxAttempts: 3,
-		Lease:       time.Minute,
+		WorkerID:     "evidence-acceptance-retry",
+		ExperimentID: experimentID,
+		BatchSize:    2,
+		MaxAttempts:  3,
+		Lease:        time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("create retry processor: %v", err)

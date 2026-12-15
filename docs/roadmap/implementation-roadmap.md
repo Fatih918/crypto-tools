@@ -364,3 +364,9 @@ Implemented in this increment: the worker runs a bounded PostgreSQL outbox proce
 ### M14.5.4.5.3.7 — Evidence assembly processor PostgreSQL acceptance
 
 Acceptance coverage now exercises two concurrent processor instances claiming separate rows, recovery of an expired processing lease, a transient evidence persistence failure followed by retry, and successful assembly of zero-trade train/validation results. The test reads each persisted artifact through the integrity-verifying repository and checks that zero samples are explicitly represented with `sample_count = 0`. It also confirms that both partition jobs and M13 runs were already successful before evidence assembly. Retry exhaustion and worker-process shutdown remain separate hardening checks; this test does not claim those paths are certified.
+
+### M14.5.4.5.3.8 — Evidence processor acceptance isolation
+
+- Added an optional experiment scope to the durable evidence assembly processor. An empty scope preserves the production global-outbox behavior; a configured scope limits both claim selection and exhausted-lease cleanup to that experiment.
+- The PostgreSQL concurrency/retry acceptance configures its processors with the fixture experiment ID, preventing concurrently running integration tests from consuming each other's outbox tasks.
+- This is test isolation, not a change to the production worker's default queue semantics.
