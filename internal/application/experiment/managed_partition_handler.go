@@ -57,7 +57,7 @@ func NewManagedPartitionHandler(
 	}
 	return &ManagedPartitionHandler{
 		pipeline: pipeline, start: start, success: success, failure: failure,
-		now: func() time.Time { return time.Now().UTC() },
+		now:     func() time.Time { return time.Now().UTC() },
 		started: make(map[string]PartitionStart),
 	}, nil
 }
@@ -211,8 +211,8 @@ func (h *ManagedPartitionHandler) FinalizeFailure(
 
 func (h *ManagedPartitionHandler) FinalizeCancellation(ctx context.Context, job jobs.Job, workerID string) error {
 	status, err := h.FinalizeFailure(ctx, job, workerID, jobs.JobError{
-		Code: "EXPERIMENT_PARTITION_CANCELLED",
-		Message: "experiment partition cancellation was requested",
+		Code:      "EXPERIMENT_PARTITION_CANCELLED",
+		Message:   "experiment partition cancellation was requested",
 		Retryable: false,
 	}, 0)
 	if err != nil {
@@ -253,19 +253,19 @@ func (h *ManagedPartitionHandler) timestamp() time.Time {
 
 type classifiedPartitionJobError struct {
 	failure jobs.JobError
-	cause error
+	cause   error
 }
 
 func (e classifiedPartitionJobError) Error() string {
 	return e.failure.Code + ": " + e.failure.Message + ": " + e.cause.Error()
 }
-func (e classifiedPartitionJobError) Unwrap() error { return e.cause }
+func (e classifiedPartitionJobError) Unwrap() error             { return e.cause }
 func (e classifiedPartitionJobError) JobFailure() jobs.JobError { return e.failure }
 
 func permanentPartitionJobError(code string, cause error) error {
 	return classifiedPartitionJobError{
 		failure: jobs.JobError{Code: code, Message: cause.Error(), Retryable: false},
-		cause: cause,
+		cause:   cause,
 	}
 }
 
@@ -273,7 +273,7 @@ func classifyPartitionExecutionError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var classified interface { JobFailure() jobs.JobError }
+	var classified interface{ JobFailure() jobs.JobError }
 	if errors.As(err, &classified) {
 		failure := classified.JobFailure()
 		if strings.TrimSpace(failure.Code) != "" && strings.TrimSpace(failure.Message) != "" {
@@ -292,12 +292,12 @@ func classifyPartitionExecutionError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return classifiedPartitionJobError{
 			failure: jobs.JobError{Code: "EXPERIMENT_PARTITION_EXECUTION_INTERRUPTED", Message: "experiment partition execution was interrupted", Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	default:
 		return classifiedPartitionJobError{
 			failure: jobs.JobError{Code: "EXPERIMENT_PARTITION_EXECUTION_FAILED", Message: err.Error(), Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	}
 }

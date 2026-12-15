@@ -92,4 +92,3 @@ func (r *ExperimentPartitionExecutionRepository) LatestEventInTx(
 	}
 	return event, nil
 }
-

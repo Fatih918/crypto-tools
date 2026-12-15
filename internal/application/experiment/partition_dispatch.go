@@ -117,8 +117,8 @@ func (s *PartitionDispatchService) DispatchAll(ctx context.Context, request Part
 
 	result := PartitionDispatch{
 		ExperimentID: request.ExperimentID,
-		Executions: make([]domain.PartitionExecution, 0, plan.TrialCount*2),
-		Jobs: make([]jobs.Job, 0, plan.TrialCount*2),
+		Executions:   make([]domain.PartitionExecution, 0, plan.TrialCount*2),
+		Jobs:         make([]jobs.Job, 0, plan.TrialCount*2),
 	}
 	for _, trial := range plan.Trials {
 		if trial.ID == "" || trial.Ordinal < 0 {
@@ -139,12 +139,12 @@ func (s *PartitionDispatchService) DispatchAll(ctx context.Context, request Part
 			job, err := s.queue.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
 				JobType: PartitionExecuteJobType, SchemaVersion: PartitionExecuteJobSchema,
 				Payload: map[string]any{
-					"experiment_id": request.ExperimentID,
+					"experiment_id":          request.ExperimentID,
 					"partition_execution_id": execution.ID,
 				},
-				CorrelationID: request.ExperimentID,
+				CorrelationID:  request.ExperimentID,
 				IdempotencyKey: partitionJobIdempotencyNS + request.ExperimentID + ":" + execution.ID,
-				Priority: request.Priority, MaxAttempts: request.MaxAttempts, AvailableAt: request.CreatedAt,
+				Priority:       request.Priority, MaxAttempts: request.MaxAttempts, AvailableAt: request.CreatedAt,
 			})
 			if err != nil {
 				return PartitionDispatch{}, fmt.Errorf("enqueue %s execution for trial %s: %w", partition, trial.ID, err)
@@ -169,9 +169,9 @@ func validPartitionQueueBinding(job jobs.Job, experimentID, executionID string) 
 	}
 	return ref.ExperimentID == experimentID && ref.PartitionExecutionID == executionID &&
 		job.CorrelationID == experimentID && reflect.DeepEqual(job.Payload, map[string]any{
-			"experiment_id": experimentID,
-			"partition_execution_id": executionID,
-		})
+		"experiment_id":          experimentID,
+		"partition_execution_id": executionID,
+	})
 }
 
 func validatePartitionDispatchRequest(request PartitionDispatchRequest) error {
