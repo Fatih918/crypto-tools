@@ -144,8 +144,8 @@ func (p *PartitionEvidenceAssemblyProcessor) claim(ctx context.Context) ([]evide
 			OR (status='processing' AND locked_at < NOW() - ($1::bigint * INTERVAL '1 microsecond'))
 		)
 		ORDER BY available_at, created_at, experiment_id, partition_execution_id
-		FOR UPDATE SKIP LOCKED
 		LIMIT $3
+		FOR UPDATE SKIP LOCKED
 	)
 	UPDATE cip.experiment_partition_evidence_assembly_outbox AS outbox
 	SET status='processing', attempts=outbox.attempts+1, locked_at=NOW(),
