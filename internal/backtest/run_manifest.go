@@ -78,6 +78,11 @@ func (i BacktestReproducibilityInput) Validate() error {
 	if err := i.Range.Validate(); err != nil {
 		return fmt.Errorf("evaluation range: %w", err)
 	}
+	if source := i.Dataset.SourceRange; source != nil {
+		if i.Range.Start.Before(source.Start) || i.Range.End.After(source.End) {
+			return errors.New("evaluation range must be contained in immutable dataset source range")
+		}
+	}
 	if strings.TrimSpace(i.UniversePolicy) == "" {
 		return errors.New("universe policy is required")
 	}
