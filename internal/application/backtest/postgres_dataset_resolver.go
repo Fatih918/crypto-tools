@@ -89,6 +89,13 @@ func (r *PostgresDatasetResolver) Resolve(ctx context.Context, manifest domain.B
 
 func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db datasetQueryer, manifest domain.BacktestRunManifest) (DatasetSnapshot, error) {
 	input := manifest.Input
+	// Partition runs carry the full immutable source range separately from
+	// their narrowed evaluation range. Verify the dataset digest over the
+	// complete source snapshot before selecting executable partition candles.
+	sourceRange := input.Range
+	if input.Dataset.SourceRange != nil {
+		sourceRange = *input.Dataset.SourceRange
+	}
 	observations := make([]marketdata.Candle, 0)
 	for _, scope := range input.Scopes {
 		var scopeExists bool
@@ -139,7 +146,7 @@ func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db dat
 			ORDER BY c.open_time ASC
 			LIMIT $8
 		`, input.Dataset.ProviderID, scope.InstrumentID, scope.Timeframe,
-			scope.VenueID, scope.MarketType, input.Range.Start, input.Range.End, remaining+1)
+			scope.VenueID, scope.MarketType, sourceRange.Start, sourceRange.End, remaining+1)
 		if err != nil {
 			return DatasetSnapshot{}, fmt.Errorf("query dataset scope %s/%s: %w", scope.InstrumentID, scope.Timeframe, err)
 		}
@@ -189,7 +196,7 @@ func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db dat
 	snapshot, err := BuildDatasetSnapshotWithLimit(
 		input.Dataset.ProviderID,
 		input.Scopes,
-		input.Range,
+		sourceRange,
 		observations,
 		r.maxCandles,
 	)
@@ -203,6 +210,28 @@ func (r *PostgresDatasetResolver) resolveWithQueryer(ctx context.Context, db dat
 			input.Dataset.Fingerprint,
 			snapshot.Fingerprint,
 		)
+	}
+
+	// The fingerprint identifies the full immutable source dataset, while the
+	// strategy and portfolio must see only candles in the partition range.
+	if input.Range != sourceRange {
+		partitionObservations := make([]marketdata.Candle, 0, len(snapshot.Observations))
+		for _, candle := range snapshot.Observations {
+			if !candle.OpenTime.Before(input.Range.Start) && candle.OpenTime.Before(input.Range.End) {
+				partitionObservations = append(partitionObservations, candle)
+			}
+		}
+		partitionPortfolioCandles := make([]domain.PortfolioCandle, 0, len(snapshot.PortfolioCandles))
+		for _, candle := range snapshot.PortfolioCandles {
+			if !candle.OpenTime.Before(input.Range.Start) && candle.OpenTime.Before(input.Range.End) {
+				partitionPortfolioCandles = append(partitionPortfolioCandles, candle)
+			}
+		}
+		if len(partitionObservations) == 0 || len(partitionPortfolioCandles) == 0 {
+			return DatasetSnapshot{}, errors.New("resolved partition contains no executable candles")
+		}
+		snapshot.Observations = partitionObservations
+		snapshot.PortfolioCandles = partitionPortfolioCandles
 	}
 	return snapshot, nil
 }
