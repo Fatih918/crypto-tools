@@ -140,7 +140,6 @@ func TestValidateSampleWindowsFingerprintIsOrderIndependent(t *testing.T) {
 	}
 }
 
-
 func TestValidateSampleWindowsAcceptsExplicitZeroSampleResult(t *testing.T) {
 	split := leakageSafeFixture(t)
 	result, err := ValidateSampleWindows(split, nil)

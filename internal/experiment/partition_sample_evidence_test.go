@@ -158,7 +158,6 @@ func partitionEvidenceSimulationFixture(datasetFingerprint string, trades ...bac
 	}
 }
 
-
 func TestBuildPartitionSampleEvidencePreservesSuccessfulZeroTradeRun(t *testing.T) {
 	execution, event, split, _ := partitionSampleEvidenceFixture(t, PartitionTrain)
 	simulation := partitionEvidenceSimulationFixture(split.DatasetFingerprint)
