@@ -57,9 +57,10 @@ func (s StrategyConfiguration) Validate() error {
 }
 
 type DatasetIdentity struct {
-	ID          string `json:"id"`
-	Fingerprint string `json:"fingerprint"`
-	ProviderID  string `json:"provider_id"`
+	ID          string           `json:"id"`
+	Fingerprint string           `json:"fingerprint"`
+	ProviderID  string           `json:"provider_id"`
+	SourceRange *EvaluationRange `json:"source_range,omitempty"`
 }
 
 func (d DatasetIdentity) Validate() error {
@@ -74,6 +75,11 @@ func (d DatasetIdentity) Validate() error {
 	}
 	if _, err := hex.DecodeString(d.Fingerprint); err != nil {
 		return errors.New("dataset fingerprint must be hexadecimal")
+	}
+	if d.SourceRange != nil {
+		if err := d.SourceRange.Validate(); err != nil {
+			return fmt.Errorf("dataset source range: %w", err)
+		}
 	}
 	return nil
 }
