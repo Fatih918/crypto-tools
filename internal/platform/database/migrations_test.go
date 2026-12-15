@@ -11,7 +11,7 @@ func TestLoadMigrations(t *testing.T) {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
 	if len(migrations) != 14 {
-		t.Fatalf("got %d migrations, want 14", len(migrations)
+		t.Fatalf("got %d migrations, want 14", len(migrations))
 	}
 
 	want := []struct {
