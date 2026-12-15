@@ -207,6 +207,7 @@ func run() error {
 	case err := <-serverErr:
 		stop()
 		<-workerErr
+		<-evidenceErr
 		runErr = fmt.Errorf("serve worker metrics: %w", err)
 	case err := <-workerErr:
 		stop()
