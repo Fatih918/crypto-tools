@@ -145,11 +145,14 @@ func (r *ExperimentPartitionSampleEvidenceRepository) Get(
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	var payload string
-	err = tx.QueryRow(ctx, `SELECT evidence_payload::text
+	var payload, storedFingerprint, storedResultFingerprint, storedRunID, storedPartition string
+	var storedSchemaVersion, storedSampleCount int
+	err = tx.QueryRow(ctx, `SELECT evidence_payload::text, evidence_fingerprint, result_fingerprint,
+		backtest_run_id, partition_name, evidence_schema_version, sample_count
 		FROM cip.experiment_partition_sample_evidence
 		WHERE experiment_id=$1 AND partition_execution_id=$2`,
-		experimentID, executionID).Scan(&payload)
+		experimentID, executionID).Scan(&payload, &storedFingerprint, &storedResultFingerprint,
+		&storedRunID, &storedPartition, &storedSchemaVersion, &storedSampleCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return experiment.PartitionSampleEvidence{}, ErrPartitionSampleEvidenceNotFound
 	}
@@ -164,8 +167,11 @@ func (r *ExperimentPartitionSampleEvidenceRepository) Get(
 	if err != nil {
 		return experiment.PartitionSampleEvidence{}, err
 	}
-	if !reflect.DeepEqual(persisted, expected) {
-		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: persisted artifact differs from authoritative reconstruction", ErrInvalidPartitionSampleEvidence)
+	if storedFingerprint != persisted.Fingerprint || storedResultFingerprint != persisted.ResultFingerprint ||
+		storedRunID != persisted.RunID || storedPartition != string(persisted.Partition) ||
+		storedSchemaVersion != persisted.SchemaVersion || storedSampleCount != len(persisted.Windows) ||
+		!reflect.DeepEqual(persisted, expected) {
+		return experiment.PartitionSampleEvidence{}, fmt.Errorf("%w: persisted artifact metadata or payload differs from authoritative reconstruction", ErrInvalidPartitionSampleEvidence)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return experiment.PartitionSampleEvidence{}, fmt.Errorf("commit partition sample evidence read: %w", err)
