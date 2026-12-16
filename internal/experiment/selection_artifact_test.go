@@ -3,6 +3,8 @@ package experiment
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 func TestBuildSelectionArtifactIsDeterministicAndStoresCompactReferences(t *testing.T) {
