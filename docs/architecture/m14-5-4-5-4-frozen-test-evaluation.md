@@ -21,9 +21,11 @@ Define the boundary between validation-based candidate selection and the one-tim
 2. Assemble and verify each train/validation sample-evidence artifact from persisted M13 results.
 3. Build the deterministic selection from the complete candidate set and persist its immutable selection artifact.
 4. Read the artifact back through the integrity-verifying repository. Verify its fingerprint, plan, dataset, split, policy, selected trial, and train/validation evidence references.
-5. Only after the durable artifact repository has been read back and verified may the application invoke `BuildTestPartitionExecution` with that exact artifact to derive a test-specific identity and exact M13 input. The domain builder validates the artifact fingerprint and selected-candidate evidence, but cannot itself prove that the artifact was persisted or read back; that guarantee belongs to the future application service.
-6. Resolve only the test usable range, execute through the existing M13 pipeline, and persist the result with a reference to the frozen selection artifact and test execution identity.
-7. Verify that the persisted test result and execution input match the frozen artifact and exact test range.
+5. Only after the durable artifact repository has been read back and verified may the application invoke `BuildTestPartitionExecution` with that exact artifact to derive a test-specific identity and exact M13 input. The domain builder validates the artifact fingerprint and selected-candidate evidence, but cannot itself prove that the artifact was persisted or read back; that guarantee belongs to the application service.
+6. Persist the immutable test execution identity and its initial `queued` lifecycle event.
+7. Queue admission must read back the exact frozen artifact through the integrity-verifying selection repository first, then read back the exact test execution identity and verify that both bind the same artifact fingerprint and selected trial. Only then may it enqueue one idempotent `experiment.test_partition.execute` job in a transaction. The queue payload contains only the experiment ID and test execution ID; it must not carry candles, strategy parameters, or an M13 input. The train/validation dispatcher remains separate and must never dispatch test.
+8. A future managed test worker may resolve only the test usable range after consuming this reference. It must reconstruct the M13 input from the verified persisted identity and execute through the shared M13 pipeline.
+9. Verify that the persisted test result and execution input match the frozen artifact and exact test range.
 
 Any failure before step 4 must leave test data untouched. If no candidate is selected, the workflow terminates without test execution.
 
