@@ -113,7 +113,7 @@ func TestTestPartitionStartPostgresAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create PostgreSQL queue repository: %v", err)
 	}
-	cancelUnrelatedQueuedTestPartitionJobs(t, ctx, pool, queue, experimentID)
+	cancelUnrelatedQueuedJobs(t, ctx, pool, queue, experimentID)
 	workerID := "test-partition-start-acceptance-worker"
 	job, err := queue.Enqueue(ctx, jobs.EnqueueRequest{
 		JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
@@ -215,11 +215,11 @@ func TestTestPartitionStartPostgresAcceptance(t *testing.T) {
 	}
 }
 
-func cancelUnrelatedQueuedTestPartitionJobs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, queue *jobs.Repository, experimentID string) {
+func cancelUnrelatedQueuedJobs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, queue *jobs.Repository, experimentID string) {
 	t.Helper()
 	rows, err := pool.Query(ctx, `SELECT id::text FROM cip.compute_jobs
-		WHERE job_type=$1 AND status='queued' AND correlation_id <> $2::uuid
-		ORDER BY priority DESC, available_at, created_at`, TestPartitionExecuteJobType, experimentID)
+		WHERE status='queued' AND correlation_id <> $1::uuid
+		ORDER BY priority DESC, available_at, created_at`, experimentID)
 	if err != nil {
 		t.Fatalf("list unrelated queued final-test jobs: %v", err)
 	}
