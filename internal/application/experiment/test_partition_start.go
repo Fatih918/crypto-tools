@@ -55,14 +55,14 @@ type TestPartitionStartRequest struct {
 }
 
 type TestPartitionStart struct {
-	ExperimentID         string
-	ExecutionID          string
-	ArtifactFingerprint  string
-	SelectedTrialID      string
-	Attempt               int
-	BacktestRunID         string
-	InputFingerprint      string
-	ReusedExistingRun     bool
+	ExperimentID        string
+	ExecutionID         string
+	ArtifactFingerprint string
+	SelectedTrialID     string
+	Attempt             int
+	BacktestRunID       string
+	InputFingerprint    string
+	ReusedExistingRun   bool
 }
 
 type TestPartitionStartService struct {
