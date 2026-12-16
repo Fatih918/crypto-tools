@@ -69,13 +69,13 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	split, err := domainExperiment.BuildChronologicalSplit(
+	sourceSplit, err := domainExperiment.BuildChronologicalSplit(
 		plan.DatasetFingerprint, plan.BaseInput.Range, plan.BaseInput.Scopes, domainExperiment.DefaultSplitRatios(),
 	)
 	if err != nil {
 		t.Fatalf("build chronological split: %v", err)
 	}
-	split, err = domainExperiment.ApplyPurgeEmbargo(split, domainExperiment.PurgeEmbargoPolicy{
+	split, err := domainExperiment.ApplyPurgeEmbargo(sourceSplit, domainExperiment.PurgeEmbargoPolicy{
 		PurgeDuration: time.Hour, EmbargoDuration: time.Hour,
 	})
 	if err != nil {
