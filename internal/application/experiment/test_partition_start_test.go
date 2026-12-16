@@ -58,13 +58,24 @@ func TestResolveTestPartitionStart(t *testing.T) {
 
 	t.Run("reject malformed attempt and missing run", func(t *testing.T) {
 		cases := []domain.TestPartitionExecutionEvent{
-			{AttemptNumber: 0, Type: "failed"},
+			{AttemptNumber: 0, Type: "failed", BacktestRunID: "run-old", ErrorCode: "TRANSIENT"},
+			{AttemptNumber: 1, Type: "failed", ErrorCode: "TRANSIENT"},
+			{AttemptNumber: 1, Type: "failed", BacktestRunID: "run-old"},
 			{AttemptNumber: 1, Type: "running"},
 		}
 		for _, latest := range cases {
 			if _, err := resolveTestPartitionStart(latest, "run-new"); !errors.Is(err, ErrInvalidTestPartitionStart) {
 				t.Fatalf("event %+v error = %v, want ErrInvalidTestPartitionStart", latest, err)
 			}
+		}
+	})
+
+	t.Run("reject retry that reuses failed run ID", func(t *testing.T) {
+		latest := domain.TestPartitionExecutionEvent{
+			AttemptNumber: 2, Type: "failed", BacktestRunID: "run-previous", ErrorCode: "TRANSIENT",
+		}
+		if _, err := resolveTestPartitionStart(latest, "run-previous"); !errors.Is(err, ErrInvalidTestPartitionStart) {
+			t.Fatalf("error = %v, want ErrInvalidTestPartitionStart", err)
 		}
 	})
 
