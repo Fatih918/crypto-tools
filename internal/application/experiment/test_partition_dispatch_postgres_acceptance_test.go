@@ -75,7 +75,11 @@ func TestTestPartitionDispatchPostgresQueueAdmissionAcceptance(t *testing.T) {
 	t.Run("queue capacity failure leaves no test job", func(t *testing.T) {
 		capacityExperimentID := submissionUUID(t)
 		capacityExecutionID := "test_partition_" + capacityExperimentID
-		queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 1})
+		var pendingBefore int64
+		if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM cip.compute_jobs WHERE status IN ('queued','running')").Scan(&pendingBefore); err != nil {
+			t.Fatalf("count existing pending jobs: %v", err)
+		}
+		queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: pendingBefore + 1})
 		if err != nil {
 			t.Fatal(err)
 		}
