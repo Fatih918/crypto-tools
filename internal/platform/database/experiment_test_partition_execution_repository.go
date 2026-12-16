@@ -198,7 +198,6 @@ func loadFrozenSelectionForTestExecution(
 	return plan, artifact, nil
 }
 
-
 // AppendEventInTx appends one test lifecycle transition while holding the
 // immutable test execution row lock. Queue and M13 changes can share this tx.
 func (r *ExperimentTestPartitionExecutionRepository) AppendEventInTx(
