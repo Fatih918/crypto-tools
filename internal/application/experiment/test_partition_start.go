@@ -259,8 +259,12 @@ func resolveTestPartitionStart(latest domainExperiment.TestPartitionExecutionEve
 		}
 		return testPartitionStartDecision{BacktestRunID: proposedRunID, AttemptNumber: 1, Created: true}, nil
 	case "failed":
-		if latest.AttemptNumber <= 0 {
-			return testPartitionStartDecision{}, fmt.Errorf("%w: failed event has invalid attempt number", ErrInvalidTestPartitionStart)
+		if latest.AttemptNumber <= 0 ||
+			strings.TrimSpace(latest.BacktestRunID) == "" ||
+			strings.TrimSpace(latest.ErrorCode) == "" ||
+			latest.BacktestRunID == proposedRunID ||
+			latest.AttemptNumber == int(^uint(0)>>1) {
+			return testPartitionStartDecision{}, fmt.Errorf("%w: failed event has invalid retry history", ErrInvalidTestPartitionStart)
 		}
 		return testPartitionStartDecision{BacktestRunID: proposedRunID, AttemptNumber: latest.AttemptNumber + 1, Created: true}, nil
 	case "running":
