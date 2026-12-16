@@ -3,6 +3,7 @@ package experiment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type testPartitionFinalizationFixture struct {
@@ -209,15 +211,9 @@ func TestTestPartitionFinalizationPostgresAcceptance(t *testing.T) {
 }
 
 func newTestPartitionFinalizationFixture(
-	t *testing.T, ctx context.Context, pool interface {
-		Begin(context.Context) (pgx.Tx, error)
-	}, suffix string, maxAttempts int,
+	t *testing.T, ctx context.Context, pgxPool *pgxpool.Pool, suffix string, maxAttempts int,
 ) testPartitionFinalizationFixture {
 	t.Helper()
-	pgxPool, ok := pool.(*pgxpool.Pool)
-	if !ok {
-		t.Fatal("acceptance fixture requires PostgreSQL pool")
-	}
 	experimentID := submissionUUID(t)
 	input := trialStartTestInput()
 	input.Dataset.ID = "test-finalization-" + suffix + "-" + experimentID
