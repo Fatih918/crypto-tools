@@ -26,13 +26,13 @@ type testExecutionStore interface {
 }
 
 type TestPartitionExecutionRequest struct {
-	ExperimentID       string
+	ExperimentID        string
 	ArtifactFingerprint string
-	CreatedAt          time.Time
+	CreatedAt           time.Time
 }
 
 type TestPartitionExecutionService struct {
-	plans     testExecutionPlanReader
+	plans      testExecutionPlanReader
 	selections testExecutionSelectionReader
 	executions testExecutionStore
 }
