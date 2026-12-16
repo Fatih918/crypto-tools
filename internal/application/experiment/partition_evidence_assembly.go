@@ -145,6 +145,12 @@ func (p *PartitionEvidenceAssemblyProcessor) RunOnce(ctx context.Context) (int, 
 			task.createdAt.UTC(),
 		)
 		if storeErr != nil {
+			// Do not mutate the durable claim after shutdown begins. Leaving the
+			// processing lease fenced allows another worker to recover it after
+			// expiry, without requiring a database write on a cancelled context.
+			if ctx.Err() != nil {
+				return len(tasks), ctx.Err()
+			}
 			if err := p.retry(ctx, task, storeErr); err != nil {
 				p.logger.Error(
 					"evidence assembly retry state could not be persisted",
