@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fatih918/crypto-tools/internal/jobs"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
 )
 
 func TestTestPartitionDispatchPostgresQueueAdmissionAcceptance(t *testing.T) {
@@ -87,7 +87,7 @@ func TestTestPartitionDispatchPostgresQueueAdmissionAcceptance(t *testing.T) {
 			JobType: "acceptance.capacity.sentinel", SchemaVersion: "cip.acceptance.sentinel.v1",
 			Payload: map[string]any{"sentinel": true}, CorrelationID: capacityExperimentID,
 			IdempotencyKey: "acceptance-capacity:" + capacityExperimentID,
-			MaxAttempts: 1, AvailableAt: now,
+			MaxAttempts:    1, AvailableAt: now,
 		})
 		if err != nil {
 			t.Fatalf("fill bounded queue: %v", err)
