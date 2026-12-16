@@ -106,3 +106,31 @@ func TestBuildSelectionArtifactRetainsNoSelectionAndFailedTrials(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildSelectionArtifactRetainsSuccessfulZeroTradeCandidateAsIneligible(t *testing.T) {
+	plan, split, policy, candidates := selectionFixture(t)
+	emptyValidation, err := ValidateSampleWindows(split, nil)
+	if err != nil {
+		t.Fatalf("validate empty sample set: %v", err)
+	}
+	for _, evidence := range []*PartitionSelectionEvidence{candidates[0].Train, candidates[0].Validation} {
+		evidence.SampleValidation = emptyValidation
+		evidence.Metrics.TradeCount = 0
+	}
+	artifact, err := BuildSelectionArtifact(plan, split, policy, candidates)
+	if err != nil {
+		t.Fatalf("build artifact with zero-trade successful candidate: %v", err)
+	}
+	if artifact.Candidates[0].Train.AcceptedSamples != 0 ||
+		artifact.Candidates[0].Train.RejectedSamples != 0 ||
+		artifact.Candidates[0].Validation.AcceptedSamples != 0 ||
+		artifact.Candidates[0].Validation.RejectedSamples != 0 {
+		t.Fatalf("zero-trade evidence was not retained explicitly: %+v", artifact.Candidates[0])
+	}
+	if artifact.Selection.Decisions[0].Eligible {
+		t.Fatal("zero-trade candidate became eligible despite minimum sample policy")
+	}
+	if err := ValidateSelectionArtifact(artifact, plan); err != nil {
+		t.Fatalf("validate zero-trade selection artifact: %v", err)
+	}
+}
