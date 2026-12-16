@@ -182,6 +182,11 @@ func loadFrozenSelectionForTestExecution(
 	if err := experiment.ValidateSelectionArtifact(artifact, plan); err != nil {
 		return experiment.Plan{}, experiment.SelectionArtifact{}, fmt.Errorf("verify persisted frozen selection artifact: %w", err)
 	}
+	// Revalidate every referenced successful M13 result in the same snapshot;
+	// a valid compact envelope alone is not sufficient execution authority.
+	if err := (&ExperimentSelectionRepository{}).validateEvidenceReferences(ctx, tx, artifact); err != nil {
+		return experiment.Plan{}, experiment.SelectionArtifact{}, fmt.Errorf("verify frozen train/validation evidence references: %w", err)
+	}
 	if artifact.Fingerprint != artifactFingerprint {
 		return experiment.Plan{}, experiment.SelectionArtifact{}, fmt.Errorf("%w: frozen artifact fingerprint mismatch", ErrInvalidExperimentRecord)
 	}
