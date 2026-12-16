@@ -19,12 +19,12 @@ type finalTestAcceptanceResolver struct {
 	delegate interface {
 		Resolve(context.Context, domainBacktest.BacktestRunManifest) (appBacktest.DatasetSnapshot, error)
 	}
-	selections testExecutionSelectionReader
-	experimentID string
+	selections          testExecutionSelectionReader
+	experimentID        string
 	artifactFingerprint string
-	selectedTrialID string
-	expectedRange domainBacktest.EvaluationRange
-	calls atomic.Int64
+	selectedTrialID     string
+	expectedRange       domainBacktest.EvaluationRange
+	calls               atomic.Int64
 }
 
 func (r *finalTestAcceptanceResolver) Resolve(ctx context.Context, manifest domainBacktest.BacktestRunManifest) (appBacktest.DatasetSnapshot, error) {
@@ -97,8 +97,8 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 		domainExperiment.PartitionValidation, executionFingerprint, "b")
 	policy := domainExperiment.SelectionPolicy{
 		ID: "managed-final-test-worker-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	artifact, err := domainExperiment.BuildSelectionArtifact(plan, split, policy, []domainExperiment.TrialSelectionEvidence{{
@@ -148,9 +148,9 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 		Payload: map[string]any{
 			"experiment_id": experimentID, "test_partition_execution_id": execution.ID,
 		},
-		CorrelationID: experimentID,
+		CorrelationID:  experimentID,
 		IdempotencyKey: "managed-final-test-worker-acceptance:" + experimentID + ":" + execution.ID,
-		Priority: 32767, MaxAttempts: 2, AvailableAt: now.Add(-time.Minute),
+		Priority:       32767, MaxAttempts: 2, AvailableAt: now.Add(-time.Minute),
 	})
 	if err != nil {
 		t.Fatalf("enqueue reference-only final-test job: %v", err)
