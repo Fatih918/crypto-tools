@@ -20,6 +20,11 @@ func TestTestPartitionDispatchRequestValidation(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "valid defaults", request: valid},
+		{name: "equivalent zero offset UTC", request: func() TestPartitionDispatchRequest {
+			r := valid
+			r.CreatedAt = now.In(time.FixedZone("Etc/UTC", 0))
+			return r
+		}()},
 		{name: "missing experiment", request: TestPartitionDispatchRequest{ArtifactFingerprint: fingerprint, TestPartitionExecutionID: "test_partition_1", CreatedAt: now}, wantErr: true},
 		{name: "missing artifact", request: TestPartitionDispatchRequest{ExperimentID: "experiment-1", TestPartitionExecutionID: "test_partition_1", CreatedAt: now}, wantErr: true},
 		{name: "missing execution", request: TestPartitionDispatchRequest{ExperimentID: "experiment-1", ArtifactFingerprint: fingerprint, CreatedAt: now}, wantErr: true},
