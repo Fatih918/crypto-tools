@@ -55,12 +55,12 @@ type TestPartitionStartRequest struct {
 }
 
 type TestPartitionStart struct {
-	ExperimentID     string
-	ExecutionID      string
-	SelectedTrialID  string
-	Attempt          int
-	BacktestRunID    string
-	InputFingerprint string
+	ExperimentID      string
+	ExecutionID       string
+	SelectedTrialID   string
+	Attempt           int
+	BacktestRunID     string
+	InputFingerprint  string
 	ReusedExistingRun bool
 }
 
@@ -210,7 +210,7 @@ func (s *TestPartitionStartService) Start(ctx context.Context, request TestParti
 	if decision.Created {
 		manifest := domainBacktest.BacktestRunManifest{
 			SchemaVersion: domainBacktest.BacktestRunManifestSchemaVersion,
-			RunID: decision.BacktestRunID, Input: input, InputFingerprint: inputFingerprint,
+			RunID:         decision.BacktestRunID, Input: input, InputFingerprint: inputFingerprint,
 			Status: domainBacktest.BacktestRunQueued, CreatedAt: request.StartedAt,
 			Warnings: []string{}, MissingData: []domainBacktest.BacktestMissingData{},
 		}
@@ -274,4 +274,3 @@ func resolveTestPartitionStart(latest domainExperiment.TestPartitionExecutionEve
 		return testPartitionStartDecision{}, fmt.Errorf("%w: test execution in state %q cannot start", ErrInvalidTestPartitionStart, latest.Type)
 	}
 }
-
