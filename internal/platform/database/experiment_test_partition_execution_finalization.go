@@ -62,4 +62,3 @@ func (r *ExperimentTestPartitionExecutionRepository) LockRunningInTx(
 func isLowercaseSHA256(value string) bool {
 	return len(value) == 64 && strings.Trim(value, "0123456789abcdef") == ""
 }
-
