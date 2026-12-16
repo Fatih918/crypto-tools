@@ -274,4 +274,4 @@ func resolveTestPartitionStart(latest domainExperiment.TestPartitionExecutionEve
 		return testPartitionStartDecision{}, fmt.Errorf("%w: test execution in state %q cannot start", ErrInvalidTestPartitionStart, latest.Type)
 	}
 }
-\n
+
