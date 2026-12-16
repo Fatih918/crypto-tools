@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the boundary between validation-based candidate selection and the one-time final evaluation on the previously untouched test partition. This increment is architecture and acceptance criteria only; it does not execute test data, create a test job, or change the production worker.
+Define the boundary between validation-based candidate selection and the one-time final evaluation on the previously untouched test partition. The domain identity builder now reconstructs the selected candidate's test-scoped M13 input from a validated selection artifact. It does not load test candles, persist a test execution, create a job, or change the production worker.
 
 ## Non-negotiable isolation rules
 
@@ -21,7 +21,7 @@ Define the boundary between validation-based candidate selection and the one-tim
 2. Assemble and verify each train/validation sample-evidence artifact from persisted M13 results.
 3. Build the deterministic selection from the complete candidate set and persist its immutable selection artifact.
 4. Read the artifact back through the integrity-verifying repository. Verify its fingerprint, plan, dataset, split, policy, selected trial, and train/validation evidence references.
-5. Only then derive a test-specific execution identity and exact M13 input for the selected trial.
+5. Only after the durable artifact repository has been read back and verified may the application invoke `BuildTestPartitionExecution` with that exact artifact to derive a test-specific identity and exact M13 input. The domain builder validates the artifact fingerprint and selected-candidate evidence, but cannot itself prove that the artifact was persisted or read back; that guarantee belongs to the future application service.
 6. Resolve only the test usable range, execute through the existing M13 pipeline, and persist the result with a reference to the frozen selection artifact and test execution identity.
 7. Verify that the persisted test result and execution input match the frozen artifact and exact test range.
 
@@ -48,4 +48,4 @@ Tests must use synthetic deterministic market data and must not claim profitabil
 - It does not implement rolling walk-forward windows.
 - It does not permit repeated tuning against the same test window.
 - It does not treat test results as additional validation evidence.
-- Worker/API exposure is a later increment after domain and PostgreSQL acceptance exist.
+- The current domain builder does not prove durable artifact retrieval ordering; PostgreSQL-backed application acceptance must instrument the repository and dataset resolver before worker/API exposure.
