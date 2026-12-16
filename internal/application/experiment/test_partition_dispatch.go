@@ -32,8 +32,9 @@ type testPartitionJobEnqueuer interface {
 }
 
 type TestPartitionDispatchRequest struct {
-	ExperimentID        string
-	ArtifactFingerprint string
+	ExperimentID             string
+	ArtifactFingerprint      string
+	TestPartitionExecutionID string
 	CreatedAt           time.Time
 	Priority            int16
 	MaxAttempts         int
@@ -115,7 +116,7 @@ func (s *TestPartitionDispatchService) Dispatch(
 		return TestPartitionDispatch{}, fmt.Errorf("%w: artifact fingerprint or selected candidate is invalid", ErrInvalidTestPartitionDispatch)
 	}
 
-	execution, err := s.executions.Get(ctx, request.ExperimentID, "")
+	execution, err := s.executions.Get(ctx, request.ExperimentID, request.TestPartitionExecutionID)
 	if err != nil {
 		return TestPartitionDispatch{}, fmt.Errorf("read back persisted final-test execution identity: %w", err)
 	}
@@ -149,7 +150,7 @@ func (s *TestPartitionDispatchService) Dispatch(
 	if err := tx.Commit(ctx); err != nil {
 		return TestPartitionDispatch{}, fmt.Errorf("commit final-test queue admission: %w", err)
 	}
-	return TestPartitionDispatch{ExperimentID: request.ExperimentID, Execution: execution, Job: job, Created: job.Attempts == 0 && job.Status == "queued"}, nil
+	return TestPartitionDispatch{ExperimentID: request.ExperimentID, Execution: execution, Job: job}, nil
 }
 
 func validTestPartitionQueueBinding(job jobs.Job, experimentID, executionID string) bool {
@@ -166,6 +167,7 @@ func validTestPartitionQueueBinding(job jobs.Job, experimentID, executionID stri
 
 func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) error {
 	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
+		strings.TrimSpace(request.TestPartitionExecutionID) != request.TestPartitionExecutionID || request.TestPartitionExecutionID == "" ||
 		strings.TrimSpace(request.ArtifactFingerprint) != request.ArtifactFingerprint || len(request.ArtifactFingerprint) != 64 ||
 		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
 		return fmt.Errorf("%w: canonical experiment ID, artifact fingerprint and explicit UTC creation time are required", ErrInvalidTestPartitionDispatch)
