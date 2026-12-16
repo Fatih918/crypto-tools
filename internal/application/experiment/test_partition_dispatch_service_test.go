@@ -14,7 +14,7 @@ import (
 
 type testDispatchTx struct {
 	pgx.Tx
-	committed bool
+	committed  bool
 	rolledBack bool
 }
 
@@ -29,7 +29,7 @@ func (tx *testDispatchTx) Rollback(context.Context) error {
 }
 
 type testDispatchBeginner struct {
-	tx *testDispatchTx
+	tx    *testDispatchTx
 	calls int
 	order *[]string
 }
@@ -44,9 +44,9 @@ func (b *testDispatchBeginner) Begin(context.Context) (pgx.Tx, error) {
 
 type testDispatchSelectionReader struct {
 	artifact domain.SelectionArtifact
-	err error
-	calls int
-	order *[]string
+	err      error
+	calls    int
+	order    *[]string
 }
 
 func (r *testDispatchSelectionReader) Get(context.Context, string, string) (domain.SelectionArtifact, error) {
@@ -59,9 +59,9 @@ func (r *testDispatchSelectionReader) Get(context.Context, string, string) (doma
 
 type testDispatchExecutionReader struct {
 	execution domain.TestPartitionExecution
-	err error
-	calls int
-	order *[]string
+	err       error
+	calls     int
+	order     *[]string
 }
 
 func (r *testDispatchExecutionReader) Get(context.Context, string, string) (domain.TestPartitionExecution, error) {
@@ -73,10 +73,10 @@ func (r *testDispatchExecutionReader) Get(context.Context, string, string) (doma
 }
 
 type testDispatchQueue struct {
-	job jobs.Job
-	err error
-	calls int
-	order *[]string
+	job     jobs.Job
+	err     error
+	calls   int
+	order   *[]string
 	request jobs.EnqueueRequest
 }
 
@@ -143,7 +143,7 @@ func TestTestPartitionDispatchAdmitsOneReferenceOnlyJobAfterBothReadbacks(t *tes
 			ID: "job-1", JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
 			CorrelationID: "experiment-1",
 			Payload: map[string]any{
-				"experiment_id": "experiment-1",
+				"experiment_id":               "experiment-1",
 				"test_partition_execution_id": "test_partition_1",
 			},
 		},
