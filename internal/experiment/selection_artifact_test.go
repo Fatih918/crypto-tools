@@ -116,6 +116,8 @@ func TestBuildSelectionArtifactRetainsSuccessfulZeroTradeCandidateAsIneligible(t
 	for _, evidence := range []*PartitionSelectionEvidence{candidates[0].Train, candidates[0].Validation} {
 		evidence.SampleValidation = emptyValidation
 		evidence.Metrics.TradeCount = 0
+		evidence.Metrics.TradeMetricsStatus = backtest.MetricUnavailable
+		evidence.Metrics.ProfitFactorStatus = backtest.MetricUnavailable
 	}
 	artifact, err := BuildSelectionArtifact(plan, split, policy, candidates)
 	if err != nil {
