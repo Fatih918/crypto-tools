@@ -18,33 +18,33 @@ import (
 var ErrInvalidTestPartitionFinalization = errors.New("invalid final-test partition finalization")
 
 type TestPartitionSuccessFinalizationRequest struct {
-	ExperimentID             string
-	ExecutionID              string
-	ArtifactFingerprint      string
-	SelectedTrialID          string
-	InputFingerprint         string
-	Attempt                  int
-	BacktestRunID            string
-	JobID                    string
-	WorkerID                 string
-	FinishedAt               time.Time
-	Simulation               domainBacktest.PortfolioSimulationResult
-	Metrics                  domainBacktest.PerformanceMetrics
+	ExperimentID        string
+	ExecutionID         string
+	ArtifactFingerprint string
+	SelectedTrialID     string
+	InputFingerprint    string
+	Attempt             int
+	BacktestRunID       string
+	JobID               string
+	WorkerID            string
+	FinishedAt          time.Time
+	Simulation          domainBacktest.PortfolioSimulationResult
+	Metrics             domainBacktest.PerformanceMetrics
 }
 
 type TestPartitionFailureFinalizationRequest struct {
-	ExperimentID             string
-	ExecutionID              string
-	ArtifactFingerprint      string
-	SelectedTrialID          string
-	InputFingerprint         string
-	Attempt                  int
-	BacktestRunID            string
-	JobID                    string
-	WorkerID                 string
-	OccurredAt               time.Time
-	Failure                  jobs.JobError
-	RetryDelay               time.Duration
+	ExperimentID        string
+	ExecutionID         string
+	ArtifactFingerprint string
+	SelectedTrialID     string
+	InputFingerprint    string
+	Attempt             int
+	BacktestRunID       string
+	JobID               string
+	WorkerID            string
+	OccurredAt          time.Time
+	Failure             jobs.JobError
+	RetryDelay          time.Duration
 }
 
 type testPartitionResultWriter interface {
@@ -185,13 +185,13 @@ func (s *TestPartitionFinalizationService) FinalizeSuccess(
 		return fmt.Errorf("append successful final-test lifecycle event: %w", err)
 	}
 	if err := s.queue.CompleteInTx(ctx, tx, request.JobID, request.WorkerID, map[string]any{
-		"experiment_id": request.ExperimentID,
+		"experiment_id":               request.ExperimentID,
 		"test_partition_execution_id": request.ExecutionID,
-		"artifact_fingerprint": request.ArtifactFingerprint,
-		"selected_trial_id": request.SelectedTrialID,
-		"run_id": request.BacktestRunID,
-		"status": "succeeded",
-		"result_fingerprint": fingerprint,
+		"artifact_fingerprint":        request.ArtifactFingerprint,
+		"selected_trial_id":           request.SelectedTrialID,
+		"run_id":                      request.BacktestRunID,
+		"status":                      "succeeded",
+		"result_fingerprint":          fingerprint,
 	}); err != nil {
 		return fmt.Errorf("complete final-test queue job: %w", err)
 	}
