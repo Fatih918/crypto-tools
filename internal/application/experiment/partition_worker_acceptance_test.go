@@ -516,6 +516,15 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 	// Cancellation during evidence persistence stops the processor promptly.
 	// The in-flight claim remains fenced and is recovered only after lease expiry.
 	resetEvidenceOutboxTask(t, ctx, pool, experimentID, exhaustedExecutionID)
+	// Keep the separately tested expired-exhaustion row ineligible so this
+	// processor deterministically claims the task whose shutdown we inspect.
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
+		SET available_at=NOW()+INTERVAL '1 hour'
+		WHERE experiment_id=$1 AND partition_execution_id=$2 AND status='failed'`,
+		experimentID, expiredExhaustionExecutionID,
+	); err != nil {
+		t.Fatalf("defer expired-exhaustion task during shutdown acceptance: %v", err)
+	}
 	cancellationStore := &cancellationEvidenceStore{started: make(chan struct{}, 1)}
 	shutdownProcessor, err := NewPartitionEvidenceAssemblyProcessor(pool, cancellationStore, PartitionEvidenceAssemblyConfig{
 		WorkerID: "evidence-acceptance-shutdown", ExperimentID: experimentID,
