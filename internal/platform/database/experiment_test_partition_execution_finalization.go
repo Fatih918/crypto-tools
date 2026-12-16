@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -64,4 +63,3 @@ func isLowercaseSHA256(value string) bool {
 	return len(value) == 64 && strings.Trim(value, "0123456789abcdef") == ""
 }
 
-var _ = experiment.TestPartitionExecutionEvent{}
