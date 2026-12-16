@@ -205,7 +205,7 @@ func ValidateSelectionArtifact(artifact SelectionArtifact, plan Plan) error {
 			}
 			if item.ref.Partition != item.partition || strings.TrimSpace(item.ref.RunID) == "" ||
 				item.ref.AcceptedSamples < 0 || item.ref.RejectedSamples < 0 ||
-				item.ref.AcceptedSamples+item.ref.RejectedSamples <= 0 {
+				item.ref.AcceptedSamples+item.ref.RejectedSamples < 0 {
 				return fmt.Errorf("%w: candidate %q has malformed %s evidence reference", ErrInvalidExperiment, candidate.TrialID, item.partition)
 			}
 			for name, digest := range map[string]string{
