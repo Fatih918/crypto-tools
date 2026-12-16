@@ -111,7 +111,7 @@ func TestTestPartitionFinalizationPostgresAcceptance(t *testing.T) {
 		if err != nil || status != "queued" {
 			t.Fatalf("retryable finalization = (%q, %v), want queued", status, err)
 		}
-		if err := assertTestPartitionRunningState(ctx, pool, fixture); err != nil {
+		if err := assertTestPartitionRetryState(ctx, pool, fixture); err != nil {
 			t.Fatalf("retry changed active run/lifecycle: %v", err)
 		}
 
@@ -344,6 +344,26 @@ func finalTestAcceptanceResult(t *testing.T, fixture testPartitionFinalizationFi
 		t.Fatalf("validate synthetic final-test result: %v", err)
 	}
 	return simulation, metrics
+}
+
+func assertTestPartitionRetryState(ctx context.Context, pool *pgxpool.Pool, fixture testPartitionFinalizationFixture) error {
+	var runStatus, eventType, eventRunID, queueStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.backtest_run_events
+		WHERE run_id=$1 ORDER BY event_id DESC LIMIT 1`, fixture.start.BacktestRunID).Scan(&runStatus); err != nil {
+		return err
+	}
+	if err := pool.QueryRow(ctx, `SELECT event_type, backtest_run_id FROM cip.experiment_test_partition_execution_events
+		WHERE test_partition_execution_id=$1 ORDER BY event_id DESC LIMIT 1`, fixture.execution.ID).Scan(&eventType, &eventRunID); err != nil {
+		return err
+	}
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.compute_jobs WHERE id=$1`, fixture.job.ID).Scan(&queueStatus); err != nil {
+		return err
+	}
+	if runStatus != "running" || eventType != "running" || eventRunID != fixture.start.BacktestRunID || queueStatus != "queued" {
+		return fmt.Errorf("run=%s test-event=%s/%s queue=%s; want running/running/%s/queued",
+			runStatus, eventType, eventRunID, queueStatus, fixture.start.BacktestRunID)
+	}
+	return nil
 }
 
 func assertTestPartitionRunningState(ctx context.Context, pool *pgxpool.Pool, fixture testPartitionFinalizationFixture) error {
