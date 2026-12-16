@@ -61,8 +61,8 @@ func TestTestPartitionStartPostgresAcceptance(t *testing.T) {
 	validation := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, split, trial, domainExperiment.PartitionValidation, executionFingerprint, "b")
 	policy := domainExperiment.SelectionPolicy{
 		ID: "test-start-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	artifact, err := domainExperiment.BuildSelectionArtifact(plan, split, policy, []domainExperiment.TrialSelectionEvidence{{
@@ -283,7 +283,7 @@ func createTestStartSelectionEvidence(
 	startedAt, finishedAt := createdAt.Add(time.Second), createdAt.Add(2*time.Second)
 	manifest := domainBacktest.BacktestRunManifest{
 		SchemaVersion: domainBacktest.BacktestRunManifestSchemaVersion,
-		RunID: runID, Input: input, InputFingerprint: inputFingerprint,
+		RunID:         runID, Input: input, InputFingerprint: inputFingerprint,
 		Status: domainBacktest.BacktestRunSucceeded, CreatedAt: createdAt,
 		StartedAt: &startedAt, FinishedAt: &finishedAt,
 		Warnings: []string{}, MissingData: []domainBacktest.BacktestMissingData{},
@@ -338,10 +338,10 @@ func createTestStartSelectionEvidence(
 
 	sampleStart := partition.UsableRange.Start.Add(2 * time.Hour)
 	samples := []domainExperiment.SampleWindow{{
-		SampleID: trial.ID + "-" + string(partitionName) + "-sample",
-		Partition: partitionName,
+		SampleID:     trial.ID + "-" + string(partitionName) + "-sample",
+		Partition:    partitionName,
 		FeatureRange: domainExperiment.UTCInterval{Start: sampleStart, End: sampleStart.Add(time.Hour)},
-		AvailableAt: sampleStart.Add(time.Hour),
+		AvailableAt:  sampleStart.Add(time.Hour),
 		OutcomeRange: domainExperiment.UTCInterval{Start: sampleStart.Add(time.Hour), End: sampleStart.Add(2 * time.Hour)},
 	}}
 	sampleValidation, err := domainExperiment.ValidateSampleWindows(split, samples)
@@ -354,7 +354,7 @@ func createTestStartSelectionEvidence(
 		DatasetFingerprint: plan.DatasetFingerprint, Strategy: plan.Strategy,
 		ImplementationID: plan.ImplementationID, ParameterFingerprint: trial.ParameterFingerprint,
 		ExecutionAssumptionsFingerprint: executionFingerprint,
-		EngineVersion: plan.BaseInput.EngineVersion, PerformancePolicy: plan.BaseInput.Performance,
+		EngineVersion:                   plan.BaseInput.EngineVersion, PerformancePolicy: plan.BaseInput.Performance,
 		SampleValidation: sampleValidation,
 		Metrics: domainBacktest.PerformanceMetrics{
 			Policy: plan.BaseInput.Performance, TradeMetricsStatus: domainBacktest.MetricAvailable,
@@ -368,12 +368,12 @@ func createTestStartSelectionEvidence(
 func testStartExecutionAssumptionsFingerprint(t *testing.T, input domainBacktest.BacktestReproducibilityInput) string {
 	t.Helper()
 	payload := struct {
-		UniversePolicy string                     `json:"universe_policy"`
+		UniversePolicy string                           `json:"universe_policy"`
 		Execution      domainBacktest.ExecutionPolicy   `json:"execution"`
 		Portfolio      domainBacktest.PortfolioConfig   `json:"portfolio"`
 		TradingCosts   domainBacktest.TradingCostPolicy `json:"trading_costs"`
 		CarryCosts     domainBacktest.CarryCostPolicy   `json:"carry_costs"`
-		EngineVersion  string                     `json:"engine_version"`
+		EngineVersion  string                           `json:"engine_version"`
 		Performance    domainBacktest.PerformancePolicy `json:"performance"`
 	}{
 		input.UniversePolicy, input.Execution, input.Portfolio, input.TradingCosts,
