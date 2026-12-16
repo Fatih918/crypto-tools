@@ -10,8 +10,8 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 18 {
-		t.Fatalf("got %d migrations, want 18", len(migrations))
+	if len(migrations) != 19 {
+		t.Fatalf("got %d migrations, want 19", len(migrations))
 	}
 
 	want := []struct {
@@ -37,6 +37,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 16, name: "create_partition_evidence_assembly_outbox", filename: "000016_create_partition_evidence_assembly_outbox.up.sql"},
 		{version: 17, name: "add_partition_evidence_claim_token", filename: "000017_add_partition_evidence_claim_token.up.sql"},
 		{version: 18, name: "create_experiment_test_partition_executions", filename: "000018_create_experiment_test_partition_executions.up.sql"},
+		{version: 19, name: "create_experiment_test_partition_execution_events", filename: "000019_create_experiment_test_partition_execution_events.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]

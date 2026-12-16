@@ -75,6 +75,11 @@ func (r *ExperimentTestPartitionExecutionRepository) Store(
 		return false, fmt.Errorf("insert immutable test partition execution: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
+		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_test_partition_execution_events
+			(test_partition_execution_id, attempt_number, event_type, occurred_at)
+			VALUES ($1, 0, 'queued', $2)`, execution.ID, createdAt); err != nil {
+			return false, fmt.Errorf("append initial queued test execution event: %w", err)
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return false, fmt.Errorf("commit test partition execution: %w", err)
 		}
@@ -192,3 +197,78 @@ func loadFrozenSelectionForTestExecution(
 	}
 	return plan, artifact, nil
 }
+
+// AppendEventInTx appends one test lifecycle transition while holding the
+// immutable test execution row lock. Queue and M13 changes can share this tx.
+func (r *ExperimentTestPartitionExecutionRepository) AppendEventInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	experimentID, executionID string,
+	next experiment.TestPartitionExecutionEvent,
+) error {
+	if r == nil || r.db == nil || tx == nil {
+		return errors.New("test execution repository and transaction are required")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
+		strings.TrimSpace(executionID) != executionID || executionID == "" {
+		return fmt.Errorf("%w: canonical experiment and test execution IDs are required", ErrInvalidExperimentRecord)
+	}
+	var persistedID string
+	if err := tx.QueryRow(ctx, `SELECT test_partition_execution_id
+		FROM cip.experiment_test_partition_executions
+		WHERE experiment_id=$1 AND test_partition_execution_id=$2
+		FOR UPDATE`, experimentID, executionID).Scan(&persistedID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTestPartitionExecutionNotFound
+		}
+		return fmt.Errorf("lock test execution lifecycle: %w", err)
+	}
+	previous, err := r.LatestEventInTx(ctx, tx, experimentID, executionID)
+	var previousPtr *experiment.TestPartitionExecutionEvent
+	if err == nil {
+		previousPtr = &previous
+	} else if !errors.Is(err, ErrTestPartitionExecutionEventNotFound) {
+		return err
+	}
+	if err := experiment.ValidateTestPartitionEventTransition(previousPtr, next); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO cip.experiment_test_partition_execution_events
+		(test_partition_execution_id, attempt_number, event_type, occurred_at, error_code, backtest_run_id, result_fingerprint)
+		VALUES ($1,$2,$3,$4,NULLIF($5,''),NULLIF($6,''),NULLIF($7,''))`,
+		executionID, next.AttemptNumber, next.Type, next.OccurredAt,
+		next.ErrorCode, next.BacktestRunID, next.ResultFingerprint)
+	if err != nil {
+		return fmt.Errorf("append test execution lifecycle event: %w", err)
+	}
+	return nil
+}
+
+// LatestEventInTx returns the latest durable test lifecycle event.
+func (r *ExperimentTestPartitionExecutionRepository) LatestEventInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	experimentID, executionID string,
+) (experiment.TestPartitionExecutionEvent, error) {
+	if r == nil || r.db == nil || tx == nil {
+		return experiment.TestPartitionExecutionEvent{}, errors.New("test execution repository and transaction are required")
+	}
+	var event experiment.TestPartitionExecutionEvent
+	err := tx.QueryRow(ctx, `SELECT ev.attempt_number, ev.event_type, ev.occurred_at,
+		COALESCE(ev.error_code,''), COALESCE(ev.backtest_run_id,''), COALESCE(ev.result_fingerprint,'')
+		FROM cip.experiment_test_partition_execution_events ev
+		JOIN cip.experiment_test_partition_executions p USING (test_partition_execution_id)
+		WHERE p.experiment_id=$1 AND p.test_partition_execution_id=$2
+		ORDER BY ev.event_id DESC LIMIT 1`, experimentID, executionID).Scan(
+		&event.AttemptNumber, &event.Type, &event.OccurredAt,
+		&event.ErrorCode, &event.BacktestRunID, &event.ResultFingerprint)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.TestPartitionExecutionEvent{}, ErrTestPartitionExecutionEventNotFound
+	}
+	if err != nil {
+		return experiment.TestPartitionExecutionEvent{}, fmt.Errorf("read latest test execution lifecycle event: %w", err)
+	}
+	return event, nil
+}
+
+var ErrTestPartitionExecutionEventNotFound = errors.New("test partition execution lifecycle event not found")
