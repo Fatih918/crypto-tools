@@ -168,8 +168,9 @@ func TestTestPartitionStartPostgresAcceptance(t *testing.T) {
 	if first.Attempt != 1 || first.BacktestRunID == "" || first.ReusedExistingRun {
 		t.Fatalf("unexpected first final-test start: %+v", first)
 	}
-	if first.InputFingerprint != execution.InputFingerprint || first.SelectedTrialID != trial.ID {
-		t.Fatalf("start result lost frozen execution identity: %+v", first)
+	if first.ArtifactFingerprint != artifact.Fingerprint ||
+		first.InputFingerprint != execution.InputFingerprint || first.SelectedTrialID != trial.ID {
+		t.Fatalf("start result lost frozen selection or execution identity: %+v", first)
 	}
 
 	runRepository, err := database.NewBacktestRunRepository(pool)
