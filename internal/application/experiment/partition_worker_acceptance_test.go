@@ -483,12 +483,12 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 
 	// A worker that crashes on its last allowed attempt is terminalized when
 	// its processing lease expires; it must not remain stranded indefinitely.
-	expiredExecutionID := dispatch.Executions[1].ID
+	expiredExhaustionExecutionID := dispatch.Executions[1].ID
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_partition_evidence_assembly_outbox
 		SET status='processing', attempts=1, locked_at=NOW()-INTERVAL '11 minutes',
 		    claim_token=gen_random_uuid()::text, completed_at=NULL
 		WHERE experiment_id=$1 AND partition_execution_id=$2`,
-		experimentID, expiredExecutionID,
+		experimentID, expiredExhaustionExecutionID,
 	); err != nil {
 		t.Fatalf("create exhausted expired claim: %v", err)
 	}
@@ -505,7 +505,7 @@ func TestPartitionPostgresWorkerAcceptanceExecutesOnlyTrainAndValidation(t *test
 	var expiredStatus string
 	if err := pool.QueryRow(ctx, `SELECT status FROM cip.experiment_partition_evidence_assembly_outbox
 		WHERE experiment_id=$1 AND partition_execution_id=$2`,
-		experimentID, expiredExecutionID,
+		experimentID, expiredExhaustionExecutionID,
 	).Scan(&expiredStatus); err != nil {
 		t.Fatalf("read expired exhausted task: %v", err)
 	}
