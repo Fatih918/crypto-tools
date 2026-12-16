@@ -19,9 +19,9 @@ func TestValidateTestPartitionFinalizationIdentity(t *testing.T) {
 
 	tests := []struct {
 		name, experimentID, executionID, artifactFingerprint, selectedTrialID, inputFingerprint string
-		attempt                                                                              int
-		runID, jobID, workerID                                                               string
-		at                                                                                  time.Time
+		attempt                                                                                 int
+		runID, jobID, workerID                                                                  string
+		at                                                                                      time.Time
 	}{
 		{name: "missing experiment", executionID: "execution-1", artifactFingerprint: validDigest, selectedTrialID: "trial-1", inputFingerprint: validDigest, attempt: 1, runID: "run-1", jobID: "job-1", workerID: "worker-1", at: validAt},
 		{name: "noncanonical execution", experimentID: "experiment-1", executionID: " execution-1", artifactFingerprint: validDigest, selectedTrialID: "trial-1", inputFingerprint: validDigest, attempt: 1, runID: "run-1", jobID: "job-1", workerID: "worker-1", at: validAt},
