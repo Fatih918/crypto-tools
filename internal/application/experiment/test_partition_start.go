@@ -274,8 +274,4 @@ func resolveTestPartitionStart(latest domainExperiment.TestPartitionExecutionEve
 		return testPartitionStartDecision{}, fmt.Errorf("%w: test execution in state %q cannot start", ErrInvalidTestPartitionStart, latest.Type)
 	}
 }
-
-func isZeroOffsetUTC(value time.Time) bool {
-	_, offset := value.Zone()
-	return offset == 0
-}
+\n
