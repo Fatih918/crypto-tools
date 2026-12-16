@@ -46,11 +46,10 @@ func TestResolveTestPartitionStart(t *testing.T) {
 
 	for _, state := range []string{"succeeded", "cancelled", "", "queued"} {
 		t.Run("reject terminal or malformed state "+state, func(t *testing.T) {
+			// A queued event is valid only as the initial ledger event
+			// (attempt 0, no run binding). This case deliberately supplies
+			// malformed queued history so it must be rejected.
 			latest := domain.TestPartitionExecutionEvent{AttemptNumber: 1, Type: state, BacktestRunID: "run-bound"}
-			if state == "queued" {
-				latest.AttemptNumber = 0
-				latest.BacktestRunID = ""
-			}
 			if _, err := resolveTestPartitionStart(latest, "run-new"); !errors.Is(err, ErrInvalidTestPartitionStart) {
 				t.Fatalf("error = %v, want ErrInvalidTestPartitionStart", err)
 			}
