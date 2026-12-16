@@ -104,6 +104,7 @@ func (s *TestPartitionDispatchService) Dispatch(
 	if request.MaxAttempts == 0 {
 		request.MaxAttempts = 3
 	}
+	request.CreatedAt = request.CreatedAt.UTC()
 
 	// This must remain the first repository access: its Get implementation
 	// verifies the persisted artifact and every train/validation M13 reference.
@@ -171,7 +172,7 @@ func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) 
 		strings.TrimSpace(request.TestPartitionExecutionID) != request.TestPartitionExecutionID ||
 		request.TestPartitionExecutionID == "" ||
 		strings.TrimSpace(request.ArtifactFingerprint) != request.ArtifactFingerprint || len(request.ArtifactFingerprint) != 64 ||
-		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
+		request.CreatedAt.IsZero() || !isZeroOffsetUTC(request.CreatedAt) {
 		return fmt.Errorf("%w: canonical experiment ID, execution ID, artifact fingerprint and explicit UTC creation time are required", ErrInvalidTestPartitionDispatch)
 	}
 	for _, r := range request.ArtifactFingerprint {
@@ -183,4 +184,11 @@ func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) 
 		return fmt.Errorf("%w: max attempts must be between zero (default) and 100", ErrInvalidTestPartitionDispatch)
 	}
 	return nil
+}
+
+// isZeroOffsetUTC accepts equivalent UTC locations returned by database and
+// time-zone libraries; pointer identity with time.UTC is not a timezone check.
+func isZeroOffsetUTC(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }
