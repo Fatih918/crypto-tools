@@ -36,8 +36,8 @@ type TestPartitionDispatchRequest struct {
 	ArtifactFingerprint      string
 	TestPartitionExecutionID string
 	CreatedAt                time.Time
-	Priority            int16
-	MaxAttempts         int
+	Priority                 int16
+	MaxAttempts              int
 }
 
 type TestPartitionDispatch struct {
@@ -138,7 +138,9 @@ func (s *TestPartitionDispatchService) Dispatch(
 		},
 		CorrelationID: request.ExperimentID,
 		IdempotencyKey: testPartitionJobIdempotencyNS + request.ExperimentID + ":" + execution.ID,
-		Priority: request.Priority, MaxAttempts: request.MaxAttempts, AvailableAt: request.CreatedAt,
+		Priority:       request.Priority,
+		MaxAttempts:    request.MaxAttempts,
+		AvailableAt:    request.CreatedAt,
 	})
 	if err != nil {
 		return TestPartitionDispatch{}, fmt.Errorf("enqueue final-test execution: %w", err)
@@ -159,14 +161,15 @@ func validTestPartitionQueueBinding(job jobs.Job, experimentID, executionID stri
 	}
 	return ref.ExperimentID == experimentID && ref.TestPartitionExecutionID == executionID &&
 		job.CorrelationID == experimentID && reflect.DeepEqual(job.Payload, map[string]any{
-			"experiment_id": experimentID,
+			"experiment_id":               experimentID,
 			"test_partition_execution_id": executionID,
 		})
 }
 
 func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) error {
 	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
-		strings.TrimSpace(request.TestPartitionExecutionID) != request.TestPartitionExecutionID || request.TestPartitionExecutionID == "" ||
+		strings.TrimSpace(request.TestPartitionExecutionID) != request.TestPartitionExecutionID ||
+		request.TestPartitionExecutionID == "" ||
 		strings.TrimSpace(request.ArtifactFingerprint) != request.ArtifactFingerprint || len(request.ArtifactFingerprint) != 64 ||
 		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
 		return fmt.Errorf("%w: canonical experiment ID, execution ID, artifact fingerprint and explicit UTC creation time are required", ErrInvalidTestPartitionDispatch)
