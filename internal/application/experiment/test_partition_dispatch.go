@@ -136,7 +136,7 @@ func (s *TestPartitionDispatchService) Dispatch(
 			"experiment_id":               request.ExperimentID,
 			"test_partition_execution_id": execution.ID,
 		},
-		CorrelationID: request.ExperimentID,
+		CorrelationID:  request.ExperimentID,
 		IdempotencyKey: testPartitionJobIdempotencyNS + request.ExperimentID + ":" + execution.ID,
 		Priority:       request.Priority,
 		MaxAttempts:    request.MaxAttempts,
@@ -161,9 +161,9 @@ func validTestPartitionQueueBinding(job jobs.Job, experimentID, executionID stri
 	}
 	return ref.ExperimentID == experimentID && ref.TestPartitionExecutionID == executionID &&
 		job.CorrelationID == experimentID && reflect.DeepEqual(job.Payload, map[string]any{
-			"experiment_id":               experimentID,
-			"test_partition_execution_id": executionID,
-		})
+		"experiment_id":               experimentID,
+		"test_partition_execution_id": executionID,
+	})
 }
 
 func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) error {

@@ -128,7 +128,7 @@ func TestTestPartitionDispatchAdmitsOneReferenceOnlyJobAfterBothReadbacks(t *tes
 	selections := &testDispatchSelectionReader{
 		artifact: domain.SelectionArtifact{
 			Fingerprint: fingerprint,
-			Selection: domain.SelectionResult{SelectedTrialID: "trial-2"},
+			Selection:   domain.SelectionResult{SelectedTrialID: "trial-2"},
 		},
 		order: &order,
 	}

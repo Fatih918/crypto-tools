@@ -41,7 +41,7 @@ func TestParseTestPartitionJobRequiresExactReferenceOnlyEnvelope(t *testing.T) {
 		ID: "job-1", JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
 		CorrelationID: "experiment-1",
 		Payload: map[string]any{
-			"experiment_id": "experiment-1",
+			"experiment_id":               "experiment-1",
 			"test_partition_execution_id": "test_partition_1",
 		},
 	}
@@ -60,9 +60,21 @@ func TestParseTestPartitionJobRequiresExactReferenceOnlyEnvelope(t *testing.T) {
 		{name: "wrong type", job: func() jobs.Job { j := valid; j.JobType = PartitionExecuteJobType; return j }()},
 		{name: "wrong schema", job: func() jobs.Job { j := valid; j.SchemaVersion = PartitionExecuteJobSchema; return j }()},
 		{name: "missing job ID", job: func() jobs.Job { j := valid; j.ID = ""; return j }()},
-		{name: "extra payload", job: func() jobs.Job { j := valid; j.Payload = map[string]any{"experiment_id": "experiment-1", "test_partition_execution_id": "test_partition_1", "candles": []any{1}}; return j }()},
-		{name: "noncanonical experiment", job: func() jobs.Job { j := valid; j.Payload = map[string]any{"experiment_id": " experiment-1", "test_partition_execution_id": "test_partition_1"}; return j }()},
-		{name: "missing execution reference", job: func() jobs.Job { j := valid; j.Payload = map[string]any{"experiment_id": "experiment-1", "partition_execution_id": "test_partition_1"}; return j }()},
+		{name: "extra payload", job: func() jobs.Job {
+			j := valid
+			j.Payload = map[string]any{"experiment_id": "experiment-1", "test_partition_execution_id": "test_partition_1", "candles": []any{1}}
+			return j
+		}()},
+		{name: "noncanonical experiment", job: func() jobs.Job {
+			j := valid
+			j.Payload = map[string]any{"experiment_id": " experiment-1", "test_partition_execution_id": "test_partition_1"}
+			return j
+		}()},
+		{name: "missing execution reference", job: func() jobs.Job {
+			j := valid
+			j.Payload = map[string]any{"experiment_id": "experiment-1", "partition_execution_id": "test_partition_1"}
+			return j
+		}()},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -78,7 +90,7 @@ func TestValidTestPartitionQueueBindingRequiresExactReference(t *testing.T) {
 		ID: "job-1", JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
 		CorrelationID: "experiment-1",
 		Payload: map[string]any{
-			"experiment_id": "experiment-1",
+			"experiment_id":               "experiment-1",
 			"test_partition_execution_id": "test_partition_1",
 		},
 	}
