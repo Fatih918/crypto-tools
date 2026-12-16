@@ -55,13 +55,14 @@ type TestPartitionStartRequest struct {
 }
 
 type TestPartitionStart struct {
-	ExperimentID      string
-	ExecutionID       string
-	SelectedTrialID   string
-	Attempt           int
-	BacktestRunID     string
-	InputFingerprint  string
-	ReusedExistingRun bool
+	ExperimentID         string
+	ExecutionID          string
+	ArtifactFingerprint  string
+	SelectedTrialID      string
+	Attempt               int
+	BacktestRunID         string
+	InputFingerprint      string
+	ReusedExistingRun     bool
 }
 
 type TestPartitionStartService struct {
@@ -236,9 +237,9 @@ func (s *TestPartitionStartService) Start(ctx context.Context, request TestParti
 	}
 	return TestPartitionStart{
 		ExperimentID: request.ExperimentID, ExecutionID: execution.ID,
-		SelectedTrialID: execution.SelectedTrialID, Attempt: decision.AttemptNumber,
-		BacktestRunID: decision.BacktestRunID, InputFingerprint: inputFingerprint,
-		ReusedExistingRun: !decision.Created,
+		ArtifactFingerprint: artifact.Fingerprint, SelectedTrialID: execution.SelectedTrialID,
+		Attempt: decision.AttemptNumber, BacktestRunID: decision.BacktestRunID,
+		InputFingerprint: inputFingerprint, ReusedExistingRun: !decision.Created,
 	}, nil
 }
 
