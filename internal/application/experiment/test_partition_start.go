@@ -268,8 +268,9 @@ func resolveTestPartitionStart(latest domainExperiment.TestPartitionExecutionEve
 		}
 		return testPartitionStartDecision{BacktestRunID: proposedRunID, AttemptNumber: latest.AttemptNumber + 1, Created: true}, nil
 	case "running":
-		if latest.AttemptNumber <= 0 || strings.TrimSpace(latest.BacktestRunID) == "" {
-			return testPartitionStartDecision{}, fmt.Errorf("%w: running test execution has no M13 run binding", ErrInvalidTestPartitionStart)
+		if latest.AttemptNumber <= 0 || strings.TrimSpace(latest.BacktestRunID) == "" ||
+			latest.ErrorCode != "" || latest.ResultFingerprint != "" {
+			return testPartitionStartDecision{}, fmt.Errorf("%w: running test execution has an invalid M13 run binding", ErrInvalidTestPartitionStart)
 		}
 		return testPartitionStartDecision{
 			BacktestRunID: latest.BacktestRunID, AttemptNumber: latest.AttemptNumber,

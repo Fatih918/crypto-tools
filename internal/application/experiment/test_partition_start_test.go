@@ -32,6 +32,17 @@ func TestResolveTestPartitionStart(t *testing.T) {
 		}
 	})
 
+	t.Run("reject running event with terminal metadata", func(t *testing.T) {
+		for _, latest := range []domain.TestPartitionExecutionEvent{
+			{AttemptNumber: 1, Type: "running", BacktestRunID: "run-active", ErrorCode: "FAILED"},
+			{AttemptNumber: 1, Type: "running", BacktestRunID: "run-active", ResultFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		} {
+			if _, err := resolveTestPartitionStart(latest, "run-next"); !errors.Is(err, ErrInvalidTestPartitionStart) {
+				t.Fatalf("event %+v error = %v, want ErrInvalidTestPartitionStart", latest, err)
+			}
+		}
+	})
+
 	t.Run("running attempt reuses exact run", func(t *testing.T) {
 		got, err := resolveTestPartitionStart(domain.TestPartitionExecutionEvent{
 			AttemptNumber: 2, Type: "running", BacktestRunID: "run-active",
