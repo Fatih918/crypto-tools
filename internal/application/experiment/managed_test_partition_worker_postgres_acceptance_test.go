@@ -95,6 +95,46 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 		domainExperiment.PartitionTrain, executionFingerprint, "a")
 	validation := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, split, trial,
 		domainExperiment.PartitionValidation, executionFingerprint, "b")
+
+	// This worker acceptance scenario needs an eligible frozen candidate.
+	// The shared evidence fixture starts with empty sample provenance, so add
+	// one deterministic, leakage-safe trade-backed sample to each partition.
+	makeEligible := func(evidence domainExperiment.PartitionSelectionEvidence, partition domainExperiment.PartitionName, sampleID string) domainExperiment.PartitionSelectionEvidence {
+		var usable domainExperiment.LeakageSafePartition
+		for _, candidate := range split.Partitions {
+			if candidate.Name == partition {
+				usable = candidate
+				break
+			}
+		}
+		featureStart := usable.UsableRange.Start
+		featureEnd := featureStart.Add(time.Minute)
+		availableAt := featureEnd
+		outcomeEnd := availableAt.Add(time.Minute)
+		if usable.Name == "" || outcomeEnd.After(usable.UsableRange.End) {
+			t.Fatalf("partition %s usable range cannot contain acceptance sample", partition)
+		}
+		validated, err := domainExperiment.ValidateSampleWindows(split, []domainExperiment.SampleWindow{{
+			SampleID: sampleID, Partition: partition,
+			FeatureRange: domainExperiment.UTCInterval{Start: featureStart, End: featureEnd},
+			AvailableAt: availableAt,
+			OutcomeRange: domainExperiment.UTCInterval{Start: availableAt, End: outcomeEnd},
+		}})
+		if err != nil {
+			t.Fatalf("validate %s acceptance sample: %v", partition, err)
+		}
+		evidence.SampleValidation = validated
+		evidence.Metrics.TradeCount = 1
+		evidence.Metrics.TradeMetricsStatus = domainBacktest.MetricAvailable
+		evidence.Metrics.ProfitFactorStatus = domainBacktest.MetricAvailable
+		evidence.Metrics.ProfitFactor = "1"
+		evidence.Metrics.NetExpectancyPerTrade = "0"
+		evidence.Metrics.AverageRealizedR = "0"
+		return evidence
+	}
+	train = makeEligible(train, domainExperiment.PartitionTrain, "acceptance-train-"+experimentID)
+	validation = makeEligible(validation, domainExperiment.PartitionValidation, "acceptance-validation-"+experimentID)
+
 	policy := domainExperiment.SelectionPolicy{
 		ID: "managed-final-test-worker-acceptance", Version: 1,
 		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
