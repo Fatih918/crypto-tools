@@ -17,14 +17,14 @@ import (
 
 type testPartitionFinalizationFixture struct {
 	experimentID string
-	plan          domainExperiment.Plan
-	artifact      domainExperiment.SelectionArtifact
-	execution     domainExperiment.TestPartitionExecution
-	queue         *jobs.Repository
-	job           jobs.Job
-	workerID      string
-	start         TestPartitionStart
-	now           time.Time
+	plan         domainExperiment.Plan
+	artifact     domainExperiment.SelectionArtifact
+	execution    domainExperiment.TestPartitionExecution
+	queue        *jobs.Repository
+	job          jobs.Job
+	workerID     string
+	start        TestPartitionStart
+	now          time.Time
 }
 
 func TestTestPartitionFinalizationPostgresAcceptance(t *testing.T) {
@@ -251,8 +251,8 @@ func newTestPartitionFinalizationFixture(
 	validation := createTestStartSelectionEvidence(t, ctx, pgxPool, experimentID, plan, split, trial, domainExperiment.PartitionValidation, executionFingerprint, "d")
 	artifact, err := domainExperiment.BuildSelectionArtifact(plan, split, domainExperiment.SelectionPolicy{
 		ID: "finalization-acceptance-" + suffix, Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}, []domainExperiment.TrialSelectionEvidence{{
 		TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
@@ -290,7 +290,7 @@ func newTestPartitionFinalizationFixture(
 	workerID := "test-finalization-" + suffix + "-" + experimentID
 	job, err := queue.Enqueue(ctx, jobs.EnqueueRequest{
 		JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
-		Payload: map[string]any{"experiment_id": experimentID, "test_partition_execution_id": execution.ID},
+		Payload:       map[string]any{"experiment_id": experimentID, "test_partition_execution_id": execution.ID},
 		CorrelationID: experimentID, IdempotencyKey: "test-finalization:" + suffix + ":" + execution.ID,
 		Priority: 32767, MaxAttempts: maxAttempts, AvailableAt: now.Add(-time.Minute),
 	})
@@ -326,12 +326,12 @@ func finalTestAcceptanceResult(t *testing.T, fixture testPartitionFinalizationFi
 		RunID: fixture.start.BacktestRunID, DatasetFingerprint: fixture.plan.DatasetFingerprint,
 		TradingCosts: input.TradingCosts, CarryCosts: input.CarryCosts,
 		Equity: []domainBacktest.PortfolioEquityPoint{{
-			At: fixture.execution.Range.Start.Add(time.Hour),
+			At:   fixture.execution.Range.Start.Add(time.Hour),
 			Cash: "10000", Equity: "10000", OpenPositions: 0,
 		}},
 		CarryRecords: []domainBacktest.PortfolioCarryRecord{},
-		Trades: []domainBacktest.TradeRecord{},
-		Rejections: []domainBacktest.PortfolioOrderRejection{},
+		Trades:       []domainBacktest.TradeRecord{},
+		Rejections:   []domainBacktest.PortfolioOrderRejection{},
 	}
 	metrics := domainBacktest.PerformanceMetrics{
 		Policy: input.Performance, TradeMetricsStatus: domainBacktest.MetricUnavailable,
