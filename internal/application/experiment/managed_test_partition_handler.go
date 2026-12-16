@@ -21,7 +21,7 @@ var (
 	ErrInvalidTestPartitionOutput     = errors.New("invalid managed final-test output")
 )
 
-type testPartitionExecutionReader interface {
+type managedTestPartitionExecutionReader interface {
 	Get(context.Context, string, string) (domainExperiment.TestPartitionExecution, error)
 }
 
@@ -45,7 +45,7 @@ type testPartitionFailureFinalizer interface {
 // distinct from the train/validation partition handler and receives only a
 // reference-only queue envelope.
 type ManagedTestPartitionHandler struct {
-	executions testPartitionExecutionReader
+	executions managedTestPartitionExecutionReader
 	pipeline   testPartitionExecutionPipeline
 	start      testPartitionStarter
 	success    testPartitionSuccessFinalizer
@@ -57,7 +57,7 @@ type ManagedTestPartitionHandler struct {
 }
 
 func NewManagedTestPartitionHandler(
-	executions testPartitionExecutionReader,
+	executions managedTestPartitionExecutionReader,
 	pipeline testPartitionExecutionPipeline,
 	start testPartitionStarter,
 	success testPartitionSuccessFinalizer,
