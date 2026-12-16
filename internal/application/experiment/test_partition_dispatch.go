@@ -35,7 +35,7 @@ type TestPartitionDispatchRequest struct {
 	ExperimentID             string
 	ArtifactFingerprint      string
 	TestPartitionExecutionID string
-	CreatedAt           time.Time
+	CreatedAt                time.Time
 	Priority            int16
 	MaxAttempts         int
 }
@@ -44,7 +44,6 @@ type TestPartitionDispatch struct {
 	ExperimentID string
 	Execution    domain.TestPartitionExecution
 	Job          jobs.Job
-	Created      bool
 }
 
 type TestPartitionDispatchService struct {
@@ -134,7 +133,7 @@ func (s *TestPartitionDispatchService) Dispatch(
 	job, err := s.queue.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
 		JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
 		Payload: map[string]any{
-			"experiment_id":             request.ExperimentID,
+			"experiment_id":               request.ExperimentID,
 			"test_partition_execution_id": execution.ID,
 		},
 		CorrelationID: request.ExperimentID,
@@ -170,7 +169,7 @@ func validateTestPartitionDispatchRequest(request TestPartitionDispatchRequest) 
 		strings.TrimSpace(request.TestPartitionExecutionID) != request.TestPartitionExecutionID || request.TestPartitionExecutionID == "" ||
 		strings.TrimSpace(request.ArtifactFingerprint) != request.ArtifactFingerprint || len(request.ArtifactFingerprint) != 64 ||
 		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
-		return fmt.Errorf("%w: canonical experiment ID, artifact fingerprint and explicit UTC creation time are required", ErrInvalidTestPartitionDispatch)
+		return fmt.Errorf("%w: canonical experiment ID, execution ID, artifact fingerprint and explicit UTC creation time are required", ErrInvalidTestPartitionDispatch)
 	}
 	for _, r := range request.ArtifactFingerprint {
 		if !(r >= '0' && r <= '9') && !(r >= 'a' && r <= 'f') {
