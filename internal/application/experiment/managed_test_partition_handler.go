@@ -69,7 +69,7 @@ func NewManagedTestPartitionHandler(
 	return &ManagedTestPartitionHandler{
 		executions: executions, pipeline: pipeline, start: start,
 		success: success, failure: failure,
-		now: func() time.Time { return time.Now().UTC() },
+		now:     func() time.Time { return time.Now().UTC() },
 		started: make(map[string]TestPartitionStart),
 	}, nil
 }
@@ -120,10 +120,10 @@ func (h *ManagedTestPartitionHandler) Start(ctx context.Context, job jobs.Job, w
 		return fmt.Errorf("integrity-read frozen selection through test execution identity: %w", err)
 	}
 	started, err := h.start.Start(ctx, TestPartitionStartRequest{
-		ExperimentID: ref.ExperimentID,
-		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
+		ExperimentID:             ref.ExperimentID,
+		ArtifactFingerprint:      execution.SelectionArtifactFingerprint,
 		TestPartitionExecutionID: ref.TestPartitionExecutionID,
-		JobID: job.ID, WorkerID: workerID, StartedAt: h.timestamp(),
+		JobID:                    job.ID, WorkerID: workerID, StartedAt: h.timestamp(),
 	})
 	if err != nil {
 		return fmt.Errorf("start frozen final-test execution under active queue lease: %w", err)
@@ -267,24 +267,26 @@ func (h *ManagedTestPartitionHandler) timestamp() time.Time {
 
 type classifiedTestPartitionJobError struct {
 	failure jobs.JobError
-	cause error
+	cause   error
 }
 
 func (e classifiedTestPartitionJobError) Error() string {
 	return e.failure.Code + ": " + e.failure.Message + ": " + e.cause.Error()
 }
-func (e classifiedTestPartitionJobError) Unwrap() error { return e.cause }
+func (e classifiedTestPartitionJobError) Unwrap() error             { return e.cause }
 func (e classifiedTestPartitionJobError) JobFailure() jobs.JobError { return e.failure }
 
 func permanentTestPartitionJobError(code string, cause error) error {
 	return classifiedTestPartitionJobError{
 		failure: jobs.JobError{Code: code, Message: cause.Error(), Retryable: false},
-		cause: cause,
+		cause:   cause,
 	}
 }
 
 func classifyTestPartitionExecutionError(err error) error {
-	if err == nil { return nil }
+	if err == nil {
+		return nil
+	}
 	var classified interface{ JobFailure() jobs.JobError }
 	if errors.As(err, &classified) {
 		failure := classified.JobFailure()
@@ -304,12 +306,12 @@ func classifyTestPartitionExecutionError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return classifiedTestPartitionJobError{
 			failure: jobs.JobError{Code: "TEST_PARTITION_EXECUTION_INTERRUPTED", Message: "final-test execution was interrupted", Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	default:
 		return classifiedTestPartitionJobError{
 			failure: jobs.JobError{Code: "TEST_PARTITION_EXECUTION_FAILED", Message: err.Error(), Retryable: true},
-			cause: err,
+			cause:   err,
 		}
 	}
 }
