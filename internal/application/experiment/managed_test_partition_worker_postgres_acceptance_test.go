@@ -164,7 +164,7 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	execution, created, err := executionService.Create(ctx, TestPartitionExecutionRequest{
-		ExperimentID: experimentID, ArtifactFingerprint: artifact.Fingerprint, CreatedAt: now.Add(2 * time.Minute),
+		ExperimentID: experimentID, ArtifactFingerprint: artifact.Fingerprint, CreatedAt: now.Add(-time.Minute),
 	})
 	if err != nil || !created {
 		t.Fatalf("persist frozen test execution = (created=%v, err=%v)", created, err)
