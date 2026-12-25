@@ -295,15 +295,20 @@ func TestManagedTestPartitionWorkerPostgresRetryAcceptance(t *testing.T) {
 	if eventType != "succeeded" || eventRunID == "" || len(resultFingerprint) != 64 {
 		t.Fatalf("final-test lifecycle event = type:%s run:%s fingerprint:%q", eventType, eventRunID, resultFingerprint)
 	}
-	var failedEvents int
+	var failedEvents, runningEvents int
 	if err := pool.QueryRow(ctx, `
-		SELECT count(*) FROM cip.experiment_test_partition_execution_events
-		WHERE test_partition_execution_id=$1 AND event_type='failed'
-	`, execution.ID).Scan(&failedEvents); err != nil {
-		t.Fatalf("count retryable final-test failure events: %v", err)
+		SELECT count(*) FILTER (WHERE event_type='failed'),
+		       count(*) FILTER (WHERE event_type='running')
+		FROM cip.experiment_test_partition_execution_events
+		WHERE test_partition_execution_id=$1
+	`, execution.ID).Scan(&failedEvents, &runningEvents); err != nil {
+		t.Fatalf("count final-test lifecycle events: %v", err)
 	}
-	if failedEvents != 1 {
-		t.Fatalf("retryable final-test failure events = %d, want exactly one", failedEvents)
+	if failedEvents != 0 {
+		t.Fatalf("retryable final-test terminal failure events = %d, want none", failedEvents)
+	}
+	if runningEvents != 1 {
+		t.Fatalf("final-test running lifecycle events = %d, want one preserved running attempt across retry", runningEvents)
 	}
 	manifest, err := runRepository.Get(ctx, eventRunID)
 	if err != nil {
