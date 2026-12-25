@@ -59,10 +59,12 @@ func (f *testManagedSuccessFinalizer) FinalizeSuccess(_ context.Context, request
 type testManagedFailureFinalizer struct {
 	request TestPartitionFailureFinalizationRequest
 	status  string
+	calls   int
 	err     error
 }
 
 func (f *testManagedFailureFinalizer) FinalizeFailure(_ context.Context, request TestPartitionFailureFinalizationRequest) (string, error) {
+	f.calls++
 	f.request = request
 	return f.status, f.err
 }
@@ -188,6 +190,123 @@ func TestManagedTestPartitionHandlerRejectsMismatchedStart(t *testing.T) {
 	var classified interface{ JobFailure() jobs.JobError }
 	if !errors.As(err, &classified) || classified.JobFailure().Code != "INVALID_TEST_PARTITION_START_RESULT" {
 		t.Fatalf("mismatched frozen identity was not rejected permanently: %v", err)
+	}
+}
+
+func TestManagedTestPartitionHandlerClassifiesResolverFailureAsRetryable(t *testing.T) {
+	execution := domainExperiment.TestPartitionExecution{
+		ID: "execution-1", SelectionArtifactFingerprint: "artifact-fingerprint",
+		SelectedTrialID: "trial-1", InputFingerprint: "input-fingerprint",
+	}
+	started := TestPartitionStart{
+		ExperimentID: "experiment-1", ExecutionID: execution.ID,
+		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		Attempt: 1, BacktestRunID: "run-1",
+	}
+	pipeline := &testManagedPipeline{err: errors.New("temporary dataset resolver outage")}
+	handler, err := NewManagedTestPartitionHandler(
+		&testManagedExecutionReader{execution: execution}, pipeline,
+		&testManagedStarter{result: started}, &testManagedSuccessFinalizer{}, &testManagedFailureFinalizer{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testManagedJob()
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = handler.Execute(context.Background(), job)
+	var classified interface{ JobFailure() jobs.JobError }
+	if !errors.As(err, &classified) {
+		t.Fatalf("resolver failure was not classified: %v", err)
+	}
+	failure := classified.JobFailure()
+	if failure.Code != "TEST_PARTITION_EXECUTION_FAILED" || !failure.Retryable {
+		t.Fatalf("resolver failure classification = %+v, want retryable execution failure", failure)
+	}
+}
+
+func TestManagedTestPartitionHandlerFinalizesRetryWithFrozenIdentity(t *testing.T) {
+	execution := domainExperiment.TestPartitionExecution{
+		ID: "execution-1", SelectionArtifactFingerprint: "artifact-fingerprint",
+		SelectedTrialID: "trial-1", InputFingerprint: "input-fingerprint",
+	}
+	started := TestPartitionStart{
+		ExperimentID: "experiment-1", ExecutionID: execution.ID,
+		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		Attempt: 2, BacktestRunID: "run-2",
+	}
+	finalizer := &testManagedFailureFinalizer{status: "retry_scheduled"}
+	handler, err := NewManagedTestPartitionHandler(
+		&testManagedExecutionReader{execution: execution}, &testManagedPipeline{},
+		&testManagedStarter{result: started}, &testManagedSuccessFinalizer{}, finalizer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testManagedJob()
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatal(err)
+	}
+	delay := 17 * time.Second
+	status, err := handler.FinalizeFailure(context.Background(), job, "worker-1", jobs.JobError{
+		Code: "RESOLVER_TEMPORARY", Message: "temporary resolver outage", Retryable: true,
+	}, delay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status != "retry_scheduled" || finalizer.calls != 1 {
+		t.Fatalf("failure finalization = status:%q calls:%d", status, finalizer.calls)
+	}
+	got := finalizer.request
+	if got.ExperimentID != started.ExperimentID || got.ExecutionID != started.ExecutionID ||
+		got.ArtifactFingerprint != started.ArtifactFingerprint || got.SelectedTrialID != started.SelectedTrialID ||
+		got.InputFingerprint != started.InputFingerprint || got.Attempt != started.Attempt ||
+		got.BacktestRunID != started.BacktestRunID || got.JobID != job.ID || got.WorkerID != "worker-1" {
+		t.Fatalf("retry finalizer lost frozen execution identity: %+v", got)
+	}
+	if got.RetryDelay != delay || got.Failure.Code != "RESOLVER_TEMPORARY" || !got.Failure.Retryable {
+		t.Fatalf("retry finalizer lost failure policy: %+v", got)
+	}
+	if _, ok := handler.getStarted(job.ID); ok {
+		t.Fatal("retry finalization retained stale in-memory start binding")
+	}
+}
+
+func TestManagedTestPartitionHandlerFinalizesCancellationAsTerminal(t *testing.T) {
+	execution := domainExperiment.TestPartitionExecution{
+		ID: "execution-1", SelectionArtifactFingerprint: "artifact-fingerprint",
+		SelectedTrialID: "trial-1", InputFingerprint: "input-fingerprint",
+	}
+	started := TestPartitionStart{
+		ExperimentID: "experiment-1", ExecutionID: execution.ID,
+		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		Attempt: 1, BacktestRunID: "run-1",
+	}
+	finalizer := &testManagedFailureFinalizer{status: "cancelled"}
+	handler, err := NewManagedTestPartitionHandler(
+		&testManagedExecutionReader{execution: execution}, &testManagedPipeline{},
+		&testManagedStarter{result: started}, &testManagedSuccessFinalizer{}, finalizer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := testManagedJob()
+	if err := handler.Start(context.Background(), job, "worker-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.FinalizeCancellation(context.Background(), job, "worker-1"); err != nil {
+		t.Fatal(err)
+	}
+	if finalizer.calls != 1 || finalizer.request.Failure.Code != "TEST_PARTITION_CANCELLED" ||
+		finalizer.request.Failure.Retryable || finalizer.request.RetryDelay != 0 {
+		t.Fatalf("cancellation finalization request = %+v calls=%d", finalizer.request, finalizer.calls)
+	}
+	if _, ok := handler.getStarted(job.ID); ok {
+		t.Fatal("cancellation retained in-memory start binding")
 	}
 }
 
