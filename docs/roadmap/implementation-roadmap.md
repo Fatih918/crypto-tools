@@ -765,3 +765,8 @@ PostgreSQL acceptance now verifies that a persistence failure on the final confi
 ### M14.5.4.5.4.13 — Managed final-test worker PostgreSQL acceptance
 
 Added a real PostgreSQL-backed worker-supervisor acceptance path for the dedicated `experiment.test_partition.execute` job. The test persists an immutable plan, train/validation evidence, frozen selection artifact, and test execution identity; then enqueues and leases the reference-only final-test job. A real managed handler runs the shared Go M13 execution pipeline with the PostgreSQL dataset resolver and a test-only deterministic strategy. The acceptance verifies the resolver is reached only with an integrity-readable frozen artifact and the exact immutable test range, the generic Python executor is not used, and the final M13 result, test lifecycle event, and queue result fingerprint are durably bound. This acceptance does not yet register the handler in the production worker or prove failure/cancellation/retry behavior through the complete supervisor.
+
+
+### M14.5.4.5.4.14 — Managed final-test failure lifecycle unit coverage
+
+Added handler-level coverage for three boundaries: transient dataset-resolver/execution errors are classified as retryable; retry finalization forwards the exact frozen artifact, selected trial, input fingerprint, attempt, M13 run, queue job, worker, failure policy, and retry delay; cancellation is sent to the finalizer as a non-retryable terminal cancellation. Both retry and cancellation clear the handler's process-local start binding after finalization. This is handler contract coverage only; PostgreSQL supervisor-level retry, permanent-failure, cancellation, and resolver-failure acceptance remain required before production registration.
