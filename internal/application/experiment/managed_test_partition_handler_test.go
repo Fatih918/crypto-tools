@@ -201,7 +201,7 @@ func TestManagedTestPartitionHandlerClassifiesResolverFailureAsRetryable(t *test
 	started := TestPartitionStart{
 		ExperimentID: "experiment-1", ExecutionID: execution.ID,
 		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
-		SelectedTrialID: execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
 		Attempt: 1, BacktestRunID: "run-1",
 	}
 	pipeline := &testManagedPipeline{err: errors.New("temporary dataset resolver outage")}
@@ -235,7 +235,7 @@ func TestManagedTestPartitionHandlerFinalizesRetryWithFrozenIdentity(t *testing.
 	started := TestPartitionStart{
 		ExperimentID: "experiment-1", ExecutionID: execution.ID,
 		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
-		SelectedTrialID: execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
 		Attempt: 2, BacktestRunID: "run-2",
 	}
 	finalizer := &testManagedFailureFinalizer{status: "retry_scheduled"}
@@ -283,7 +283,7 @@ func TestManagedTestPartitionHandlerFinalizesCancellationAsTerminal(t *testing.T
 	started := TestPartitionStart{
 		ExperimentID: "experiment-1", ExecutionID: execution.ID,
 		ArtifactFingerprint: execution.SelectionArtifactFingerprint,
-		SelectedTrialID: execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
+		SelectedTrialID:     execution.SelectedTrialID, InputFingerprint: execution.InputFingerprint,
 		Attempt: 1, BacktestRunID: "run-1",
 	}
 	finalizer := &testManagedFailureFinalizer{status: "cancelled"}
