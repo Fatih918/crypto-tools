@@ -3,6 +3,7 @@ package experiment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,6 +25,8 @@ type finalTestAcceptanceResolver struct {
 	artifactFingerprint string
 	selectedTrialID     string
 	expectedRange       domainBacktest.EvaluationRange
+	failFirst           bool
+	failedOnce          atomic.Bool
 	calls               atomic.Int64
 }
 
@@ -39,10 +42,13 @@ func (r *finalTestAcceptanceResolver) Resolve(ctx context.Context, manifest doma
 	if manifest.Input.Range != r.expectedRange {
 		return appBacktest.DatasetSnapshot{}, ErrInvalidTestPartitionManagedJob
 	}
+	if r.failFirst && r.failedOnce.CompareAndSwap(false, true) {
+		return appBacktest.DatasetSnapshot{}, errors.New("temporary PostgreSQL dataset resolver outage")
+	}
 	return r.delegate.Resolve(ctx, manifest)
 }
 
-func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
+func TestManagedTestPartitionWorkerPostgresRetryAcceptance(t *testing.T) {
 	pool := openExperimentSubmissionDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -207,7 +213,7 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 	observedResolver := &finalTestAcceptanceResolver{
 		delegate: actualResolver, selections: selections, experimentID: experimentID,
 		artifactFingerprint: artifact.Fingerprint, selectedTrialID: trial.ID,
-		expectedRange: execution.Range,
+		expectedRange: execution.Range, failFirst: true,
 	}
 	strategies := appBacktest.NewStrategyExecutorRegistry()
 	strategyExecutor := &experimentAcceptanceExecutor{}
@@ -265,11 +271,14 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 	if terminal.ID == "" {
 		t.Fatal("final-test job did not reach a terminal queue state")
 	}
-	if terminal.Status != "succeeded" || terminal.Attempts != 1 {
-		t.Fatalf("final-test queue job = status:%s attempts:%d, want succeeded on first attempt", terminal.Status, terminal.Attempts)
+	if terminal.Status != "succeeded" || terminal.Attempts != 2 {
+		t.Fatalf("final-test queue job = status:%s attempts:%d, want succeeded after one retry", terminal.Status, terminal.Attempts)
 	}
-	if calls := observedResolver.calls.Load(); calls != 1 {
-		t.Fatalf("test dataset resolver calls = %d, want exactly one after frozen selection verification", calls)
+	if calls := observedResolver.calls.Load(); calls != 2 {
+		t.Fatalf("test dataset resolver calls = %d, want two calls across the initial attempt and retry", calls)
+	}
+	if !observedResolver.failedOnce.Load() {
+		t.Fatal("transient resolver failure was not injected")
 	}
 	if calls := strategyExecutor.calls.Load(); calls != 1 {
 		t.Fatalf("test strategy executor calls = %d, want exactly one", calls)
@@ -285,6 +294,16 @@ func TestManagedTestPartitionWorkerPostgresAcceptance(t *testing.T) {
 	}
 	if eventType != "succeeded" || eventRunID == "" || len(resultFingerprint) != 64 {
 		t.Fatalf("final-test lifecycle event = type:%s run:%s fingerprint:%q", eventType, eventRunID, resultFingerprint)
+	}
+	var failedEvents int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*) FROM cip.experiment_test_partition_execution_events
+		WHERE test_partition_execution_id=$1 AND event_type='failed'
+	`, execution.ID).Scan(&failedEvents); err != nil {
+		t.Fatalf("count retryable final-test failure events: %v", err)
+	}
+	if failedEvents != 1 {
+		t.Fatalf("retryable final-test failure events = %d, want exactly one", failedEvents)
 	}
 	manifest, err := runRepository.Get(ctx, eventRunID)
 	if err != nil {
