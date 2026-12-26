@@ -33,7 +33,7 @@ type finalTestAcceptanceResolver struct {
 	started                  chan struct{}
 	cancelled                chan struct{}
 	failedOnce               atomic.Bool
-	calls               atomic.Int64
+	calls                    atomic.Int64
 }
 
 func (r *finalTestAcceptanceResolver) Resolve(ctx context.Context, manifest domainBacktest.BacktestRunManifest) (appBacktest.DatasetSnapshot, error) {
