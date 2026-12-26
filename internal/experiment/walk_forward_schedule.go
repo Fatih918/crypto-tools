@@ -213,8 +213,7 @@ func BuildWalkForwardSchedule(
 					Index: index, Range: source,
 					Reason: "insufficient_history_for_next_anchored_step",
 				})
-				index = MaxRollingEvaluationWindows
-				continue
+				break scheduleLoop
 			}
 			windowRange = backtest.EvaluationRange{Start: source.Start, End: currentAnchoredEnd}
 			currentAnchoredEnd = currentAnchoredEnd.Add(spec.StepDuration)
