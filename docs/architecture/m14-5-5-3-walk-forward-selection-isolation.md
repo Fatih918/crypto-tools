@@ -4,7 +4,7 @@
 
 This document defines the isolation boundary for selecting parameters independently inside each persisted walk-forward window. It is a contract, not proof that execution or persistence currently enforces the rules.
 
-**M14.5.5.3.1 is implemented as a pure domain artifact and validator.** PostgreSQL persistence and worker acceptance remain separate follow-ups. Do not mark M14.5.5.3 complete until the negative-path PostgreSQL acceptance rejects cross-window and test-data contamination before any M13 resolver or strategy executor is called.
+**M14.5.5.3.1 is implemented. M14.5.5.3.2 persistence implementation is included in PR #236; its CI/PostgreSQL acceptance is pending.** The repository stores one immutable selection per schedule window, verifies the persisted schedule and plan, validates train/validation M13 run references, and performs integrity-checked read-back. M14.5.5.3.3 worker acceptance remains outstanding. Do not mark M14.5.5.3 complete until the worker negative-path acceptance rejects cross-window and test-data contamination before any M13 resolver or strategy executor is called.
 
 ## Isolation model
 
@@ -87,6 +87,6 @@ The worker acceptance must prove:
 ## Implementation sequence
 
 1. **M14.5.5.3.1 — Domain identity and validation:** introduce the immutable window-selection envelope and pure validation against the canonical schedule window and window-specific experiment plan. Add deterministic fingerprint and negative-path unit tests.
-2. **M14.5.5.3.2 — Durable PostgreSQL artifact:** add append-only persistence, idempotent writes, integrity-checked reads, and cross-window reference rejection.
+2. **M14.5.5.3.2 — Durable PostgreSQL artifact (implementation in PR #236; CI pending):** migration `000022_create_experiment_walk_forward_window_selections` adds one append-only row per experiment/schedule/window. `ExperimentWalkForwardWindowSelectionRepository` verifies the persisted canonical schedule and immutable plan, validates the embedded `SelectionArtifact` and its referenced successful M13 runs, persists atomically, treats identical replay as idempotent, rejects a conflicting artifact, and repeats integrity checks on read. PostgreSQL integration coverage includes create/replay/read-back, conflict, missing record, and append-only mutation rejection. This does not yet prove worker-level resolver isolation.
 3. **M14.5.5.3.3 — Worker isolation acceptance:** prove test/future/cross-window evidence is rejected before resolver or strategy execution, including corrupted persisted payload.
 4. **M14.5.5.4 — Window execution lifecycle:** only after selection isolation is accepted, add per-window test execution identity, queue lifecycle, retries, leases, and finalization.
