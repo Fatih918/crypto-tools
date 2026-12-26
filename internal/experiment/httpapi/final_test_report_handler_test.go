@@ -14,8 +14,8 @@ import (
 
 type evidenceReaderStub struct {
 	artifact database.TestPartitionEvidenceArtifact
-	err error
-	gotID string
+	err      error
+	gotID    string
 }
 
 func (s *evidenceReaderStub) Get(_ context.Context, executionID string) (database.TestPartitionEvidenceArtifact, error) {
@@ -75,11 +75,11 @@ func TestFinalTestReportHandlerHidesCrossExperimentEvidence(t *testing.T) {
 func TestFinalTestReportHandlerMapsMissingEvidenceAndRejectsInvalidRequests(t *testing.T) {
 	validPath := "/api/v1/experiments/11111111-1111-4111-8111-111111111111/test-partitions/2222222222222222222222222222222222222222222222222222222222222222/report"
 	tests := []struct {
-		name string
+		name   string
 		method string
-		path string
+		path   string
 		reader *evidenceReaderStub
-		want int
+		want   int
 	}{
 		{name:"missing evidence", method:http.MethodGet, path:validPath, reader:&evidenceReaderStub{err:database.ErrTestPartitionEvidenceNotFound}, want:http.StatusNotFound},
 		{name:"wrong method", method:http.MethodPost, path:validPath, reader:&evidenceReaderStub{}, want:http.StatusMethodNotAllowed},
