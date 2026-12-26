@@ -166,13 +166,35 @@ func BuildWalkForwardSchedule(
 	var previousTestEnd time.Time
 	currentStart := source.Start
 	currentAnchoredEnd := source.Start.Add(spec.WindowDuration)
-	for index := 0; index < MaxRollingEvaluationWindows; index++ {
+	for index := 0; ; index++ {
+		if index == MaxRollingEvaluationWindows {
+			switch spec.Mode {
+			case WalkForwardRolling:
+				if currentStart.Before(source.End) {
+					if currentStart.Add(spec.WindowDuration).After(source.End) {
+						schedule.Skipped = append(schedule.Skipped, SkippedWalkForwardWindow{
+							Index: index, Range: backtest.EvaluationRange{Start: currentStart, End: source.End},
+							Reason: "insufficient_history_for_full_window",
+						})
+						break
+					}
+					return WalkForwardSchedule{}, fmt.Errorf("%w: walk-forward schedule exceeds %d windows", ErrExperimentTooLarge, MaxRollingEvaluationWindows)
+				}
+			case WalkForwardAnchored:
+				if !currentAnchoredEnd.After(source.End) {
+					return WalkForwardSchedule{}, fmt.Errorf("%w: walk-forward schedule exceeds %d windows", ErrExperimentTooLarge, MaxRollingEvaluationWindows)
+				}
+				schedule.Skipped = append(schedule.Skipped, SkippedWalkForwardWindow{
+					Index: index, Range: source, Reason: "insufficient_history_for_next_anchored_step",
+				})
+			}
+			break
+		}
 		var windowRange backtest.EvaluationRange
 		switch spec.Mode {
 		case WalkForwardRolling:
 			if !currentStart.Before(source.End) {
-				index = MaxRollingEvaluationWindows
-				continue
+				break
 			}
 			windowEnd := currentStart.Add(spec.WindowDuration)
 			if windowEnd.After(source.End) {
@@ -180,8 +202,7 @@ func BuildWalkForwardSchedule(
 					Index: index, Range: backtest.EvaluationRange{Start: currentStart, End: source.End},
 					Reason: "insufficient_history_for_full_window",
 				})
-				index = MaxRollingEvaluationWindows
-				continue
+				break
 			}
 			windowRange = backtest.EvaluationRange{Start: currentStart, End: windowEnd}
 			currentStart = currentStart.Add(spec.StepDuration)
@@ -218,9 +239,6 @@ func BuildWalkForwardSchedule(
 			return WalkForwardSchedule{}, fmt.Errorf("%w: fingerprint window %d: %v", ErrInvalidExperiment, index, err)
 		}
 		schedule.Windows = append(schedule.Windows, window)
-	}
-	if len(schedule.Windows) == MaxRollingEvaluationWindows {
-		return WalkForwardSchedule{}, fmt.Errorf("%w: walk-forward schedule exceeds %d windows", ErrExperimentTooLarge, MaxRollingEvaluationWindows)
 	}
 	if len(schedule.Windows) == 0 && len(schedule.Skipped) == 0 {
 		return WalkForwardSchedule{}, fmt.Errorf("%w: schedule contains no complete or explicitly skipped windows", ErrInvalidExperiment)
