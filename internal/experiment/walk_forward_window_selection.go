@@ -25,6 +25,7 @@ type WalkForwardWindowSelection struct {
 	Identity                    WalkForwardIdentity      `json:"identity"`
 	PlanFingerprint             string                   `json:"plan_fingerprint"`
 	Selection                   SelectionResult          `json:"selection"`
+	SelectionArtifact           SelectionArtifact          `json:"selection_artifact"`
 	Fingerprint                 string                   `json:"fingerprint"`
 }
 
@@ -64,10 +65,11 @@ func BuildWalkForwardWindowSelection(
 		return WalkForwardWindowSelection{}, fmt.Errorf("%w: canonical window split identity is inconsistent", ErrInvalidExperiment)
 	}
 
-	selection, err := BuildSelection(plan, window.LeakageSafeSplit, policy, candidates)
+	selectionArtifact, err := BuildSelectionArtifact(plan, window.LeakageSafeSplit, policy, candidates)
 	if err != nil {
-		return WalkForwardWindowSelection{}, fmt.Errorf("%w: build window selection: %v", ErrInvalidExperiment, err)
+		return WalkForwardWindowSelection{}, fmt.Errorf("%w: build window selection artifact: %v", ErrInvalidExperiment, err)
 	}
+	selection := selectionArtifact.Selection
 	artifact := WalkForwardWindowSelection{
 		SchemaVersion:               WalkForwardWindowSelectionSchemaVersion,
 		ScheduleFingerprint:         schedule.Fingerprint,
@@ -79,6 +81,7 @@ func BuildWalkForwardWindowSelection(
 		Identity:                    schedule.Identity,
 		PlanFingerprint:             plan.Fingerprint,
 		Selection:                   selection,
+		SelectionArtifact:           selectionArtifact,
 	}
 	artifact.Fingerprint, err = fingerprintWalkForwardWindowSelection(artifact)
 	if err != nil {
@@ -106,6 +109,9 @@ func ValidateWalkForwardWindowSelection(
 	}
 	if artifact.Fingerprint == "" || artifact.Fingerprint != actual {
 		return fmt.Errorf("%w: supplied window-selection fingerprint mismatch", ErrInvalidExperiment)
+	}
+	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, plan); err != nil {
+		return fmt.Errorf("%w: embedded durable selection artifact: %v", ErrInvalidExperiment, err)
 	}
 	expected, err := BuildWalkForwardWindowSelection(schedule, artifact.WindowID, plan, policy, candidates)
 	if err != nil {
@@ -150,11 +156,12 @@ func fingerprintWalkForwardWindowSelection(artifact WalkForwardWindowSelection) 
 		Identity                    WalkForwardIdentity      `json:"identity"`
 		PlanFingerprint             string                   `json:"plan_fingerprint"`
 		Selection                   SelectionResult          `json:"selection"`
+		SelectionArtifact           SelectionArtifact          `json:"selection_artifact"`
 	}{
 		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
 		artifact.LeakageSafeSplitFingerprint, artifact.Identity, artifact.PlanFingerprint,
-		artifact.Selection,
+		artifact.Selection, artifact.SelectionArtifact,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
