@@ -26,7 +26,7 @@ The desktop framework and packaging approach are deliberately deferred. Desktop 
 
 ## Current foundation
 
-M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The production worker now registers the dedicated final-test handler. This increment adds PostgreSQL acceptance for process shutdown and lease-based reclaim; durable final-test evidence/report artifacts and rolling walk-forward windows remain open. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
+M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The production worker now registers the dedicated final-test handler. PostgreSQL acceptance covers final-test process shutdown and lease-based reclaim. Final-test evidence is persisted immutably and exposed through a read-only, integrity-verified report API. Rolling walk-forward windows and downloadable final-test report artifacts remain open. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
 
 ## Important scope note
 
@@ -35,6 +35,3 @@ M1–M13 foundations are implemented for their defined scopes. M14 strategy rese
 ## Safety and research integrity
 
 Backtests are research simulations, not guarantees of future performance. Results must account for fees, slippage, execution assumptions, data provenance, and look-ahead bias.
-
-
-M14.5 final-test evidence is persisted as an immutable, versioned PostgreSQL manifest bound to the frozen selection, test execution, M13 run, and result fingerprint. A user-facing report/export remains a separate roadmap increment.
