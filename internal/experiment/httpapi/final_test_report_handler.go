@@ -47,7 +47,7 @@ func (h *FinalTestReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, prefix), "/")
 	if strings.TrimPrefix(r.URL.Path, prefix) == r.URL.Path ||
 		len(parts) != 4 || parts[1] != "test-partitions" || parts[3] != "report" ||
-		!canonicalUUID(parts[0]) || !canonicalUUID(parts[2]) {
+		!canonicalUUID(parts[0]) || !canonicalFingerprint(parts[2]) {
 		writeJSON(w, http.StatusNotFound, apiError{Error: "not_found"})
 		return
 	}
@@ -106,4 +106,16 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func canonicalFingerprint(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	for _, r := range value {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
 }
