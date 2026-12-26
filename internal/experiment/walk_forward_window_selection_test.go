@@ -53,6 +53,9 @@ func TestBuildWalkForwardWindowSelectionBindsCanonicalWindowAndTrainValidation(t
 	if err := ValidateWalkForwardWindowSelection(artifact, schedule, plan, policy, candidates); err != nil {
 		t.Fatalf("validate canonical window selection: %v", err)
 	}
+	if err := ValidatePersistedWalkForwardWindowSelection(artifact, schedule, plan); err != nil {
+		t.Fatalf("validate persisted window selection: %v", err)
+	}
 }
 
 func TestBuildWalkForwardWindowSelectionRejectsForeignWindowAndPlanRange(t *testing.T) {
