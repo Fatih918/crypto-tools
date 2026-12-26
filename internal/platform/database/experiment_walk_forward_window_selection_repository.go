@@ -106,11 +106,16 @@ func (r *ExperimentWalkForwardWindowSelectionRepository) Store(
 		return false, fmt.Errorf("insert immutable walk-forward window selection: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		var existingPayload string
-		err := tx.QueryRow(ctx, `SELECT artifact_payload::text
+		var existingPayload, existingSelectionFingerprint, existingPlanFingerprint, existingDatasetFingerprint string
+		var existingIndex, existingSchemaVersion int
+		err := tx.QueryRow(ctx, `SELECT window_index, selection_fingerprint, plan_fingerprint,
+			dataset_fingerprint, artifact_schema_version, artifact_payload::text
 			FROM cip.experiment_walk_forward_window_selections
 			WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND window_id=$3
-			FOR SHARE`, experimentID, scheduleFingerprint, artifact.WindowID).Scan(&existingPayload)
+			FOR SHARE`, experimentID, scheduleFingerprint, artifact.WindowID).Scan(
+			&existingIndex, &existingSelectionFingerprint, &existingPlanFingerprint,
+			&existingDatasetFingerprint, &existingSchemaVersion, &existingPayload,
+		)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, ErrWalkForwardWindowSelectionConflict
 		}
@@ -123,6 +128,13 @@ func (r *ExperimentWalkForwardWindowSelectionRepository) Store(
 		}
 		if existing.Fingerprint != artifact.Fingerprint {
 			return false, ErrWalkForwardWindowSelectionConflict
+		}
+		if existingIndex != existing.WindowIndex ||
+			existingSelectionFingerprint != existing.Fingerprint ||
+			existingPlanFingerprint != existing.PlanFingerprint ||
+			existingDatasetFingerprint != existing.Identity.DatasetFingerprint ||
+			existingSchemaVersion != existing.SchemaVersion {
+			return false, fmt.Errorf("%w: normalized window-selection columns differ from immutable payload", ErrInvalidExperimentRecord)
 		}
 		if err := experiment.ValidatePersistedWalkForwardWindowSelection(existing, schedule, plan); err != nil {
 			return false, fmt.Errorf("%w: existing window selection integrity check failed: %v", ErrInvalidExperimentRecord, err)
@@ -164,10 +176,16 @@ func (r *ExperimentWalkForwardWindowSelectionRepository) Get(
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	var payload, planPayload string
-	err = tx.QueryRow(ctx, `SELECT artifact_payload::text FROM cip.experiment_walk_forward_window_selections
+	var payload, planPayload, storedSelectionFingerprint, storedPlanFingerprint, storedDatasetFingerprint string
+	var storedIndex, storedSchemaVersion int
+	err = tx.QueryRow(ctx, `SELECT window_index, selection_fingerprint, plan_fingerprint,
+		dataset_fingerprint, artifact_schema_version, artifact_payload::text
+		FROM cip.experiment_walk_forward_window_selections
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND window_id=$3`,
-		experimentID, scheduleFingerprint, windowID).Scan(&payload)
+		experimentID, scheduleFingerprint, windowID).Scan(
+		&storedIndex, &storedSelectionFingerprint, &storedPlanFingerprint,
+		&storedDatasetFingerprint, &storedSchemaVersion, &payload,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return experiment.WalkForwardWindowSelection{}, ErrWalkForwardWindowSelectionNotFound
 	}
@@ -190,6 +208,13 @@ func (r *ExperimentWalkForwardWindowSelectionRepository) Get(
 	}
 	if artifact.WindowID != windowID || artifact.ScheduleFingerprint != scheduleFingerprint {
 		return experiment.WalkForwardWindowSelection{}, fmt.Errorf("%w: persisted window-selection key differs from payload", ErrInvalidExperimentRecord)
+	}
+	if storedIndex != artifact.WindowIndex ||
+		storedSelectionFingerprint != artifact.Fingerprint ||
+		storedPlanFingerprint != artifact.PlanFingerprint ||
+		storedDatasetFingerprint != artifact.Identity.DatasetFingerprint ||
+		storedSchemaVersion != artifact.SchemaVersion {
+		return experiment.WalkForwardWindowSelection{}, fmt.Errorf("%w: normalized window-selection columns differ from immutable payload", ErrInvalidExperimentRecord)
 	}
 	if err := experiment.ValidatePersistedWalkForwardWindowSelection(artifact, schedule, plan); err != nil {
 		return experiment.WalkForwardWindowSelection{}, fmt.Errorf("%w: persisted window-selection integrity check failed: %v", ErrInvalidExperimentRecord, err)
