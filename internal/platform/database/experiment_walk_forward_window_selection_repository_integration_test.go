@@ -49,11 +49,11 @@ func TestExperimentWalkForwardWindowSelectionRepositoryPostgresIntegration(t *te
 		plan.BaseInput.Range,
 		plan.BaseInput.Scopes,
 		experiment.WalkForwardSpec{
-			Mode: experiment.WalkForwardRolling,
+			Mode:           experiment.WalkForwardRolling,
 			WindowDuration: plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start),
-			StepDuration: plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start),
-			Ratios: experiment.DefaultSplitRatios(),
-			PurgeEmbargo: experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+			StepDuration:   plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start),
+			Ratios:         experiment.DefaultSplitRatios(),
+			PurgeEmbargo:   experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
 	if err != nil {

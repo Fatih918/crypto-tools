@@ -25,7 +25,7 @@ type WalkForwardWindowSelection struct {
 	Identity                    WalkForwardIdentity      `json:"identity"`
 	PlanFingerprint             string                   `json:"plan_fingerprint"`
 	Selection                   SelectionResult          `json:"selection"`
-	SelectionArtifact           SelectionArtifact          `json:"selection_artifact"`
+	SelectionArtifact           SelectionArtifact        `json:"selection_artifact"`
 	Fingerprint                 string                   `json:"fingerprint"`
 }
 
@@ -200,7 +200,7 @@ func fingerprintWalkForwardWindowSelection(artifact WalkForwardWindowSelection) 
 		Identity                    WalkForwardIdentity      `json:"identity"`
 		PlanFingerprint             string                   `json:"plan_fingerprint"`
 		Selection                   SelectionResult          `json:"selection"`
-		SelectionArtifact           SelectionArtifact          `json:"selection_artifact"`
+		SelectionArtifact           SelectionArtifact        `json:"selection_artifact"`
 	}{
 		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
