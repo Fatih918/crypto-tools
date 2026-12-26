@@ -166,6 +166,7 @@ func BuildWalkForwardSchedule(
 	var previousTestEnd time.Time
 	currentStart := source.Start
 	currentAnchoredEnd := source.Start.Add(spec.WindowDuration)
+	scheduleLoop:
 	for index := 0; ; index++ {
 		if index == MaxRollingEvaluationWindows {
 			switch spec.Mode {
@@ -176,7 +177,7 @@ func BuildWalkForwardSchedule(
 							Index: index, Range: backtest.EvaluationRange{Start: currentStart, End: source.End},
 							Reason: "insufficient_history_for_full_window",
 						})
-						break
+						break scheduleLoop
 					}
 					return WalkForwardSchedule{}, fmt.Errorf("%w: walk-forward schedule exceeds %d windows", ErrExperimentTooLarge, MaxRollingEvaluationWindows)
 				}
@@ -188,13 +189,13 @@ func BuildWalkForwardSchedule(
 					Index: index, Range: source, Reason: "insufficient_history_for_next_anchored_step",
 				})
 			}
-			break
+			break scheduleLoop
 		}
 		var windowRange backtest.EvaluationRange
 		switch spec.Mode {
 		case WalkForwardRolling:
 			if !currentStart.Before(source.End) {
-				break
+				break scheduleLoop
 			}
 			windowEnd := currentStart.Add(spec.WindowDuration)
 			if windowEnd.After(source.End) {
@@ -202,7 +203,7 @@ func BuildWalkForwardSchedule(
 					Index: index, Range: backtest.EvaluationRange{Start: currentStart, End: source.End},
 					Reason: "insufficient_history_for_full_window",
 				})
-				break
+				break scheduleLoop
 			}
 			windowRange = backtest.EvaluationRange{Start: currentStart, End: windowEnd}
 			currentStart = currentStart.Add(spec.StepDuration)
