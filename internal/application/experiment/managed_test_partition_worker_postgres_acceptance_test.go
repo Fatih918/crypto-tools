@@ -74,9 +74,13 @@ func TestManagedTestPartitionWorkerPostgresCancellationAcceptance(t *testing.T) 
 	runManagedTestPartitionWorkerPostgresAcceptance(t, "cancel")
 }
 
+func TestManagedTestPartitionWorkerPostgresCorruptFrozenSelectionIsolationAcceptance(t *testing.T) {
+	runManagedTestPartitionWorkerPostgresAcceptance(t, "corrupt")
+}
+
 func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario string) {
 	t.Helper()
-	if scenario != "retry" && scenario != "permanent" && scenario != "cancel" {
+	if scenario != "retry" && scenario != "permanent" && scenario != "cancel" && scenario != "corrupt" {
 		t.Fatalf("unsupported final-test acceptance scenario %q", scenario)
 	}
 	pool := openExperimentSubmissionDatabase(t)
@@ -272,6 +276,55 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 		t.Fatalf("create PostgreSQL managed final-test handler: %v", err)
 	}
 	workerID := "m14-final-test-worker-acceptance"
+	if scenario == "corrupt" {
+		// Simulate privileged/out-of-band storage corruption. The production
+		// immutability trigger remains enabled outside this isolated transaction.
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin corrupted frozen selection fixture: %v", err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_selection_artifacts
+			DISABLE TRIGGER experiment_selection_artifacts_immutable`); err != nil {
+			t.Fatalf("temporarily bypass immutable trigger for corruption fixture: %v", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE cip.experiment_selection_artifacts
+			SET artifact_payload = '{}'::jsonb
+			WHERE experiment_id=$1 AND artifact_fingerprint=$2
+		`, experimentID, artifact.Fingerprint); err != nil {
+			t.Fatalf("corrupt frozen selection fixture: %v", err)
+		}
+		if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_selection_artifacts
+			ENABLE TRIGGER experiment_selection_artifacts_immutable`); err != nil {
+			t.Fatalf("restore immutable trigger after corruption fixture: %v", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatalf("commit corrupted frozen selection fixture: %v", err)
+		}
+		if err := handler.Start(ctx, job, workerID); err == nil {
+			t.Fatal("managed final-test handler accepted a corrupted frozen selection artifact")
+		}
+		if calls := observedResolver.calls.Load(); calls != 0 {
+			t.Fatalf("test dataset resolver calls after frozen-selection integrity failure = %d, want 0", calls)
+		}
+		if calls := strategyExecutor.calls.Load(); calls != 0 {
+			t.Fatalf("test strategy executor calls after frozen-selection integrity failure = %d, want 0", calls)
+		}
+		var latestEvent string
+		if err := pool.QueryRow(ctx, `
+			SELECT event_type
+			FROM cip.experiment_test_partition_execution_events
+			WHERE test_partition_execution_id=$1
+			ORDER BY event_id DESC LIMIT 1
+		`, execution.ID).Scan(&latestEvent); err != nil {
+			t.Fatalf("read lifecycle after frozen-selection integrity failure: %v", err)
+		}
+		if latestEvent != "queued" {
+			t.Fatalf("test lifecycle advanced to %q after frozen-selection integrity failure, want queued", latestEvent)
+		}
+		return
+	}
 	supervisor, err := workersupervisor.New(queue, experimentAcceptanceUnusedExecutor{}, workersupervisor.Config{
 		WorkerID: workerID, LeaseDuration: 6 * time.Second,
 		HeartbeatInterval: time.Second, PollInterval: 10 * time.Millisecond, RetryDelay: 20 * time.Millisecond,

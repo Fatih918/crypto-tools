@@ -9,7 +9,7 @@ M14 is a research capability. A strategy passing implementation tests or produci
 ## Current baseline and constraints
 
 - M13 provides immutable backtest manifests, a deterministic portfolio simulator, exact cost accounting, metrics, durable worker execution, bounded result APIs, and XLSX export.
-- The production strategy executor registry is intentionally empty. Exact strategy ID/version matching is already enforced.
+- The production worker registers the deterministic `cip.pattern.inverse-head-shoulders@1` executor through the M13 execution pipeline. Exact strategy ID/version and implementation identity matching are enforced; the registry is not an open-ended dynamic plugin catalog.
 - The current supported execution envelope is spot-long-only. Short strategies and non-spot markets must remain unavailable until source-backed borrow/funding observations are integrated.
 - M12 pattern recognition produces geometric observations. It does not itself assign trade direction, entry rules, invalidation levels, or predictive confidence.
 - Strategies must consume finalized, quality-checked observations and must not use information before its actual confirmation/availability timestamp.
