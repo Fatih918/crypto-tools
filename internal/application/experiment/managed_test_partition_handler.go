@@ -74,9 +74,8 @@ func NewManagedTestPartitionHandler(
 	}, nil
 }
 
-// NewPostgresManagedTestPartitionHandler constructs the final-test services.
-// Registration in the production supervisor is intentionally deferred until
-// PostgreSQL worker acceptance proves the complete execution boundary.
+// NewPostgresManagedTestPartitionHandler constructs the final-test services
+// from the production PostgreSQL pool and shared M13 execution pipeline.
 func NewPostgresManagedTestPartitionHandler(
 	pool *pgxpool.Pool,
 	pipeline testPartitionExecutionPipeline,
