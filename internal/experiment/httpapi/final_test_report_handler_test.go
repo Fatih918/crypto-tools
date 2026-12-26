@@ -25,15 +25,15 @@ func (s *evidenceReaderStub) Get(_ context.Context, executionID string) (databas
 
 func TestFinalTestReportHandlerReturnsVerifiedEvidenceManifest(t *testing.T) {
 	reader := &evidenceReaderStub{artifact: database.TestPartitionEvidenceArtifact{
-		ExperimentID: "11111111-1111-4111-8111-111111111111",
-		ExecutionID: "2222222222222222222222222222222222222222222222222222222222222222",
-		BacktestRunID: "33333333-3333-4333-8333-333333333333",
+		ExperimentID:        "11111111-1111-4111-8111-111111111111",
+		ExecutionID:         "2222222222222222222222222222222222222222222222222222222222222222",
+		BacktestRunID:       "33333333-3333-4333-8333-333333333333",
 		ArtifactFingerprint: strings.Repeat("a", 64),
-		InputFingerprint: strings.Repeat("b", 64),
-		ResultFingerprint: strings.Repeat("c", 64),
-		SchemaVersion: 1, SHA256: strings.Repeat("d", 64),
+		InputFingerprint:    strings.Repeat("b", 64),
+		ResultFingerprint:   strings.Repeat("c", 64),
+		SchemaVersion:       1, SHA256: strings.Repeat("d", 64),
 		CreatedAt: time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC),
-		Payload: []byte(`{"schema_version":1,"metrics":{"profit_factor":1.5}}`),
+		Payload:   []byte(`{"schema_version":1,"metrics":{"profit_factor":1.5}}`),
 	}}
 	handler := NewFinalTestReportHandler(reader)
 	request := httptest.NewRequest(http.MethodGet,
@@ -60,7 +60,7 @@ func TestFinalTestReportHandlerReturnsVerifiedEvidenceManifest(t *testing.T) {
 func TestFinalTestReportHandlerHidesCrossExperimentEvidence(t *testing.T) {
 	reader := &evidenceReaderStub{artifact: database.TestPartitionEvidenceArtifact{
 		ExperimentID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-		ExecutionID: "2222222222222222222222222222222222222222222222222222222222222222",
+		ExecutionID:  "2222222222222222222222222222222222222222222222222222222222222222",
 	}}
 	handler := NewFinalTestReportHandler(reader)
 	request := httptest.NewRequest(http.MethodGet,
@@ -81,11 +81,11 @@ func TestFinalTestReportHandlerMapsMissingEvidenceAndRejectsInvalidRequests(t *t
 		reader *evidenceReaderStub
 		want   int
 	}{
-		{name:"missing evidence", method:http.MethodGet, path:validPath, reader:&evidenceReaderStub{err:database.ErrTestPartitionEvidenceNotFound}, want:http.StatusNotFound},
-		{name:"wrong method", method:http.MethodPost, path:validPath, reader:&evidenceReaderStub{}, want:http.StatusMethodNotAllowed},
-		{name:"query rejected", method:http.MethodGet, path:validPath+"?format=csv", reader:&evidenceReaderStub{}, want:http.StatusBadRequest},
-		{name:"invalid ID", method:http.MethodGet, path:"/api/v1/experiments/not-an-id/test-partitions/2222222222222222222222222222222222222222222222222222222222222222/report", reader:&evidenceReaderStub{}, want:http.StatusNotFound},
-		{name:"storage error", method:http.MethodGet, path:validPath, reader:&evidenceReaderStub{err:errors.New("database unavailable")}, want:http.StatusInternalServerError},
+		{name: "missing evidence", method: http.MethodGet, path: validPath, reader: &evidenceReaderStub{err: database.ErrTestPartitionEvidenceNotFound}, want: http.StatusNotFound},
+		{name: "wrong method", method: http.MethodPost, path: validPath, reader: &evidenceReaderStub{}, want: http.StatusMethodNotAllowed},
+		{name: "query rejected", method: http.MethodGet, path: validPath + "?format=csv", reader: &evidenceReaderStub{}, want: http.StatusBadRequest},
+		{name: "invalid ID", method: http.MethodGet, path: "/api/v1/experiments/not-an-id/test-partitions/2222222222222222222222222222222222222222222222222222222222222222/report", reader: &evidenceReaderStub{}, want: http.StatusNotFound},
+		{name: "storage error", method: http.MethodGet, path: validPath, reader: &evidenceReaderStub{err: errors.New("database unavailable")}, want: http.StatusInternalServerError},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
