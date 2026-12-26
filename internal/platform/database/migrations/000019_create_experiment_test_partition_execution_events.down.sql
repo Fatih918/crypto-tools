@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS cip.experiment_test_partition_execution_events;

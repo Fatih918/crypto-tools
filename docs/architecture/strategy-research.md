@@ -157,3 +157,30 @@ Each immutable train/validation partition execution has its own append-only life
 The domain transition contract is `queued → running → succeeded|failed|cancelled`. A retry after a terminal failed attempt starts a new monotonically numbered attempt with a new M13 run ID; within one running attempt, terminal accounting must retain the exact run ID. Event timestamps are explicit UTC and monotonic. Success requires a lowercase SHA-256 M13 result fingerprint; failure requires a structured error code. Events reject UPDATE/DELETE at the database layer.
 
 This ledger is only the persistence/state-machine foundation. It does not yet enqueue partition jobs, create or start M13 manifests, coordinate leases, finalize queue/run state, or register a worker handler. The test partition remains non-executable in this stage.
+
+
+### M14.5.4.5.2 — Partition-scoped M13 run start
+
+`PartitionStartService` is the application boundary for starting a durable partition execution under a currently owned queue lease. It reloads the immutable experiment plan and persisted execution/split, reconstructs the exact M13 input through `BuildPartitionExecution`, verifies the rebuilt execution identity, and rechecks engine/carry support before creating a run. The M13 manifest, partition `running` event, and M13 `running` event are committed in one caller-owned PostgreSQL transaction.
+
+A lease retry while the partition event is `running` reuses the same M13 run after verifying its input fingerprint. A new attempt and new run are created only after a terminal `failed` event. Succeeded and cancelled executions cannot be started again. Lock order remains queue lease → partition execution → M13 run.
+
+This service is not yet wired to a managed handler or queue admission. Success/failure/cancellation finalization and real worker acceptance remain separate work; no partition job is dispatched by this change.
+
+
+### M14.5.4.5.2 — Atomic partition finalization
+
+`PartitionFinalizationService` completes the durable partition lifecycle without introducing a second simulation engine. Successful finalization persists the M13 result through `BacktestResultRepository.StoreInTx`, reads the persisted result fingerprint, transitions the M13 run to succeeded, appends the partition success event, and completes the leased queue job in one PostgreSQL transaction.
+
+Failure finalization first applies the queue's retry/cancellation policy. A retryable failure that returns the job to `queued` leaves the same partition attempt and M13 run in `running`, allowing the next lease to resume that exact run. Exhausted/permanent failure and requested cancellation append matching terminal events to the M13 run and partition ledger atomically. Cancellation takes precedence when the queue has a durable cancellation request.
+
+Finalization preserves lock order: queue lease/job → partition execution identity → M13 run. `LockRunningInTx` verifies the exact attempt and run binding while holding the partition identity lock before any result/run mutation. The finalizer is an application service only; queue admission, managed handler registration, and real worker acceptance remain separate increments. No test-partition execution is introduced.
+
+### M14.5.4.5.2 — Managed partition handler adapter
+
+`ManagedPartitionHandler` accepts only the strict reference-only `experiment.partition.execute` envelope. Under the current queue lease it delegates partition start to `PartitionStartService`, retains only the lease-local partition/run binding, and executes the bound M13 run through the existing shared `ExecutionPipeline`. Success, retryable/permanent failure, and requested cancellation delegate to `PartitionFinalizationService`; retry clears only in-memory lease state so a later claim can resume the durable attempt. The adapter rejects any start result bound to the `test` partition and preserves structured permanent/retryable error classifications. A PostgreSQL-backed constructor is available for worker wiring, but production registration remains disabled until real worker acceptance covers success, retry, permanent failure, and cancellation. `PartitionDispatchService.DispatchAll` now reloads the immutable persisted plan and, in one caller-owned transaction, persists exactly one train and one validation execution per trial and enqueues matching reference-only jobs. Deterministic idempotency keys are bound to exact payload references; the transaction rolls back all sibling execution identities and jobs if any admission fails. The service is not exposed through an API route or called by production startup. A PostgreSQL-backed acceptance test dispatches exactly train and validation for a persisted candidate, starts the real worker supervisor with only the partition managed handler registered, executes both through the shared M13 pipeline, and verifies terminal queue/partition/run state plus exact leakage-safe ranges. It also replays dispatch to verify idempotency and asserts no test execution identity exists. Retry, permanent-failure, cancellation acceptance and production registration remain separate. PR #196 registers `PartitionExecuteJobType` with `ManagedPartitionHandler` in the production worker supervisor. The generic Python executor remains a fail-closed fallback for unregistered job types; partition jobs are now explicitly managed.
+
+
+### M14.5.4.5.2 — Partition retry and terminal acceptance
+
+PostgreSQL-backed worker acceptance covers retry, permanent failure, and durable cancellation. A retryable first failure requeues the same partition job; the next lease reuses the same running M13 run and completes successfully. A permanent error transitions queue, partition event ledger, and M13 run to failed. A durable queue cancellation interrupts the running pipeline and transitions all three to cancelled. These acceptance cases exercise the real worker supervisor and managed partition handler; they do not register the partition handler in production startup.
