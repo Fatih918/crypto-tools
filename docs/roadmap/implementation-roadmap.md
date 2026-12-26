@@ -265,6 +265,24 @@ Implement explicit, versioned, reproducible trading strategies on top of the M13
 
 **M14 acceptance gate:** at least one fully specified versioned strategy must execute through the real worker and persist reproducible results; bounded experiments must preserve all attempts; out-of-sample/walk-forward evaluation must prevent leakage; reporting must disclose costs, samples, trials, date ranges, benchmarks, and limitations. Live execution, shorting, and derivatives remain outside this milestone.
 
+### M14.5.5 — Rolling walk-forward windows (planned)
+- Define a deterministic rolling/anchored window schedule with explicit train, validation, purge, embargo, and untouched test intervals.
+- Bind every window to an immutable dataset fingerprint, timeframe, UTC boundary, strategy/engine/metric versions, and execution-cost assumptions.
+- Enforce chronological ordering and prevent overlap/leakage across each window's roles; record skipped/undersized windows explicitly.
+- Define whether selection is repeated per window and how prior windows may or may not inform later windows; never allow future windows to influence earlier decisions.
+- Persist window-level selection, test execution, and aggregate evidence with stable identities and idempotent retries.
+- PostgreSQL acceptance must cover boundary alignment, insufficient history, gaps, overlap rejection, retries, partial completion, and deterministic replay.
+- **Exit:** a complete rolling evaluation can be replayed from immutable inputs and reports every window, skipped window, selected configuration, and untouched test result.
+
+### M14.6 — Research comparison and reporting (planned)
+- Define versioned report schemas for strategy/trial/window comparisons.
+- Compare net-of-cost return, trade count, expectancy, profit factor, drawdown depth/duration, exposure, benchmark context, and regime/window stability.
+- Include all attempted parameter combinations, failed/inconclusive trials, rejected sample counts, date ranges, data-quality warnings, and execution assumptions.
+- Keep unavailable metrics distinct from zero; require minimum sample/coverage rules and disclose uncertainty.
+- Persist report artifacts with source run/evidence fingerprints and deterministic generation metadata; support XLSX and bounded machine-readable exports.
+- PostgreSQL/API acceptance must prove every displayed metric and claim traces to persisted M13/M14 evidence and that incompatible runs cannot be silently compared.
+- **Exit:** reports are reproducible, disclose all trials and limitations, and cannot imply profitability from in-sample or low-sample results.
+
 ## Phase C — Product completion
 
 ### M15 — Advanced validation
@@ -529,19 +547,19 @@ Added a real PostgreSQL-backed worker-supervisor acceptance path for the dedicat
 
 ### M14.5.4.5.4.15 — Managed final-test PostgreSQL resolver retry acceptance
 
-The real PostgreSQL worker-supervisor acceptance injects one transient dataset-resolver outage after the resolver has integrity-read the frozen selection artifact and checked the exact immutable test range. The managed final-test handler classifies the error as retryable; the PostgreSQL finalizer returns the queue job for retry while intentionally retaining the same running test-execution lifecycle event and M13 run (retryable failures do not append terminal `failed` events). The supervisor starts the same reference-only job again, revalidates the frozen execution identity, and completes the M13 pipeline successfully. Assertions cover two queue attempts, no terminal failure event during the retry, exactly one preserved `running` event followed by success, two resolver invocations, one successful strategy execution, and durable final M13 result/result-fingerprint binding. This proves the transient resolver retry path through the real PostgreSQL queue, handler, finalizer, and supervisor. Permanent failure and cancellation through this same end-to-end path remain outstanding; production worker registration stays deferred.
+The real PostgreSQL worker-supervisor acceptance injects one transient dataset-resolver outage after integrity-reading the frozen selection artifact and checking the exact immutable test range. The managed final-test handler classifies the error as retryable; the finalizer requeues the job while retaining the same running test-execution lifecycle event and M13 run. The supervisor retries the reference-only job and completes the pipeline. Assertions cover two queue attempts, no terminal failure event during retry, two resolver invocations, one successful strategy execution, and durable result/result-fingerprint binding. Permanent failure and cancellation are covered by the later M14.5.4.5.4.16 acceptance.
 
 
 ### M14.5.4.5.4.14 — Managed final-test failure lifecycle unit coverage
 
-Added handler-level coverage for three boundaries: transient dataset-resolver/execution errors are classified as retryable; retry finalization forwards the exact frozen artifact, selected trial, input fingerprint, attempt, M13 run, queue job, worker, failure policy, and retry delay; cancellation is sent to the finalizer as a non-retryable terminal cancellation. Both retry and cancellation clear the handler's process-local start binding after finalization. This is handler contract coverage only; PostgreSQL supervisor-level retry, permanent-failure, cancellation, and resolver-failure acceptance remain required before production registration.
+Added handler-level unit coverage for retry classification, exact retry-finalization identity forwarding, cancellation classification, and cleanup of the process-local start binding. PostgreSQL supervisor-level retry, permanent-failure, and cancellation acceptance is separately covered by M14.5.4.5.4.13–.16.
 
 
 ### M14.5.4.5.4.16 — Managed final-test permanent-failure and cancellation PostgreSQL supervisor acceptance
 
-The managed final-test PostgreSQL worker acceptance now exercises three real supervisor outcomes against the same persisted frozen-selection/test-execution fixture: retryable resolver failure followed by success, permanent resolver failure, and durable cancellation while the resolver is blocked. The permanent-failure path verifies one attempt, a terminal failed queue job, one terminal failed test-lifecycle event with the injected error code, and a failed M13 run. The cancellation path requests cancellation through the PostgreSQL queue after the resolver starts, then verifies the queue job, final-test lifecycle, and M13 run all become cancelled without a result fingerprint. Every resolver invocation integrity-reads the frozen selection artifact and checks the exact immutable test range before any delegate resolver call; the generic Python executor remains unused. These tests validate the terminal lifecycle paths through the real PostgreSQL queue, managed handler, finalizer, and worker supervisor. They do not yet prove the negative path where a corrupted or missing frozen artifact prevents the resolver from being invoked, and they do not authorize production worker registration. Durable final-test evidence/report artifacts and M14.5.5 research reporting remain outstanding.
+The managed final-test PostgreSQL worker acceptance exercises retryable resolver failure followed by success, permanent resolver failure, and durable cancellation while the resolver is blocked. Permanent failure verifies one attempt, a terminal failed queue job, a failed test-lifecycle event with the injected error code, and a failed M13 run. Cancellation verifies queue, final-test lifecycle, and M13 run become cancelled without a result fingerprint. Resolver invocations integrity-read the frozen selection and verify the exact immutable test range; the generic Python executor remains unused. The corrupted-artifact negative path is tracked separately in M14.5.4.5.4.17. These acceptance tests do not authorize production worker registration.
 
 
 ### M14.5.4.5.4.17 — Frozen-selection corruption resolver-isolation acceptance
 
-Added PostgreSQL-backed negative-path acceptance for the managed final-test boundary. After persisting a valid immutable test execution identity, the test deliberately corrupts the persisted frozen selection payload and invokes the managed handler's start boundary. The repository integrity read must reject the artifact before lifecycle start; the test asserts that the test-data resolver and strategy executor are never invoked and the test execution remains in its initial queued lifecycle state. This closes the corrupted-artifact resolver-isolation test gap for the handler start boundary. It does not yet register the final-test handler in the production worker, prove production startup/shutdown behavior, or produce durable final-test evidence/report artifacts. M14.5.5 research reporting remains outstanding.
+Added PostgreSQL-backed negative-path acceptance for the managed final-test boundary. After persisting a valid immutable test execution identity, the fixture simulates privileged/out-of-band corruption of the frozen selection payload inside an isolated transaction, restoring the immutable trigger before commit. The handler must reject the corrupted artifact before lifecycle start; the test asserts zero resolver calls, zero strategy-executor calls, and a lifecycle that remains queued. **Validation pending:** this acceptance must pass in the full local Go suite and GitHub Actions before the gate is marked complete. It does not register the final-test handler in the production worker or produce durable final-test evidence/report artifacts.
