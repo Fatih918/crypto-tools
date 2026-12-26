@@ -149,4 +149,15 @@ func TestBuildWalkForwardScheduleRejectsChangedWindowFingerprint(t *testing.T) {
 	if first.Fingerprint == second.Fingerprint || first.Windows[0].ID == second.Windows[0].ID {
 		t.Fatal("metric version change did not change immutable schedule identity")
 	}
+	changedSpec := walkForwardSpec(WalkForwardRolling, 400*time.Hour, 100*time.Hour)
+	third, err := BuildWalkForwardSchedule(
+		walkForwardIdentity(), walkForwardRange(start, 600),
+		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")}, changedSpec,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Windows[0].ID == third.Windows[0].ID {
+		t.Fatal("step duration change did not change immutable window identity")
+	}
 }
