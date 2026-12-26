@@ -50,7 +50,7 @@ func TestValidateTestPartitionFinalizationIdentity(t *testing.T) {
 }
 
 func TestTestPartitionFinalizationServiceRequiresAllDependencies(t *testing.T) {
-	_, err := NewTestPartitionFinalizationServiceWithRepositories(nil, nil, nil, nil, nil, nil)
+	_, err := NewTestPartitionFinalizationServiceWithRepositories(nil, nil, nil, nil, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected missing dependency error")
 	}

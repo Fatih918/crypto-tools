@@ -35,3 +35,6 @@ M1–M13 foundations are implemented for their defined scopes. M14 strategy rese
 ## Safety and research integrity
 
 Backtests are research simulations, not guarantees of future performance. Results must account for fees, slippage, execution assumptions, data provenance, and look-ahead bias.
+
+
+M14.5 final-test evidence is persisted as an immutable, versioned PostgreSQL manifest bound to the frozen selection, test execution, M13 run, and result fingerprint. A user-facing report/export remains a separate roadmap increment.

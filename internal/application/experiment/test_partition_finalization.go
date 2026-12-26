@@ -1,7 +1,11 @@
 package experiment
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -55,6 +59,10 @@ type testPartitionResultDigestReader interface {
 	ResultFingerprintInTx(context.Context, pgx.Tx, string) (string, error)
 }
 
+type testPartitionEvidenceWriter interface {
+	StoreInTx(context.Context, pgx.Tx, database.TestPartitionEvidenceArtifact) error
+}
+
 type testPartitionRunFinalizer interface {
 	AssertInputFingerprintInTx(context.Context, pgx.Tx, string, string) error
 	AppendStatusInTx(context.Context, pgx.Tx, string, domainBacktest.BacktestRunStatus, time.Time) error
@@ -78,11 +86,12 @@ type TestPartitionFinalizationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	results testPartitionResultWriter
-	digests testPartitionResultDigestReader
-	runs    testPartitionRunFinalizer
-	tests   testPartitionLifecycleFinalizer
-	queue   testPartitionQueueFinalizer
+	results  testPartitionResultWriter
+	digests  testPartitionResultDigestReader
+	runs     testPartitionRunFinalizer
+	tests    testPartitionLifecycleFinalizer
+	evidence testPartitionEvidenceWriter
+	queue    testPartitionQueueFinalizer
 }
 
 func NewTestPartitionFinalizationService(pool *pgxpool.Pool) (*TestPartitionFinalizationService, error) {
@@ -105,7 +114,11 @@ func NewTestPartitionFinalizationService(pool *pgxpool.Pool) (*TestPartitionFina
 	if err != nil {
 		return nil, fmt.Errorf("initialize compute queue repository: %w", err)
 	}
-	return NewTestPartitionFinalizationServiceWithRepositories(pool, results, results, runs, tests, queue)
+	evidence, err := database.NewExperimentTestPartitionEvidenceRepository(pool)
+	if err != nil {
+		return nil, fmt.Errorf("initialize final-test evidence repository: %w", err)
+	}
+	return NewTestPartitionFinalizationServiceWithRepositories(pool, results, results, runs, tests, evidence, queue)
 }
 
 func NewTestPartitionFinalizationServiceWithRepositories(
@@ -116,14 +129,15 @@ func NewTestPartitionFinalizationServiceWithRepositories(
 	digests testPartitionResultDigestReader,
 	runs testPartitionRunFinalizer,
 	tests testPartitionLifecycleFinalizer,
+	evidence testPartitionEvidenceWriter,
 	queue testPartitionQueueFinalizer,
 ) (*TestPartitionFinalizationService, error) {
-	if beginner == nil || results == nil || digests == nil || runs == nil || tests == nil || queue == nil {
+	if beginner == nil || results == nil || digests == nil || runs == nil || tests == nil || evidence == nil || queue == nil {
 		return nil, errors.New("transaction manager and all final-test finalization repositories are required")
 	}
 	return &TestPartitionFinalizationService{
 		beginner: beginner, results: results, digests: digests,
-		runs: runs, tests: tests, queue: queue,
+		runs: runs, tests: tests, evidence: evidence, queue: queue,
 	}, nil
 }
 
@@ -132,7 +146,7 @@ func (s *TestPartitionFinalizationService) FinalizeSuccess(
 	request TestPartitionSuccessFinalizationRequest,
 ) error {
 	if s == nil || s.beginner == nil || s.results == nil || s.digests == nil ||
-		s.runs == nil || s.tests == nil || s.queue == nil {
+		s.runs == nil || s.tests == nil || s.evidence == nil || s.queue == nil {
 		return errors.New("final-test finalization service is not initialized")
 	}
 	if err := validateTestPartitionFinalizationIdentity(
@@ -171,6 +185,50 @@ func (s *TestPartitionFinalizationService) FinalizeSuccess(
 	fingerprint, err := s.digests.ResultFingerprintInTx(ctx, tx, request.BacktestRunID)
 	if err != nil {
 		return fmt.Errorf("read persisted final-test result fingerprint: %w", err)
+	}
+	evidencePayload, err := json.Marshal(struct {
+		SchemaVersion       int                               `json:"schema_version"`
+		ExperimentID        string                            `json:"experiment_id"`
+		ExecutionID         string                            `json:"test_partition_execution_id"`
+		ArtifactFingerprint string                            `json:"artifact_fingerprint"`
+		SelectedTrialID     string                            `json:"selected_trial_id"`
+		InputFingerprint    string                            `json:"input_fingerprint"`
+		BacktestRunID       string                            `json:"backtest_run_id"`
+		Attempt             int                               `json:"attempt"`
+		FinishedAt          time.Time                         `json:"finished_at"`
+		ResultFingerprint   string                            `json:"result_fingerprint"`
+		DatasetFingerprint  string                            `json:"dataset_fingerprint"`
+		TradeCount          int                               `json:"trade_count"`
+		EquityPointCount    int                               `json:"equity_point_count"`
+		CarryRecordCount    int                               `json:"carry_record_count"`
+		RejectionCount      int                               `json:"rejection_count"`
+		Metrics             domainBacktest.PerformanceMetrics `json:"metrics"`
+	}{
+		SchemaVersion: 1, ExperimentID: request.ExperimentID, ExecutionID: request.ExecutionID,
+		ArtifactFingerprint: request.ArtifactFingerprint, SelectedTrialID: request.SelectedTrialID,
+		InputFingerprint: request.InputFingerprint, BacktestRunID: request.BacktestRunID,
+		Attempt: request.Attempt, FinishedAt: request.FinishedAt,
+		ResultFingerprint: fingerprint, DatasetFingerprint: request.Simulation.DatasetFingerprint,
+		TradeCount: len(request.Simulation.Trades), EquityPointCount: len(request.Simulation.Equity),
+		CarryRecordCount: len(request.Simulation.CarryRecords), RejectionCount: len(request.Simulation.Rejections),
+		Metrics: request.Metrics,
+	})
+	if err != nil {
+		return fmt.Errorf("encode final-test evidence artifact: %w", err)
+	}
+	canonicalEvidencePayload, err := canonicalFinalTestEvidenceJSON(evidencePayload)
+	if err != nil {
+		return fmt.Errorf("canonicalize final-test evidence artifact: %w", err)
+	}
+	evidenceDigest := sha256.Sum256(canonicalEvidencePayload)
+	if err := s.evidence.StoreInTx(ctx, tx, database.TestPartitionEvidenceArtifact{
+		ExecutionID: request.ExecutionID, ExperimentID: request.ExperimentID,
+		BacktestRunID: request.BacktestRunID, ArtifactFingerprint: request.ArtifactFingerprint,
+		InputFingerprint: request.InputFingerprint, ResultFingerprint: fingerprint,
+		SchemaVersion: 1, Payload: evidencePayload, SHA256: hex.EncodeToString(evidenceDigest[:]),
+		CreatedAt: request.FinishedAt,
+	}); err != nil {
+		return fmt.Errorf("persist immutable final-test evidence artifact: %w", err)
 	}
 	if err := s.runs.AppendStatusInTx(ctx, tx, request.BacktestRunID,
 		domainBacktest.BacktestRunSucceeded, request.FinishedAt); err != nil {
@@ -306,4 +364,14 @@ func validFinalTestDigest(value string) bool {
 		}
 	}
 	return true
+}
+
+func canonicalFinalTestEvidenceJSON(payload []byte) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(value)
 }
