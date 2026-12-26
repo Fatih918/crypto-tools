@@ -26,7 +26,7 @@ The desktop framework and packaging approach are deliberately deferred. Desktop 
 
 ## Current foundation
 
-M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The final-test worker is not yet registered in the production worker. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
+M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The production worker now registers the dedicated final-test handler; production-process shutdown/reclaim acceptance and durable final-test evidence/report artifacts remain open. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
 
 ## Important scope note
 
