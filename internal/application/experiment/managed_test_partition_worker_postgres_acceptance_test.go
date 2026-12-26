@@ -438,8 +438,8 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 		if simulation.RunID != eventRunID || simulation.DatasetFingerprint != plan.DatasetFingerprint {
 			t.Fatalf("persisted final-test simulation lost run/dataset identity: %+v", simulation)
 		}
-		if terminal.Result["result_fingerprint"] != resultFingerprint {
-			t.Fatalf("queue result fingerprint %v does not match lifecycle fingerprint %s", terminal.Result["result_fingerprint"], resultFingerprint)
+		if terminal.Result["result_fingerprint"] != resultFingerprint.String {
+			t.Fatalf("queue result fingerprint %v does not match lifecycle fingerprint %s", terminal.Result["result_fingerprint"], resultFingerprint.String)
 		}
 	}
 }
