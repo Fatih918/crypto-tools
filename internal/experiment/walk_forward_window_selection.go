@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"time"
-
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
@@ -165,6 +163,3 @@ func fingerprintWalkForwardWindowSelection(artifact WalkForwardWindowSelection) 
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// Keep time imported in this file's public contract documentation and ensure
-// callers compare UTC-normalized schedule ranges.
-var _ = time.UTC
