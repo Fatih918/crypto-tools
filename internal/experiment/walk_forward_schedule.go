@@ -310,3 +310,20 @@ func hashWalkForwardPayload(value any) (string, error) {
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
+
+ // ValidateWalkForwardSchedule rebuilds the deterministic schedule from its
+ // immutable inputs and rejects any payload whose windows, skipped records, or
+ // fingerprint differ from that canonical result.
+ func ValidateWalkForwardSchedule(schedule WalkForwardSchedule) error {
+	if schedule.SchemaVersion != RollingWindowScheduleSchemaVersion {
+		return fmt.Errorf("%w: unsupported walk-forward schedule schema version %d", ErrInvalidExperiment, schedule.SchemaVersion)
+	}
+	expected, err := BuildWalkForwardSchedule(schedule.Identity, schedule.SourceRange, schedule.Scopes, schedule.Spec)
+	if err != nil {
+		return fmt.Errorf("%w: rebuild walk-forward schedule: %v", ErrInvalidExperiment, err)
+	}
+	if schedule.Fingerprint == "" || schedule.Fingerprint != expected.Fingerprint {
+		return fmt.Errorf("%w: walk-forward schedule fingerprint mismatch", ErrInvalidExperiment)
+	}
+	return nil
+}
