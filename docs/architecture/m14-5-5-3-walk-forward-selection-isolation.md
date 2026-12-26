@@ -4,7 +4,7 @@
 
 This document defines the isolation boundary for selecting parameters independently inside each persisted walk-forward window. It is a contract, not proof that execution or persistence currently enforces the rules.
 
-The first implementation increment must establish a domain artifact and validator. PostgreSQL persistence and worker acceptance are separate follow-ups. Do not mark M14.5.5.3 complete until the negative-path PostgreSQL acceptance rejects cross-window and test-data contamination before any M13 resolver or strategy executor is called.
+**M14.5.5.3.1 is implemented as a pure domain artifact and validator.** PostgreSQL persistence and worker acceptance remain separate follow-ups. Do not mark M14.5.5.3 complete until the negative-path PostgreSQL acceptance rejects cross-window and test-data contamination before any M13 resolver or strategy executor is called.
 
 ## Isolation model
 
