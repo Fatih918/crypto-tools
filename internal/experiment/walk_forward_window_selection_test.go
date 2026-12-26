@@ -11,17 +11,17 @@ func walkForwardSelectionFixture(t *testing.T) (WalkForwardSchedule, Plan, Selec
 	plan, _, policy, candidates := selectionFixture(t)
 	duration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
 	identity := WalkForwardIdentity{
-		DatasetFingerprint: plan.DatasetFingerprint,
-		StrategyFingerprint: strings.Repeat("b", 64),
-		EngineVersion: plan.BaseInput.EngineVersion,
-		MetricVersion: "metrics-v1",
+		DatasetFingerprint:       plan.DatasetFingerprint,
+		StrategyFingerprint:      strings.Repeat("b", 64),
+		EngineVersion:            plan.BaseInput.EngineVersion,
+		MetricVersion:            "metrics-v1",
 		ExecutionCostFingerprint: strings.Repeat("c", 64),
 	}
 	schedule, err := BuildWalkForwardSchedule(
 		identity, plan.BaseInput.Range, plan.BaseInput.Scopes,
 		WalkForwardSpec{
 			Mode: WalkForwardRolling, WindowDuration: duration, StepDuration: duration,
-			Ratios: DefaultSplitRatios(),
+			Ratios:       DefaultSplitRatios(),
 			PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
@@ -93,4 +93,3 @@ func TestBuildWalkForwardWindowSelectionRejectsTestPartitionEvidence(t *testing.
 		t.Fatal("test-partition evidence accepted for window selection")
 	}
 }
-

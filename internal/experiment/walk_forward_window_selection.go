@@ -14,17 +14,17 @@ const WalkForwardWindowSelectionSchemaVersion = 1
 // one canonical window in one persisted walk-forward schedule. It contains no
 // test-partition evidence and cannot be reused for another window.
 type WalkForwardWindowSelection struct {
-	SchemaVersion                   int             `json:"schema_version"`
-	ScheduleFingerprint             string          `json:"schedule_fingerprint"`
-	WindowID                        string          `json:"window_id"`
-	WindowIndex                     int             `json:"window_index"`
-	WindowRange                     backtest.EvaluationRange `json:"window_range"`
-	SourceSplitFingerprint          string          `json:"source_split_fingerprint"`
-	LeakageSafeSplitFingerprint     string          `json:"leakage_safe_split_fingerprint"`
-	Identity                        WalkForwardIdentity `json:"identity"`
-	PlanFingerprint                 string          `json:"plan_fingerprint"`
-	Selection                       SelectionResult `json:"selection"`
-	Fingerprint                     string          `json:"fingerprint"`
+	SchemaVersion               int                      `json:"schema_version"`
+	ScheduleFingerprint         string                   `json:"schedule_fingerprint"`
+	WindowID                    string                   `json:"window_id"`
+	WindowIndex                 int                      `json:"window_index"`
+	WindowRange                 backtest.EvaluationRange `json:"window_range"`
+	SourceSplitFingerprint      string                   `json:"source_split_fingerprint"`
+	LeakageSafeSplitFingerprint string                   `json:"leakage_safe_split_fingerprint"`
+	Identity                    WalkForwardIdentity      `json:"identity"`
+	PlanFingerprint             string                   `json:"plan_fingerprint"`
+	Selection                   SelectionResult          `json:"selection"`
+	Fingerprint                 string                   `json:"fingerprint"`
 }
 
 // BuildWalkForwardWindowSelection independently selects candidates using only
@@ -68,16 +68,16 @@ func BuildWalkForwardWindowSelection(
 		return WalkForwardWindowSelection{}, fmt.Errorf("%w: build window selection: %v", ErrInvalidExperiment, err)
 	}
 	artifact := WalkForwardWindowSelection{
-		SchemaVersion: WalkForwardWindowSelectionSchemaVersion,
-		ScheduleFingerprint: schedule.Fingerprint,
-		WindowID: window.ID,
-		WindowIndex: window.Index,
-		WindowRange: window.Range,
-		SourceSplitFingerprint: window.Split.Fingerprint,
+		SchemaVersion:               WalkForwardWindowSelectionSchemaVersion,
+		ScheduleFingerprint:         schedule.Fingerprint,
+		WindowID:                    window.ID,
+		WindowIndex:                 window.Index,
+		WindowRange:                 window.Range,
+		SourceSplitFingerprint:      window.Split.Fingerprint,
 		LeakageSafeSplitFingerprint: window.LeakageSafeSplit.Fingerprint,
-		Identity: schedule.Identity,
-		PlanFingerprint: plan.Fingerprint,
-		Selection: selection,
+		Identity:                    schedule.Identity,
+		PlanFingerprint:             plan.Fingerprint,
+		Selection:                   selection,
 	}
 	artifact.Fingerprint, err = fingerprintWalkForwardWindowSelection(artifact)
 	if err != nil {
@@ -139,16 +139,16 @@ func findCanonicalWalkForwardWindow(schedule WalkForwardSchedule, windowID strin
 
 func fingerprintWalkForwardWindowSelection(artifact WalkForwardWindowSelection) (string, error) {
 	payload := struct {
-		SchemaVersion               int                    `json:"schema_version"`
-		ScheduleFingerprint         string                 `json:"schedule_fingerprint"`
-		WindowID                    string                 `json:"window_id"`
-		WindowIndex                 int                    `json:"window_index"`
+		SchemaVersion               int                      `json:"schema_version"`
+		ScheduleFingerprint         string                   `json:"schedule_fingerprint"`
+		WindowID                    string                   `json:"window_id"`
+		WindowIndex                 int                      `json:"window_index"`
 		WindowRange                 backtest.EvaluationRange `json:"window_range"`
-		SourceSplitFingerprint      string                 `json:"source_split_fingerprint"`
-		LeakageSafeSplitFingerprint string                 `json:"leakage_safe_split_fingerprint"`
-		Identity                    WalkForwardIdentity    `json:"identity"`
-		PlanFingerprint             string                 `json:"plan_fingerprint"`
-		Selection                   SelectionResult        `json:"selection"`
+		SourceSplitFingerprint      string                   `json:"source_split_fingerprint"`
+		LeakageSafeSplitFingerprint string                   `json:"leakage_safe_split_fingerprint"`
+		Identity                    WalkForwardIdentity      `json:"identity"`
+		PlanFingerprint             string                   `json:"plan_fingerprint"`
+		Selection                   SelectionResult          `json:"selection"`
 	}{
 		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
@@ -162,4 +162,3 @@ func fingerprintWalkForwardWindowSelection(artifact WalkForwardWindowSelection) 
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
-
