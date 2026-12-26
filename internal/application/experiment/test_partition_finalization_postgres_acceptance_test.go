@@ -91,6 +91,30 @@ func TestTestPartitionFinalizationPostgresAcceptance(t *testing.T) {
 		if job.Status != "succeeded" || job.Result["result_fingerprint"] != resultFingerprint {
 			t.Fatalf("queue result = %+v, want succeeded with exact result fingerprint", job)
 		}
+		evidenceRepo, err := database.NewExperimentTestPartitionEvidenceRepository(pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		evidence, err := evidenceRepo.Get(ctx, fixture.execution.ID)
+		if err != nil {
+			t.Fatalf("integrity-read durable final-test evidence: %v", err)
+		}
+		if evidence.ExperimentID != fixture.experimentID ||
+			evidence.BacktestRunID != fixture.start.BacktestRunID ||
+			evidence.ArtifactFingerprint != fixture.artifact.Fingerprint ||
+			evidence.InputFingerprint != fixture.execution.InputFingerprint ||
+			evidence.ResultFingerprint != resultFingerprint ||
+			evidence.SchemaVersion != 1 || len(evidence.SHA256) != 64 {
+			t.Fatalf("persisted final-test evidence identity mismatch: %+v", evidence)
+		}
+		var evidencePayload map[string]any
+		if err := json.Unmarshal(evidence.Payload, &evidencePayload); err != nil {
+			t.Fatalf("decode durable evidence payload: %v", err)
+		}
+		if evidencePayload["result_fingerprint"] != resultFingerprint ||
+			evidencePayload["test_partition_execution_id"] != fixture.execution.ID {
+			t.Fatalf("evidence payload is not bound to final result: %+v", evidencePayload)
+		}
 	})
 
 	t.Run("retry preserves run then permanent failure terminalizes both ledgers", func(t *testing.T) {
@@ -184,6 +208,14 @@ func TestTestPartitionFinalizationPostgresAcceptance(t *testing.T) {
 		}
 		if resultCount != 0 {
 			t.Fatalf("rolled-back success left %d result envelopes", resultCount)
+		}
+		var evidenceCount int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_test_partition_evidence_artifacts
+			WHERE test_partition_execution_id=$1`, fixture.execution.ID).Scan(&evidenceCount); err != nil {
+			t.Fatal(err)
+		}
+		if evidenceCount != 0 {
+			t.Fatalf("rolled-back success left %d final-test evidence artifacts", evidenceCount)
 		}
 		if err := assertTestPartitionRunningState(ctx, pool, fixture); err != nil {
 			t.Fatalf("failed success transaction changed ledgers: %v", err)
