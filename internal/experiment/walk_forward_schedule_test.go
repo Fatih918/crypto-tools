@@ -161,3 +161,22 @@ func TestBuildWalkForwardScheduleRejectsChangedWindowFingerprint(t *testing.T) {
 		t.Fatal("step duration change did not change immutable window identity")
 	}
 }
+
+func TestValidateWalkForwardScheduleRejectsMutatedWindowPayload(t *testing.T) {
+	start := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
+	schedule, err := BuildWalkForwardSchedule(
+		walkForwardIdentity(), walkForwardRange(start, 600),
+		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")},
+		walkForwardSpec(WalkForwardRolling, 400*time.Hour, 80*time.Hour),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateWalkForwardSchedule(schedule); err != nil {
+		t.Fatalf("valid schedule rejected: %v", err)
+	}
+	schedule.Windows[0].Split.Partitions[0].CandleCount++
+	if err := ValidateWalkForwardSchedule(schedule); err == nil {
+		t.Fatal("mutated window payload passed schedule fingerprint validation")
+	}
+}
