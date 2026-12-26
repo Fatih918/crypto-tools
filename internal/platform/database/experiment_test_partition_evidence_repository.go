@@ -1,6 +1,7 @@
 package database
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -60,7 +61,11 @@ func (r *ExperimentTestPartitionEvidenceRepository) StoreInTx(
 		artifact.CreatedAt.Location() != time.UTC || !json.Valid(artifact.Payload) {
 		return fmt.Errorf("%w: canonical identity, versioned JSON payload and UTC timestamp are required", ErrInvalidExperimentRecord)
 	}
-	sum := sha256.Sum256(artifact.Payload)
+	canonicalPayload, err := canonicalEvidenceJSON(artifact.Payload)
+	if err != nil {
+		return fmt.Errorf("%w: invalid evidence payload: %v", ErrInvalidExperimentRecord, err)
+	}
+	sum := sha256.Sum256(canonicalPayload)
 	if hex.EncodeToString(sum[:]) != artifact.SHA256 {
 		return fmt.Errorf("%w: evidence payload SHA-256 mismatch", ErrInvalidExperimentRecord)
 	}
@@ -123,10 +128,24 @@ func (r *ExperimentTestPartitionEvidenceRepository) Get(
 		return artifact, fmt.Errorf("read final-test evidence artifact: %w", err)
 	}
 	artifact.Payload = json.RawMessage(payload)
-	sum := sha256.Sum256(artifact.Payload)
-	if !json.Valid(artifact.Payload) || hex.EncodeToString(sum[:]) != artifact.SHA256 {
+	canonicalPayload, canonicalErr := canonicalEvidenceJSON(artifact.Payload)
+	if canonicalErr != nil {
+		return TestPartitionEvidenceArtifact{}, fmt.Errorf("%w: invalid persisted evidence payload: %v", ErrInvalidExperimentRecord, canonicalErr)
+	}
+	sum := sha256.Sum256(canonicalPayload)
+	if hex.EncodeToString(sum[:]) != artifact.SHA256 {
 		return TestPartitionEvidenceArtifact{}, fmt.Errorf("%w: persisted evidence digest verification failed", ErrInvalidExperimentRecord)
 	}
 	artifact.CreatedAt = artifact.CreatedAt.UTC()
 	return artifact, nil
+}
+
+func canonicalEvidenceJSON(payload []byte) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(value)
 }
