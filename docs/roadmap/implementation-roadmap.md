@@ -272,12 +272,10 @@ Implement explicit, versioned, reproducible trading strategies on top of the M13
 - Preserve supervisor-owned lease heartbeats, cancellation, retry, and shutdown behavior; do not add a separate polling loop or duplicate lifecycle service.
 - **Exit:** the worker constructs the final-test handler successfully, the canonical job type is registered exactly once, and Go CI plus PostgreSQL final-test supervisor acceptance pass.
 
-### M14.5.5 — Rolling walk-forward windows (planned)
-- Define a deterministic rolling/anchored window schedule with explicit train, validation, purge, embargo, and untouched test intervals.
-- Bind every window to an immutable dataset fingerprint, timeframe, UTC boundary, strategy/engine/metric versions, and execution-cost assumptions.
-- Enforce chronological ordering and prevent overlap/leakage across each window's roles; record skipped/undersized windows explicitly.
+### M14.5.5 — Rolling walk-forward windows (in progress)
+- **M14.5.5.1 — Deterministic schedule domain (this increment):** `BuildWalkForwardSchedule` supports fixed-length rolling windows and expanding anchored windows. Each window binds the dataset, strategy/parameter fingerprint, engine and metric versions, execution-cost fingerprint, ordered instrument/timeframe scopes, UTC range, split ratios, and purge/embargo policy. It reuses the chronological split and leakage-safe split builders, derives stable window/schedule SHA-256 identities, rejects overlapping test intervals, and records incomplete trailing windows explicitly. The schedule is a pure domain artifact only; it does not persist, select parameters, enqueue work, or execute M13.
 - Define whether selection is repeated per window and how prior windows may or may not inform later windows; never allow future windows to influence earlier decisions.
-- Persist window-level selection, test execution, and aggregate evidence with stable identities and idempotent retries.
+- Persist immutable schedules and window-level selection/test lifecycle records with stable identities and idempotent retries.
 - PostgreSQL acceptance must cover boundary alignment, insufficient history, gaps, overlap rejection, retries, partial completion, and deterministic replay.
 - **Exit:** a complete rolling evaluation can be replayed from immutable inputs and reports every window, skipped window, selected configuration, and untouched test result.
 
