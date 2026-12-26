@@ -136,6 +136,7 @@ func run() error {
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(finalTestEvidenceRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
+		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, finalTestReportHandler)
