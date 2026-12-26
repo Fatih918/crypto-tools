@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 func walkForwardSelectionFixture(t *testing.T) (WalkForwardSchedule, Plan, SelectionPolicy, []TrialSelectionEvidence) {
@@ -96,4 +94,3 @@ func TestBuildWalkForwardWindowSelectionRejectsTestPartitionEvidence(t *testing.
 	}
 }
 
-var _ backtest.EvaluationRange
