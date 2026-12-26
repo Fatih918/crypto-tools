@@ -130,6 +130,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize experiment partition managed handler: %w", err)
 	}
+	finalTestHandler, err := appExperiment.NewPostgresManagedTestPartitionHandler(pool, executionPipeline)
+	if err != nil {
+		return fmt.Errorf("initialize experiment final-test managed handler: %w", err)
+	}
 
 	evidenceRepository, err := database.NewExperimentPartitionSampleEvidenceRepository(pool)
 	if err != nil {
@@ -163,12 +167,9 @@ func run() error {
 		PollInterval:      workerConfig.PollInterval,
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
-		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
-			backtest.BacktestExecuteJobType:       backtestHandler,
-			appExperiment.TrialExecuteJobType:     experimentHandler,
-			appExperiment.PartitionExecuteJobType: partitionHandler,
-			backtestExport.XLSXExportJobType:      exportHandler,
-		},
+		ManagedHandlers: buildManagedJobHandlers(
+			backtestHandler, experimentHandler, partitionHandler, finalTestHandler, exportHandler,
+		),
 	})
 	if err != nil {
 		return fmt.Errorf("initialize worker supervisor: %w", err)
