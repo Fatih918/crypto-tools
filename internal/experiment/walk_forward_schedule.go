@@ -42,17 +42,17 @@ type WalkForwardSpec struct {
 }
 
 type SkippedWalkForwardWindow struct {
-	Index  int                     `json:"index"`
+	Index  int                      `json:"index"`
 	Range  backtest.EvaluationRange `json:"range"`
-	Reason string                  `json:"reason"`
+	Reason string                   `json:"reason"`
 }
 
 type WalkForwardWindow struct {
-	Index            int                     `json:"index"`
-	ID               string                  `json:"id"`
+	Index            int                      `json:"index"`
+	ID               string                   `json:"id"`
 	Range            backtest.EvaluationRange `json:"range"`
-	Split            ChronologicalSplit      `json:"split"`
-	LeakageSafeSplit LeakageSafeSplit        `json:"leakage_safe_split"`
+	Split            ChronologicalSplit       `json:"split"`
+	LeakageSafeSplit LeakageSafeSplit         `json:"leakage_safe_split"`
 }
 
 type WalkForwardSchedule struct {
@@ -166,7 +166,7 @@ func BuildWalkForwardSchedule(
 	var previousTestEnd time.Time
 	currentStart := source.Start
 	currentAnchoredEnd := source.Start.Add(spec.WindowDuration)
-	scheduleLoop:
+scheduleLoop:
 	for index := 0; ; index++ {
 		if index == MaxRollingEvaluationWindows {
 			switch spec.Mode {
@@ -253,8 +253,8 @@ func BuildWalkForwardSchedule(
 
 func validateWalkForwardIdentity(identity WalkForwardIdentity) error {
 	for name, value := range map[string]string{
-		"dataset fingerprint":          identity.DatasetFingerprint,
-		"strategy fingerprint":          identity.StrategyFingerprint,
+		"dataset fingerprint":        identity.DatasetFingerprint,
+		"strategy fingerprint":       identity.StrategyFingerprint,
 		"execution cost fingerprint": identity.ExecutionCostFingerprint,
 	} {
 		if len(value) != sha256.Size*2 {
@@ -276,12 +276,12 @@ func validateWalkForwardIdentity(identity WalkForwardIdentity) error {
 
 func fingerprintWalkForwardWindow(identity WalkForwardIdentity, mode WalkForwardMode, window WalkForwardWindow) (string, error) {
 	payload := struct {
-		Identity WalkForwardIdentity        `json:"identity"`
-		Mode     WalkForwardMode            `json:"mode"`
-		Index    int                        `json:"index"`
-		Range    backtest.EvaluationRange   `json:"range"`
-		Split    string                     `json:"split_fingerprint"`
-		Leakage  string                     `json:"leakage_safe_fingerprint"`
+		Identity WalkForwardIdentity      `json:"identity"`
+		Mode     WalkForwardMode          `json:"mode"`
+		Index    int                      `json:"index"`
+		Range    backtest.EvaluationRange `json:"range"`
+		Split    string                   `json:"split_fingerprint"`
+		Leakage  string                   `json:"leakage_safe_fingerprint"`
 	}{identity, mode, window.Index, window.Range, window.Split.Fingerprint, window.LeakageSafeSplit.Fingerprint}
 	return hashWalkForwardPayload(payload)
 }
