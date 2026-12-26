@@ -1,6 +1,7 @@
 package experiment
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -215,7 +216,11 @@ func (s *TestPartitionFinalizationService) FinalizeSuccess(
 	if err != nil {
 		return fmt.Errorf("encode final-test evidence artifact: %w", err)
 	}
-	evidenceDigest := sha256.Sum256(evidencePayload)
+	canonicalEvidencePayload, err := canonicalFinalTestEvidenceJSON(evidencePayload)
+	if err != nil {
+		return fmt.Errorf("canonicalize final-test evidence artifact: %w", err)
+	}
+	evidenceDigest := sha256.Sum256(canonicalEvidencePayload)
 	if err := s.evidence.StoreInTx(ctx, tx, database.TestPartitionEvidenceArtifact{
 		ExecutionID: request.ExecutionID, ExperimentID: request.ExperimentID,
 		BacktestRunID: request.BacktestRunID, ArtifactFingerprint: request.ArtifactFingerprint,
@@ -359,4 +364,14 @@ func validFinalTestDigest(value string) bool {
 		}
 	}
 	return true
+}
+
+func canonicalFinalTestEvidenceJSON(payload []byte) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(value)
 }
