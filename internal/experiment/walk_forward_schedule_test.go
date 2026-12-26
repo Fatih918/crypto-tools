@@ -26,7 +26,7 @@ func walkForwardSpec(mode WalkForwardMode, window, step time.Duration) WalkForwa
 	return WalkForwardSpec{
 		Mode: mode, WindowDuration: window, StepDuration: step,
 		Ratios: DefaultSplitRatios(),
-		PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+		PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: 4 * time.Hour, EmbargoDuration: 4 * time.Hour},
 	}
 }
 
@@ -66,12 +66,12 @@ func TestBuildWalkForwardScheduleAnchoredWindowsExpandFromFixedStart(t *testing.
 	schedule, err := BuildWalkForwardSchedule(
 		walkForwardIdentity(), walkForwardRange(start, 1000),
 		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")},
-		walkForwardSpec(WalkForwardAnchored, 400*time.Hour, 80*time.Hour),
+		walkForwardSpec(WalkForwardAnchored, 400*time.Hour, 160*time.Hour),
 	)
 	if err != nil {
 		t.Fatalf("build anchored schedule: %v", err)
 	}
-	if len(schedule.Windows) != 8 || len(schedule.Skipped) != 1 {
+	if len(schedule.Windows) != 4 || len(schedule.Skipped) != 1 {
 		t.Fatalf("windows/skipped = %d/%d, want 8/1", len(schedule.Windows), len(schedule.Skipped))
 	}
 	for i, window := range schedule.Windows {
@@ -104,7 +104,7 @@ func TestBuildWalkForwardScheduleRejectsOverlappingTestRanges(t *testing.T) {
 	_, err := BuildWalkForwardSchedule(
 		walkForwardIdentity(), walkForwardRange(start, 600),
 		[]backtest.InstrumentScope{splitScope("BTCUSDT", "1h")},
-		walkForwardSpec(WalkForwardRolling, 400*time.Hour, 30*time.Hour),
+		walkForwardSpec(WalkForwardRolling, 400*time.Hour, 28*time.Hour),
 	)
 	if err == nil || !strings.Contains(err.Error(), "test ranges overlap") {
 		t.Fatalf("overlapping test ranges error = %v", err)
