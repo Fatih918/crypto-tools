@@ -26,7 +26,7 @@ The desktop framework and packaging approach are deliberately deferred. Desktop 
 
 ## Current foundation
 
-M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The production worker now registers the dedicated final-test handler; production-process shutdown/reclaim acceptance and durable final-test evidence/report artifacts remain open. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
+M1–M13 foundations are implemented for their defined scopes. M14 strategy research and out-of-sample validation are in progress; M15–M19 are planned and decomposed in the implementation roadmap. The production worker now registers the dedicated final-test handler. This increment adds PostgreSQL acceptance for process shutdown and lease-based reclaim; durable final-test evidence/report artifacts and rolling walk-forward windows remain open. See `docs/architecture/`, `docs/adr/`, and `docs/roadmap/implementation-roadmap.md`.
 
 ## Important scope note
 
