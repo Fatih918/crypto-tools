@@ -14,7 +14,7 @@ import (
 
 type registrationTestHandler struct{ name string }
 
-func (*registrationTestHandler) Start(context.Context, jobs.Job, string) error { return nil }
+func (*registrationTestHandler) Start(context.Context, jobs.Job, string) error  { return nil }
 func (*registrationTestHandler) Execute(context.Context, jobs.Job) (any, error) { return nil, nil }
 func (*registrationTestHandler) FinalizeSuccess(context.Context, jobs.Job, string, any) error {
 	return nil
@@ -37,11 +37,11 @@ func TestBuildManagedJobHandlersRegistersEveryDomainHandler(t *testing.T) {
 		backtestHandler, experimentHandler, partitionHandler, finalTestHandler, exportHandler,
 	)
 	expected := map[string]workersupervisor.ManagedJobHandler{
-		backtest.BacktestExecuteJobType:          backtestHandler,
-		appExperiment.TrialExecuteJobType:        experimentHandler,
-		appExperiment.PartitionExecuteJobType:    partitionHandler,
+		backtest.BacktestExecuteJobType:           backtestHandler,
+		appExperiment.TrialExecuteJobType:         experimentHandler,
+		appExperiment.PartitionExecuteJobType:     partitionHandler,
 		appExperiment.TestPartitionExecuteJobType: finalTestHandler,
-		backtestExport.XLSXExportJobType:         exportHandler,
+		backtestExport.XLSXExportJobType:          exportHandler,
 	}
 	if len(handlers) != len(expected) {
 		t.Fatalf("registered managed handler count = %d, want %d", len(handlers), len(expected))
