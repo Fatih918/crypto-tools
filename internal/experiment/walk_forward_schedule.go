@@ -322,7 +322,13 @@ func ValidateWalkForwardSchedule(schedule WalkForwardSchedule) error {
 	if err != nil {
 		return fmt.Errorf("%w: rebuild walk-forward schedule: %v", ErrInvalidExperiment, err)
 	}
-	if schedule.Fingerprint == "" || schedule.Fingerprint != expected.Fingerprint {
+	actualFingerprint, err := fingerprintWalkForwardSchedule(schedule)
+	if err != nil {
+		return fmt.Errorf("%w: fingerprint supplied walk-forward schedule: %v", ErrInvalidExperiment, err)
+	}
+	if schedule.Fingerprint == "" ||
+		schedule.Fingerprint != actualFingerprint ||
+		actualFingerprint != expected.Fingerprint {
 		return fmt.Errorf("%w: walk-forward schedule fingerprint mismatch", ErrInvalidExperiment)
 	}
 	return nil
