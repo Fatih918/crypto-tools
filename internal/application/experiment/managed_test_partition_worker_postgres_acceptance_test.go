@@ -2,6 +2,7 @@ package experiment
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"sync/atomic"
@@ -351,7 +352,8 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 		t.Fatalf("test strategy executor calls = %d, want %d", calls, wantStrategyCalls)
 	}
 
-	var eventType, eventRunID, resultFingerprint string
+	var eventType, eventRunID string
+	var resultFingerprint sql.NullString
 	if err := pool.QueryRow(ctx, `
 		SELECT event_type, backtest_run_id, result_fingerprint
 		FROM cip.experiment_test_partition_execution_events
@@ -370,11 +372,12 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 	if eventType != wantEventType || eventRunID == "" {
 		t.Fatalf("final-test lifecycle event = type:%s run:%s, want type:%s", eventType, eventRunID, wantEventType)
 	}
-	if eventType == "succeeded" && len(resultFingerprint) != 64 {
-		t.Fatalf("successful final-test lifecycle fingerprint = %q, want SHA-256", resultFingerprint)
-	}
-	if eventType != "succeeded" && resultFingerprint != "" {
-		t.Fatalf("non-success final-test event unexpectedly has result fingerprint %q", resultFingerprint)
+	if eventType == "succeeded" {
+		if !resultFingerprint.Valid || len(resultFingerprint.String) != 64 {
+			t.Fatalf("successful final-test lifecycle fingerprint = %+v, want a SHA-256 value", resultFingerprint)
+		}
+	} else if resultFingerprint.Valid {
+		t.Fatalf("non-success final-test event unexpectedly has result fingerprint %q", resultFingerprint.String)
 	}
 	var failedEvents, runningEvents int
 	if err := pool.QueryRow(ctx, `
