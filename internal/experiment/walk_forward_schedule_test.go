@@ -33,7 +33,7 @@ func walkForwardSpec(mode WalkForwardMode, window, step time.Duration) WalkForwa
 func TestBuildWalkForwardScheduleRollingProducesStableDisjointTestWindows(t *testing.T) {
 	start := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.UTC)
 	scopes := []backtest.InstrumentScope{splitScope("BTCUSDT", "1h"), splitScope("ETHUSDT", "4h")}
-	spec := walkForwardSpec(WalkForwardRolling, 400*time.Hour, 60*time.Hour)
+	spec := walkForwardSpec(WalkForwardRolling, 400*time.Hour, 80*time.Hour)
 	first, err := BuildWalkForwardSchedule(walkForwardIdentity(), walkForwardRange(start, 1000), scopes, spec)
 	if err != nil {
 		t.Fatalf("build rolling schedule: %v", err)
@@ -45,8 +45,8 @@ func TestBuildWalkForwardScheduleRollingProducesStableDisjointTestWindows(t *tes
 	if first.Fingerprint == "" || first.Fingerprint != second.Fingerprint {
 		t.Fatalf("schedule fingerprint is missing or scope-order dependent: %q != %q", first.Fingerprint, second.Fingerprint)
 	}
-	if len(first.Windows) != 11 || len(first.Skipped) != 1 {
-		t.Fatalf("windows/skipped = %d/%d, want 11/1", len(first.Windows), len(first.Skipped))
+	if len(first.Windows) != 8 || len(first.Skipped) != 1 {
+		t.Fatalf("windows/skipped = %d/%d, want 8/1", len(first.Windows), len(first.Skipped))
 	}
 	for i, window := range first.Windows {
 		if window.Index != i || window.ID == "" || window.Split.Fingerprint == "" || window.LeakageSafeSplit.Fingerprint == "" {
