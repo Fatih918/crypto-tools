@@ -94,9 +94,13 @@ func canonicalUUID(value string) bool {
 	for i, r := range value {
 		switch i {
 		case 8, 13, 18, 23:
-			if r != '-' { return false }
+			if r != '-' {
+				return false
+			}
 		default:
-			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') { return false }
+			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+				return false
+			}
 		}
 	}
 	return true
