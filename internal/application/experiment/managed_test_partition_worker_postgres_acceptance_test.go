@@ -28,14 +28,16 @@ type finalTestAcceptanceResolver struct {
 	expectedRange       domainBacktest.EvaluationRange
 	failFirst           bool
 	failAlways          error
-	blockUntilCancelled bool
-	started             chan struct{}
-	failedOnce          atomic.Bool
+	blockUntilCancelled      bool
+	blockFirstUntilCancelled bool
+	started                  chan struct{}
+	cancelled                chan struct{}
+	failedOnce               atomic.Bool
 	calls               atomic.Int64
 }
 
 func (r *finalTestAcceptanceResolver) Resolve(ctx context.Context, manifest domainBacktest.BacktestRunManifest) (appBacktest.DatasetSnapshot, error) {
-	r.calls.Add(1)
+	call := r.calls.Add(1)
 	artifact, err := r.selections.Get(ctx, r.experimentID, r.artifactFingerprint)
 	if err != nil {
 		return appBacktest.DatasetSnapshot{}, err
@@ -46,11 +48,14 @@ func (r *finalTestAcceptanceResolver) Resolve(ctx context.Context, manifest doma
 	if manifest.Input.Range != r.expectedRange {
 		return appBacktest.DatasetSnapshot{}, ErrInvalidTestPartitionManagedJob
 	}
-	if r.blockUntilCancelled {
-		if r.started != nil {
+	if r.blockUntilCancelled || (r.blockFirstUntilCancelled && call == 1) {
+		if r.started != nil && call == 1 {
 			close(r.started)
 		}
 		<-ctx.Done()
+		if r.cancelled != nil && call == 1 {
+			close(r.cancelled)
+		}
 		return appBacktest.DatasetSnapshot{}, ctx.Err()
 	}
 	if r.failAlways != nil {
@@ -78,9 +83,13 @@ func TestManagedTestPartitionWorkerPostgresCorruptFrozenSelectionIsolationAccept
 	runManagedTestPartitionWorkerPostgresAcceptance(t, "corrupt")
 }
 
+func TestManagedTestPartitionWorkerPostgresShutdownReclaimAcceptance(t *testing.T) {
+	runManagedTestPartitionWorkerPostgresAcceptance(t, "shutdown-reclaim")
+}
+
 func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario string) {
 	t.Helper()
-	if scenario != "retry" && scenario != "permanent" && scenario != "cancel" && scenario != "corrupt" {
+	if scenario != "retry" && scenario != "permanent" && scenario != "cancel" && scenario != "corrupt" && scenario != "shutdown-reclaim" {
 		t.Fatalf("unsupported final-test acceptance scenario %q", scenario)
 	}
 	pool := openExperimentSubmissionDatabase(t)
@@ -252,15 +261,19 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 		delegate: actualResolver, selections: selections, experimentID: experimentID,
 		artifactFingerprint: artifact.Fingerprint, selectedTrialID: trial.ID,
 		expectedRange: execution.Range, failFirst: scenario == "retry",
-		blockUntilCancelled: scenario == "cancel",
+		blockUntilCancelled:      scenario == "cancel",
+		blockFirstUntilCancelled: scenario == "shutdown-reclaim",
 	}
 	if scenario == "permanent" {
 		observedResolver.failAlways = permanentTestPartitionJobError(
 			"INJECTED_PERMANENT_RESOLVER_FAILURE", errors.New("permanent PostgreSQL dataset resolver failure"),
 		)
 	}
-	if scenario == "cancel" {
+	if scenario == "cancel" || scenario == "shutdown-reclaim" {
 		observedResolver.started = make(chan struct{})
+	}
+	if scenario == "shutdown-reclaim" {
+		observedResolver.cancelled = make(chan struct{})
 	}
 	strategies := appBacktest.NewStrategyExecutorRegistry()
 	strategyExecutor := &experimentAcceptanceExecutor{}
@@ -325,8 +338,12 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 		}
 		return
 	}
+	leaseDuration := 6 * time.Second
+	if scenario == "shutdown-reclaim" {
+		leaseDuration = 3 * time.Second
+	}
 	supervisor, err := workersupervisor.New(queue, experimentAcceptanceUnusedExecutor{}, workersupervisor.Config{
-		WorkerID: workerID, LeaseDuration: 6 * time.Second,
+		WorkerID: workerID, LeaseDuration: leaseDuration,
 		HeartbeatInterval: time.Second, PollInterval: 10 * time.Millisecond, RetryDelay: 20 * time.Millisecond,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{TestPartitionExecuteJobType: handler},
 	})
@@ -337,6 +354,122 @@ func runManagedTestPartitionWorkerPostgresAcceptance(t *testing.T, scenario stri
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	workerDone := make(chan error, 1)
 	go func() { workerDone <- supervisor.Run(workerCtx) }()
+	if scenario == "shutdown-reclaim" {
+		select {
+		case <-observedResolver.started:
+		case <-ctx.Done():
+			stopWorker()
+			t.Fatalf("first final-test resolver did not start: %v", ctx.Err())
+		}
+		firstStarted, ok := handler.getStarted(job.ID)
+		if !ok || firstStarted.BacktestRunID == "" || firstStarted.Attempt != 1 {
+			stopWorker()
+			t.Fatalf("first worker did not bind the initial final-test run: %+v", firstStarted)
+		}
+		stopWorker()
+		select {
+		case workerErr := <-workerDone:
+			if workerErr != nil {
+				t.Fatalf("first worker shutdown: %v", workerErr)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("first worker did not stop after process cancellation")
+		}
+		select {
+		case <-observedResolver.cancelled:
+		case <-ctx.Done():
+			t.Fatalf("first resolver did not observe shutdown cancellation: %v", ctx.Err())
+		}
+		abandoned, err := queue.Get(ctx, job.ID)
+		if err != nil {
+			t.Fatalf("read abandoned final-test job: %v", err)
+		}
+		if abandoned.Status != "running" || abandoned.Attempts != 1 {
+			t.Fatalf("shutdown changed queue job to status:%s attempts:%d, want running/1 until lease expiry", abandoned.Status, abandoned.Attempts)
+		}
+		// The supervisor deliberately leaves the lease untouched on shutdown.
+		// Wait beyond its maximum remaining lifetime before starting the reclaimer.
+		time.Sleep(leaseDuration + time.Second)
+
+		reclaimedHandler, err := NewPostgresManagedTestPartitionHandler(pool, pipeline)
+		if err != nil {
+			t.Fatalf("create reclaimed final-test handler: %v", err)
+		}
+		reclaimedWorkerID := workerID + "-reclaimer"
+		reclaimer, err := workersupervisor.New(queue, experimentAcceptanceUnusedExecutor{}, workersupervisor.Config{
+			WorkerID: reclaimedWorkerID, LeaseDuration: leaseDuration,
+			HeartbeatInterval: time.Second, PollInterval: 10 * time.Millisecond, RetryDelay: 20 * time.Millisecond,
+			ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{TestPartitionExecuteJobType: reclaimedHandler},
+		})
+		if err != nil {
+			t.Fatalf("create reclaiming worker supervisor: %v", err)
+		}
+		reclaimerCtx, stopReclaimer := context.WithCancel(ctx)
+		reclaimerDone := make(chan error, 1)
+		go func() { reclaimerDone <- reclaimer.Run(reclaimerCtx) }()
+		var reclaimed jobs.Job
+		reclaimDeadline := time.Now().Add(45 * time.Second)
+		for time.Now().Before(reclaimDeadline) {
+			current, getErr := queue.Get(ctx, job.ID)
+			if getErr == nil && (current.Status == "succeeded" || current.Status == "failed" || current.Status == "cancelled") {
+				reclaimed = current
+				break
+			}
+			select {
+			case workerErr := <-reclaimerDone:
+				stopReclaimer()
+				t.Fatalf("reclaiming worker stopped before final-test completion: %v", workerErr)
+			case <-time.After(25 * time.Millisecond):
+			case <-ctx.Done():
+				stopReclaimer()
+				t.Fatalf("timed out waiting for reclaimed final-test job: %v", ctx.Err())
+			}
+		}
+		stopReclaimer()
+		select {
+		case workerErr := <-reclaimerDone:
+			if workerErr != nil {
+				t.Fatalf("reclaiming worker shutdown: %v", workerErr)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("reclaiming worker did not stop")
+		}
+		if reclaimed.ID == "" || reclaimed.Status != "succeeded" || reclaimed.Attempts != 2 {
+			t.Fatalf("reclaimed final-test queue job = %+v, want succeeded on second attempt", reclaimed)
+		}
+		if calls := observedResolver.calls.Load(); calls != 2 {
+			t.Fatalf("final-test resolver calls after shutdown/reclaim = %d, want 2", calls)
+		}
+		if calls := strategyExecutor.calls.Load(); calls != 1 {
+			t.Fatalf("final-test strategy executions after shutdown/reclaim = %d, want 1", calls)
+		}
+		var eventType, eventRunID string
+		var resultFingerprint sql.NullString
+		if err := pool.QueryRow(ctx, `
+			SELECT event_type, backtest_run_id, result_fingerprint
+			FROM cip.experiment_test_partition_execution_events
+			WHERE test_partition_execution_id=$1 ORDER BY event_id DESC LIMIT 1
+		`, execution.ID).Scan(&eventType, &eventRunID, &resultFingerprint); err != nil {
+			t.Fatalf("read reclaimed final-test lifecycle event: %v", err)
+		}
+		if eventType != "succeeded" || eventRunID != firstStarted.BacktestRunID ||
+			!resultFingerprint.Valid || len(resultFingerprint.String) != 64 {
+			t.Fatalf("reclaimed final-test lifecycle lost original run/result binding: type=%s run=%s fingerprint=%+v original_run=%s",
+				eventType, eventRunID, resultFingerprint, firstStarted.BacktestRunID)
+		}
+		var runningEvents, totalEvents int
+		if err := pool.QueryRow(ctx, `
+			SELECT count(*), count(*) FILTER (WHERE event_type='running')
+			FROM cip.experiment_test_partition_execution_events
+			WHERE test_partition_execution_id=$1
+		`, execution.ID).Scan(&totalEvents, &runningEvents); err != nil {
+			t.Fatalf("count reclaimed final-test lifecycle events: %v", err)
+		}
+		if totalEvents != 3 || runningEvents != 1 {
+			t.Fatalf("reclaimed final-test lifecycle events total=%d running=%d, want 3/1", totalEvents, runningEvents)
+		}
+		return
+	}
 	if scenario == "cancel" {
 		select {
 		case <-observedResolver.started:
