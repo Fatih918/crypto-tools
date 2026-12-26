@@ -15,20 +15,20 @@ func buildWalkForwardPersistenceFixture(t *testing.T, plan experiment.Plan) expe
 	t.Helper()
 	schedule, err := experiment.BuildWalkForwardSchedule(
 		experiment.WalkForwardIdentity{
-			DatasetFingerprint: plan.DatasetFingerprint,
-			StrategyFingerprint: plan.Fingerprint,
-			EngineVersion: plan.BaseInput.EngineVersion,
-			MetricVersion: "cip-metrics-v1",
+			DatasetFingerprint:       plan.DatasetFingerprint,
+			StrategyFingerprint:      plan.Fingerprint,
+			EngineVersion:            plan.BaseInput.EngineVersion,
+			MetricVersion:            "cip-metrics-v1",
 			ExecutionCostFingerprint: strings.Repeat("c", 64),
 		},
 		plan.BaseInput.Range,
 		plan.BaseInput.Scopes,
 		experiment.WalkForwardSpec{
-			Mode: experiment.WalkForwardRolling,
+			Mode:           experiment.WalkForwardRolling,
 			WindowDuration: 480 * time.Hour,
-			StepDuration: 240 * time.Hour,
-			Ratios: experiment.DefaultSplitRatios(),
-			PurgeEmbargo: experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+			StepDuration:   240 * time.Hour,
+			Ratios:         experiment.DefaultSplitRatios(),
+			PurgeEmbargo:   experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
 	if err != nil {
