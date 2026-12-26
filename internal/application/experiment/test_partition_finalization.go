@@ -86,12 +86,12 @@ type TestPartitionFinalizationService struct {
 	beginner interface {
 		Begin(context.Context) (pgx.Tx, error)
 	}
-	results testPartitionResultWriter
-	digests testPartitionResultDigestReader
-	runs    testPartitionRunFinalizer
-	tests   testPartitionLifecycleFinalizer
+	results  testPartitionResultWriter
+	digests  testPartitionResultDigestReader
+	runs     testPartitionRunFinalizer
+	tests    testPartitionLifecycleFinalizer
 	evidence testPartitionEvidenceWriter
-	queue   testPartitionQueueFinalizer
+	queue    testPartitionQueueFinalizer
 }
 
 func NewTestPartitionFinalizationService(pool *pgxpool.Pool) (*TestPartitionFinalizationService, error) {
@@ -187,21 +187,21 @@ func (s *TestPartitionFinalizationService) FinalizeSuccess(
 		return fmt.Errorf("read persisted final-test result fingerprint: %w", err)
 	}
 	evidencePayload, err := json.Marshal(struct {
-		SchemaVersion       int                                `json:"schema_version"`
-		ExperimentID        string                             `json:"experiment_id"`
-		ExecutionID         string                             `json:"test_partition_execution_id"`
-		ArtifactFingerprint string                             `json:"artifact_fingerprint"`
-		SelectedTrialID     string                             `json:"selected_trial_id"`
-		InputFingerprint    string                             `json:"input_fingerprint"`
-		BacktestRunID       string                             `json:"backtest_run_id"`
-		Attempt             int                                `json:"attempt"`
-		FinishedAt          time.Time                          `json:"finished_at"`
-		ResultFingerprint   string                             `json:"result_fingerprint"`
-		DatasetFingerprint  string                             `json:"dataset_fingerprint"`
-		TradeCount          int                                `json:"trade_count"`
-		EquityPointCount    int                                `json:"equity_point_count"`
-		CarryRecordCount    int                                `json:"carry_record_count"`
-		RejectionCount      int                                `json:"rejection_count"`
+		SchemaVersion       int                               `json:"schema_version"`
+		ExperimentID        string                            `json:"experiment_id"`
+		ExecutionID         string                            `json:"test_partition_execution_id"`
+		ArtifactFingerprint string                            `json:"artifact_fingerprint"`
+		SelectedTrialID     string                            `json:"selected_trial_id"`
+		InputFingerprint    string                            `json:"input_fingerprint"`
+		BacktestRunID       string                            `json:"backtest_run_id"`
+		Attempt             int                               `json:"attempt"`
+		FinishedAt          time.Time                         `json:"finished_at"`
+		ResultFingerprint   string                            `json:"result_fingerprint"`
+		DatasetFingerprint  string                            `json:"dataset_fingerprint"`
+		TradeCount          int                               `json:"trade_count"`
+		EquityPointCount    int                               `json:"equity_point_count"`
+		CarryRecordCount    int                               `json:"carry_record_count"`
+		RejectionCount      int                               `json:"rejection_count"`
 		Metrics             domainBacktest.PerformanceMetrics `json:"metrics"`
 	}{
 		SchemaVersion: 1, ExperimentID: request.ExperimentID, ExecutionID: request.ExecutionID,
