@@ -15,22 +15,26 @@ type Server struct {
 type ReadinessCheck func(context.Context) error
 
 func New(addr string, logger *slog.Logger, checks ...ReadinessCheck) *Server {
-	return newServer(addr, logger, nil, nil, nil, checks...)
+	return newServer(addr, logger, nil, nil, nil, nil, checks...)
 }
 
 func NewWithScanner(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler http.Handler) *Server {
-	return newServer(addr, logger, scannerHandler, nil, nil, check)
+	return newServer(addr, logger, scannerHandler, nil, nil, nil, check)
 }
 
 func NewWithHandlers(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler http.Handler) *Server {
-	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, nil, check)
+	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, nil, nil, check)
 }
 
-func NewWithBacktestHandler(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler, backtestHandler http.Handler) *Server {
-	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, backtestHandler, check)
+func NewWithBacktestHandler(addr string, logger *slog.Logger, check ReadinessCheck, scannerHandler, riskAssessmentHandler, backtestHandler http.Handler, experimentHandlers ...http.Handler) *Server {
+	var experimentHandler http.Handler
+	if len(experimentHandlers) > 0 {
+		experimentHandler = experimentHandlers[0]
+	}
+	return newServer(addr, logger, scannerHandler, riskAssessmentHandler, backtestHandler, experimentHandler, check)
 }
 
-func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler, backtestHandler http.Handler, checks ...ReadinessCheck) *Server {
+func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentHandler, backtestHandler, experimentHandler http.Handler, checks ...ReadinessCheck) *Server {
 	mux := http.NewServeMux()
 	metrics := newHTTPMetrics()
 	mux.HandleFunc("GET /healthz", healthHandler)
@@ -45,6 +49,9 @@ func newServer(addr string, logger *slog.Logger, scannerHandler, riskAssessmentH
 	if backtestHandler != nil {
 		mux.Handle("/api/v1/backtests", backtestHandler)
 		mux.Handle("/api/v1/backtests/", backtestHandler)
+	}
+	if experimentHandler != nil {
+		mux.Handle("/api/v1/experiments/", experimentHandler)
 	}
 
 	var check ReadinessCheck

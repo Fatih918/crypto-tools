@@ -16,6 +16,7 @@ import (
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
 	exportstorage "github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
 	backtesthttpapi "github.com/Fatih918/crypto-tools/internal/backtest/httpapi"
+	experimenthttpapi "github.com/Fatih918/crypto-tools/internal/experiment/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/intelligence/httpapi"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
@@ -74,6 +75,7 @@ func run() error {
 	var scannerRepository *marketdata.Repository
 	var riskAssessmentHandler http.Handler
 	var backtestHandler http.Handler
+	var finalTestReportHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -127,11 +129,17 @@ func run() error {
 		exportDownloadHandler := backtesthttpapi.NewBacktestExportDownloadHandler(exportRepository, exportStore)
 		exportResourceHandler := backtesthttpapi.NewBacktestExportHandler(exportSubmissionService, exportRepository)
 		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler, exportResourceHandler)
+		finalTestEvidenceRepository, evidenceRepositoryErr := database.NewExperimentTestPartitionEvidenceRepository(pool)
+		if evidenceRepositoryErr != nil {
+			return fmt.Errorf("initialize final-test evidence report repository: %w", evidenceRepositoryErr)
+		}
+		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(finalTestEvidenceRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
+		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
 	}
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
-	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler)
+	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, finalTestReportHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)

@@ -156,3 +156,20 @@ func TestBacktestHTTPMetricsUseBoundedRouteLabel(t *testing.T) {
 		t.Fatalf("metrics must not expose raw run IDs: %s", metrics.Body.String())
 	}
 }
+
+func TestFinalTestReportRouteIsRegistered(t *testing.T) {
+	report := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	server := NewWithBacktestHandler(
+		"127.0.0.1:0",
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		nil, nil, nil, nil, report,
+	)
+	path := "/api/v1/experiments/11111111-1111-4111-8111-111111111111/test-partitions/" + strings.Repeat("a", 64) + "/report"
+	recorder := httptest.NewRecorder()
+	server.httpServer.Handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("final-test report route status = %d, want 200", recorder.Code)
+	}
+}
