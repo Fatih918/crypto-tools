@@ -14,14 +14,22 @@ import (
 
 type registrationTestHandler struct{ name string }
 
-func (*registrationTestHandler) Start(context.Context, jobs.Job, string) error  { return nil }
-func (*registrationTestHandler) Execute(context.Context, jobs.Job) (any, error) { return nil, nil }
+func (*registrationTestHandler) Start(context.Context, jobs.Job, string) error {
+	return nil
+}
+
+func (*registrationTestHandler) Execute(context.Context, jobs.Job) (any, error) {
+	return nil, nil
+}
+
 func (*registrationTestHandler) FinalizeSuccess(context.Context, jobs.Job, string, any) error {
 	return nil
 }
+
 func (*registrationTestHandler) FinalizeFailure(context.Context, jobs.Job, string, jobs.JobError, time.Duration) (string, error) {
 	return "failed", nil
 }
+
 func (*registrationTestHandler) FinalizeCancellation(context.Context, jobs.Job, string) error {
 	return nil
 }
