@@ -72,7 +72,7 @@ func TestBuildWalkForwardScheduleAnchoredWindowsExpandFromFixedStart(t *testing.
 		t.Fatalf("build anchored schedule: %v", err)
 	}
 	if len(schedule.Windows) != 4 || len(schedule.Skipped) != 1 {
-		t.Fatalf("windows/skipped = %d/%d, want 8/1", len(schedule.Windows), len(schedule.Skipped))
+		t.Fatalf("windows/skipped = %d/%d, want 4/1", len(schedule.Windows), len(schedule.Skipped))
 	}
 	for i, window := range schedule.Windows {
 		if !window.Range.Start.Equal(start) {
