@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture contract for M14.4. M14.4.1 domain planning, M14.4.2 PostgreSQL persistence, and M14.4.3.1–M14.4.3.3 submission/queue dispatch are implemented; worker execution, retries, cancellation, and end-to-end worker acceptance remain subsequent increments.
+Architecture contract for M14.4. The bounded domain plan, immutable PostgreSQL persistence, idempotent submission/queue dispatch, leased start, transactional finalization, managed handler, retry/permanent-failure/cancellation lifecycle, PostgreSQL supervisor acceptance, and production `apps/worker` registration are implemented for the current finite-grid scope (through PR #196). Random, Bayesian, adaptive, and AI-generated search remain out of scope. The separate M14.5 final-test handler is not registered in production; see `docs/roadmap/implementation-roadmap.md` for its remaining gates.
 
 ## Purpose
 
