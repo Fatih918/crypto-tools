@@ -90,6 +90,50 @@ func BuildWalkForwardWindowSelection(
 	return artifact, nil
 }
 
+// ValidatePersistedWalkForwardWindowSelection verifies a stored artifact using only
+// immutable persisted inputs. Full candidate evidence is verified separately by
+// the database repository against the referenced M13 runs.
+func ValidatePersistedWalkForwardWindowSelection(
+	artifact WalkForwardWindowSelection,
+	schedule WalkForwardSchedule,
+	plan Plan,
+) error {
+	if artifact.SchemaVersion != WalkForwardWindowSelectionSchemaVersion {
+		return fmt.Errorf("%w: unsupported window-selection schema version %d", ErrInvalidExperiment, artifact.SchemaVersion)
+	}
+	if err := ValidateWalkForwardSchedule(schedule); err != nil {
+		return fmt.Errorf("%w: schedule: %v", ErrInvalidExperiment, err)
+	}
+	window, err := findCanonicalWalkForwardWindow(schedule, artifact.WindowID)
+	if err != nil {
+		return err
+	}
+	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, plan); err != nil {
+		return fmt.Errorf("%w: embedded selection artifact: %v", ErrInvalidExperiment, err)
+	}
+	if artifact.ScheduleFingerprint != schedule.Fingerprint ||
+		artifact.WindowID != window.ID || artifact.WindowIndex != window.Index ||
+		artifact.WindowRange != window.Range ||
+		artifact.SourceSplitFingerprint != window.Split.Fingerprint ||
+		artifact.LeakageSafeSplitFingerprint != window.LeakageSafeSplit.Fingerprint ||
+		artifact.Identity != schedule.Identity ||
+		artifact.PlanFingerprint != plan.Fingerprint ||
+		artifact.Selection.Fingerprint != artifact.SelectionArtifact.Selection.Fingerprint ||
+		artifact.SelectionArtifact.SourceSplitFingerprint != window.Split.Fingerprint ||
+		artifact.SelectionArtifact.LeakageSafeSplit.Fingerprint != window.LeakageSafeSplit.Fingerprint ||
+		plan.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
+		plan.BaseInput.EngineVersion != schedule.Identity.EngineVersion ||
+		!plan.BaseInput.Range.Start.Equal(window.Range.Start) ||
+		!plan.BaseInput.Range.End.Equal(window.Range.End) {
+		return fmt.Errorf("%w: persisted window-selection identity differs from canonical schedule or plan", ErrInvalidExperiment)
+	}
+	actual, err := fingerprintWalkForwardWindowSelection(artifact)
+	if err != nil || artifact.Fingerprint == "" || artifact.Fingerprint != actual {
+		return fmt.Errorf("%w: persisted window-selection fingerprint mismatch", ErrInvalidExperiment)
+	}
+	return nil
+}
+
 // ValidateWalkForwardWindowSelection rebuilds the selection from the supplied
 // canonical schedule, plan, policy, and train/validation evidence. It checks
 // both the supplied payload digest and equality with the rebuilt artifact.
