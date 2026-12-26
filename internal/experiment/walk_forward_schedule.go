@@ -234,7 +234,7 @@ scheduleLoop:
 		previousTestEnd = testRange.End
 
 		window := WalkForwardWindow{Index: index, Range: windowRange, Split: split, LeakageSafeSplit: leakageSafe}
-		window.ID, err = fingerprintWalkForwardWindow(identity, spec.Mode, window)
+		window.ID, err = fingerprintWalkForwardWindow(identity, spec, window)
 		if err != nil {
 			return WalkForwardSchedule{}, fmt.Errorf("%w: fingerprint window %d: %v", ErrInvalidExperiment, index, err)
 		}
@@ -274,15 +274,15 @@ func validateWalkForwardIdentity(identity WalkForwardIdentity) error {
 	return nil
 }
 
-func fingerprintWalkForwardWindow(identity WalkForwardIdentity, mode WalkForwardMode, window WalkForwardWindow) (string, error) {
+func fingerprintWalkForwardWindow(identity WalkForwardIdentity, spec WalkForwardSpec, window WalkForwardWindow) (string, error) {
 	payload := struct {
 		Identity WalkForwardIdentity      `json:"identity"`
-		Mode     WalkForwardMode          `json:"mode"`
+		Spec     WalkForwardSpec          `json:"spec"`
 		Index    int                      `json:"index"`
 		Range    backtest.EvaluationRange `json:"range"`
 		Split    string                   `json:"split_fingerprint"`
 		Leakage  string                   `json:"leakage_safe_fingerprint"`
-	}{identity, mode, window.Index, window.Range, window.Split.Fingerprint, window.LeakageSafeSplit.Fingerprint}
+	}{identity, spec, window.Index, window.Range, window.Split.Fingerprint, window.LeakageSafeSplit.Fingerprint}
 	return hashWalkForwardPayload(payload)
 }
 
