@@ -21,13 +21,13 @@ type finalTestAcceptanceResolver struct {
 	delegate interface {
 		Resolve(context.Context, domainBacktest.BacktestRunManifest) (appBacktest.DatasetSnapshot, error)
 	}
-	selections          testExecutionSelectionReader
-	experimentID        string
-	artifactFingerprint string
-	selectedTrialID     string
-	expectedRange       domainBacktest.EvaluationRange
-	failFirst           bool
-	failAlways          error
+	selections               testExecutionSelectionReader
+	experimentID             string
+	artifactFingerprint      string
+	selectedTrialID          string
+	expectedRange            domainBacktest.EvaluationRange
+	failFirst                bool
+	failAlways               error
 	blockUntilCancelled      bool
 	blockFirstUntilCancelled bool
 	started                  chan struct{}
