@@ -25,7 +25,7 @@ func walkForwardRange(start time.Time, hours int) backtest.EvaluationRange {
 func walkForwardSpec(mode WalkForwardMode, window, step time.Duration) WalkForwardSpec {
 	return WalkForwardSpec{
 		Mode: mode, WindowDuration: window, StepDuration: step,
-		Ratios: DefaultSplitRatios(),
+		Ratios:       DefaultSplitRatios(),
 		PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: 4 * time.Hour, EmbargoDuration: 4 * time.Hour},
 	}
 }
