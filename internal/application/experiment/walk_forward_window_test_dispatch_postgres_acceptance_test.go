@@ -198,6 +198,10 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		started.SelectedTrialID != plan.Trials[0].ID || started.InputFingerprint != first.Executions[0].InputFingerprint {
 		t.Fatalf("unexpected initial window test start result: %+v", started)
 	}
+	finalization, err := NewWalkForwardWindowTestFinalizationService(pool)
+	if err != nil {
+		t.Fatalf("initialize walk-forward finalization service: %v", err)
+	}
 	retryStatus, err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutionID: first.Executions[0].ID, WindowID: first.Executions[0].WindowID,
@@ -229,10 +233,6 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	}
 	if err := queue.Cancel(ctx, claimedJob.ID); err != nil {
 		t.Fatalf("request cancellation for running window test: %v", err)
-	}
-	finalization, err := NewWalkForwardWindowTestFinalizationService(pool)
-	if err != nil {
-		t.Fatalf("initialize walk-forward finalization service: %v", err)
 	}
 	if nextStatus, err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
