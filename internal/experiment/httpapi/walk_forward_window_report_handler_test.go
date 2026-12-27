@@ -103,7 +103,7 @@ func TestWalkForwardWindowReportHandlerRejectsInvalidRequests(t *testing.T) {
 		{name: "missing", method: http.MethodGet, path: path, reader: &walkForwardEvidenceReaderStub{err: database.ErrWalkForwardWindowTestEvidenceNotFound}, want: http.StatusNotFound},
 		{name: "wrong method", method: http.MethodPost, path: path, reader: &walkForwardEvidenceReaderStub{}, want: http.StatusMethodNotAllowed},
 		{name: "query", method: http.MethodGet, path: path + "?format=xlsx", reader: &walkForwardEvidenceReaderStub{}, want: http.StatusBadRequest},
-		{name: "invalid schedule", method: http.MethodGet, path[:strings.Index(path, walkForwardScheduleID)] + "not-a-fingerprint" + path[strings.Index(path, walkForwardScheduleID)+64:], reader: &walkForwardEvidenceReaderStub{}, want: http.StatusNotFound},
+		{name: "invalid schedule", method: http.MethodGet, path: path[:strings.Index(path, walkForwardScheduleID)] + "not-a-fingerprint" + path[strings.Index(path, walkForwardScheduleID)+64:], reader: &walkForwardEvidenceReaderStub{}, want: http.StatusNotFound},
 		{name: "read failure", method: http.MethodGet, path: path, reader: &walkForwardEvidenceReaderStub{err: errors.New("database unavailable")}, want: http.StatusInternalServerError},
 	}
 	for _, test := range tests {
