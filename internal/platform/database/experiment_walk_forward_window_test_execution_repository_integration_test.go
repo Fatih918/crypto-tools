@@ -115,18 +115,12 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("begin lifecycle transaction: %v", err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := repository.LatestEventInTx(ctx, tx, execution.ID); !errors.Is(err, ErrWalkForwardWindowTestExecutionNotFound) {
-		t.Fatalf("empty lifecycle read = %v, want not found", err)
-	}
-	queuedAt := createdAt.Add(5 * time.Minute)
-	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt}); err != nil {
-		t.Fatalf("append initial queued event: %v", err)
-	}
 	queued, err := repository.LatestEventInTx(ctx, tx, execution.ID)
-	if err != nil || queued.Type != "queued" || queued.AttemptNumber != 0 {
-		t.Fatalf("latest queued event = (%+v, %v)", queued, err)
+	if err != nil || queued.Type != "queued" || queued.AttemptNumber != 0 ||
+		!queued.OccurredAt.Equal(createdAt.Add(3*time.Minute)) {
+		t.Fatalf("initial queued event = (%+v, %v)", queued, err)
 	}
+	queuedAt := queued.OccurredAt
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
 		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err != nil {
 		t.Fatalf("idempotent initial queued event replay: %v", err)
