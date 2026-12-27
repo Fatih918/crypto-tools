@@ -146,4 +146,36 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if _, err := pool.Exec(ctx, `DELETE FROM cip.experiment_walk_forward_window_test_execution_events WHERE execution_id=$1`, execution.ID); err == nil {
 		t.Fatal("append-only lifecycle event ledger accepted DELETE")
 	}
+
+	// Simulate privileged corruption that preserves row-level SQL constraints
+	// but makes the historical transition illegal (queued -> succeeded).
+	corruptionTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin lifecycle corruption fixture: %v", err)
+	}
+	defer func() { _ = corruptionTx.Rollback(context.Background()) }()
+	if _, err := corruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_test_execution_events
+		DISABLE TRIGGER experiment_walk_forward_window_test_execution_events_append_only`); err != nil {
+		t.Fatalf("disable lifecycle append-only trigger: %v", err)
+	}
+	if _, err := corruptionTx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_test_execution_events
+		SET event_type='succeeded', result_fingerprint=$1
+		WHERE execution_id=$2 AND event_type='running'`, strings.Repeat("d", 64), execution.ID); err != nil {
+		t.Fatalf("corrupt historical lifecycle transition: %v", err)
+	}
+	if _, err := corruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_test_execution_events
+		ENABLE TRIGGER experiment_walk_forward_window_test_execution_events_append_only`); err != nil {
+		t.Fatalf("restore lifecycle append-only trigger: %v", err)
+	}
+	if err := corruptionTx.Commit(ctx); err != nil {
+		t.Fatalf("commit lifecycle corruption fixture: %v", err)
+	}
+	readTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin corrupted lifecycle read: %v", err)
+	}
+	defer func() { _ = readTx.Rollback(context.Background()) }()
+	if _, err := repository.LatestEventInTx(ctx, readTx, execution.ID); !errors.Is(err, ErrInvalidExperimentRecord) {
+		t.Fatalf("corrupted lifecycle chain read = %v, want ErrInvalidExperimentRecord", err)
+	}
 }
