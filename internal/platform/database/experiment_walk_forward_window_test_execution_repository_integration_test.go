@@ -1,0 +1,144 @@
+package database
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/experiment"
+)
+
+func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t *testing.T) {
+	databaseURL := strings.TrimSpace(os.Getenv("CIP_TEST_DATABASE_URL"))
+	if databaseURL == "" {
+		t.Skip("CIP_TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool, err := Open(ctx, PoolConfig{URL: databaseURL, MaxConns: 5, MinConns: 0, HealthTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("open integration database: %v", err)
+	}
+	defer pool.Close()
+	if err := ApplyMigrations(ctx, pool); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+
+	plan, _, policy, candidates := selectionRepositoryFixture(t)
+	experimentID := integrationExperimentUUID(t)
+	createdAt := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
+	plans, err := NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plans.Create(ctx, experimentID, plan, createdAt); err != nil {
+		t.Fatalf("persist parent experiment: %v", err)
+	}
+	windowDuration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
+	schedule, err := experiment.BuildWalkForwardSchedule(
+		experiment.WalkForwardIdentity{
+			DatasetFingerprint: plan.DatasetFingerprint,
+			StrategyFingerprint: strings.Repeat("b", 64),
+			EngineVersion: plan.BaseInput.EngineVersion,
+			MetricVersion: "cip-metrics-v1",
+			ExecutionCostFingerprint: strings.Repeat("c", 64),
+		},
+		plan.BaseInput.Range, plan.BaseInput.Scopes,
+		experiment.WalkForwardSpec{
+			Mode: experiment.WalkForwardRolling,
+			WindowDuration: windowDuration,
+			StepDuration: windowDuration,
+			Ratios: experiment.DefaultSplitRatios(),
+			PurgeEmbargo: experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+		},
+	)
+	if err != nil {
+		t.Fatalf("build canonical schedule: %v", err)
+	}
+	if len(schedule.Windows) != 1 {
+		t.Fatalf("schedule windows = %d, want exactly one", len(schedule.Windows))
+	}
+	schedules, err := NewExperimentWalkForwardScheduleRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created, err := schedules.Store(ctx, experimentID, schedule, createdAt.Add(time.Minute)); err != nil || !created {
+		t.Fatalf("persist schedule = (%v, %v), want (true, nil)", created, err)
+	}
+	selection, err := experiment.BuildWalkForwardWindowSelection(schedule, schedule.Windows[0].ID, plan, policy, candidates)
+	if err != nil {
+		t.Fatalf("build canonical window selection: %v", err)
+	}
+	selections, err := NewExperimentWalkForwardWindowSelectionRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created, err := selections.Store(ctx, experimentID, schedule.Fingerprint, selection, createdAt.Add(2*time.Minute)); err != nil || !created {
+		t.Fatalf("persist selection = (%v, %v), want (true, nil)", created, err)
+	}
+	execution, _, err := experiment.BuildWalkForwardWindowTestExecution(experimentID, schedule, schedule.Windows[0].ID, plan, selection)
+	if err != nil {
+		t.Fatalf("build canonical window test execution: %v", err)
+	}
+	repository, err := NewExperimentWalkForwardWindowTestExecutionRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created, err := repository.Store(ctx, experimentID, execution, createdAt.Add(3*time.Minute)); err != nil || !created {
+		t.Fatalf("persist execution = (%v, %v), want (true, nil)", created, err)
+	}
+	if created, err := repository.Store(ctx, experimentID, execution, createdAt.Add(4*time.Minute)); err != nil || created {
+		t.Fatalf("idempotent execution replay = (%v, %v), want (false, nil)", created, err)
+	}
+	loaded, err := repository.Get(ctx, experimentID, schedule.Fingerprint, execution.ID)
+	if err != nil {
+		t.Fatalf("integrity-read execution: %v", err)
+	}
+	if loaded.Fingerprint != execution.Fingerprint || loaded.InputFingerprint != execution.InputFingerprint ||
+		loaded.WindowID != execution.WindowID || loaded.SelectionFingerprint != selection.Fingerprint {
+		t.Fatalf("loaded execution differs from canonical identity: %+v", loaded)
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin lifecycle transaction: %v", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := repository.LatestEventInTx(ctx, tx, execution.ID); !errors.Is(err, ErrWalkForwardWindowTestExecutionNotFound) {
+		t.Fatalf("empty lifecycle read = %v, want not found", err)
+	}
+	queuedAt := createdAt.Add(5 * time.Minute)
+	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt}); err != nil {
+		t.Fatalf("append initial queued event: %v", err)
+	}
+	queued, err := repository.LatestEventInTx(ctx, tx, execution.ID)
+	if err != nil || queued.Type != "queued" || queued.AttemptNumber != 0 {
+		t.Fatalf("latest queued event = (%+v, %v)", queued, err)
+	}
+	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err == nil {
+		t.Fatal("duplicate initial queued event was accepted")
+	}
+	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: queuedAt.Add(time.Minute), BacktestRunID: "run-wf-test-1"}); err != nil {
+		t.Fatalf("append running event: %v", err)
+	}
+	running, err := repository.LatestEventInTx(ctx, tx, execution.ID)
+	if err != nil || running.Type != "running" || running.AttemptNumber != 1 || running.BacktestRunID != "run-wf-test-1" {
+		t.Fatalf("latest running event = (%+v, %v)", running, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit lifecycle events: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_test_execution_events
+		SET error_code='tampered' WHERE execution_id=$1 AND event_type='running'`, execution.ID); err == nil {
+		t.Fatal("append-only lifecycle event ledger accepted UPDATE")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM cip.experiment_walk_forward_window_test_execution_events WHERE execution_id=$1`, execution.ID); err == nil {
+		t.Fatal("append-only lifecycle event ledger accepted DELETE")
+	}
+}
