@@ -23,9 +23,10 @@ func validResearchComparisonIdentity() ResearchComparisonIdentity {
 }
 
 func validResearchComparisonSources() []ResearchComparisonSource {
+	identityFingerprint, _ := validResearchComparisonIdentity().Fingerprint()
 	return []ResearchComparisonSource{
-		{SourceID: "run-b", InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64), EvidenceFingerprint: strings.Repeat("3", 64)},
-		{SourceID: "run-a", InputFingerprint: strings.Repeat("4", 64), ResultFingerprint: strings.Repeat("5", 64), EvidenceFingerprint: strings.Repeat("6", 64)},
+		{SourceID: "run-b", IdentityFingerprint: identityFingerprint, InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64), EvidenceFingerprint: strings.Repeat("3", 64)},
+		{SourceID: "run-a", IdentityFingerprint: identityFingerprint, InputFingerprint: strings.Repeat("4", 64), ResultFingerprint: strings.Repeat("5", 64), EvidenceFingerprint: strings.Repeat("6", 64)},
 	}
 }
 
@@ -60,7 +61,7 @@ func TestBuildResearchComparisonCohortRejectsInsufficientOrInvalidSources(t *tes
 		{name: "single source", sources: validResearchComparisonSources()[:1]},
 		{name: "duplicate source", sources: []ResearchComparisonSource{validResearchComparisonSources()[0], validResearchComparisonSources()[0]}},
 		{name: "missing evidence", sources: []ResearchComparisonSource{
-			{SourceID: "run-a", InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64), EvidenceFingerprint: ""},
+			{SourceID: "run-a", IdentityFingerprint: func() string { value, _ := identity.Fingerprint(); return value }(), InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64), EvidenceFingerprint: ""},
 			validResearchComparisonSources()[1],
 		}},
 	}
