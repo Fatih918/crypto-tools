@@ -141,6 +141,9 @@ func (a *ResearchComparisonAssembler) Assemble(
 		if err != nil {
 			return AssembleResearchComparisonResult{}, fmt.Errorf("resolve backtest manifest %s: %w", runID, err)
 		}
+		if manifest.RunID != runID {
+			return AssembleResearchComparisonResult{}, fmt.Errorf("backtest manifest identity does not match requested run %s", runID)
+		}
 		if manifest.Status != backtest.BacktestRunSucceeded {
 			return AssembleResearchComparisonResult{}, fmt.Errorf("backtest run %s is not succeeded", runID)
 		}
