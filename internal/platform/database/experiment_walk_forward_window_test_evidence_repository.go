@@ -116,6 +116,27 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) Get(ctx context.Cont
 	if hex.EncodeToString(sum[:]) != digest {
 		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: walk-forward evidence digest mismatch", ErrInvalidExperimentRecord)
 	}
+	var manifest struct {
+		SchemaVersion int `json:"schema_version"`
+		ExperimentID string `json:"experiment_id"`
+		ScheduleFingerprint string `json:"schedule_fingerprint"`
+		ExecutionID string `json:"execution_id"`
+		WindowID string `json:"window_id"`
+		SelectionFingerprint string `json:"selection_fingerprint"`
+		BacktestRunID string `json:"backtest_run_id"`
+		InputFingerprint string `json:"input_fingerprint"`
+		ResultFingerprint string `json:"result_fingerprint"`
+	}
+	if err := json.Unmarshal([]byte(payload), &manifest); err != nil {
+		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: decode walk-forward evidence manifest: %v", ErrInvalidExperimentRecord, err)
+	}
+	if manifest.SchemaVersion != artifact.SchemaVersion || manifest.ExperimentID != artifact.ExperimentID ||
+		manifest.ScheduleFingerprint != artifact.ScheduleFingerprint || manifest.ExecutionID != artifact.ExecutionID ||
+		manifest.WindowID != artifact.WindowID || manifest.SelectionFingerprint != artifact.SelectionFingerprint ||
+		manifest.BacktestRunID != artifact.BacktestRunID || manifest.InputFingerprint != artifact.InputFingerprint ||
+		manifest.ResultFingerprint != artifact.ResultFingerprint {
+		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: normalized walk-forward evidence columns differ from manifest", ErrInvalidExperimentRecord)
+	}
 	artifact.Payload = json.RawMessage(payload)
 	artifact.SHA256 = digest
 	return artifact, nil
