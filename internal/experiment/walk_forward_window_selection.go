@@ -24,6 +24,7 @@ type WalkForwardWindowSelection struct {
 	LeakageSafeSplitFingerprint string                   `json:"leakage_safe_split_fingerprint"`
 	Identity                    WalkForwardIdentity      `json:"identity"`
 	PlanFingerprint             string                   `json:"plan_fingerprint"`
+	WindowPlanFingerprint       string                   `json:"window_plan_fingerprint"`
 	Selection                   SelectionResult          `json:"selection"`
 	SelectionArtifact           SelectionArtifact        `json:"selection_artifact"`
 	Fingerprint                 string                   `json:"fingerprint"`
@@ -46,18 +47,17 @@ func BuildWalkForwardWindowSelection(
 		return WalkForwardWindowSelection{}, err
 	}
 	if err := validatePlanForSelection(plan); err != nil {
-		return WalkForwardWindowSelection{}, fmt.Errorf("%w: window plan: %v", ErrInvalidExperiment, err)
+		return WalkForwardWindowSelection{}, fmt.Errorf("%w: parent experiment plan: %v", ErrInvalidExperiment, err)
 	}
 	if plan.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
-		plan.BaseInput.Dataset.Fingerprint != schedule.Identity.DatasetFingerprint {
-		return WalkForwardWindowSelection{}, fmt.Errorf("%w: window plan dataset differs from schedule identity", ErrInvalidExperiment)
+		plan.BaseInput.Dataset.Fingerprint != schedule.Identity.DatasetFingerprint ||
+		plan.BaseInput.EngineVersion != schedule.Identity.EngineVersion ||
+		plan.BaseInput.Range != schedule.SourceRange {
+		return WalkForwardWindowSelection{}, fmt.Errorf("%w: parent plan dataset, engine, or source range differs from canonical schedule", ErrInvalidExperiment)
 	}
-	if plan.BaseInput.EngineVersion != schedule.Identity.EngineVersion {
-		return WalkForwardWindowSelection{}, fmt.Errorf("%w: window plan engine version differs from schedule identity", ErrInvalidExperiment)
-	}
-	if !plan.BaseInput.Range.Start.Equal(window.Range.Start) ||
-		!plan.BaseInput.Range.End.Equal(window.Range.End) {
-		return WalkForwardWindowSelection{}, fmt.Errorf("%w: window plan range differs from canonical schedule window", ErrInvalidExperiment)
+	windowPlan, err := BuildWalkForwardWindowPlan(plan, window.Range)
+	if err != nil {
+		return WalkForwardWindowSelection{}, fmt.Errorf("%w: derive canonical window plan: %v", ErrInvalidExperiment, err)
 	}
 	if window.Split.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
 		window.LeakageSafeSplit.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
@@ -65,7 +65,7 @@ func BuildWalkForwardWindowSelection(
 		return WalkForwardWindowSelection{}, fmt.Errorf("%w: canonical window split identity is inconsistent", ErrInvalidExperiment)
 	}
 
-	selectionArtifact, err := BuildSelectionArtifact(plan, window.LeakageSafeSplit, policy, candidates)
+	selectionArtifact, err := BuildSelectionArtifact(windowPlan, window.LeakageSafeSplit, policy, candidates)
 	if err != nil {
 		return WalkForwardWindowSelection{}, fmt.Errorf("%w: build window selection artifact: %v", ErrInvalidExperiment, err)
 	}
@@ -80,6 +80,7 @@ func BuildWalkForwardWindowSelection(
 		LeakageSafeSplitFingerprint: window.LeakageSafeSplit.Fingerprint,
 		Identity:                    schedule.Identity,
 		PlanFingerprint:             plan.Fingerprint,
+		WindowPlanFingerprint:       windowPlan.Fingerprint,
 		Selection:                   selection,
 		SelectionArtifact:           selectionArtifact,
 	}
@@ -108,7 +109,14 @@ func ValidatePersistedWalkForwardWindowSelection(
 	if err != nil {
 		return err
 	}
-	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, plan); err != nil {
+	if plan.BaseInput.Range != schedule.SourceRange {
+		return fmt.Errorf("%w: parent plan range differs from canonical schedule source range", ErrInvalidExperiment)
+	}
+	windowPlan, err := BuildWalkForwardWindowPlan(plan, window.Range)
+	if err != nil {
+		return fmt.Errorf("%w: derive canonical window plan: %v", ErrInvalidExperiment, err)
+	}
+	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, windowPlan); err != nil {
 		return fmt.Errorf("%w: embedded selection artifact: %v", ErrInvalidExperiment, err)
 	}
 	if artifact.ScheduleFingerprint != schedule.Fingerprint ||
@@ -118,13 +126,13 @@ func ValidatePersistedWalkForwardWindowSelection(
 		artifact.LeakageSafeSplitFingerprint != window.LeakageSafeSplit.Fingerprint ||
 		artifact.Identity != schedule.Identity ||
 		artifact.PlanFingerprint != plan.Fingerprint ||
+		artifact.WindowPlanFingerprint != windowPlan.Fingerprint ||
 		artifact.Selection.Fingerprint != artifact.SelectionArtifact.Selection.Fingerprint ||
 		artifact.SelectionArtifact.SourceSplitFingerprint != window.Split.Fingerprint ||
 		artifact.SelectionArtifact.LeakageSafeSplit.Fingerprint != window.LeakageSafeSplit.Fingerprint ||
 		plan.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
 		plan.BaseInput.EngineVersion != schedule.Identity.EngineVersion ||
-		!plan.BaseInput.Range.Start.Equal(window.Range.Start) ||
-		!plan.BaseInput.Range.End.Equal(window.Range.End) {
+		plan.BaseInput.Range != schedule.SourceRange {
 		return fmt.Errorf("%w: persisted window-selection identity differs from canonical schedule or plan", ErrInvalidExperiment)
 	}
 	actual, err := fingerprintWalkForwardWindowSelection(artifact)
@@ -154,7 +162,15 @@ func ValidateWalkForwardWindowSelection(
 	if artifact.Fingerprint == "" || artifact.Fingerprint != actual {
 		return fmt.Errorf("%w: supplied window-selection fingerprint mismatch", ErrInvalidExperiment)
 	}
-	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, plan); err != nil {
+	window, err := findCanonicalWalkForwardWindow(schedule, artifact.WindowID)
+	if err != nil {
+		return err
+	}
+	windowPlan, err := BuildWalkForwardWindowPlan(plan, window.Range)
+	if err != nil {
+		return fmt.Errorf("%w: derive canonical window plan: %v", ErrInvalidExperiment, err)
+	}
+	if err := ValidateSelectionArtifact(artifact.SelectionArtifact, windowPlan); err != nil {
 		return fmt.Errorf("%w: embedded durable selection artifact: %v", ErrInvalidExperiment, err)
 	}
 	expected, err := BuildWalkForwardWindowSelection(schedule, artifact.WindowID, plan, policy, candidates)
