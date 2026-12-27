@@ -288,11 +288,20 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) AppendEventInTx(
 		return fmt.Errorf("lock immutable window execution identity: %w", err)
 	}
 	previous, err := r.LatestEventInTx(ctx, tx, executionID)
-	if err != nil {
-		return err
-	}
-	if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil {
-		return err
+	if errors.Is(err, ErrWalkForwardWindowTestExecutionNotFound) {
+		if next.Type != "queued" {
+			return fmt.Errorf("%w: first lifecycle event must be queued", ErrInvalidExperimentRecord)
+		}
+		if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(nil, next); err != nil {
+			return err
+		}
+	} else {
+		if err != nil {
+			return err
+		}
+		if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_execution_events
 		(execution_id, attempt_number, event_type, occurred_at, error_code, backtest_run_id, result_fingerprint)
