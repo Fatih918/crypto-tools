@@ -72,7 +72,6 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
-	trial := plan.Trials[0]
 	executionFingerprint := testStartExecutionAssumptionsFingerprint(t, plan.BaseInput)
 	selections, err := database.NewExperimentWalkForwardWindowSelectionRepository(pool)
 	if err != nil {
