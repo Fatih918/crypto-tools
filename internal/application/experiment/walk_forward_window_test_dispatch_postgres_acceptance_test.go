@@ -389,7 +389,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	const failureFunction = "test_fail_walk_forward_window_evidence_insert"
 	const failureTrigger = "test_fail_walk_forward_window_evidence_insert"
 	if _, err := pool.Exec(ctx, `CREATE OR REPLACE FUNCTION cip.`+failureFunction+`() RETURNS trigger
-		LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'injected walk-forward evidence persistence failure'; END $`); err != nil {
+		LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''injected walk-forward evidence persistence failure''; END;'`); err != nil {
 		t.Fatalf("create evidence failure injection function: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `CREATE TRIGGER `+failureTrigger+`
