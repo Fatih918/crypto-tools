@@ -358,6 +358,62 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET lease_owner=$2 WHERE id=$1 AND status='running'`, successJob.ID, successWorkerID); err != nil {
 		t.Fatalf("restore active acceptance lease: %v", err)
 	}
+
+	// Inject a failure after M13 result rows have been written but before the
+	// evidence manifest can be persisted. Every write must roll back together.
+	const failureFunction = "test_fail_walk_forward_window_evidence_insert"
+	const failureTrigger = "test_fail_walk_forward_window_evidence_insert"
+	if _, err := pool.Exec(ctx, `CREATE OR REPLACE FUNCTION cip.`+failureFunction+`() RETURNS trigger
+		LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'injected walk-forward evidence persistence failure'; END $`); err != nil {
+		t.Fatalf("create evidence failure injection function: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `CREATE TRIGGER `+failureTrigger+`
+		BEFORE INSERT ON cip.experiment_walk_forward_window_test_evidence
+		FOR EACH ROW EXECUTE FUNCTION cip.`+failureFunction+`()`); err != nil {
+		_, _ = pool.Exec(ctx, `DROP FUNCTION IF EXISTS cip.`+failureFunction+`()`)
+		t.Fatalf("create evidence failure injection trigger: %v", err)
+	}
+	triggerInstalled := true
+	defer func() {
+		if triggerInstalled {
+			_, _ = pool.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+failureTrigger+` ON cip.experiment_walk_forward_window_test_evidence`)
+			_, _ = pool.Exec(context.Background(), `DROP FUNCTION IF EXISTS cip.`+failureFunction+`()`)
+		}
+	}()
+	injectedErr := finalization.FinalizeSuccess(ctx, staleRequest)
+	if injectedErr == nil || !strings.Contains(injectedErr.Error(), "injected walk-forward evidence persistence failure") {
+		t.Fatalf("injected evidence failure = %v, want injected PostgreSQL trigger error", injectedErr)
+	}
+	if _, err := pool.Exec(ctx, `DROP TRIGGER `+failureTrigger+` ON cip.experiment_walk_forward_window_test_evidence`); err != nil {
+		t.Fatalf("remove evidence failure injection trigger: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DROP FUNCTION cip.`+failureFunction+`()`); err != nil {
+		t.Fatalf("remove evidence failure injection function: %v", err)
+	}
+	triggerInstalled = false
+	var rollbackResultCount, rollbackEvidenceCount int
+	var rollbackQueueStatus, rollbackRunStatus, rollbackLifecycleStatus string
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.backtest_run_results WHERE run_id=$1`, successStart.BacktestRunID).Scan(&rollbackResultCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_evidence WHERE execution_id=$1`, first.Executions[1].ID).Scan(&rollbackEvidenceCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.compute_jobs WHERE id=$1`, successJob.ID).Scan(&rollbackQueueStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.backtest_run_events WHERE run_id=$1 ORDER BY event_id DESC LIMIT 1`, successStart.BacktestRunID).Scan(&rollbackRunStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT event_type FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, first.Executions[1].ID).Scan(&rollbackLifecycleStatus); err != nil {
+		t.Fatal(err)
+	}
+	if rollbackResultCount != 0 || rollbackEvidenceCount != 0 || rollbackQueueStatus != "running" ||
+		rollbackRunStatus != string(domainBacktest.BacktestRunRunning) || rollbackLifecycleStatus != "running" {
+		t.Fatalf("failed finalization left partial state results/evidence/queue/run/lifecycle=%d/%d/%s/%s/%s",
+			rollbackResultCount, rollbackEvidenceCount, rollbackQueueStatus, rollbackRunStatus, rollbackLifecycleStatus)
+	}
 	if err := finalization.FinalizeSuccess(ctx, staleRequest); err != nil {
 		t.Fatalf("atomically finalize successful second window: %v", err)
 	}
