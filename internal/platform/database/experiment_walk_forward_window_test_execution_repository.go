@@ -299,13 +299,6 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) AppendEventInTx(
 		if err != nil {
 			return err
 		}
-		// Re-dispatch may replay the initial queue admission after the
-		// execution has already advanced. The complete existing chain has
-		// just been validated, so an initial queued fact is always a no-op.
-		if next.Type == "queued" && next.AttemptNumber == 0 &&
-			next.BacktestRunID == "" && next.ErrorCode == "" && next.ResultFingerprint == "" {
-			return nil
-		}
 		if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil {
 			return err
 		}
