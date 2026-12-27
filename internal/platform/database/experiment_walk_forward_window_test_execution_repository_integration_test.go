@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -138,6 +139,43 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
 	}); err != nil {
 		t.Fatalf("persist M13 run required by lifecycle foreign key: %v", err)
+	}
+	resultFingerprint := strings.Repeat("e", 64)
+	evidencePayload, err := json.Marshal(map[string]any{
+		"schema_version": 1, "experiment_id": experimentID,
+		"schedule_fingerprint": schedule.Fingerprint, "execution_id": execution.ID,
+		"window_id": execution.WindowID, "selection_fingerprint": execution.SelectionFingerprint,
+		"backtest_run_id": runID, "input_fingerprint": execution.InputFingerprint,
+		"result_fingerprint": resultFingerprint,
+	})
+	if err != nil {
+		t.Fatalf("encode evidence manifest: %v", err)
+	}
+	evidenceRepository, err := NewExperimentWalkForwardWindowTestEvidenceRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin evidence persistence: %v", err)
+	}
+	if err := evidenceRepository.StoreInTx(ctx, evidenceTx, WalkForwardWindowTestEvidenceArtifact{
+		ExecutionID: execution.ID, ExperimentID: experimentID,
+		ScheduleFingerprint: schedule.Fingerprint, WindowID: execution.WindowID,
+		SelectionFingerprint: execution.SelectionFingerprint, BacktestRunID: runID,
+		InputFingerprint: execution.InputFingerprint, ResultFingerprint: resultFingerprint,
+		SchemaVersion: 1, Payload: evidencePayload,
+	}, createdAt.Add(5*time.Minute)); err != nil {
+		_ = evidenceTx.Rollback(context.Background())
+		t.Fatalf("persist immutable evidence manifest: %v", err)
+	}
+	if err := evidenceTx.Commit(ctx); err != nil {
+		t.Fatalf("commit evidence manifest: %v", err)
+	}
+	loadedEvidence, err := evidenceRepository.Get(ctx, execution.ID)
+	if err != nil || loadedEvidence.SHA256 == "" || loadedEvidence.WindowID != execution.WindowID ||
+		loadedEvidence.ResultFingerprint != resultFingerprint {
+		t.Fatalf("integrity-read evidence manifest = (%+v, %v)", loadedEvidence, err)
 	}
 
 	tx, err := pool.Begin(ctx)
