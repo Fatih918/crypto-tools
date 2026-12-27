@@ -198,9 +198,35 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		started.SelectedTrialID != plan.Trials[0].ID || started.InputFingerprint != first.Executions[0].InputFingerprint {
 		t.Fatalf("unexpected initial window test start result: %+v", started)
 	}
-	retryStatus, err := finalizationPlaceholder()
-	_ = retryStatus
-	_ = err
+	retryStatus, err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[0].ID, WindowID: first.Executions[0].WindowID,
+		SelectionFingerprint: started.SelectionFingerprint, InputFingerprint: started.InputFingerprint,
+		Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
+		JobID: claimedJob.ID, WorkerID: workerID, OccurredAt: startedAt.Add(time.Minute),
+		Failure: jobs.JobError{Code: "TRANSIENT_WORKER_ERROR", Message: "temporary acceptance interruption", Retryable: true},
+		RetryDelay: time.Second,
+	})
+	if err != nil || retryStatus != "queued" {
+		t.Fatalf("transient failure finalization = (%q, %v), want queued", retryStatus, err)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	retryClaim, err := queue.Claim(ctx, jobs.ClaimOptions{WorkerID: retryWorkerID, LeaseDuration: time.Minute})
+	if err != nil || retryClaim.ID != claimedJob.ID {
+		t.Fatalf("reclaim walk-forward job after retry delay = (%+v, %v), want %s", retryClaim, err, claimedJob.ID)
+	}
+	retried, err := startService.Start(ctx, WalkForwardWindowTestStartRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[0].ID, JobID: claimedJob.ID, WorkerID: retryWorkerID,
+		StartedAt: startedAt.Add(2 * time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("retry start after lease reclaim: %v", err)
+	}
+	if !retried.ReusedExistingRun || retried.BacktestRunID != started.BacktestRunID ||
+		retried.Attempt != started.Attempt || retried.InputFingerprint != started.InputFingerprint {
+		t.Fatalf("lease reclaim did not reuse original M13 run: first=%+v retry=%+v", started, retried)
+	}
 	if err := queue.Cancel(ctx, claimedJob.ID); err != nil {
 		t.Fatalf("request cancellation for running window test: %v", err)
 	}
@@ -213,7 +239,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		ExecutionID: first.Executions[0].ID, WindowID: first.Executions[0].WindowID,
 		SelectionFingerprint: started.SelectionFingerprint, InputFingerprint: started.InputFingerprint,
 		Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
-		JobID: claimedJob.ID, WorkerID: workerID, OccurredAt: startedAt.Add(time.Minute),
+		JobID: claimedJob.ID, WorkerID: retryWorkerID, OccurredAt: startedAt.Add(3 * time.Minute),
 		Failure: jobs.JobError{Code: "CANCELLED", Message: "acceptance cancellation", Retryable: false},
 	}); err != nil {
 		t.Fatalf("atomically finalize cancellation: %v", err)
@@ -234,7 +260,4 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if queueStatus != "cancelled" || runStatus != string(domainBacktest.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
 		t.Fatalf("cancellation terminal states queue/run/lifecycle = %s/%s/%s", queueStatus, runStatus, lifecycleStatus)
 	}
-	if err := queue.Cancel(ctx, first.Jobs[1].ID); err != nil {
-		t.Fatalf("cancel unstarted acceptance queue job %s: %v", first.Jobs[1].ID, err)
 	}
-}
