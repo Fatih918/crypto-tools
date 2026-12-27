@@ -281,18 +281,18 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	simulation := domainBacktest.PortfolioSimulationResult{
 		RunID: successStart.BacktestRunID, DatasetFingerprint: first.Executions[1].DatasetFingerprint,
 		TradingCosts: domainBacktest.DefaultTradingCostPolicy(),
-		CarryCosts: domainBacktest.DefaultCarryCostPolicy(),
-		Trades: []domainBacktest.TradeRecord{},
+		CarryCosts:   domainBacktest.DefaultCarryCostPolicy(),
+		Trades:       []domainBacktest.TradeRecord{},
 		CarryRecords: []domainBacktest.PortfolioCarryRecord{},
-		Rejections: []domainBacktest.PortfolioOrderRejection{},
+		Rejections:   []domainBacktest.PortfolioOrderRejection{},
 		Equity: []domainBacktest.PortfolioEquityPoint{
 			{At: testRange.Start, Cash: plan.BaseInput.Portfolio.InitialCash, Equity: plan.BaseInput.Portfolio.InitialCash, OpenPositions: 0},
 			{At: testRange.End, Cash: plan.BaseInput.Portfolio.InitialCash, Equity: plan.BaseInput.Portfolio.InitialCash, OpenPositions: 0},
 		},
 	}
 	metrics, err := domainBacktest.CalculatePerformanceMetrics(domainBacktest.PerformanceMetricsRequest{
-		Policy: domainBacktest.DefaultPerformancePolicy(),
-		InitialEquity: plan.BaseInput.Portfolio.InitialCash,
+		Policy:          domainBacktest.DefaultPerformancePolicy(),
+		InitialEquity:   plan.BaseInput.Portfolio.InitialCash,
 		EvaluationStart: testRange.Start, EvaluationEnd: testRange.End,
 		Simulation: simulation,
 	})
@@ -309,7 +309,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
 		SelectionFingerprint: successStart.SelectionFingerprint,
-		SelectedTrialID: successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
+		SelectedTrialID:      successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
 		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
 		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
 		Simulation: simulation, Metrics: metrics,
