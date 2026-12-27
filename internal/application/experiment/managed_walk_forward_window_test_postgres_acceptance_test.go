@@ -247,7 +247,12 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 	if terminalEvent != "succeeded" {
 		t.Fatalf("walk-forward lifecycle terminal event = %q, want succeeded", terminalEvent)
 	}
-	runManifest, err := runRepository.Get(ctx, terminal.Result["run_id"].(string))
+	var succeededRunID string
+	if err := pool.QueryRow(ctx, `SELECT backtest_run_id FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 AND event_type='succeeded' ORDER BY event_id DESC LIMIT 1`, execution.ID).Scan(&succeededRunID); err != nil {
+		t.Fatalf("read successful M13 run binding: %v", err)
+	}
+	runManifest, err := runRepository.Get(ctx, succeededRunID)
 	if err != nil || runManifest.Status != domainBacktest.BacktestRunSucceeded {
 		t.Fatalf("M13 run manifest = (%+v, %v), want succeeded", runManifest, err)
 	}
@@ -266,8 +271,16 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 	if err != nil {
 		t.Fatalf("read integrity-verified final window evidence: %v", err)
 	}
-	if evidence.BacktestRunID != runManifest.RunID || evidence.DatasetFingerprint != execution.DatasetFingerprint ||
-		evidence.InputFingerprint != execution.InputFingerprint || evidence.SelectionFingerprint != execution.SelectionFingerprint {
-		t.Fatalf("persisted evidence lost immutable M13/window binding: %+v", evidence)
+	var evidenceManifest struct {
+		DatasetFingerprint string `json:"dataset_fingerprint"`
+		ResultFingerprint string `json:"result_fingerprint"`
+	}
+	if err := json.Unmarshal(evidence.Payload, &evidenceManifest); err != nil {
+		t.Fatalf("decode immutable final evidence manifest: %v", err)
+	}
+	if evidence.BacktestRunID != runManifest.RunID || evidenceManifest.DatasetFingerprint != execution.DatasetFingerprint ||
+		evidence.InputFingerprint != execution.InputFingerprint || evidence.SelectionFingerprint != execution.SelectionFingerprint ||
+		evidenceManifest.ResultFingerprint != evidence.ResultFingerprint {
+		t.Fatalf("persisted evidence lost immutable M13/window binding: artifact=%+v manifest=%+v", evidence, evidenceManifest)
 	}
 }
