@@ -12,7 +12,6 @@ import (
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
-	"github.com/Fatih918/crypto-tools/internal/workerprotocol"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 )
 
@@ -72,7 +71,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		StepDuration:   windowDuration,
 		Ratios:         domainExperiment.DefaultSplitRatios(),
 		PurgeEmbargo: domainExperiment.PurgeEmbargoPolicy{
-			PurgeDuration: time.Hour,
+			PurgeDuration:  time.Hour,
 			EmbargoDuration: time.Hour,
 		},
 	}
@@ -93,10 +92,12 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	}
 
 	policy := domainExperiment.SelectionPolicy{
-		ID: "walk-forward-supervisor-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
-		MinTrainSamples: 1, MinValidationSamples: 1,
+		ID:             "walk-forward-supervisor-acceptance",
+		Version:         1,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
+		MinTrainSamples: 1,
+		MinValidationSamples: 1,
 	}
 	candidates := make([]domainExperiment.TrialSelectionEvidence, 0, plan.TrialCount)
 	for _, trial := range plan.Trials {
@@ -230,17 +231,20 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		t.Fatal(err)
 	}
 	workerID := "walk-forward-postgres-preflight-" + scenario
+	jobType := walkForwardSelectionPreflightJobType + "." + strings.ReplaceAll(experimentID, "-", "")
 	job, err := queue.Enqueue(ctx, jobs.EnqueueRequest{
-		JobType: walkForwardSelectionPreflightJobType,
+		JobType:       jobType,
 		SchemaVersion: "cip.experiment.walk_forward.selection_preflight.v1",
 		Payload: map[string]any{
 			"experiment_id": experimentID,
 			"schedule_fingerprint": requestedScheduleFingerprint,
 			"window_id": requestedWindowID,
 		},
-		CorrelationID: experimentID,
+		CorrelationID:  experimentID,
 		IdempotencyKey: fmt.Sprintf("walk-forward-preflight:%s:%s", scenario, experimentID),
-		Priority: 32767, MaxAttempts: 3, AvailableAt: now.Add(-time.Minute),
+		Priority:       32767,
+		MaxAttempts:    3,
+		AvailableAt:    now.Add(-time.Minute),
 	})
 	if err != nil {
 		t.Fatalf("enqueue PostgreSQL-backed walk-forward preflight job: %v", err)
@@ -248,10 +252,12 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 
 	handler := &walkForwardSelectionSupervisorHandler{preflight: preflight}
 	supervisor, err := workersupervisor.New(queue, walkForwardSelectionSupervisorUnusedExecutor{}, workersupervisor.Config{
-		WorkerID: workerID, LeaseDuration: 6 * time.Second,
-		HeartbeatInterval: time.Second, PollInterval: 10 * time.Millisecond,
+		WorkerID:          workerID,
+		LeaseDuration:     6 * time.Second,
+		HeartbeatInterval: time.Second,
+		PollInterval:      10 * time.Millisecond,
 		ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
-			walkForwardSelectionPreflightJobType: handler,
+			jobType: handler,
 		},
 	})
 	if err != nil {
