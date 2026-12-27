@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-
 )
 
 const ResearchComparisonReportArtifactSchemaVersion = 1
@@ -16,9 +15,9 @@ const ResearchComparisonReportArtifactSchemaVersion = 1
 // persisted for a comparison cohort. Source metrics must be loaded from
 // integrity-verified M13 result/evidence repositories before construction.
 type ResearchComparisonReportArtifact struct {
-	SchemaVersion int                              `json:"schema_version"`
-	Identity      ResearchComparisonIdentity       `json:"identity"`
-	Cohort        ResearchComparisonCohort         `json:"cohort"`
+	SchemaVersion int                               `json:"schema_version"`
+	Identity      ResearchComparisonIdentity        `json:"identity"`
+	Cohort        ResearchComparisonCohort          `json:"cohort"`
 	Sources       []ResearchComparisonMetricsSource `json:"sources"`
 	Report        ResearchComparisonMetricsReport   `json:"report"`
 	Fingerprint   string                            `json:"fingerprint"`
@@ -49,10 +48,10 @@ func BuildResearchComparisonReportArtifact(
 	}
 	artifact := ResearchComparisonReportArtifact{
 		SchemaVersion: ResearchComparisonReportArtifactSchemaVersion,
-		Identity: identity,
-		Cohort: cohort,
-		Sources: ordered,
-		Report: report,
+		Identity:      identity,
+		Cohort:        cohort,
+		Sources:       ordered,
+		Report:        report,
 	}
 	fingerprint, err := artifact.calculateFingerprint()
 	if err != nil {
@@ -101,10 +100,10 @@ func (a ResearchComparisonReportArtifact) calculateFingerprint() (string, error)
 		Report        ResearchComparisonMetricsReport   `json:"report"`
 	}{
 		SchemaVersion: a.SchemaVersion,
-		Identity: a.Identity,
-		Cohort: a.Cohort,
-		Sources: a.Sources,
-		Report: a.Report,
+		Identity:      a.Identity,
+		Cohort:        a.Cohort,
+		Sources:       a.Sources,
+		Report:        a.Report,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -113,4 +112,3 @@ func (a ResearchComparisonReportArtifact) calculateFingerprint() (string, error)
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:]), nil
 }
-

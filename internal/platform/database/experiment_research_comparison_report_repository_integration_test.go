@@ -15,16 +15,16 @@ import (
 func researchComparisonPersistenceFixture(t *testing.T, plan experiment.Plan) experiment.ResearchComparisonReportArtifact {
 	t.Helper()
 	identity := experiment.ResearchComparisonIdentity{
-		Strategy: plan.Strategy,
-		ImplementationID: plan.ImplementationID,
-		DatasetFingerprint: plan.DatasetFingerprint,
-		ScopeFingerprint: strings.Repeat("a", 64),
+		Strategy:                  plan.Strategy,
+		ImplementationID:          plan.ImplementationID,
+		DatasetFingerprint:        plan.DatasetFingerprint,
+		ScopeFingerprint:          strings.Repeat("a", 64),
 		UniversePolicyFingerprint: strings.Repeat("b", 64),
-		ExecutionFingerprint: strings.Repeat("c", 64),
-		CostFingerprint: strings.Repeat("d", 64),
-		PortfolioFingerprint: strings.Repeat("e", 64),
-		EngineVersion: plan.BaseInput.EngineVersion,
-		MetricPolicy: backtest.DefaultPerformancePolicy(),
+		ExecutionFingerprint:      strings.Repeat("c", 64),
+		CostFingerprint:           strings.Repeat("d", 64),
+		PortfolioFingerprint:      strings.Repeat("e", 64),
+		EngineVersion:             plan.BaseInput.EngineVersion,
+		MetricPolicy:              backtest.DefaultPerformancePolicy(),
 	}
 	identityFingerprint, err := identity.Fingerprint()
 	if err != nil {
