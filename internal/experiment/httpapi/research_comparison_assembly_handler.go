@@ -61,7 +61,7 @@ func (h *ResearchComparisonAssemblyHandler) ServeHTTP(w http.ResponseWriter, r *
 	}
 
 	defer r.Body.Close()
-	decoder := json.NewDecoder(io.LimitReader(r.Body, 16*1024))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024))
 	decoder.DisallowUnknownFields()
 	var body researchComparisonAssemblyRequest
 	if err := decoder.Decode(&body); err != nil {
