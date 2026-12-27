@@ -134,7 +134,7 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	}
 	if err := runs.Create(ctx, backtest.BacktestRunManifest{
 		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-		RunID: runID, Input: testInput, InputFingerprint: execution.InputFingerprint,
+		RunID:         runID, Input: testInput, InputFingerprint: execution.InputFingerprint,
 		Status: backtest.BacktestRunQueued, CreatedAt: createdAt.Add(4 * time.Minute),
 		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
 	}); err != nil {
