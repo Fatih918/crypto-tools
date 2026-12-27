@@ -40,19 +40,19 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	windowDuration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
 	schedule, err := experiment.BuildWalkForwardSchedule(
 		experiment.WalkForwardIdentity{
-			DatasetFingerprint: plan.DatasetFingerprint,
-			StrategyFingerprint: strings.Repeat("b", 64),
-			EngineVersion: plan.BaseInput.EngineVersion,
-			MetricVersion: "cip-metrics-v1",
+			DatasetFingerprint:       plan.DatasetFingerprint,
+			StrategyFingerprint:      strings.Repeat("b", 64),
+			EngineVersion:            plan.BaseInput.EngineVersion,
+			MetricVersion:            "cip-metrics-v1",
 			ExecutionCostFingerprint: strings.Repeat("c", 64),
 		},
 		plan.BaseInput.Range, plan.BaseInput.Scopes,
 		experiment.WalkForwardSpec{
-			Mode: experiment.WalkForwardRolling,
+			Mode:           experiment.WalkForwardRolling,
 			WindowDuration: windowDuration,
-			StepDuration: windowDuration,
-			Ratios: experiment.DefaultSplitRatios(),
-			PurgeEmbargo: experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+			StepDuration:   windowDuration,
+			Ratios:         experiment.DefaultSplitRatios(),
+			PurgeEmbargo:   experiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
 	if err != nil {
