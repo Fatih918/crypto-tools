@@ -18,7 +18,6 @@ import (
 
 const (
 	maxSources = 5000
-	xlsxMIME   = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
 
 var ErrInvalidArtifact = errors.New("invalid comparison XLSX artifact")
@@ -103,9 +102,6 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact, experimentID str
 		{"cost_fingerprint", a.Identity.CostFingerprint},
 		{"portfolio_fingerprint", a.Identity.PortfolioFingerprint},
 	}}
-	// The experiment ID is supplied by the HTTP resource path, not embedded in
-	// the artifact. Leave it explicit as unavailable rather than infer it.
-	summary.rows[1][1] = "provided by API resource path"
 
 	cohort := cellSheet{name: "Cohort", rows: [][]string{{
 		"source_id", "identity_fingerprint", "input_fingerprint", "result_fingerprint", "evidence_fingerprint",
