@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
@@ -53,7 +54,7 @@ func TestWalkForwardScheduleReportHandlerReturnsReconciledSchedule(t *testing.T)
 		t.Fatalf("reader key = (%q, %q)", reader.gotExperimentID, reader.gotFingerprint)
 	}
 	for _, expected := range []string{'"executable_count":2', '"skipped_count":1', '"state":"succeeded"', '"state":"running"', '"skip_reason":"insufficient_history"'} {
-		if !containsString(recorder.Body.String(), expected) {
+		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Fatalf("response missing %q: %s", expected, recorder.Body.String())
 		}
 	}
@@ -90,6 +91,3 @@ func TestWalkForwardScheduleReportHandlerRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
-func containsString(value, part string) bool {
-	return len(value) >= len(part) && strings.Contains(value, part)
-}
