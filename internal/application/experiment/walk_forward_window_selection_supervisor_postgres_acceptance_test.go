@@ -369,13 +369,14 @@ func rehashWalkForwardWindowSelection(artifact *domainExperiment.WalkForwardWind
 		LeakageSafeSplitFingerprint string                               `json:"leakage_safe_split_fingerprint"`
 		Identity                    domainExperiment.WalkForwardIdentity `json:"identity"`
 		PlanFingerprint             string                               `json:"plan_fingerprint"`
+		WindowPlanFingerprint       string                               `json:"window_plan_fingerprint"`
 		Selection                   domainExperiment.SelectionResult     `json:"selection"`
 		SelectionArtifact           domainExperiment.SelectionArtifact   `json:"selection_artifact"`
 	}{
 		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
 		artifact.LeakageSafeSplitFingerprint, artifact.Identity, artifact.PlanFingerprint,
-		artifact.Selection, artifact.SelectionArtifact,
+		artifact.WindowPlanFingerprint, artifact.Selection, artifact.SelectionArtifact,
 	}
 	encoded, err = json.Marshal(windowPayload)
 	if err != nil {
