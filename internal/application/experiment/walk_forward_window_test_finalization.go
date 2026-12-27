@@ -22,6 +22,7 @@ type WalkForwardWindowTestSuccessRequest struct {
 	ExperimentID string
 	ScheduleFingerprint string
 	ExecutionID string
+	WindowID string
 	SelectionFingerprint string
 	SelectedTrialID string
 	InputFingerprint string
@@ -105,7 +106,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 	if s == nil || s.beginner == nil || s.results == nil || s.digests == nil || s.runs == nil || s.lifecycle == nil || s.evidence == nil || s.queue == nil {
 		return errors.New("walk-forward window test finalizer is not initialized")
 	}
-	if err := validateWalkForwardWindowTestFinalizationIdentity(request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.SelectionFingerprint, request.SelectedTrialID, request.InputFingerprint, request.Attempt, request.BacktestRunID, request.JobID, request.WorkerID, request.FinishedAt); err != nil { return err }
+	if err := validateWalkForwardWindowTestFinalizationIdentity(request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.WindowID, request.SelectionFingerprint, request.SelectedTrialID, request.InputFingerprint, request.Attempt, request.BacktestRunID, request.JobID, request.WorkerID, request.FinishedAt); err != nil { return err }
 	if request.Simulation.RunID != request.BacktestRunID { return fmt.Errorf("%w: M13 result run ID differs from execution binding", ErrInvalidWalkForwardWindowTestFinalization) }
 	tx, err := s.beginner.Begin(ctx); if err != nil { return fmt.Errorf("begin successful window finalization: %w", err) }
 	defer func(){ _ = tx.Rollback(context.Background()) }()
@@ -141,7 +142,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 	if err != nil { return fmt.Errorf("encode immutable window evidence: %w", err) }
 	if err := s.evidence.StoreInTx(ctx, tx, database.WalkForwardWindowTestEvidenceArtifact{
 		ExecutionID: request.ExecutionID, ExperimentID: request.ExperimentID,
-		ScheduleFingerprint: request.ScheduleFingerprint, WindowID: strings.TrimPrefix(request.ExecutionID, "walk_forward_test_"),
+		ScheduleFingerprint: request.ScheduleFingerprint, WindowID: request.WindowID,
 		SelectionFingerprint: request.SelectionFingerprint, BacktestRunID: request.BacktestRunID,
 		InputFingerprint: request.InputFingerprint, ResultFingerprint: resultFingerprint,
 		SchemaVersion: 1, Payload: payload,
@@ -189,10 +190,10 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeFailure(ctx context.C
 	return nextStatus, nil
 }
 
-func validateWalkForwardWindowTestFinalizationIdentity(experimentID, scheduleFingerprint, executionID, selectionFingerprint, selectedTrialID, inputFingerprint string, attempt int, runID, jobID, workerID string, occurredAt time.Time) error {
+func validateWalkForwardWindowTestFinalizationIdentity(experimentID, scheduleFingerprint, executionID, windowID, selectionFingerprint, selectedTrialID, inputFingerprint string, attempt int, runID, jobID, workerID string, occurredAt time.Time) error {
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
 		!isLowercaseSHA256(scheduleFingerprint) || executionID == "" ||
-		!isLowercaseSHA256(selectionFingerprint) || (selectedTrialID != "" && strings.TrimSpace(selectedTrialID) != selectedTrialID) ||
+		!isLowercaseSHA256(windowID) || !isLowercaseSHA256(selectionFingerprint) || (selectedTrialID != "" && strings.TrimSpace(selectedTrialID) != selectedTrialID) ||
 		!isLowercaseSHA256(inputFingerprint) || attempt <= 0 || strings.TrimSpace(runID) != runID || runID == "" ||
 		strings.TrimSpace(jobID) == "" || strings.TrimSpace(workerID) == "" || occurredAt.IsZero() || !isZeroOffsetUTC(occurredAt) {
 		return fmt.Errorf("%w: canonical identities, positive attempt, M13 run and UTC timestamp are required", ErrInvalidWalkForwardWindowTestFinalization)
