@@ -9,16 +9,16 @@ import (
 
 func validResearchComparisonIdentity() ResearchComparisonIdentity {
 	return ResearchComparisonIdentity{
-		Strategy: backtest.StrategyIdentity{ID: "cip.reference@1", Version: 1},
-		ImplementationID: "reference-impl-v1",
-		DatasetFingerprint: strings.Repeat("a", 64),
-		ScopeFingerprint: strings.Repeat("b", 64),
+		Strategy:                  backtest.StrategyIdentity{ID: "cip.reference@1", Version: 1},
+		ImplementationID:          "reference-impl-v1",
+		DatasetFingerprint:        strings.Repeat("a", 64),
+		ScopeFingerprint:          strings.Repeat("b", 64),
 		UniversePolicyFingerprint: strings.Repeat("c", 64),
-		ExecutionFingerprint: strings.Repeat("d", 64),
-		CostFingerprint: strings.Repeat("e", 64),
-		PortfolioFingerprint: strings.Repeat("f", 64),
-		EngineVersion: backtest.BacktestEngineVersionV1,
-		MetricPolicy: backtest.DefaultPerformancePolicy(),
+		ExecutionFingerprint:      strings.Repeat("d", 64),
+		CostFingerprint:           strings.Repeat("e", 64),
+		PortfolioFingerprint:      strings.Repeat("f", 64),
+		EngineVersion:             backtest.BacktestEngineVersionV1,
+		MetricPolicy:              backtest.DefaultPerformancePolicy(),
 	}
 }
 
@@ -59,7 +59,9 @@ func TestBuildResearchComparisonCohortRejectsInsufficientOrInvalidSources(t *tes
 		sources []ResearchComparisonSource
 	}{
 		{name: "single source", sources: validResearchComparisonSources()[:1]},
-		{name: "duplicate source", sources: []ResearchComparisonSource{validResearchComparisonSources()[0], validResearchComparisonSources()[0]}},
+		{name: "duplicate source", sources: []ResearchComparisonSource{
+			validResearchComparisonSources()[0], validResearchComparisonSources()[0],
+		}},
 		{name: "missing evidence", sources: []ResearchComparisonSource{
 			{SourceID: "run-a", IdentityFingerprint: func() string { value, _ := identity.Fingerprint(); return value }(), InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64), EvidenceFingerprint: ""},
 			validResearchComparisonSources()[1],
