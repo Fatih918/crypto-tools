@@ -26,37 +26,37 @@ const (
 )
 
 type ResearchComparisonMetricsSource struct {
- Source ResearchComparisonSource
- Metrics backtest.PerformanceMetrics
+ Source ResearchComparisonSource `json:"source"`
+ Metrics backtest.PerformanceMetrics `json:"metrics"`
 }
 type ResearchComparisonMetricObservation struct {
- SourceID string
- Status backtest.MetricAvailability
- Value string
+ SourceID string `json:"source_id"`
+ Status backtest.MetricAvailability `json:"status"`
+ Value string `json:"value"`
 }
 type ResearchComparisonMetricSummary struct {
- Name ResearchComparisonMetricName
+ Name ResearchComparisonMetricName `json:"name"`
  Status backtest.MetricAvailability
- SampleCount int
- AvailableCount int
- UnavailableCount int
- UndefinedCount int
- Mean string
- Median string
- Minimum string
- Maximum string
+ SampleCount int `json:"sample_count"`
+ AvailableCount int `json:"available_count"`
+ UnavailableCount int `json:"unavailable_count"`
+ UndefinedCount int `json:"undefined_count"`
+ Mean string `json:"mean"`
+ Median string `json:"median"`
+ Minimum string `json:"minimum"`
+ Maximum string `json:"maximum"`
 }
 type ResearchComparisonMetricSeries struct {
  Name ResearchComparisonMetricName
- Observations []ResearchComparisonMetricObservation
- Summary ResearchComparisonMetricSummary
+ Observations []ResearchComparisonMetricObservation `json:"observations"`
+ Summary ResearchComparisonMetricSummary `json:"summary"`
 }
 type ResearchComparisonMetricsReport struct {
- SchemaVersion int
- PolicyVersion int
- CohortFingerprint string
- SourceCount int
- Series []ResearchComparisonMetricSeries
+ SchemaVersion int `json:"schema_version"`
+ PolicyVersion int `json:"policy_version"`
+ CohortFingerprint string `json:"cohort_fingerprint"`
+ SourceCount int `json:"source_count"`
+ Series []ResearchComparisonMetricSeries `json:"series"`
 }
 
 // BuildResearchComparisonMetrics summarizes immutable per-source metrics.
@@ -102,6 +102,7 @@ func BuildResearchComparisonMetrics(identity ResearchComparisonIdentity, cohort 
 
 func researchMetricObservation(name ResearchComparisonMetricName, source ResearchComparisonMetricsSource) (ResearchComparisonMetricObservation, error) {
  m := source.Metrics
+ if m.TradeCount < 0 { return ResearchComparisonMetricObservation{}, errors.New("trade count cannot be negative") }
  o := ResearchComparisonMetricObservation{SourceID: source.Source.SourceID}
  switch name {
  case ResearchMetricTradeCount: o.Status, o.Value = backtest.MetricAvailable, fmt.Sprintf("%d", m.TradeCount)
