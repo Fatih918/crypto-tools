@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -26,7 +26,6 @@ type WalkForwardWindowTestEvidenceArtifact struct {
 	SchemaVersion int
 	Payload json.RawMessage
 	SHA256 string
-	CreatedAt interface{} // replaced by timestamp argument at persistence boundary
 }
 
 type ExperimentWalkForwardWindowTestEvidenceRepository struct { db experimentDB }
@@ -101,6 +100,5 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) Get(ctx context.Cont
 	if hex.EncodeToString(sum[:]) != digest { return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: walk-forward evidence digest mismatch", ErrInvalidExperimentRecord) }
 	artifact.Payload = json.RawMessage(payload)
 	artifact.SHA256 = digest
-	_ = reflect.DeepEqual // keep imported equality available for future schema-bound comparisons
 	return artifact, nil
 }
