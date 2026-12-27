@@ -127,8 +127,8 @@ func newAdditionalTestPartitionFinalizationFixture(
 	validation := base.validation
 	artifact, err := domainExperiment.BuildSelectionArtifact(base.plan, base.artifact.LeakageSafeSplit, domainExperiment.SelectionPolicy{
 		ID: "finalization-acceptance-" + suffix, Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}, []domainExperiment.TrialSelectionEvidence{{
 		TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
@@ -159,7 +159,7 @@ func newAdditionalTestPartitionFinalizationFixture(
 	workerID := "test-finalization-" + suffix + "-" + base.experimentID
 	job, err := base.queue.Enqueue(ctx, jobs.EnqueueRequest{
 		JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
-		Payload: map[string]any{"experiment_id": base.experimentID, "test_partition_execution_id": execution.ID},
+		Payload:       map[string]any{"experiment_id": base.experimentID, "test_partition_execution_id": execution.ID},
 		CorrelationID: base.experimentID, IdempotencyKey: "test-finalization:" + suffix + ":" + execution.ID,
 		Priority: 32767, MaxAttempts: 3, AvailableAt: base.now.Add(4 * time.Minute),
 	})
