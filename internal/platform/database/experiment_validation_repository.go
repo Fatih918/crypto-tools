@@ -339,6 +339,17 @@ func (r *ExperimentValidationRepository) RecordAttempt(ctx context.Context, expe
 	if attempt.AttemptNumber != previous+1 {
 		return false, fmt.Errorf("%w: got %d after %d", ErrValidationAttemptSequence, attempt.AttemptNumber, previous)
 	}
+	if previous > 0 {
+		var previousAt time.Time
+		if err := tx.QueryRow(ctx, `SELECT occurred_at FROM cip.experiment_validation_evaluation_attempts
+			WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number=$3`,
+			experimentID, evaluationID, previous).Scan(&previousAt); err != nil {
+			return false, fmt.Errorf("read previous validation attempt timestamp: %w", err)
+		}
+		if attempt.OccurredAt.Before(previousAt) {
+			return false, fmt.Errorf("%w: attempt timestamp precedes previous attempt", ErrInvalidValidationRecord)
+		}
+	}
 	var later int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_validation_evaluation_attempts
         WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number > $3`,
@@ -371,7 +382,7 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 		return nil, errors.New("validation repository database does not support row queries")
 	}
 	rows, err := queryDB.Query(ctx,
-		`SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,error_code,occurred_at,attempt_fingerprint
+		`SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,COALESCE(error_code, ''),occurred_at,attempt_fingerprint
          FROM cip.experiment_validation_evaluation_attempts
          WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID, evaluationID)
 	if err != nil {
@@ -380,6 +391,7 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 	defer rows.Close()
 	attempts := make([]experiment.ValidationEvaluationAttempt, 0)
 	expected := 1
+	var previousAt time.Time
 	for rows.Next() {
 		var number int
 		var payload, digest, outcome, errorCode, fingerprint string
@@ -402,7 +414,11 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 		if err := attempt.Validate(); err != nil {
 			return nil, fmt.Errorf("%w: attempt integrity validation: %v", ErrInvalidValidationRecord, err)
 		}
+		if expected > 1 && attempt.OccurredAt.Before(previousAt) {
+			return nil, fmt.Errorf("%w: attempt timestamps are not chronological", ErrInvalidValidationRecord)
+		}
 		attempts = append(attempts, attempt)
+		previousAt = attempt.OccurredAt
 		expected++
 	}
 	if err := rows.Err(); err != nil {
