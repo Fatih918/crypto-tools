@@ -25,7 +25,9 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 		return false, fmt.Errorf("%w: complete execution identity and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
 	}
 	payload, err := json.Marshal(execution)
-	if err != nil { return false, fmt.Errorf("marshal walk-forward execution: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("marshal walk-forward execution: %w", err)
+	}
 	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_executions
 		(execution_id, experiment_id, schedule_fingerprint, window_id, window_index,
 		 selection_fingerprint, selected_trial_id, plan_fingerprint, dataset_fingerprint,
@@ -41,7 +43,9 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 		execution.SplitFingerprint, execution.LeakageSafeSplitFingerprint, execution.InputFingerprint,
 		execution.TestRange.Start, execution.TestRange.End, execution.CandleCount, execution.Fingerprint,
 		string(payload), createdAt)
-	if err != nil { return false, fmt.Errorf("insert walk-forward execution identity in transaction: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("insert walk-forward execution identity in transaction: %w", err)
+	}
 	if tag.RowsAffected() == 1 {
 		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_execution_events
 			(execution_id, attempt_number, event_type, occurred_at) VALUES ($1,0,'queued',$2)`, execution.ID, createdAt); err != nil {
@@ -53,12 +57,18 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 	err = tx.QueryRow(ctx, `SELECT execution_payload::text FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND window_id=$3 FOR SHARE`,
 		execution.ExperimentID, execution.ScheduleFingerprint, execution.WindowID).Scan(&existingPayload)
-	if errors.Is(err, pgx.ErrNoRows) { return false, ErrWalkForwardWindowTestExecutionConflict }
-	if err != nil { return false, fmt.Errorf("read idempotent walk-forward execution: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrWalkForwardWindowTestExecutionConflict
+	}
+	if err != nil {
+		return false, fmt.Errorf("read idempotent walk-forward execution: %w", err)
+	}
 	var existing experiment.WalkForwardWindowTestExecution
 	if err := json.Unmarshal([]byte(existingPayload), &existing); err != nil {
 		return false, fmt.Errorf("%w: decode existing walk-forward execution: %v", ErrInvalidExperimentRecord, err)
 	}
-	if !reflect.DeepEqual(existing, execution) { return false, ErrWalkForwardWindowTestExecutionConflict }
+	if !reflect.DeepEqual(existing, execution) {
+		return false, ErrWalkForwardWindowTestExecutionConflict
+	}
 	return false, nil
 }
