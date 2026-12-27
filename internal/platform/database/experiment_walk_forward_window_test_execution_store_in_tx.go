@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
@@ -20,9 +21,25 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 	if r == nil || r.db == nil || tx == nil {
 		return false, errors.New("window execution repository and transaction are required")
 	}
-	if execution.ExperimentID == "" || execution.ID == "" || execution.Fingerprint == "" ||
+	if strings.TrimSpace(execution.ExperimentID) != execution.ExperimentID || execution.ExperimentID == "" ||
+		execution.ID == "" || execution.Fingerprint == "" ||
 		createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: complete execution identity and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
+	}
+	schedule, err := r.schedules.Get(ctx, execution.ExperimentID, execution.ScheduleFingerprint)
+	if err != nil {
+		return false, fmt.Errorf("load canonical schedule before transactional execution store: %w", err)
+	}
+	selection, err := r.selections.Get(ctx, execution.ExperimentID, execution.ScheduleFingerprint, execution.WindowID)
+	if err != nil {
+		return false, fmt.Errorf("integrity-read exact selection before transactional execution store: %w", err)
+	}
+	plan, err := r.plans.Get(ctx, execution.ExperimentID)
+	if err != nil {
+		return false, fmt.Errorf("load immutable plan before transactional execution store: %w", err)
+	}
+	if err := experiment.ValidateWalkForwardWindowTestExecution(execution, schedule, plan, selection); err != nil {
+		return false, fmt.Errorf("%w: validate transactional execution identity: %v", ErrInvalidExperimentRecord, err)
 	}
 	payload, err := json.Marshal(execution)
 	if err != nil {
@@ -54,9 +71,27 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 		return true, nil
 	}
 	var existingPayload string
-	err = tx.QueryRow(ctx, `SELECT execution_payload::text FROM cip.experiment_walk_forward_window_test_executions
+	var normalized struct {
+		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint string
+		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint string
+		SplitFingerprint, LeakageSafeSplitFingerprint, InputFingerprint, Fingerprint string
+		WindowIndex int
+		TestStart, TestEnd time.Time
+		CandleCount int64
+	}
+	err = tx.QueryRow(ctx, `SELECT execution_payload::text, execution_id, window_id, window_index,
+		selection_fingerprint, plan_fingerprint, dataset_fingerprint, strategy_fingerprint,
+		engine_version, metric_version, execution_cost_fingerprint, split_fingerprint,
+		leakage_safe_split_fingerprint, input_fingerprint, test_range_start, test_range_end,
+		candle_count, execution_fingerprint
+		FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND window_id=$3 FOR SHARE`,
-		execution.ExperimentID, execution.ScheduleFingerprint, execution.WindowID).Scan(&existingPayload)
+		execution.ExperimentID, execution.ScheduleFingerprint, execution.WindowID).Scan(
+		&existingPayload, &normalized.ID, &normalized.WindowID, &normalized.WindowIndex,
+		&normalized.SelectionFingerprint, &normalized.PlanFingerprint, &normalized.DatasetFingerprint,
+		&normalized.StrategyFingerprint, &normalized.EngineVersion, &normalized.MetricVersion,
+		&normalized.ExecutionCostFingerprint, &normalized.SplitFingerprint, &normalized.LeakageSafeSplitFingerprint,
+		&normalized.InputFingerprint, &normalized.TestStart, &normalized.TestEnd, &normalized.CandleCount, &normalized.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrWalkForwardWindowTestExecutionConflict
 	}
@@ -69,6 +104,17 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 	}
 	if !reflect.DeepEqual(existing, execution) {
 		return false, ErrWalkForwardWindowTestExecutionConflict
+	}
+	if normalized.ID != existing.ID || normalized.WindowID != existing.WindowID ||
+		normalized.WindowIndex != existing.WindowIndex || normalized.SelectionFingerprint != existing.SelectionFingerprint ||
+		normalized.PlanFingerprint != existing.PlanFingerprint || normalized.DatasetFingerprint != existing.DatasetFingerprint ||
+		normalized.StrategyFingerprint != existing.StrategyFingerprint || normalized.EngineVersion != existing.EngineVersion ||
+		normalized.MetricVersion != existing.MetricVersion || normalized.ExecutionCostFingerprint != existing.ExecutionCostFingerprint ||
+		normalized.SplitFingerprint != existing.SplitFingerprint || normalized.LeakageSafeSplitFingerprint != existing.LeakageSafeSplitFingerprint ||
+		normalized.InputFingerprint != existing.InputFingerprint || !normalized.TestStart.Equal(existing.TestRange.Start) ||
+		!normalized.TestEnd.Equal(existing.TestRange.End) || normalized.CandleCount != existing.CandleCount ||
+		normalized.Fingerprint != existing.Fingerprint {
+		return false, fmt.Errorf("%w: normalized execution columns differ from immutable payload", ErrInvalidExperimentRecord)
 	}
 	return false, nil
 }
