@@ -177,6 +177,31 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		loadedEvidence.ResultFingerprint != resultFingerprint {
 		t.Fatalf("integrity-read evidence manifest = (%+v, %v)", loadedEvidence, err)
 	}
+	evidenceCorruptionTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin evidence metadata corruption fixture: %v", err)
+	}
+	if _, err := evidenceCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_test_evidence
+		DISABLE TRIGGER experiment_walk_forward_window_test_evidence_immutable`); err != nil {
+		_ = evidenceCorruptionTx.Rollback(context.Background())
+		t.Fatalf("disable evidence immutable trigger: %v", err)
+	}
+	if _, err := evidenceCorruptionTx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_test_evidence
+		SET schema_version=2 WHERE execution_id=$1`, execution.ID); err != nil {
+		_ = evidenceCorruptionTx.Rollback(context.Background())
+		t.Fatalf("corrupt normalized evidence schema version: %v", err)
+	}
+	if _, err := evidenceCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_test_evidence
+		ENABLE TRIGGER experiment_walk_forward_window_test_evidence_immutable`); err != nil {
+		_ = evidenceCorruptionTx.Rollback(context.Background())
+		t.Fatalf("restore evidence immutable trigger: %v", err)
+	}
+	if err := evidenceCorruptionTx.Commit(ctx); err != nil {
+		t.Fatalf("commit evidence metadata corruption fixture: %v", err)
+	}
+	if _, err := evidenceRepository.Get(ctx, execution.ID); !errors.Is(err, ErrInvalidExperimentRecord) {
+		t.Fatalf("corrupted normalized evidence read = %v, want ErrInvalidExperimentRecord", err)
+	}
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {
