@@ -16,13 +16,13 @@ import (
 const walkForwardSelectionPreflightJobType = "experiment.walk_forward.selection_preflight"
 
 type walkForwardSelectionSupervisorQueue struct {
-	job                jobs.Job
-	claimed            bool
-	status             string
-	attempts           int
-	completeCalls      int
-	failCalls          int
-	cancellationCalls  int
+	job               jobs.Job
+	claimed           bool
+	status            string
+	attempts          int
+	completeCalls     int
+	failCalls         int
+	cancellationCalls int
 }
 
 func (r *walkForwardSelectionSupervisorQueue) Claim(context.Context, jobs.ClaimOptions) (jobs.Job, error) {
@@ -58,12 +58,11 @@ func (r *walkForwardSelectionSupervisorQueue) AcknowledgeCancellation(context.Co
 }
 
 type walkForwardSelectionSupervisorHandler struct {
-	preflight *WalkForwardWindowSelectionPreflight
-
-	executeCalls       int
-	successCalls       int
-	failureCalls       int
-	cancellationCalls  int
+	preflight         *WalkForwardWindowSelectionPreflight
+	executeCalls      int
+	successCalls      int
+	failureCalls      int
+	cancellationCalls int
 }
 
 func (h *walkForwardSelectionSupervisorHandler) Start(ctx context.Context, job jobs.Job, _ string) error {
@@ -135,24 +134,24 @@ func TestWalkForwardSelectionPreflightSupervisorStopsBeforeExecutionAndFinalizat
 			}
 
 			job := jobs.Job{
-				ID: "7a2f6f0a-8e5b-4c4b-a31d-9db4f5d5a7c1",
-				JobType: walkForwardSelectionPreflightJobType,
+				ID:            "7a2f6f0a-8e5b-4c4b-a31d-9db4f5d5a7c1",
+				JobType:       walkForwardSelectionPreflightJobType,
 				SchemaVersion: "cip.experiment.walk_forward.selection_preflight.v1",
-				CreatedAt: time.Now().UTC(),
+				CreatedAt:     time.Now().UTC(),
 				CorrelationID: "4c0b8b3d-2f8a-4f1a-9c2b-5a6d8e7f9012",
 				Payload: map[string]any{
-					"experiment_id": "experiment-acceptance",
+					"experiment_id":        "experiment-acceptance",
 					"schedule_fingerprint": scheduleFingerprint,
-					"window_id": requestedWindowID,
+					"window_id":            requestedWindowID,
 				},
 			}
 			queue := &walkForwardSelectionSupervisorQueue{job: job, status: "queued"}
 			handler := &walkForwardSelectionSupervisorHandler{preflight: preflight}
 			supervisor, err := workersupervisor.New(queue, walkForwardSelectionSupervisorUnusedExecutor{}, workersupervisor.Config{
-				WorkerID: "walk-forward-preflight-acceptance",
-				LeaseDuration: 5 * time.Second,
+				WorkerID:          "walk-forward-preflight-acceptance",
+				LeaseDuration:     5 * time.Second,
 				HeartbeatInterval: 100 * time.Millisecond,
-				PollInterval: 10 * time.Millisecond,
+				PollInterval:      10 * time.Millisecond,
 				ManagedHandlers: map[string]workersupervisor.ManagedJobHandler{
 					walkForwardSelectionPreflightJobType: handler,
 				},
