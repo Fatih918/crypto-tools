@@ -12,13 +12,15 @@ func buildManagedJobHandlers(
 	experimentHandler workersupervisor.ManagedJobHandler,
 	partitionHandler workersupervisor.ManagedJobHandler,
 	finalTestHandler workersupervisor.ManagedJobHandler,
+	walkForwardWindowTestHandler workersupervisor.ManagedJobHandler,
 	exportHandler workersupervisor.ManagedJobHandler,
 ) map[string]workersupervisor.ManagedJobHandler {
 	return map[string]workersupervisor.ManagedJobHandler{
-		backtest.BacktestExecuteJobType:           backtestHandler,
-		appExperiment.TrialExecuteJobType:         experimentHandler,
-		appExperiment.PartitionExecuteJobType:     partitionHandler,
-		appExperiment.TestPartitionExecuteJobType: finalTestHandler,
-		backtestExport.XLSXExportJobType:          exportHandler,
+		backtest.BacktestExecuteJobType:                   backtestHandler,
+		appExperiment.TrialExecuteJobType:                 experimentHandler,
+		appExperiment.PartitionExecuteJobType:             partitionHandler,
+		appExperiment.TestPartitionExecuteJobType:         finalTestHandler,
+		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
+		backtestExport.XLSXExportJobType:                  exportHandler,
 	}
 }

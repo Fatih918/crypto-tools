@@ -96,3 +96,61 @@ func TestBuildWalkForwardWindowSelectionRejectsTestPartitionEvidence(t *testing.
 		t.Fatal("test-partition evidence accepted for window selection")
 	}
 }
+
+func TestBuildWalkForwardWindowPlanDerivesDeterministicInputsPerWindow(t *testing.T) {
+	_, parent, _, _ := walkForwardSelectionFixture(t)
+	duration := parent.BaseInput.Range.End.Sub(parent.BaseInput.Range.Start)
+	schedule, err := BuildWalkForwardSchedule(
+		WalkForwardIdentity{
+			DatasetFingerprint:       parent.DatasetFingerprint,
+			StrategyFingerprint:      strings.Repeat("b", 64),
+			EngineVersion:            parent.BaseInput.EngineVersion,
+			MetricVersion:            "metrics-v1",
+			ExecutionCostFingerprint: strings.Repeat("c", 64),
+		},
+		parent.BaseInput.Range, parent.BaseInput.Scopes,
+		WalkForwardSpec{
+			Mode: WalkForwardRolling, WindowDuration: duration / 2, StepDuration: duration / 2,
+			Ratios:       DefaultSplitRatios(),
+			PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+		},
+	)
+	if err != nil {
+		t.Fatalf("build two-window schedule: %v", err)
+	}
+	if len(schedule.Windows) != 2 {
+		t.Fatalf("schedule windows = %d, want 2", len(schedule.Windows))
+	}
+	first, err := BuildWalkForwardWindowPlan(parent, schedule.Windows[0].Range)
+	if err != nil {
+		t.Fatalf("derive first window plan: %v", err)
+	}
+	second, err := BuildWalkForwardWindowPlan(parent, schedule.Windows[1].Range)
+	if err != nil {
+		t.Fatalf("derive second window plan: %v", err)
+	}
+	replay, err := BuildWalkForwardWindowPlan(parent, schedule.Windows[1].Range)
+	if err != nil {
+		t.Fatalf("rebuild second window plan: %v", err)
+	}
+	if first.Fingerprint == second.Fingerprint || second.Fingerprint != replay.Fingerprint {
+		t.Fatalf("window plan fingerprints are not distinct and deterministic: first=%s second=%s replay=%s",
+			first.Fingerprint, second.Fingerprint, replay.Fingerprint)
+	}
+	firstInput, err := first.InputForTrial(0)
+	if err != nil {
+		t.Fatalf("reconstruct first window trial input: %v", err)
+	}
+	secondInput, err := second.InputForTrial(0)
+	if err != nil {
+		t.Fatalf("reconstruct second window trial input: %v", err)
+	}
+	if !sameWalkForwardRange(firstInput.Range, schedule.Windows[0].Range) || !sameWalkForwardRange(secondInput.Range, schedule.Windows[1].Range) ||
+		first.Trials[0].ParameterFingerprint != parent.Trials[0].ParameterFingerprint ||
+		second.Trials[0].ParameterFingerprint != parent.Trials[0].ParameterFingerprint {
+		t.Fatalf("derived window plans do not preserve parameters and exact ranges")
+	}
+	if !sameWalkForwardRange(parent.BaseInput.Range, schedule.SourceRange) || parent.Fingerprint == "" {
+		t.Fatal("deriving window plans mutated the immutable parent plan")
+	}
+}
