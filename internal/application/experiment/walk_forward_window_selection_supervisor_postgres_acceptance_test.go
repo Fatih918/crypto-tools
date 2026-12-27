@@ -11,10 +11,12 @@ import (
 	"testing"
 	"time"
 
+	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestWalkForwardSelectionSupervisorPostgresRejectsCrossScheduleWindow(t *testing.T) {
@@ -298,9 +300,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 // corruption while restoring the append-only trigger before commit.
 func overwriteWalkForwardWindowSelectionPayload(
 	ctx context.Context,
-	pool interface {
-		Begin(context.Context) (pgx.Tx, error)
-	},
+	pool *pgxpool.Pool,
 	experimentID, scheduleFingerprint, windowID string,
 	artifact domainExperiment.WalkForwardWindowSelection,
 ) error {
