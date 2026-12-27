@@ -145,12 +145,12 @@ func TestBuildWalkForwardWindowPlanDerivesDeterministicInputsPerWindow(t *testin
 	if err != nil {
 		t.Fatalf("reconstruct second window trial input: %v", err)
 	}
-	if firstInput.Range != schedule.Windows[0].Range || secondInput.Range != schedule.Windows[1].Range ||
+	if !sameWalkForwardRange(firstInput.Range, schedule.Windows[0].Range) || !sameWalkForwardRange(secondInput.Range, schedule.Windows[1].Range) ||
 		first.Trials[0].ParameterFingerprint != parent.Trials[0].ParameterFingerprint ||
 		second.Trials[0].ParameterFingerprint != parent.Trials[0].ParameterFingerprint {
 		t.Fatalf("derived window plans do not preserve parameters and exact ranges")
 	}
-	if parent.BaseInput.Range != schedule.SourceRange || parent.Fingerprint == "" {
+	if !sameWalkForwardRange(parent.BaseInput.Range, schedule.SourceRange) || parent.Fingerprint == "" {
 		t.Fatal("deriving window plans mutated the immutable parent plan")
 	}
 }
