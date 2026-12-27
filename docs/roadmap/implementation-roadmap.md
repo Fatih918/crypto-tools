@@ -325,17 +325,18 @@ Implemented in PR #243:
 
 **Exit:** persistence, read API, and XLSX export are implemented; source assembly from verified M13/M14 repositories is tracked separately in M14.6.4.
 
-#### M14.6.4 — Verified comparison source assembly (this increment)
+#### M14.6.4 — Verified comparison source assembly (implemented; PR #249)
 
-- Accept only experiment ID plus immutable evidence references (final-test execution IDs or walk-forward window-test execution IDs); clients cannot submit metrics, compatibility identities, or fingerprints.
+- Accept only an experiment ID plus immutable evidence references (final-test execution IDs or walk-forward window-test execution IDs); clients cannot submit metrics, compatibility identities, or fingerprints.
 - Resolve each evidence record through its integrity-verifying repository, then resolve the linked M13 run manifest and result through integrity-verifying repositories.
 - Require evidence experiment/run association, evidence input fingerprint = immutable run input fingerprint, evidence result fingerprint = integrity-verified M13 result fingerprint, and successful M13 lifecycle status.
 - Derive comparison identity exclusively from immutable manifest inputs: strategy/implementation, dataset, canonicalized scopes, universe policy, execution, costs, portfolio, engine, and metric policy.
-- Build the cohort and descriptive metrics from verified source records, then persist through the immutable/idempotent report repository. Replays of identical source sets must converge on the same artifact.
-- The application contract and `POST /api/v1/experiments/{experiment_id}/comparisons/assemble` support both final-test and walk-forward window-test evidence. The endpoint accepts only evidence references and delegates all verification to the application service. It does not rerun M13, create pooled equity curves, rank candidates, or claim profitability.
-- PostgreSQL-backed application acceptance for missing/corrupt/foreign evidence, result/input fingerprint mismatch, incompatible source identity, and successful idempotent assembly remains an exit gate; do not mark this milestone complete until it passes.
+- Build the cohort and descriptive metrics from verified source records, then persist through the immutable/idempotent report repository. Replays of identical source sets converge on the same artifact.
+- `POST /api/v1/experiments/{experiment_id}/comparisons/assemble` supports final-test and walk-forward window-test evidence and accepts references only. It delegates verification to the application service.
+- PostgreSQL acceptance verifies successful two-source assembly, integrity-verified report retrieval, idempotent replay, missing/corrupt evidence, input/result fingerprint mismatch, and incompatible source identity. Unit tests additionally cover walk-forward source assembly and foreign-experiment evidence.
+- No M13 rerun, pooled equity curve, automatic ranking, profitability claim, or live execution is introduced.
 
-**Exit:** no caller-controlled metric or identity data enters the artifact; all evidence-to-run-to-result links are integrity-verified; PostgreSQL acceptance proves fail-closed and successful paths; full CI passes.
+**Exit: passed.** No caller-controlled metrics or identity data enter the artifact; evidence-to-run-to-result links are verified; PostgreSQL negative and positive paths pass; full CI passed on run [#1190](https://github.com/Fatih918/crypto-tools/actions/runs/52119225197).
 ## Phase C — Product completion
 
 ### M15 — Advanced validation
