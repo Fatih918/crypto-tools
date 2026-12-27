@@ -38,12 +38,12 @@ func TestBuildManagedJobHandlersRegistersEveryDomainHandler(t *testing.T) {
 		backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, exportHandler,
 	)
 	expected := map[string]workersupervisor.ManagedJobHandler{
-		backtest.BacktestExecuteJobType:           backtestHandler,
-		appExperiment.TrialExecuteJobType:         experimentHandler,
-		appExperiment.PartitionExecuteJobType:     partitionHandler,
-		appExperiment.TestPartitionExecuteJobType: finalTestHandler,
+		backtest.BacktestExecuteJobType:                   backtestHandler,
+		appExperiment.TrialExecuteJobType:                 experimentHandler,
+		appExperiment.PartitionExecuteJobType:             partitionHandler,
+		appExperiment.TestPartitionExecuteJobType:         finalTestHandler,
 		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
-		backtestExport.XLSXExportJobType:          exportHandler,
+		backtestExport.XLSXExportJobType:                  exportHandler,
 	}
 	if len(handlers) != len(expected) {
 		t.Fatalf("registered managed handler count = %d, want %d", len(handlers), len(expected))
