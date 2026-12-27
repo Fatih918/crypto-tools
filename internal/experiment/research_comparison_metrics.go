@@ -103,6 +103,15 @@ func BuildResearchComparisonMetrics(identity ResearchComparisonIdentity, cohort 
 func researchMetricObservation(name ResearchComparisonMetricName, source ResearchComparisonMetricsSource) (ResearchComparisonMetricObservation, error) {
  m := source.Metrics
  if m.TradeCount < 0 { return ResearchComparisonMetricObservation{}, errors.New("trade count cannot be negative") }
+ if m.TradeMetricsStatus == backtest.MetricAvailable && m.TradeCount == 0 {
+  return ResearchComparisonMetricObservation{}, errors.New("available trade metrics require at least one trade")
+ }
+ if m.TradeMetricsStatus == backtest.MetricUnavailable && m.TradeCount != 0 {
+  return ResearchComparisonMetricObservation{}, errors.New("unavailable trade metrics require zero trades")
+ }
+ if m.TradeMetricsStatus == backtest.MetricUnavailable && m.ProfitFactorStatus != backtest.MetricUnavailable {
+  return ResearchComparisonMetricObservation{}, errors.New("profit factor cannot be defined without trade metrics")
+ }
  o := ResearchComparisonMetricObservation{SourceID: source.Source.SourceID}
  switch name {
  case ResearchMetricTradeCount: o.Status, o.Value = backtest.MetricAvailable, fmt.Sprintf("%d", m.TradeCount)
