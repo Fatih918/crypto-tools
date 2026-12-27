@@ -120,8 +120,13 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("latest queued event = (%+v, %v)", queued, err)
 	}
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err == nil {
-		t.Fatal("duplicate initial queued event was accepted")
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err != nil {
+		t.Fatalf("idempotent initial queued event replay: %v", err)
+	}
+	var queuedCount int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 AND event_type='queued'`, execution.ID).Scan(&queuedCount); err != nil || queuedCount != 1 {
+		t.Fatalf("queued event count = (%d, %v), want (1, nil)", queuedCount, err)
 	}
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
 		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: queuedAt.Add(time.Minute), BacktestRunID: "run-wf-test-1"}); err != nil {
