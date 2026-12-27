@@ -76,6 +76,7 @@ func run() error {
 	var riskAssessmentHandler http.Handler
 	var backtestHandler http.Handler
 	var finalTestReportHandler http.Handler
+	var walkForwardWindowReportHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -134,12 +135,19 @@ func run() error {
 			return fmt.Errorf("initialize final-test evidence report repository: %w", evidenceRepositoryErr)
 		}
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(finalTestEvidenceRepository)
+		walkForwardEvidenceRepository, walkForwardEvidenceErr := database.NewExperimentWalkForwardWindowTestEvidenceRepository(pool)
+		if walkForwardEvidenceErr != nil {
+			return fmt.Errorf("initialize walk-forward window evidence report repository: %w", walkForwardEvidenceErr)
+		}
+		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(walkForwardEvidenceRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
+		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(nil)
 	}
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
-	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, finalTestReportHandler)
+	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("starting API", "address", cfg.HTTPAddr, "environment", cfg.Environment)
