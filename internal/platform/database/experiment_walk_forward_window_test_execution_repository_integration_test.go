@@ -96,11 +96,27 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created, err := repository.Store(ctx, experimentID, execution, createdAt.Add(3*time.Minute)); err != nil || !created {
-		t.Fatalf("persist execution = (%v, %v), want (true, nil)", created, err)
+	dispatchTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin atomic dispatch persistence: %v", err)
 	}
-	if created, err := repository.Store(ctx, experimentID, execution, createdAt.Add(4*time.Minute)); err != nil || created {
+	defer func() { _ = dispatchTx.Rollback(context.Background()) }()
+	if created, err := repository.StoreInTx(ctx, dispatchTx, execution, createdAt.Add(3*time.Minute)); err != nil || !created {
+		t.Fatalf("persist execution in dispatch transaction = (%v, %v), want (true, nil)", created, err)
+	}
+	if err := repository.AppendEventInTx(ctx, dispatchTx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: createdAt.Add(3 * time.Minute)}); err != nil {
+		t.Fatalf("persist initial queued event in dispatch transaction: %v", err)
+	}
+	if created, err := repository.StoreInTx(ctx, dispatchTx, execution, createdAt.Add(4*time.Minute)); err != nil || created {
 		t.Fatalf("idempotent execution replay = (%v, %v), want (false, nil)", created, err)
+	}
+	if err := repository.AppendEventInTx(ctx, dispatchTx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: createdAt.Add(4 * time.Minute)}); err != nil {
+		t.Fatalf("idempotent initial queued event replay in dispatch transaction: %v", err)
+	}
+	if err := dispatchTx.Commit(ctx); err != nil {
+		t.Fatalf("commit atomic execution and queue lifecycle admission: %v", err)
 	}
 	loaded, err := repository.Get(ctx, experimentID, schedule.Fingerprint, execution.ID)
 	if err != nil {
