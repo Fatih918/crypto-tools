@@ -179,6 +179,10 @@ func TestExperimentValidationRepositoryPostgresIntegration(t *testing.T) {
 		_ = manifestCorruptionTx.Rollback(context.Background())
 		t.Fatalf("tamper manifest payload: %v", err)
 	}
+	if _, err := manifestCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_validation_evaluation_manifests ENABLE TRIGGER experiment_validation_manifests_immutable`); err != nil {
+		_ = manifestCorruptionTx.Rollback(context.Background())
+		t.Fatalf("restore manifest immutability trigger: %v", err)
+	}
 	if err := manifestCorruptionTx.Commit(ctx); err != nil {
 		t.Fatalf("commit manifest corruption: %v", err)
 	}
@@ -198,6 +202,10 @@ func TestExperimentValidationRepositoryPostgresIntegration(t *testing.T) {
         WHERE experiment_id=$1 AND protocol_fingerprint=$2`, experimentID, protocol.Fingerprint); err != nil {
 		_ = protocolCorruptionTx.Rollback(context.Background())
 		t.Fatalf("tamper protocol payload: %v", err)
+	}
+	if _, err := protocolCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_validation_protocols ENABLE TRIGGER experiment_validation_protocols_immutable`); err != nil {
+		_ = protocolCorruptionTx.Rollback(context.Background())
+		t.Fatalf("restore protocol immutability trigger: %v", err)
 	}
 	if err := protocolCorruptionTx.Commit(ctx); err != nil {
 		t.Fatalf("commit protocol corruption: %v", err)
