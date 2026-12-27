@@ -44,7 +44,7 @@ func fixtureArtifact() experiment.ResearchComparisonReportArtifact {
 }
 
 func TestGenerateProducesWorkbookWithFourBoundSheetsAndExactValues(t *testing.T) {
-	data, err := Generate(fixtureArtifact())
+	data, err := Generate(fixtureArtifact(), "11111111-1111-4111-8111-111111111111")
 	if err != nil { t.Fatal(err) }
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil { t.Fatal(err) }
@@ -75,7 +75,7 @@ func TestGenerateWritesUntrustedTextAsInlineString(t *testing.T) {
 	artifact := fixtureArtifact()
 	artifact.Cohort.Sources[0].SourceID = "=HYPERLINK(\"https://invalid\")"
 	artifact.Report.Series[0].Observations[0].SourceID = artifact.Cohort.Sources[0].SourceID
-	data, err := Generate(artifact)
+	data, err := Generate(artifact, "11111111-1111-4111-8111-111111111111")
 	if err != nil { t.Fatal(err) }
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil { t.Fatal(err) }
@@ -96,12 +96,12 @@ func TestGenerateWritesUntrustedTextAsInlineString(t *testing.T) {
 func TestGenerateRejectsInconsistentArtifactShape(t *testing.T) {
 	artifact := fixtureArtifact()
 	artifact.Report.Series[0].Observations[1].SourceID = "wrong-source"
-	if _, err := Generate(artifact); err == nil {
+	if _, err := Generate(artifact, "11111111-1111-4111-8111-111111111111"); err == nil {
 		t.Fatal("expected inconsistent observation source order to be rejected")
 	}
 	artifact = fixtureArtifact()
 	artifact.Cohort.Sources = artifact.Cohort.Sources[:1]
-	if _, err := Generate(artifact); err == nil {
+	if _, err := Generate(artifact, "11111111-1111-4111-8111-111111111111"); err == nil {
 		t.Fatal("expected undersized cohort to be rejected")
 	}
 }
