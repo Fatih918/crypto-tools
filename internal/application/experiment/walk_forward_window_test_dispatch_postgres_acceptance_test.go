@@ -3,6 +3,7 @@ package experiment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -174,6 +175,30 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 			second.Executions[index].ID != first.Executions[index].ID {
 			t.Fatalf("dispatch replay changed job/execution identity at index %d", index)
 		}
+	}
+
+	// A conflicting idempotent queue reference must reject the entire replay.
+	originalPayload, err := json.Marshal(first.Jobs[0].Payload)
+	if err != nil {
+		t.Fatalf("encode original reference-only queue payload: %v", err)
+	}
+	conflictingPayload := map[string]any{
+		"experiment_id": experimentID, "schedule_fingerprint": schedule.Fingerprint,
+		"execution_id": "walk_forward_test_" + strings.Repeat("f", 64),
+	}
+	encodedConflict, err := json.Marshal(conflictingPayload)
+	if err != nil {
+		t.Fatalf("encode conflicting queue payload: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET payload=$2::jsonb WHERE id=$1`, first.Jobs[0].ID, string(encodedConflict)); err != nil {
+		t.Fatalf("inject conflicting idempotent queue payload: %v", err)
+	}
+	_, conflictErr := dispatch.DispatchAll(ctx, request)
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET payload=$2::jsonb WHERE id=$1`, first.Jobs[0].ID, string(originalPayload)); err != nil {
+		t.Fatalf("restore original idempotent queue payload: %v", err)
+	}
+	if !errors.Is(conflictErr, ErrInvalidWalkForwardWindowTestDispatch) {
+		t.Fatalf("conflicting idempotent queue reference error = %v, want ErrInvalidWalkForwardWindowTestDispatch", conflictErr)
 	}
 
 	var executionCount, queuedEventCount, jobCount int
