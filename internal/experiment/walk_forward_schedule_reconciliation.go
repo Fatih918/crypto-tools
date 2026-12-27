@@ -56,6 +56,7 @@ type WalkForwardWindowReconciliation struct {
 	ResultHash    string
 	LatestEvent   string
 	UpdatedAt     time.Time
+	IntegrityDetail string
 }
 
 // WalkForwardScheduleReconciliation is deterministic for identical verified
@@ -188,15 +189,28 @@ func ReconcileWalkForwardSchedule(
 			item.ExecutionID = execution.ID
 			events := eventsByExecution[execution.ID]
 			if len(events) == 0 {
-				return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s has no lifecycle history", ErrInvalidExperiment, execution.ID)
+				item.State = WalkForwardIntegrityError
+				item.IntegrityDetail = "execution has no lifecycle history"
+				result.Counts[item.State]++
+				result.Windows = append(result.Windows, item)
+				continue
 			}
 			var previous *WalkForwardWindowTestExecutionEvent
+			var lifecycleErr error
 			for i := range events {
 				if err := ValidateWalkForwardWindowTestExecutionEventTransition(previous, events[i]); err != nil {
-					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s lifecycle: %v", ErrInvalidExperiment, execution.ID, err)
+					lifecycleErr = err
+					break
 				}
 				current := events[i]
 				previous = &current
+			}
+			if lifecycleErr != nil {
+				item.State = WalkForwardIntegrityError
+				item.IntegrityDetail = lifecycleErr.Error()
+				result.Counts[item.State]++
+				result.Windows = append(result.Windows, item)
+				continue
 			}
 			latest := events[len(events)-1]
 			item.LatestEvent, item.UpdatedAt = latest.Type, latest.OccurredAt
@@ -213,15 +227,18 @@ func ReconcileWalkForwardSchedule(
 				manifest, ok := evidenceByExecution[execution.ID]
 				if !ok || manifest.ResultFingerprint != latest.ResultFingerprint ||
 					manifest.BacktestRunID != latest.BacktestRunID {
-					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: successful execution %s lacks matching immutable evidence", ErrInvalidExperiment, execution.ID)
+					item.State = WalkForwardIntegrityError
+					item.IntegrityDetail = "successful execution lacks matching immutable evidence"
+				} else {
+					item.State, item.ResultHash = WalkForwardSucceeded, manifest.ResultFingerprint
 				}
-				item.State, item.ResultHash = WalkForwardSucceeded, manifest.ResultFingerprint
 			default:
 				return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: unknown latest lifecycle state %q", ErrInvalidExperiment, latest.Type)
 			}
 			if latest.Type != "succeeded" {
 				if _, hasEvidence := evidenceByExecution[execution.ID]; hasEvidence {
-					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: non-successful execution %s has terminal evidence", ErrInvalidExperiment, execution.ID)
+					item.State = WalkForwardIntegrityError
+					item.IntegrityDetail = "non-successful execution has evidence"
 				}
 			}
 		} else if hasSelection && len(eventsByExecution) > 0 {
