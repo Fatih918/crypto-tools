@@ -61,3 +61,12 @@ PostgreSQL integration tests must load the real immutable repositories and prove
 ## Exit criteria
 
 A deterministic domain reconciliation result and PostgreSQL-backed repository orchestration exist; all canonical windows and skipped windows are represented exactly once; inconsistent evidence cannot produce a successful schedule state; and full CI passes.
+
+
+## Implementation progress
+
+The pure Go reconciler is implemented in `internal/experiment/walk_forward_schedule_reconciliation.go`. It validates canonical schedule membership, duplicate/orphan references, execution fingerprints and canonical split/test ranges, lifecycle transitions, and success/evidence coupling. Incomplete or contradictory per-window lifecycle/evidence combinations are represented as `integrity_error`; orphan or cross-schedule input records reject the whole reconciliation.
+
+The PostgreSQL read model is implemented in `internal/platform/database/experiment_walk_forward_schedule_reconciliation_read_model.go`. It loads the canonical schedule and each selection/execution/evidence artifact through the existing integrity-verifying repositories. Execution lifecycle history is read in full and validated by `ListEvents`; the execution-ID query is only an index lookup and never the source of artifact truth.
+
+Acceptance coverage now includes deterministic pending/skipped output, duplicate and orphan selection rejection, missing lifecycle classification, successful lifecycle requiring matching evidence, evidence attached to a non-successful execution, persisted selected-but-not-dispatched reconciliation, and fail-closed behavior when persisted selection data is corrupted. PostgreSQL/full-suite CI remains the exit gate.
