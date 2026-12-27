@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 const ResearchComparisonReportArtifactSchemaVersion = 1
@@ -107,9 +106,3 @@ func (a ResearchComparisonReportArtifact) calculateFingerprint() (string, error)
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// ResearchComparisonReportArtifactSourceMetricsPolicy returns the metric policy
-// required by the cohort identity. It is exposed for adapters that load source
-// metrics and need to reject incompatible persisted result policies early.
-func ResearchComparisonReportArtifactSourceMetricsPolicy(a ResearchComparisonReportArtifact) backtest.PerformancePolicy {
-	return a.Identity.MetricPolicy
-}
