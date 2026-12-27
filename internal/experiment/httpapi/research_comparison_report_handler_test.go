@@ -13,9 +13,9 @@ import (
 )
 
 type researchComparisonReportReaderStub struct {
-	artifact experiment.ResearchComparisonReportArtifact
-	err      error
-	gotID    string
+	artifact  experiment.ResearchComparisonReportArtifact
+	err       error
+	gotID     string
 	gotCohort string
 }
 
@@ -25,24 +25,24 @@ func (s *researchComparisonReportReaderStub) Get(_ context.Context, experimentID
 }
 
 const (
-	researchComparisonExperimentID = "11111111-1111-4111-8111-111111111111"
+	researchComparisonExperimentID      = "11111111-1111-4111-8111-111111111111"
 	researchComparisonCohortFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 )
 
 func TestResearchComparisonReportHandlerReturnsPersistedArtifact(t *testing.T) {
 	reader := &researchComparisonReportReaderStub{artifact: experiment.ResearchComparisonReportArtifact{
 		SchemaVersion: 1,
-		Fingerprint: strings.Repeat("b", 64),
-		Identity: experiment.ResearchComparisonIdentity{ImplementationID: "strategy-v1"},
+		Fingerprint:   strings.Repeat("b", 64),
+		Identity:      experiment.ResearchComparisonIdentity{ImplementationID: "strategy-v1"},
 		Cohort: experiment.ResearchComparisonCohort{Fingerprint: researchComparisonCohortFingerprint, Sources: []experiment.ResearchComparisonSource{
 			{SourceID: "run-a"}, {SourceID: "run-b"},
 		}},
 		Report: experiment.ResearchComparisonMetricsReport{
 			SchemaVersion: 1, PolicyVersion: 1, CohortFingerprint: researchComparisonCohortFingerprint, SourceCount: 2,
 			Series: []experiment.ResearchComparisonMetricSeries{{
-				Name: experiment.ResearchMetricProfitFactor,
+				Name:         experiment.ResearchMetricProfitFactor,
 				Observations: []experiment.ResearchComparisonMetricObservation{{SourceID: "run-a", Status: "available", Value: "1.5"}},
-				Summary: experiment.ResearchComparisonMetricSummary{Name: experiment.ResearchMetricProfitFactor, Status: "available", SampleCount: 2, AvailableCount: 2, Mean: "1.35"},
+				Summary:      experiment.ResearchComparisonMetricSummary{Name: experiment.ResearchMetricProfitFactor, Status: "available", SampleCount: 2, AvailableCount: 2, Mean: "1.35"},
 			}},
 		},
 	}}
@@ -74,11 +74,11 @@ func TestResearchComparisonReportHandlerReturnsPersistedArtifact(t *testing.T) {
 func TestResearchComparisonReportHandlerRejectsForeignArtifactAndInvalidRequests(t *testing.T) {
 	path := "/api/v1/experiments/" + researchComparisonExperimentID + "/comparisons/" + researchComparisonCohortFingerprint + "/report"
 	tests := []struct {
-		name string
+		name   string
 		method string
-		path string
+		path   string
 		reader *researchComparisonReportReaderStub
-		want int
+		want   int
 	}{
 		{name: "wrong method", method: http.MethodPost, path: path, reader: &researchComparisonReportReaderStub{}, want: http.StatusMethodNotAllowed},
 		{name: "unexpected query", method: http.MethodGet, path: path + "?format=xlsx", reader: &researchComparisonReportReaderStub{}, want: http.StatusBadRequest},

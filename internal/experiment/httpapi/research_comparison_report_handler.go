@@ -25,11 +25,11 @@ func NewResearchComparisonReportHandler(reader researchComparisonReportReader) h
 }
 
 type researchComparisonReportResponse struct {
-	ExperimentID  string                                  `json:"experiment_id"`
-	SchemaVersion int                                     `json:"artifact_schema_version"`
-	Fingerprint   string                                  `json:"artifact_fingerprint"`
-	Identity      experiment.ResearchComparisonIdentity   `json:"identity"`
-	Cohort        experiment.ResearchComparisonCohort     `json:"cohort"`
+	ExperimentID  string                                     `json:"experiment_id"`
+	SchemaVersion int                                        `json:"artifact_schema_version"`
+	Fingerprint   string                                     `json:"artifact_fingerprint"`
+	Identity      experiment.ResearchComparisonIdentity      `json:"identity"`
+	Cohort        experiment.ResearchComparisonCohort        `json:"cohort"`
 	Report        experiment.ResearchComparisonMetricsReport `json:"report"`
 }
 
