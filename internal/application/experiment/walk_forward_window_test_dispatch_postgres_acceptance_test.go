@@ -333,15 +333,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET lease_owner=$2 WHERE id=$1 AND status='running'`, successJob.ID, successWorkerID); err != nil {
 		t.Fatalf("restore active acceptance lease: %v", err)
 	}
-	if err := finalization.FinalizeSuccess(ctx, staleRequest);
-		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
-		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
-		SelectionFingerprint: successStart.SelectionFingerprint,
-		SelectedTrialID: successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
-		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
-		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
-		Simulation: simulation, Metrics: metrics,
-	}); err != nil {
+	if err := finalization.FinalizeSuccess(ctx, staleRequest); err != nil {
 		t.Fatalf("atomically finalize successful second window: %v", err)
 	}
 	completedJob, err := queue.Get(ctx, successJob.ID)
@@ -443,4 +435,3 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if failedLifecycle != "failed" {
 		t.Fatalf("permanent failure lifecycle = %q, want failed", failedLifecycle)
 	}
-}
