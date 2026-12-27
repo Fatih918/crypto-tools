@@ -77,6 +77,19 @@ func BuildWalkForwardWindowTestExecution(
 		selected.CandleCount != window.LeakageSafeSplit.Partitions[2].CandleCount {
 		return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: reconstructed test input differs from canonical window test partition", ErrInvalidExperiment)
 	}
+	parentSelectedTrialID := ""
+	for ordinal, windowTrial := range windowPlan.Trials {
+		if windowTrial.ID == selected.TrialID {
+			if ordinal >= len(plan.Trials) {
+				return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: selected window trial ordinal is outside parent plan", ErrInvalidExperiment)
+			}
+			parentSelectedTrialID = plan.Trials[ordinal].ID
+			break
+		}
+	}
+	if parentSelectedTrialID == "" {
+		return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: selected window trial cannot be mapped to parent experiment trial", ErrInvalidExperiment)
+	}
 
 	execution := WalkForwardWindowTestExecution{
 		SchemaVersion:               WalkForwardWindowTestExecutionSchemaVersion,
@@ -86,7 +99,7 @@ func BuildWalkForwardWindowTestExecution(
 		WindowIndex:                 window.Index,
 		WindowRange:                 window.Range,
 		SelectionFingerprint:        selection.Fingerprint,
-		SelectedTrialID:             selection.Selection.SelectedTrialID,
+		SelectedTrialID:             parentSelectedTrialID,
 		PlanFingerprint:             plan.Fingerprint,
 		DatasetFingerprint:          schedule.Identity.DatasetFingerprint,
 		StrategyFingerprint:         schedule.Identity.StrategyFingerprint,
