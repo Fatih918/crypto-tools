@@ -16,32 +16,32 @@ import (
 )
 
 const (
-	WalkForwardWindowTestExecuteJobType = "experiment.walk_forward.window_test.execute"
+	WalkForwardWindowTestExecuteJobType   = "experiment.walk_forward.window_test.execute"
 	WalkForwardWindowTestExecuteJobSchema = "cip.experiment.walk_forward.window_test.v1"
-	walkForwardWindowTestJobNamespace = "experiment:walk-forward-window-test:"
+	walkForwardWindowTestJobNamespace     = "experiment:walk-forward-window-test:"
 )
 
 var ErrInvalidWalkForwardWindowTestDispatch = errors.New("invalid walk-forward window test dispatch")
 
 type WalkForwardWindowTestJobReference struct {
-	ExperimentID string
+	ExperimentID        string
 	ScheduleFingerprint string
-	ExecutionID string
+	ExecutionID         string
 }
 
 type WalkForwardWindowTestDispatchRequest struct {
-	ExperimentID string
+	ExperimentID        string
 	ScheduleFingerprint string
-	CreatedAt time.Time
-	Priority int16
-	MaxAttempts int
+	CreatedAt           time.Time
+	Priority            int16
+	MaxAttempts         int
 }
 
 type WalkForwardWindowTestDispatchResult struct {
-	ExperimentID string
+	ExperimentID        string
 	ScheduleFingerprint string
-	Executions []domain.WalkForwardWindowTestExecution
-	Jobs []jobs.Job
+	Executions          []domain.WalkForwardWindowTestExecution
+	Jobs                []jobs.Job
 }
 
 type walkForwardDispatchScheduleReader interface {
@@ -61,31 +61,47 @@ type walkForwardDispatchQueue interface {
 }
 
 type WalkForwardWindowTestDispatchService struct {
-	beginner interface { Begin(context.Context) (pgx.Tx, error) }
-	schedules walkForwardDispatchScheduleReader
-	plans walkForwardDispatchPlanReader
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	}
+	schedules  walkForwardDispatchScheduleReader
+	plans      walkForwardDispatchPlanReader
 	selections walkForwardDispatchSelectionReader
 	executions walkForwardDispatchExecutionWriter
-	queue walkForwardDispatchQueue
+	queue      walkForwardDispatchQueue
 }
 
 func NewWalkForwardWindowTestDispatchService(pool *pgxpool.Pool, maxPendingJobs int64) (*WalkForwardWindowTestDispatchService, error) {
-	if pool == nil { return nil, errors.New("PostgreSQL pool is required") }
+	if pool == nil {
+		return nil, errors.New("PostgreSQL pool is required")
+	}
 	schedules, err := database.NewExperimentWalkForwardScheduleRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize schedule repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize schedule repository: %w", err)
+	}
 	plans, err := database.NewExperimentRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize experiment repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize experiment repository: %w", err)
+	}
 	selections, err := database.NewExperimentWalkForwardWindowSelectionRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize window-selection repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize window-selection repository: %w", err)
+	}
 	executions, err := database.NewExperimentWalkForwardWindowTestExecutionRepository(pool)
-	if err != nil { return nil, fmt.Errorf("initialize window-execution repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize window-execution repository: %w", err)
+	}
 	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: maxPendingJobs})
-	if err != nil { return nil, fmt.Errorf("initialize compute queue repository: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("initialize compute queue repository: %w", err)
+	}
 	return NewWalkForwardWindowTestDispatchServiceWithRepositories(pool, schedules, plans, selections, executions, queue)
 }
 
 func NewWalkForwardWindowTestDispatchServiceWithRepositories(
-	beginner interface { Begin(context.Context) (pgx.Tx, error) },
+	beginner interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
 	schedules walkForwardDispatchScheduleReader,
 	plans walkForwardDispatchPlanReader,
 	selections walkForwardDispatchSelectionReader,
@@ -111,26 +127,40 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 		request.MaxAttempts < 0 || request.MaxAttempts > 100 {
 		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("%w: canonical experiment, schedule digest, UTC timestamp and bounded attempts are required", ErrInvalidWalkForwardWindowTestDispatch)
 	}
-	if request.MaxAttempts == 0 { request.MaxAttempts = 3 }
+	if request.MaxAttempts == 0 {
+		request.MaxAttempts = 3
+	}
 	request.CreatedAt = request.CreatedAt.UTC().Truncate(time.Microsecond)
 
 	schedule, err := s.schedules.Get(ctx, request.ExperimentID, request.ScheduleFingerprint)
-	if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read canonical schedule: %w", err) }
+	if err != nil {
+		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read canonical schedule: %w", err)
+	}
 	plan, err := s.plans.Get(ctx, request.ExperimentID)
-	if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("read immutable experiment plan: %w", err) }
-	if len(schedule.Windows) == 0 { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("%w: schedule has no executable windows", ErrInvalidWalkForwardWindowTestDispatch) }
+	if err != nil {
+		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("read immutable experiment plan: %w", err)
+	}
+	if len(schedule.Windows) == 0 {
+		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("%w: schedule has no executable windows", ErrInvalidWalkForwardWindowTestDispatch)
+	}
 
 	executions := make([]domain.WalkForwardWindowTestExecution, 0, len(schedule.Windows))
 	for _, window := range schedule.Windows {
 		selection, err := s.selections.Get(ctx, request.ExperimentID, schedule.Fingerprint, window.ID)
-		if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read selection for window %s: %w", window.ID, err) }
+		if err != nil {
+			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read selection for window %s: %w", window.ID, err)
+		}
 		execution, _, err := domain.BuildWalkForwardWindowTestExecution(request.ExperimentID, schedule, window.ID, plan, selection)
-		if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("build test execution for window %s: %w", window.ID, err) }
+		if err != nil {
+			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("build test execution for window %s: %w", window.ID, err)
+		}
 		executions = append(executions, execution)
 	}
 
 	tx, err := s.beginner.Begin(ctx)
-	if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("begin atomic walk-forward dispatch: %w", err) }
+	if err != nil {
+		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("begin atomic walk-forward dispatch: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	result := WalkForwardWindowTestDispatchResult{ExperimentID: request.ExperimentID, ScheduleFingerprint: schedule.Fingerprint, Executions: executions, Jobs: make([]jobs.Job, 0, len(executions))}
 	for _, execution := range executions {
@@ -138,17 +168,19 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist window execution %s: %w", execution.ID, err)
 		}
 		payload := map[string]any{
-			"experiment_id": request.ExperimentID,
+			"experiment_id":        request.ExperimentID,
 			"schedule_fingerprint": schedule.Fingerprint,
-			"execution_id": execution.ID,
+			"execution_id":         execution.ID,
 		}
 		job, err := s.queue.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
 			JobType: WalkForwardWindowTestExecuteJobType, SchemaVersion: WalkForwardWindowTestExecuteJobSchema,
 			Payload: payload, CorrelationID: request.ExperimentID,
 			IdempotencyKey: walkForwardWindowTestJobNamespace + request.ExperimentID + ":" + schedule.Fingerprint + ":" + execution.ID,
-			Priority: request.Priority, MaxAttempts: request.MaxAttempts, AvailableAt: request.CreatedAt,
+			Priority:       request.Priority, MaxAttempts: request.MaxAttempts, AvailableAt: request.CreatedAt,
 		})
-		if err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("enqueue window test job %s: %w", execution.ID, err) }
+		if err != nil {
+			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("enqueue window test job %s: %w", execution.ID, err)
+		}
 		ref, err := ParseWalkForwardWindowTestJob(job)
 		if err != nil || ref.ExperimentID != request.ExperimentID || ref.ScheduleFingerprint != schedule.Fingerprint || ref.ExecutionID != execution.ID ||
 			job.CorrelationID != request.ExperimentID || !reflect.DeepEqual(job.Payload, payload) {
@@ -156,7 +188,9 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 		}
 		result.Jobs = append(result.Jobs, job)
 	}
-	if err := tx.Commit(ctx); err != nil { return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("commit atomic walk-forward dispatch: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("commit atomic walk-forward dispatch: %w", err)
+	}
 	return result, nil
 }
 
