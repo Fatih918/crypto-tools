@@ -163,7 +163,7 @@ func (p ValidationProtocol) validateStructure() error {
 		p.Validation.ID:  {},
 		p.FinalTest.ID:   {},
 	}
-	var previousTestEnd time.Time
+	var previousOutOfSampleEnd time.Time
 	var walkForwardStart, walkForwardEnd time.Time
 	for index, window := range p.WalkForward {
 		if strings.TrimSpace(window.ID) == "" || strings.TrimSpace(window.ID) != window.ID {
@@ -173,14 +173,20 @@ func (p ValidationProtocol) validateStructure() error {
 			return fmt.Errorf("%w: duplicate validation window ID %q", ErrInvalidExperiment, window.ID)
 		}
 		seenIDs[window.ID] = struct{}{}
-		for label, evaluationRange := range map[string]backtest.EvaluationRange{
-			"training": window.TrainingRange, "validation": window.ValidationRange, "test": window.TestRange,
-		} {
-			if err := evaluationRange.Validate(); err != nil {
-				return fmt.Errorf("%w: walk-forward window %q %s range: %v", ErrInvalidExperiment, window.ID, label, err)
+		ranges := []struct {
+			name string
+			value backtest.EvaluationRange
+		}{
+			{name: "training", value: window.TrainingRange},
+			{name: "validation", value: window.ValidationRange},
+			{name: "test", value: window.TestRange},
+		}
+		for _, item := range ranges {
+			if err := item.value.Validate(); err != nil {
+				return fmt.Errorf("%w: walk-forward window %q %s range: %v", ErrInvalidExperiment, window.ID, item.name, err)
 			}
-			if evaluationRange.Start.Before(p.BaseInput.Range.Start) || evaluationRange.End.After(p.BaseInput.Range.End) {
-				return fmt.Errorf("%w: walk-forward window %q %s range is outside the immutable source range", ErrInvalidExperiment, window.ID, label)
+			if item.value.Start.Before(p.BaseInput.Range.Start) || item.value.End.After(p.BaseInput.Range.End) {
+				return fmt.Errorf("%w: walk-forward window %q %s range is outside the immutable source range", ErrInvalidExperiment, window.ID, item.name)
 			}
 		}
 		if window.TrainingRange.End.After(window.ValidationRange.Start) ||
@@ -190,13 +196,13 @@ func (p ValidationProtocol) validateStructure() error {
 		if window.TrainingRange.Start.Before(p.Validation.Range.End) {
 			return fmt.Errorf("%w: walk-forward window %q overlaps the reserved validation period", ErrInvalidExperiment, window.ID)
 		}
-		if index > 0 && window.TestRange.Start.Before(previousTestEnd) {
-			return fmt.Errorf("%w: walk-forward test windows overlap or are not chronological", ErrInvalidExperiment)
+		if index > 0 && window.ValidationRange.Start.Before(previousOutOfSampleEnd) {
+			return fmt.Errorf("%w: walk-forward validation/test windows overlap or are not chronological", ErrInvalidExperiment)
 		}
 		if index == 0 {
 			walkForwardStart = window.TrainingRange.Start
 		}
-		previousTestEnd = window.TestRange.End
+		previousOutOfSampleEnd = window.TestRange.End
 		walkForwardEnd = window.TestRange.End
 	}
 	if walkForwardStart.Before(p.Validation.Range.End) {
