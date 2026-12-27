@@ -126,6 +126,11 @@ func ReconcileWalkForwardSchedule(
 			execution.EngineVersion != schedule.Identity.EngineVersion ||
 			execution.MetricVersion != schedule.Identity.MetricVersion ||
 			execution.ExecutionCostFingerprint != schedule.Identity.ExecutionCostFingerprint ||
+			execution.SplitFingerprint != window.Split.Fingerprint ||
+			execution.LeakageSafeSplitFingerprint != window.LeakageSafeSplit.Fingerprint ||
+			execution.TestRange != window.LeakageSafeSplit.Partitions[2].UsableRange ||
+			execution.CandleCount != window.LeakageSafeSplit.Partitions[2].CandleCount ||
+			!isLowerSHA256(execution.PlanFingerprint) ||
 			execution.InputFingerprint == "" || !isLowerSHA256(execution.InputFingerprint) ||
 			execution.ID == "" || execution.Fingerprint == "" || !isLowerSHA256(execution.Fingerprint) {
 			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s differs from canonical window or selection", ErrInvalidExperiment)
