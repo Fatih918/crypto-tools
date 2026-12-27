@@ -69,4 +69,21 @@ The pure Go reconciler is implemented in `internal/experiment/walk_forward_sched
 
 The PostgreSQL read model is implemented in `internal/platform/database/experiment_walk_forward_schedule_reconciliation_read_model.go`. It loads the canonical schedule and each selection/execution/evidence artifact through the existing integrity-verifying repositories. Execution lifecycle history is read in full and validated by `ListEvents`; the execution-ID query is only an index lookup and never the source of artifact truth.
 
-Acceptance coverage now includes deterministic pending/skipped output, duplicate and orphan selection rejection, missing lifecycle classification, successful lifecycle requiring matching evidence, evidence attached to a non-successful execution, persisted selected-but-not-dispatched reconciliation, and fail-closed behavior when persisted selection data is corrupted. PostgreSQL/full-suite CI remains the exit gate.
+Acceptance coverage in the M14.5.5.6 domain includes deterministic pending/skipped output, duplicate and orphan selection rejection, missing lifecycle classification, successful lifecycle requiring matching evidence, and evidence attached to a non-successful execution. PostgreSQL coverage includes persisted selected-but-not-dispatched reconciliation, fail-closed behavior when persisted selection data is corrupted, and complete lifecycle history reads. PR #241 merged after its configured CI passed.
+
+The missing PostgreSQL success/evidence end-to-end acceptance is intentionally tracked in M14.5.5.7 and must not be treated as completed by the domain unit test alone.
+
+
+## Schedule report API — M14.5.5.7
+
+The schedule-level report endpoint is:
+
+`GET /api/v1/experiments/{experiment_id}/walk-forward-schedules/{schedule_fingerprint}/report`
+
+It returns the `WalkForwardScheduleReconciliation` read model produced by `ReconcilePersistedWalkForwardSchedule`. The HTTP layer must not rebuild states, count windows independently, query raw JSONB payloads, rerun M13, or recalculate metrics.
+
+The endpoint is read-only, accepts only a canonical experiment UUID and lowercase SHA-256 schedule fingerprint, rejects unexpected query parameters, and responds with `Cache-Control: private, no-store`. Missing schedules map to 404, integrity failures to a stable 500 response, and unavailable database dependencies to 503. Skipped windows remain in the ordered window list with their canonical reason and separate skipped count.
+
+The read model currently integrity-reads immutable repositories through separate transactions. It is deterministic over the records it reads, but it is **not** a global repeatable-read snapshot across all repositories. The API and its documentation must not imply atomic snapshot semantics.
+
+M14.5.5.7 PostgreSQL acceptance must persist and reconcile a successful queued → running → succeeded lifecycle with a matching immutable evidence manifest, asserting the resulting state and result fingerprint. The evidence-corruption negative path must remain covered.
