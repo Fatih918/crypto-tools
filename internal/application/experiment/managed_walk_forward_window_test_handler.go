@@ -160,7 +160,8 @@ func (h *ManagedWalkForwardWindowTestHandler) FinalizeSuccess(ctx context.Contex
 		ExperimentID: started.ExperimentID, ScheduleFingerprint: started.ScheduleFingerprint,
 		ExecutionID: started.ExecutionID, WindowID: execution.WindowID,
 		SelectionFingerprint: started.SelectionFingerprint, SelectedTrialID: started.SelectedTrialID,
-		InputFingerprint: started.InputFingerprint, Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
+		DatasetFingerprint: execution.DatasetFingerprint, InputFingerprint: started.InputFingerprint,
+		Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
 		JobID: job.ID, WorkerID: workerID, FinishedAt: h.timestamp(),
 		Simulation: output.Simulation, Metrics: output.Metrics,
 	}); err != nil {
