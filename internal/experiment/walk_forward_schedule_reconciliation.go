@@ -1,0 +1,240 @@
+package experiment
+
+import (
+	"fmt"
+	"sort"
+	"time"
+)
+
+// WalkForwardWindowReconciliationState is a derived read-model state. It is
+// never persisted and cannot authorize execution.
+type WalkForwardWindowReconciliationState string
+
+const (
+	WalkForwardSelectionPending       WalkForwardWindowReconciliationState = "selection_pending"
+	WalkForwardExecutionNotDispatched WalkForwardWindowReconciliationState = "execution_not_dispatched"
+	WalkForwardQueued                 WalkForwardWindowReconciliationState = "queued"
+	WalkForwardRunning                WalkForwardWindowReconciliationState = "running"
+	WalkForwardSucceeded              WalkForwardWindowReconciliationState = "succeeded"
+	WalkForwardFailed                 WalkForwardWindowReconciliationState = "failed"
+	WalkForwardCancelled              WalkForwardWindowReconciliationState = "cancelled"
+	WalkForwardIntegrityError         WalkForwardWindowReconciliationState = "integrity_error"
+	WalkForwardSkipped                WalkForwardWindowReconciliationState = "skipped"
+)
+
+// WalkForwardWindowLifecycleRecord associates an append-only event with its
+// immutable execution identity for reconciliation.
+type WalkForwardWindowLifecycleRecord struct {
+	ExecutionID string
+	Event       WalkForwardWindowTestExecutionEvent
+}
+
+// WalkForwardWindowEvidenceManifest is the normalized identity extracted from
+// a manifest only after the database evidence repository verifies its digest.
+type WalkForwardWindowEvidenceManifest struct {
+	ExecutionID          string
+	ExperimentID         string
+	ScheduleFingerprint  string
+	WindowID             string
+	SelectionFingerprint string
+	BacktestRunID        string
+	InputFingerprint     string
+	ResultFingerprint    string
+	SchemaVersion        int
+	SHA256               string
+}
+
+// WalkForwardWindowReconciliation is one canonical schedule entry.
+type WalkForwardWindowReconciliation struct {
+	WindowID       string
+	WindowIndex    int
+	Skipped        bool
+	SkipReason     string
+	State          WalkForwardWindowReconciliationState
+	ExecutionID    string
+	SelectionHash  string
+	ResultHash     string
+	LatestEvent    string
+	UpdatedAt      time.Time
+}
+
+// WalkForwardScheduleReconciliation is deterministic for identical verified
+// inputs. Counts include executable windows only; skipped windows are separate.
+type WalkForwardScheduleReconciliation struct {
+	ExperimentID        string
+	ScheduleFingerprint string
+	ExecutableCount     int
+	SkippedCount        int
+	Counts              map[WalkForwardWindowReconciliationState]int
+	Windows             []WalkForwardWindowReconciliation
+}
+
+// ReconcileWalkForwardSchedule derives schedule-wide status from immutable
+// artifacts. Callers must obtain selections, executions, and evidence through
+// their integrity-verifying repositories before invoking this function.
+func ReconcileWalkForwardSchedule(
+	experimentID string,
+	schedule WalkForwardSchedule,
+	selections []WalkForwardWindowSelection,
+	executions []WalkForwardWindowTestExecution,
+	lifecycle []WalkForwardWindowLifecycleRecord,
+	evidence []WalkForwardWindowEvidenceManifest,
+) (WalkForwardScheduleReconciliation, error) {
+	if experimentID == "" {
+		return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: experiment ID is required", ErrInvalidExperiment)
+	}
+	if err := ValidateWalkForwardSchedule(schedule); err != nil {
+		return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: canonical schedule: %v", ErrInvalidExperiment, err)
+	}
+
+	windows := make(map[string]WalkForwardWindow, len(schedule.Windows))
+	for _, window := range schedule.Windows {
+		if _, exists := windows[window.ID]; exists {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate canonical window ID %s", ErrInvalidExperiment, window.ID)
+		}
+		windows[window.ID] = window
+	}
+	selectionByWindow := make(map[string]WalkForwardWindowSelection, len(selections))
+	for _, selection := range selections {
+		if _, ok := windows[selection.WindowID]; !ok || selection.ScheduleFingerprint != schedule.Fingerprint {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: orphan or foreign-schedule selection %s", ErrInvalidExperiment, selection.WindowID)
+		}
+		if _, exists := selectionByWindow[selection.WindowID]; exists {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate selection for window %s", ErrInvalidExperiment, selection.WindowID)
+		}
+		if selection.Fingerprint == "" || !isLowerSHA256(selection.Fingerprint) {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: invalid selection fingerprint for window %s", ErrInvalidExperiment, selection.WindowID)
+		}
+		selectionByWindow[selection.WindowID] = selection
+	}
+	executionByWindow := make(map[string]WalkForwardWindowTestExecution, len(executions))
+	executionToWindow := make(map[string]string, len(executions))
+	for _, execution := range executions {
+		window, ok := windows[execution.WindowID]
+		if !ok || execution.ExperimentID != experimentID || execution.ScheduleFingerprint != schedule.Fingerprint {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: orphan or foreign execution %s", ErrInvalidExperiment, execution.ID)
+		}
+		if _, exists := executionByWindow[execution.WindowID]; exists {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate execution for window %s", ErrInvalidExperiment, execution.WindowID)
+		}
+		selection, selected := selectionByWindow[execution.WindowID]
+		if !selected || execution.SelectionFingerprint != selection.Fingerprint ||
+			execution.WindowIndex != window.Index || execution.WindowRange != window.Range ||
+			execution.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
+			execution.StrategyFingerprint != schedule.Identity.StrategyFingerprint ||
+			execution.EngineVersion != schedule.Identity.EngineVersion ||
+			execution.MetricVersion != schedule.Identity.MetricVersion ||
+			execution.ExecutionCostFingerprint != schedule.Identity.ExecutionCostFingerprint ||
+			execution.InputFingerprint == "" || !isLowerSHA256(execution.InputFingerprint) ||
+			execution.ID == "" || execution.Fingerprint == "" || !isLowerSHA256(execution.Fingerprint) {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s differs from canonical window or selection", ErrInvalidExperiment)
+		}
+		expectedFingerprint, err := fingerprintWalkForwardWindowTestExecution(execution)
+		if err != nil || expectedFingerprint != execution.Fingerprint || execution.ID != "walk_forward_test_"+expectedFingerprint {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s fingerprint mismatch", ErrInvalidExperiment, execution.ID)
+		}
+		executionByWindow[execution.WindowID] = execution
+		executionToWindow[execution.ID] = execution.WindowID
+	}
+	eventsByExecution := make(map[string][]WalkForwardWindowTestExecutionEvent, len(executions))
+	for _, record := range lifecycle {
+		if _, ok := executionToWindow[record.ExecutionID]; !ok {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: orphan lifecycle event for execution %s", ErrInvalidExperiment, record.ExecutionID)
+		}
+		eventsByExecution[record.ExecutionID] = append(eventsByExecution[record.ExecutionID], record.Event)
+	}
+	evidenceByExecution := make(map[string]WalkForwardWindowEvidenceManifest, len(evidence))
+	for _, manifest := range evidence {
+		windowID, ok := executionToWindow[manifest.ExecutionID]
+		if !ok {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: orphan evidence for execution %s", ErrInvalidExperiment, manifest.ExecutionID)
+		}
+		execution := executionByWindow[windowID]
+		selection := selectionByWindow[windowID]
+		if _, exists := evidenceByExecution[manifest.ExecutionID]; exists {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate evidence for execution %s", ErrInvalidExperiment, manifest.ExecutionID)
+		}
+		if manifest.ExperimentID != experimentID || manifest.ScheduleFingerprint != schedule.Fingerprint ||
+			manifest.WindowID != windowID || manifest.SelectionFingerprint != selection.Fingerprint ||
+			manifest.BacktestRunID == "" || manifest.BacktestRunID != execution.ID && manifest.BacktestRunID == "" ||
+			manifest.InputFingerprint != execution.InputFingerprint ||
+			!isLowerSHA256(manifest.ResultFingerprint) || !isLowerSHA256(manifest.SHA256) ||
+			manifest.SchemaVersion <= 0 {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: evidence identity mismatch for execution %s", ErrInvalidExperiment, manifest.ExecutionID)
+		}
+		evidenceByExecution[manifest.ExecutionID] = manifest
+	}
+
+	result := WalkForwardScheduleReconciliation{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutableCount: len(schedule.Windows), SkippedCount: len(schedule.Skipped),
+		Counts: make(map[WalkForwardWindowReconciliationState]int),
+		Windows: make([]WalkForwardWindowReconciliation, 0, len(schedule.Windows)+len(schedule.Skipped)),
+	}
+	for _, window := range schedule.Windows {
+		item := WalkForwardWindowReconciliation{
+			WindowID: window.ID, WindowIndex: window.Index, State: WalkForwardSelectionPending,
+		}
+		selection, hasSelection := selectionByWindow[window.ID]
+		if hasSelection {
+			item.SelectionHash = selection.Fingerprint
+			item.State = WalkForwardExecutionNotDispatched
+		}
+		execution, hasExecution := executionByWindow[window.ID]
+		if hasExecution {
+			item.ExecutionID = execution.ID
+			events := eventsByExecution[execution.ID]
+			if len(events) == 0 {
+				return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s has no lifecycle history", ErrInvalidExperiment, execution.ID)
+			}
+			var previous *WalkForwardWindowTestExecutionEvent
+			for i := range events {
+				if err := ValidateWalkForwardWindowTestExecutionEventTransition(previous, events[i]); err != nil {
+					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s lifecycle: %v", ErrInvalidExperiment, execution.ID, err)
+				}
+				current := events[i]
+				previous = &current
+			}
+			latest := events[len(events)-1]
+			item.LatestEvent, item.UpdatedAt = latest.Type, latest.OccurredAt
+			switch latest.Type {
+			case "queued":
+				item.State = WalkForwardQueued
+			case "running":
+				item.State = WalkForwardRunning
+			case "failed":
+				item.State = WalkForwardFailed
+			case "cancelled":
+				item.State = WalkForwardCancelled
+			case "succeeded":
+				manifest, ok := evidenceByExecution[execution.ID]
+				if !ok || manifest.ResultFingerprint != latest.ResultFingerprint ||
+					manifest.BacktestRunID != latest.BacktestRunID {
+					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: successful execution %s lacks matching immutable evidence", ErrInvalidExperiment, execution.ID)
+				}
+				item.State, item.ResultHash = WalkForwardSucceeded, manifest.ResultFingerprint
+			default:
+				return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: unknown latest lifecycle state %q", ErrInvalidExperiment, latest.Type)
+			}
+			if latest.Type != "succeeded" {
+				if _, hasEvidence := evidenceByExecution[execution.ID]; hasEvidence {
+					return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: non-successful execution %s has terminal evidence", ErrInvalidExperiment, execution.ID)
+				}
+			}
+		} else if hasSelection && len(eventsByExecution) > 0 {
+			// Events for this window cannot exist without its execution identity;
+			// orphan detection above rejects that case.
+		}
+		result.Counts[item.State]++
+		result.Windows = append(result.Windows, item)
+	}
+	for _, skipped := range schedule.Skipped {
+		result.Windows = append(result.Windows, WalkForwardWindowReconciliation{
+			WindowIndex: skipped.Index, Skipped: true, SkipReason: skipped.Reason, State: WalkForwardSkipped,
+		})
+	}
+	sort.Slice(result.Windows, func(i, j int) bool {
+		return result.Windows[i].WindowIndex < result.Windows[j].WindowIndex
+	})
+	return result, nil
+}
