@@ -53,7 +53,12 @@ func ReconcilePersistedWalkForwardSchedule(
 		selectionArtifacts = append(selectionArtifacts, artifact)
 	}
 
-	rows, err := db.Query(ctx, `SELECT execution_id FROM cip.experiment_walk_forward_window_test_executions
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return experiment.WalkForwardScheduleReconciliation{}, fmt.Errorf("begin schedule execution listing: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	rows, err := tx.Query(ctx, `SELECT execution_id FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 ORDER BY window_index`, experimentID, scheduleFingerprint)
 	if err != nil {
 		return experiment.WalkForwardScheduleReconciliation{}, fmt.Errorf("list schedule execution references: %w", err)
@@ -72,6 +77,9 @@ func ReconcilePersistedWalkForwardSchedule(
 		return experiment.WalkForwardScheduleReconciliation{}, fmt.Errorf("iterate schedule execution references: %w", err)
 	}
 	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.WalkForwardScheduleReconciliation{}, fmt.Errorf("commit schedule execution listing: %w", err)
+	}
 
 	executionArtifacts := make([]experiment.WalkForwardWindowTestExecution, 0, len(executionIDs))
 	lifecycleRecords := make([]experiment.WalkForwardWindowLifecycleRecord, 0)
