@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	backtestapp "github.com/Fatih918/crypto-tools/internal/application/backtest"
+	experimentapp "github.com/Fatih918/crypto-tools/internal/application/experiment"
 	exportapp "github.com/Fatih918/crypto-tools/internal/application/export"
 	intelligenceapp "github.com/Fatih918/crypto-tools/internal/application/intelligence"
 	exportstorage "github.com/Fatih918/crypto-tools/internal/backtest/export/storage"
@@ -80,6 +81,7 @@ func run() error {
 	var walkForwardScheduleReportHandler http.Handler
 	var researchComparisonReportHandler http.Handler
 	var researchComparisonXLSXHandler http.Handler
+	var researchComparisonAssemblyHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -154,6 +156,14 @@ func run() error {
 		}
 		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(researchComparisonRepository)
 		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(researchComparisonRepository)
+		researchComparisonAssembler, assemblerErr := experimentapp.NewResearchComparisonAssembler(
+			backtestRunRepository, backtestResultRepository, finalTestEvidenceRepository,
+			walkForwardEvidenceRepository, researchComparisonRepository,
+		)
+		if assemblerErr != nil {
+			return fmt.Errorf("initialize verified research comparison assembler: %w", assemblerErr)
+		}
+		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(researchComparisonAssembler)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
@@ -161,8 +171,9 @@ func run() error {
 		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(nil)
 		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(nil)
 		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(nil)
+		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
