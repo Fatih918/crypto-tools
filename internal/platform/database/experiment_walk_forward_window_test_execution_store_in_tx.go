@@ -102,5 +102,11 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 		normalized.Fingerprint != existing.Fingerprint {
 		return false, fmt.Errorf("%w: normalized execution columns differ from immutable payload", ErrInvalidExperimentRecord)
 	}
+	if _, err := r.LatestEventInTx(ctx, tx, existing.ID); err != nil {
+		if errors.Is(err, ErrWalkForwardWindowTestExecutionNotFound) {
+			return false, fmt.Errorf("%w: persisted execution is missing its initial lifecycle event", ErrInvalidExperimentRecord)
+		}
+		return false, fmt.Errorf("%w: persisted execution lifecycle chain is invalid: %v", ErrInvalidExperimentRecord, err)
+	}
 	return false, nil
 }
