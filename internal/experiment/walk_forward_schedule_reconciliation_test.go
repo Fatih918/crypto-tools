@@ -59,12 +59,12 @@ func TestReconcileWalkForwardScheduleRequiresEvidenceForSuccess(t *testing.T) {
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute), BacktestRunID: "m13-run-1"}},
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "succeeded", OccurredAt: now.Add(2 * time.Minute), BacktestRunID: "m13-run-1", ResultFingerprint: strings.Repeat("e", 64)}},
 	}
-	if _, err := ReconcileWalkForwardSchedule("experiment-1",schedule,[]WalkForwardWindowSelection{selection},
+	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule,[]WalkForwardWindowSelection{selection},
 		[]WalkForwardWindowTestExecution{execution}, events, nil); err == nil {
 		t.Fatal("successful lifecycle without evidence accepted")
 	}
 	manifest := WalkForwardWindowEvidenceManifest{
-		ExecutionID:execution.ID, ExperimentID: "experiment-1", ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: execution.ID, ExperimentID: "experiment-1", ScheduleFingerprint: schedule.Fingerprint,
 		WindowID: execution.WindowID, SelectionFingerprint: selection.Fingerprint, BacktestRunID: "m13-run-1",
 		InputFingerprint: execution.InputFingerprint, ResultFingerprint: strings.Repeat("e", 64), SchemaVersion: 1, SHA256: strings.Repeat("f", 64),
 	}
@@ -87,10 +87,10 @@ func TestReconcileWalkForwardScheduleRejectsEvidenceForNonSuccess(t *testing.T) 
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute), BacktestRunID: "m13-run-1"}},
 	}
 	manifest := WalkForwardWindowEvidenceManifest{ExecutionID:execution.ID,ExperimentID:"experiment-1",
-		ScheduleFingerprint:schedule.Fingerprint,WindowID:execution.WindowID,SelectionFingerprint:selection.Fingerprint,
+		ScheduleFingerprint: schedule.Fingerprint,WindowID:execution.WindowID,SelectionFingerprint:selection.Fingerprint,
 		BacktestRunID:"m13-run-1",InputFingerprint:execution.InputFingerprint,ResultFingerprint:strings.Repeat("e",64),
 		SchemaVersion:1,SHA256:strings.Repeat("f",64)}
-	if _,err:=ReconcileWalkForwardSchedule("experiment-1",schedule,[]WalkForwardWindowSelection{selection},
+	if _,err:=ReconcileWalkForwardSchedule("experiment-1", schedule,[]WalkForwardWindowSelection{selection},
 		[]WalkForwardWindowTestExecution{execution}, events, []WalkForwardWindowEvidenceManifest{manifest});err==nil {
 		t.Fatal("evidence attached to non-successful execution accepted")
 	}
@@ -98,12 +98,12 @@ func TestReconcileWalkForwardScheduleRejectsEvidenceForNonSuccess(t *testing.T) 
 
 func reconciliationArtifacts(schedule WalkForwardSchedule) (WalkForwardWindowSelection, WalkForwardWindowTestExecution) {
 	window := schedule.Windows[0]
-	selection := WalkForwardWindowSelection{ScheduleFingerprint:schedule.Fingerprint,WindowID:window.ID,
-		WindowIndex:window.Index,Identity:schedule.Identity,Fingerprint:strings.Repeat("a",64)}
+	selection := WalkForwardWindowSelection{ScheduleFingerprint: schedule.Fingerprint,WindowID:window.ID,
+		WindowIndex: window.Index, Identity: schedule.Identity, Fingerprint: strings.Repeat("a", 64)}
 	execution := WalkForwardWindowTestExecution{
 		SchemaVersion: WalkForwardWindowTestExecutionSchemaVersion, ExperimentID: "experiment-1",
 		ScheduleFingerprint: schedule.Fingerprint, WindowID: window.ID, WindowIndex: window.Index, WindowRange: window.Range,
-		SelectionFingerprint:selection.Fingerprint,SelectedTrialID:"trial-1",PlanFingerprint:strings.Repeat("b", 64),
+		SelectionFingerprint: selection.Fingerprint, SelectedTrialID: "trial-1", PlanFingerprint: strings.Repeat("b", 64),
 		DatasetFingerprint: schedule.Identity.DatasetFingerprint, StrategyFingerprint: schedule.Identity.StrategyFingerprint,
 		EngineVersion: schedule.Identity.EngineVersion, MetricVersion: schedule.Identity.MetricVersion,
 		ExecutionCostFingerprint: schedule.Identity.ExecutionCostFingerprint, SplitFingerprint: window.Split.Fingerprint,
@@ -112,7 +112,7 @@ func reconciliationArtifacts(schedule WalkForwardSchedule) (WalkForwardWindowSel
 	}
 	execution.Fingerprint, _ = fingerprintWalkForwardWindowTestExecution(execution)
 	execution.ID = "walk_forward_test_" + execution.Fingerprint
-	return selection,execution
+	return selection, execution
 }
 
 func reconciliationScheduleFixture(t *testing.T) WalkForwardSchedule {
