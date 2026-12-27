@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -220,7 +221,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, first.Executions[0].ID).Scan(&lifecycleStatus); err != nil {
 		t.Fatal(err)
 	}
-	if queueStatus != "cancelled" || runStatus != string(domainExperiment.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
+	if queueStatus != "cancelled" || runStatus != string(domainBacktest.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
 		t.Fatalf("cancellation terminal states queue/run/lifecycle = %s/%s/%s", queueStatus, runStatus, lifecycleStatus)
 	}
 	if err := queue.Cancel(ctx, first.Jobs[1].ID); err != nil {
