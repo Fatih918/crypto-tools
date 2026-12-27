@@ -149,15 +149,15 @@ func TestManagedWalkForwardWindowTestWorkerPostgresShutdownReclaimAcceptance(t *
 	validation = makeEligible(validation, domainExperiment.PartitionValidation, "walk-forward-shutdown-validation-"+experimentID)
 	policy := domainExperiment.SelectionPolicy{
 		ID: "managed-walk-forward-shutdown-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	selection, err := domainExperiment.BuildWalkForwardWindowSelection(schedule, window.ID, plan, policy,
 		[]domainExperiment.TrialSelectionEvidence{{
 			TrialID: windowTrial.ID, Ordinal: windowTrial.Ordinal,
 			ParameterFingerprint: windowTrial.ParameterFingerprint,
-			Status: domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
+			Status:               domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
 		}})
 	if err != nil {
 		t.Fatalf("build immutable per-window selection: %v", err)
