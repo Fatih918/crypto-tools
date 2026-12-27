@@ -46,16 +46,16 @@ type WalkForwardWindowEvidenceManifest struct {
 
 // WalkForwardWindowReconciliation is one canonical schedule entry.
 type WalkForwardWindowReconciliation struct {
-	WindowID      string
-	WindowIndex   int
-	Skipped       bool
-	SkipReason    string
-	State         WalkForwardWindowReconciliationState
-	ExecutionID   string
-	SelectionHash string
-	ResultHash    string
-	LatestEvent   string
-	UpdatedAt     time.Time
+	WindowID        string
+	WindowIndex     int
+	Skipped         bool
+	SkipReason      string
+	State           WalkForwardWindowReconciliationState
+	ExecutionID     string
+	SelectionHash   string
+	ResultHash      string
+	LatestEvent     string
+	UpdatedAt       time.Time
 	IntegrityDetail string
 }
 
