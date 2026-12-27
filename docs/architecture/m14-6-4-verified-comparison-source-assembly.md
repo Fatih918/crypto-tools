@@ -34,6 +34,10 @@ Each repository read verifies its own immutable record. The assembler performs i
 
 The comparison report repository remains the persistence authority. Its idempotent immutable store rejects a different artifact for the same experiment/cohort key.
 
+## API
+
+The API exposes `POST /api/v1/experiments/{experiment_id}/comparisons/assemble`. Its bounded JSON body accepts only a list of `{kind, id}` evidence references (`final_test` or `walk_forward_window_test`). Unknown fields, query parameters, malformed identifiers, and oversized bodies are rejected. The response returns the cohort and artifact fingerprints plus source count; it does not return client-controlled report content. Existing JSON and XLSX GET endpoints remain read-only.
+
 ## Explicit non-goals
 
 - No M13 backtest rerun.
@@ -44,4 +48,4 @@ The comparison report repository remains the persistence authority. Its idempote
 
 ## Acceptance still required
 
-The application service has unit coverage for successful assembly, missing evidence, foreign experiment evidence, and result-fingerprint mismatch. The milestone is not complete until PostgreSQL-backed acceptance verifies corrupted evidence, missing source records, input/result fingerprint mismatch, incompatible source identity, successful assembly, and idempotent replay. API exposure, if added later, must accept only immutable source identifiers and reuse this service without duplicating verification logic.
+The application service has unit coverage for successful assembly, missing evidence, foreign experiment evidence, and result-fingerprint mismatch. The milestone is not complete until PostgreSQL-backed acceptance verifies corrupted evidence, missing source records, input/result fingerprint mismatch, incompatible source identity, successful assembly, and idempotent replay. The POST API reuses this service and accepts only immutable source identifiers; it does not duplicate source verification logic.
