@@ -46,16 +46,16 @@ type WalkForwardWindowEvidenceManifest struct {
 
 // WalkForwardWindowReconciliation is one canonical schedule entry.
 type WalkForwardWindowReconciliation struct {
-	WindowID       string
-	WindowIndex    int
-	Skipped        bool
-	SkipReason     string
-	State          WalkForwardWindowReconciliationState
-	ExecutionID    string
-	SelectionHash  string
-	ResultHash     string
-	LatestEvent    string
-	UpdatedAt      time.Time
+	WindowID      string
+	WindowIndex   int
+	Skipped       bool
+	SkipReason    string
+	State         WalkForwardWindowReconciliationState
+	ExecutionID   string
+	SelectionHash string
+	ResultHash    string
+	LatestEvent   string
+	UpdatedAt     time.Time
 }
 
 // WalkForwardScheduleReconciliation is deterministic for identical verified
@@ -171,7 +171,7 @@ func ReconcileWalkForwardSchedule(
 	result := WalkForwardScheduleReconciliation{
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutableCount: len(schedule.Windows), SkippedCount: len(schedule.Skipped),
-		Counts: make(map[WalkForwardWindowReconciliationState]int),
+		Counts:  make(map[WalkForwardWindowReconciliationState]int),
 		Windows: make([]WalkForwardWindowReconciliation, 0, len(schedule.Windows)+len(schedule.Skipped)),
 	}
 	for _, window := range schedule.Windows {
