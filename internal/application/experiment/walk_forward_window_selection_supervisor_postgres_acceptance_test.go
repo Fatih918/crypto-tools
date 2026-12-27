@@ -79,7 +79,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		StepDuration:   windowDuration,
 		Ratios:         domainExperiment.DefaultSplitRatios(),
 		PurgeEmbargo: domainExperiment.PurgeEmbargoPolicy{
-			PurgeDuration:  time.Hour,
+			PurgeDuration:   time.Hour,
 			EmbargoDuration: time.Hour,
 		},
 	}
@@ -120,8 +120,8 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	candidates := []domainExperiment.TrialSelectionEvidence{{
 		TrialID: trial.ID, Ordinal: trial.Ordinal,
 		ParameterFingerprint: trial.ParameterFingerprint,
-		Status: domainExperiment.TrialSucceeded,
-		Train: &train, Validation: &validation,
+		Status:               domainExperiment.TrialSucceeded,
+		Train:                &train, Validation: &validation,
 	}}
 	artifact, err := domainExperiment.BuildWalkForwardWindowSelection(
 		schedule, schedule.Windows[0].ID, plan, policy, candidates,
@@ -233,9 +233,9 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		JobType:       jobType,
 		SchemaVersion: "cip.experiment.walk_forward.selection_preflight.v1",
 		Payload: map[string]any{
-			"experiment_id": experimentID,
+			"experiment_id":        experimentID,
 			"schedule_fingerprint": requestedScheduleFingerprint,
-			"window_id": requestedWindowID,
+			"window_id":            requestedWindowID,
 		},
 		CorrelationID:  experimentID,
 		IdempotencyKey: fmt.Sprintf("walk-forward-preflight:%s:%s", scenario, experimentID),
@@ -296,7 +296,6 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	}
 }
 
-
 // overwriteWalkForwardWindowSelectionPayload simulates privileged storage
 // corruption while restoring the append-only trigger before commit.
 func overwriteWalkForwardWindowSelectionPayload(
@@ -337,16 +336,16 @@ func overwriteWalkForwardWindowSelectionPayload(
 func rehashWalkForwardWindowSelection(artifact *domainExperiment.WalkForwardWindowSelection) error {
 	selection := artifact.SelectionArtifact
 	selectionPayload := struct {
-		SchemaVersion           int                                      `json:"schema_version"`
-		PlanFingerprint         string                                   `json:"plan_fingerprint"`
-		DatasetFingerprint      string                                   `json:"dataset_fingerprint"`
-		SourceSplitFingerprint  string                                   `json:"source_split_fingerprint"`
-		LeakageSafeSplit        domainExperiment.LeakageSafeSplit        `json:"leakage_safe_split"`
-		Policy                  domainExperiment.SelectionPolicy         `json:"policy"`
-		PolicyFingerprint       string                                   `json:"policy_fingerprint"`
-		CandidateSetFingerprint string                                   `json:"candidate_set_fingerprint"`
+		SchemaVersion           int                                            `json:"schema_version"`
+		PlanFingerprint         string                                         `json:"plan_fingerprint"`
+		DatasetFingerprint      string                                         `json:"dataset_fingerprint"`
+		SourceSplitFingerprint  string                                         `json:"source_split_fingerprint"`
+		LeakageSafeSplit        domainExperiment.LeakageSafeSplit              `json:"leakage_safe_split"`
+		Policy                  domainExperiment.SelectionPolicy               `json:"policy"`
+		PolicyFingerprint       string                                         `json:"policy_fingerprint"`
+		CandidateSetFingerprint string                                         `json:"candidate_set_fingerprint"`
 		Candidates              []domainExperiment.SelectionCandidateReference `json:"candidates"`
-		SelectionFingerprint    string                                   `json:"selection_fingerprint"`
+		SelectionFingerprint    string                                         `json:"selection_fingerprint"`
 	}{
 		selection.SchemaVersion, selection.PlanFingerprint, selection.DatasetFingerprint,
 		selection.SourceSplitFingerprint, selection.LeakageSafeSplit, selection.Policy,
@@ -361,17 +360,17 @@ func rehashWalkForwardWindowSelection(artifact *domainExperiment.WalkForwardWind
 	artifact.SelectionArtifact.Fingerprint = hex.EncodeToString(sum[:])
 
 	windowPayload := struct {
-		SchemaVersion               int                                      `json:"schema_version"`
-		ScheduleFingerprint         string                                   `json:"schedule_fingerprint"`
-		WindowID                    string                                   `json:"window_id"`
-		WindowIndex                 int                                      `json:"window_index"`
-		WindowRange                 domainBacktest.EvaluationRange          `json:"window_range"`
-		SourceSplitFingerprint      string                                   `json:"source_split_fingerprint"`
-		LeakageSafeSplitFingerprint string                                   `json:"leakage_safe_split_fingerprint"`
-		Identity                    domainExperiment.WalkForwardIdentity    `json:"identity"`
-		PlanFingerprint             string                                   `json:"plan_fingerprint"`
-		Selection                   domainExperiment.SelectionResult        `json:"selection"`
-		SelectionArtifact           domainExperiment.SelectionArtifact      `json:"selection_artifact"`
+		SchemaVersion               int                                  `json:"schema_version"`
+		ScheduleFingerprint         string                               `json:"schedule_fingerprint"`
+		WindowID                    string                               `json:"window_id"`
+		WindowIndex                 int                                  `json:"window_index"`
+		WindowRange                 domainBacktest.EvaluationRange       `json:"window_range"`
+		SourceSplitFingerprint      string                               `json:"source_split_fingerprint"`
+		LeakageSafeSplitFingerprint string                               `json:"leakage_safe_split_fingerprint"`
+		Identity                    domainExperiment.WalkForwardIdentity `json:"identity"`
+		PlanFingerprint             string                               `json:"plan_fingerprint"`
+		Selection                   domainExperiment.SelectionResult     `json:"selection"`
+		SelectionArtifact           domainExperiment.SelectionArtifact   `json:"selection_artifact"`
 	}{
 		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
