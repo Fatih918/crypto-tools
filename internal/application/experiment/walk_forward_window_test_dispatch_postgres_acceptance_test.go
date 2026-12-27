@@ -117,6 +117,11 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if len(first.Executions) != 2 || len(first.Jobs) != 2 {
 		t.Fatalf("dispatch produced executions/jobs = %d/%d, want 2/2", len(first.Executions), len(first.Jobs))
 	}
+	for index, execution := range first.Executions {
+		if execution.SelectedTrialID != plan.Trials[0].ID {
+			t.Fatalf("window execution %d did not map selected candidate to parent trial identity: %s", index, execution.SelectedTrialID)
+		}
+	}
 	for index, job := range first.Jobs {
 		ref, err := ParseWalkForwardWindowTestJob(job)
 		if err != nil {
