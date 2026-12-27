@@ -435,3 +435,4 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if failedLifecycle != "failed" {
 		t.Fatalf("permanent failure lifecycle = %q, want failed", failedLifecycle)
 	}
+}
