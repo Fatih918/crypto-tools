@@ -133,6 +133,9 @@ func ReconcileWalkForwardSchedule(
 		if err != nil || expectedFingerprint != execution.Fingerprint || execution.ID != "walk_forward_test_"+expectedFingerprint {
 			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s fingerprint mismatch", ErrInvalidExperiment, execution.ID)
 		}
+		if _, exists := executionToWindow[execution.ID]; exists {
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate execution ID %s", ErrInvalidExperiment, execution.ID)
+		}
 		executionByWindow[execution.WindowID] = execution
 		executionToWindow[execution.ID] = execution.WindowID
 	}
