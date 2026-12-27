@@ -27,9 +27,9 @@ func TestResearchComparisonAssemblyHandlerAcceptsOnlyEvidenceReferences(t *testi
 		result: app.AssembleResearchComparisonResult{
 			Created: true,
 			Artifact: domain.ResearchComparisonReportArtifact{
-				Cohort: domain.ResearchComparisonCohort{Fingerprint: strings.Repeat("a", 64)},
+				Cohort:      domain.ResearchComparisonCohort{Fingerprint: strings.Repeat("a", 64)},
 				Fingerprint: strings.Repeat("b", 64),
-				Report: domain.ResearchComparisonMetricsReport{SourceCount: 2},
+				Report:      domain.ResearchComparisonMetricsReport{SourceCount: 2},
 			},
 		},
 	}
