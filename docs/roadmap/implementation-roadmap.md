@@ -300,7 +300,7 @@ Implemented in PR #243:
 - Define a versioned, deterministic comparison cohort envelope for two or more immutable run/evidence references.
 - Require a shared compatibility identity covering exact strategy ID/version, implementation, dataset snapshot, scope, universe policy, execution assumptions, cost policy, portfolio policy, engine version, and metric policy.
 - Keep strategy parameter values and evaluation range outside the shared identity so distinct parameter trials and walk-forward windows can be compared, while requiring the same underlying dataset and execution semantics.
-- Require every source to carry valid input, result, and immutable evidence SHA-256 fingerprints; reject missing evidence, duplicate source IDs, malformed digests, and undersized cohorts.
+- Bind each source to the exact cohort compatibility-identity fingerprint and require valid input, result, and immutable evidence SHA-256 fingerprints; reject missing evidence, duplicate source IDs, malformed digests, and undersized cohorts.
 - Canonically order sources and fingerprint the cohort deterministically. This is a domain contract only: it does not calculate metrics, rank strategies, persist reports, or generate XLSX.
 
 **Exit:** incompatible source identities cannot enter one cohort; identical source sets produce the same cohort fingerprint regardless of input order; unit tests and full CI pass.
