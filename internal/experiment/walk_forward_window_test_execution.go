@@ -79,7 +79,7 @@ func BuildWalkForwardWindowTestExecution(
 	}
 	parentSelectedTrialID := ""
 	for ordinal, windowTrial := range windowPlan.Trials {
-		if windowTrial.ID == selected.TrialID {
+		if windowTrial.ID == selection.Selection.SelectedTrialID {
 			if ordinal >= len(plan.Trials) {
 				return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: selected window trial ordinal is outside parent plan", ErrInvalidExperiment)
 			}
