@@ -84,7 +84,7 @@ func ReconcilePersistedWalkForwardSchedule(
 		executionArtifacts = append(executionArtifacts, execution)
 
 		events, eventErr := executions.ListEvents(ctx, id)
-		if eventErr != nil {
+		if eventErr != nil && !errors.Is(eventErr, ErrWalkForwardWindowTestExecutionNotFound) {
 			return experiment.WalkForwardScheduleReconciliation{}, fmt.Errorf("integrity-read lifecycle for execution %s: %w", id, eventErr)
 		}
 		for _, event := range events {
