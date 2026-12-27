@@ -36,7 +36,7 @@ type ResearchComparisonMetricObservation struct {
 }
 type ResearchComparisonMetricSummary struct {
  Name ResearchComparisonMetricName `json:"name"`
- Status backtest.MetricAvailability
+ Status backtest.MetricAvailability `json:"status"`
  SampleCount int `json:"sample_count"`
  AvailableCount int `json:"available_count"`
  UnavailableCount int `json:"unavailable_count"`
@@ -47,7 +47,7 @@ type ResearchComparisonMetricSummary struct {
  Maximum string `json:"maximum"`
 }
 type ResearchComparisonMetricSeries struct {
- Name ResearchComparisonMetricName
+ Name ResearchComparisonMetricName `json:"name"`
  Observations []ResearchComparisonMetricObservation `json:"observations"`
  Summary ResearchComparisonMetricSummary `json:"summary"`
 }
