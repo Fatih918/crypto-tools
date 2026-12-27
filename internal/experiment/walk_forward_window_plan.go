@@ -74,3 +74,7 @@ func BuildWalkForwardWindowPlan(parent Plan, windowRange backtest.EvaluationRang
 	}
 	return windowPlan, nil
 }
+
+func sameWalkForwardRange(left, right backtest.EvaluationRange) bool {
+	return left.Start.Equal(right.Start) && left.End.Equal(right.End)
+}
