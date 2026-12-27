@@ -305,15 +305,16 @@ Implemented in PR #243:
 
 **Exit:** incompatible source identities cannot enter one cohort; identical source sets produce the same cohort fingerprint regardless of input order; unit tests and full CI pass.
 
-#### M14.6.2 — Evidence-derived comparison metrics (planned)
+#### M14.6.2 — Evidence-derived comparison metrics (in progress)
 
-- Load only integrity-verified M13 result/evidence sources admitted by M14.6.1.
-- Define versioned comparison metrics and explicit availability semantics; unavailable and undefined values must never be coerced to zero.
-- Compare net-of-cost return, trade count, expectancy, profit factor, drawdown depth/duration, exposure, benchmark context, and regime/window stability only where source evidence supports the calculation.
-- Preserve sample counts, accepted/rejected observations, date ranges, warnings, and execution assumptions alongside every metric.
-- Add exact formula/denominator definitions and minimum sample/coverage gates; no ranking or profitability language without sufficient evidence.
+- Build a deterministic, versioned comparison-metrics domain report from per-source M13 performance metrics admitted by M14.6.1; application adapters must load result/evidence records through integrity-verifying repositories before invoking it.
+- Bind every metric observation to the exact cohort source ID and input/result/evidence fingerprints; reject missing, extra, duplicate, or mismatched source records and incompatible metric policies.
+- Preserve explicit available, unavailable, and undefined states. An unavailable/undefined value must never be coerced to zero or included in numeric summaries.
+- Provide per-source observations and descriptive mean, median, minimum, maximum, and availability counts for net return, trade count, expectancy, profit factor, drawdown, exposure, benchmark/excess return, and average realized R.
+- Treat summaries as distributions of source observations only: do not pool equity curves, compound overlapping windows, combine trade counts into a synthetic portfolio, rank strategies, or make profitability claims.
+- Define metric formula/version and exact decimal rounding semantics; retain source count and availability coverage in every series.
 
-**Exit:** metrics are reproducible from persisted source evidence, and acceptance proves unavailable/undefined metrics remain distinct from numeric zero.
+**Exit:** identical cohort+source metric inputs reproduce the same report; source/evidence mismatch and invalid availability/value combinations fail closed; unavailable/undefined observations remain excluded from numeric summaries; unit tests and full CI pass.
 
 #### M14.6.3 — Durable comparison report and API (planned)
 
