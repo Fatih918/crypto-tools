@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 )
 
@@ -87,7 +88,7 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if created, err := selections.Store(ctx, experimentID, schedule.Fingerprint, selection, createdAt.Add(2*time.Minute)); err != nil || !created {
 		t.Fatalf("persist selection = (%v, %v), want (true, nil)", created, err)
 	}
-	execution, _, err := experiment.BuildWalkForwardWindowTestExecution(experimentID, schedule, schedule.Windows[0].ID, plan, selection)
+	execution, testInput, err := experiment.BuildWalkForwardWindowTestExecution(experimentID, schedule, schedule.Windows[0].ID, plan, selection)
 	if err != nil {
 		t.Fatalf("build canonical window test execution: %v", err)
 	}
@@ -108,6 +109,19 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if loaded.Fingerprint != execution.Fingerprint || loaded.InputFingerprint != execution.InputFingerprint ||
 		loaded.WindowID != execution.WindowID || loaded.SelectionFingerprint != selection.Fingerprint {
 		t.Fatalf("loaded execution differs from canonical identity: %+v", loaded)
+	}
+	runID := "123e4567-e89b-12d3-a456-426614174000"
+	runs, err := NewBacktestRunRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runs.Create(ctx, backtest.BacktestRunManifest{
+		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
+		RunID: runID, Input: testInput, InputFingerprint: execution.InputFingerprint,
+		Status: backtest.BacktestRunQueued, CreatedAt: createdAt.Add(4 * time.Minute),
+		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
+	}); err != nil {
+		t.Fatalf("persist M13 run required by lifecycle foreign key: %v", err)
 	}
 
 	tx, err := pool.Begin(ctx)
@@ -131,11 +145,11 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("queued event count = (%d, %v), want (1, nil)", queuedCount, err)
 	}
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: queuedAt.Add(time.Minute), BacktestRunID: "run-wf-test-1"}); err != nil {
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: queuedAt.Add(time.Minute), BacktestRunID: runID}); err != nil {
 		t.Fatalf("append running event: %v", err)
 	}
 	running, err := repository.LatestEventInTx(ctx, tx, execution.ID)
-	if err != nil || running.Type != "running" || running.AttemptNumber != 1 || running.BacktestRunID != "run-wf-test-1" {
+	if err != nil || running.Type != "running" || running.AttemptNumber != 1 || running.BacktestRunID != runID {
 		t.Fatalf("latest running event = (%+v, %v)", running, err)
 	}
 	if err := tx.Commit(ctx); err != nil {
