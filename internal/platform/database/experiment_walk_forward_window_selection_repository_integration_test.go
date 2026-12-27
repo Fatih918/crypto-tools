@@ -96,6 +96,15 @@ func TestExperimentWalkForwardWindowSelectionRepositoryPostgresIntegration(t *te
 		t.Fatalf("loaded artifact differs from persisted canonical selection: %+v", loaded)
 	}
 
+	// The schedule read model must preserve the selected-but-not-dispatched state.
+	reconciled, err := ReconcilePersistedWalkForwardSchedule(ctx, pool, experimentID, schedule.Fingerprint)
+	if err != nil {
+		t.Fatalf("reconcile persisted schedule after selection: %v", err)
+	}
+	if reconciled.ExecutableCount != 1 || reconciled.Counts[experiment.WalkForwardExecutionNotDispatched] != 1 {
+		t.Fatalf("selection was not reconciled as execution_not_dispatched: %+v", reconciled)
+	}
+
 	otherPolicy := policy
 	otherPolicy.ID = "different-window-selection-policy"
 	conflicting, err := experiment.BuildWalkForwardWindowSelection(
@@ -147,5 +156,8 @@ func TestExperimentWalkForwardWindowSelectionRepositoryPostgresIntegration(t *te
 	}
 	if _, err := repository.Get(ctx, experimentID, schedule.Fingerprint, schedule.Windows[0].ID); !errors.Is(err, ErrInvalidExperimentRecord) {
 		t.Fatalf("corrupted window-selection read error = %v, want ErrInvalidExperimentRecord", err)
+	}
+	if _, err := ReconcilePersistedWalkForwardSchedule(ctx, pool, experimentID, schedule.Fingerprint); !errors.Is(err, ErrInvalidExperimentRecord) {
+		t.Fatalf("reconciliation accepted corrupted selection: %v", err)
 	}
 }
