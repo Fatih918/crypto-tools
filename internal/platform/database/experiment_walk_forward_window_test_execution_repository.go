@@ -30,11 +30,17 @@ func NewExperimentWalkForwardWindowTestExecutionRepository(db experimentDB) (*Ex
 		return nil, errors.New("PostgreSQL database is required")
 	}
 	plans, err := NewExperimentRepository(db)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	schedules, err := NewExperimentWalkForwardScheduleRepository(db)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	selections, err := NewExperimentWalkForwardWindowSelectionRepository(db)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return &ExperimentWalkForwardWindowTestExecutionRepository{db: db, plans: plans, schedules: schedules, selections: selections}, nil
 }
 
@@ -51,11 +57,17 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Store(
 		return false, fmt.Errorf("%w: canonical experiment ID and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
 	}
 	schedule, err := r.schedules.Get(ctx, experimentID, execution.ScheduleFingerprint)
-	if err != nil { return false, fmt.Errorf("load canonical walk-forward schedule: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("load canonical walk-forward schedule: %w", err)
+	}
 	selection, err := r.selections.Get(ctx, experimentID, execution.ScheduleFingerprint, execution.WindowID)
-	if err != nil { return false, fmt.Errorf("integrity-read exact window selection: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("integrity-read exact window selection: %w", err)
+	}
 	plan, err := r.plans.Get(ctx, experimentID)
-	if err != nil { return false, fmt.Errorf("load immutable experiment plan: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("load immutable experiment plan: %w", err)
+	}
 	if err := experiment.ValidateWalkForwardWindowTestExecution(execution, schedule, plan, selection); err != nil {
 		return false, fmt.Errorf("%w: validate supplied window execution: %v", ErrInvalidExperimentRecord, err)
 	}
@@ -64,7 +76,9 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Store(
 	}
 
 	tx, err := r.db.Begin(ctx)
-	if err != nil { return false, fmt.Errorf("begin walk-forward test execution persistence: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("begin walk-forward test execution persistence: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_executions
 		(execution_id, experiment_id, schedule_fingerprint, window_id, window_index,
@@ -81,13 +95,17 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Store(
 		execution.SplitFingerprint, execution.LeakageSafeSplitFingerprint, execution.InputFingerprint,
 		execution.TestRange.Start, execution.TestRange.End, execution.CandleCount, execution.Fingerprint,
 		mustMarshalWalkForwardWindowTestExecution(execution), createdAt)
-	if err != nil { return false, fmt.Errorf("insert immutable walk-forward window test execution: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("insert immutable walk-forward window test execution: %w", err)
+	}
 	if tag.RowsAffected() == 1 {
 		if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_execution_events
 			(execution_id, attempt_number, event_type, occurred_at) VALUES ($1,0,'queued',$2)`, execution.ID, createdAt); err != nil {
 			return false, fmt.Errorf("append initial queued window execution event: %w", err)
 		}
-		if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit walk-forward window test execution: %w", err) }
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit walk-forward window test execution: %w", err)
+		}
 		return true, nil
 	}
 	var payload string
@@ -106,13 +124,19 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Store(
 		&payload, &storedFingerprint, &storedSelection, &storedPlan, &storedDataset, &storedStrategy,
 		&storedEngine, &storedMetric, &storedCost, &storedSplit, &storedLeakage, &storedInput,
 		&storedWindowID, &storedIndex, &storedStart, &storedEnd, &storedCandles)
-	if errors.Is(err, pgx.ErrNoRows) { return false, ErrWalkForwardWindowTestExecutionConflict }
-	if err != nil { return false, fmt.Errorf("read existing immutable window execution: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrWalkForwardWindowTestExecutionConflict
+	}
+	if err != nil {
+		return false, fmt.Errorf("read existing immutable window execution: %w", err)
+	}
 	var existing experiment.WalkForwardWindowTestExecution
 	if err := json.Unmarshal([]byte(payload), &existing); err != nil {
 		return false, fmt.Errorf("%w: decode existing window execution: %v", ErrInvalidExperimentRecord, err)
 	}
-	if !reflect.DeepEqual(existing, execution) { return false, ErrWalkForwardWindowTestExecutionConflict }
+	if !reflect.DeepEqual(existing, execution) {
+		return false, ErrWalkForwardWindowTestExecutionConflict
+	}
 	if storedFingerprint != existing.Fingerprint || storedSelection != existing.SelectionFingerprint ||
 		storedPlan != existing.PlanFingerprint || storedDataset != existing.DatasetFingerprint ||
 		storedStrategy != existing.StrategyFingerprint || storedEngine != existing.EngineVersion ||
@@ -126,29 +150,35 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Store(
 	if err := experiment.ValidateWalkForwardWindowTestExecution(existing, schedule, plan, selection); err != nil {
 		return false, fmt.Errorf("%w: existing window execution integrity failure: %v", ErrInvalidExperimentRecord, err)
 	}
-	if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit idempotent window execution read: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit idempotent window execution read: %w", err)
+	}
 	return false, nil
 }
 
 func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 	ctx context.Context, experimentID, scheduleFingerprint, executionID string,
 ) (experiment.WalkForwardWindowTestExecution, error) {
-	if r == nil || r.db == nil { return experiment.WalkForwardWindowTestExecution{}, errors.New("walk-forward window test execution repository is not initialized") }
+	if r == nil || r.db == nil {
+		return experiment.WalkForwardWindowTestExecution{}, errors.New("walk-forward window test execution repository is not initialized")
+	}
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
 		!isLowercaseSHA256(scheduleFingerprint) || strings.TrimSpace(executionID) != executionID || executionID == "" {
 		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: canonical experiment, schedule, and execution references are required", ErrInvalidExperimentRecord)
 	}
 	tx, err := r.db.Begin(ctx)
-	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("begin walk-forward test execution read: %w", err) }
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("begin walk-forward test execution read: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var payload string
 	var normalized struct {
-		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint string
-		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint string
+		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint      string
+		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint  string
 		SplitFingerprint, LeakageSafeSplitFingerprint, InputFingerprint, Fingerprint string
-		WindowIndex int
-		TestStart, TestEnd time.Time
-		CandleCount int64
+		WindowIndex                                                                  int
+		TestStart, TestEnd                                                           time.Time
+		CandleCount                                                                  int64
 	}
 	err = tx.QueryRow(ctx, `SELECT execution_payload::text, execution_id, window_id, window_index,
 		selection_fingerprint, plan_fingerprint, dataset_fingerprint, strategy_fingerprint,
@@ -163,8 +193,12 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 		&normalized.EngineVersion, &normalized.MetricVersion, &normalized.ExecutionCostFingerprint,
 		&normalized.SplitFingerprint, &normalized.LeakageSafeSplitFingerprint, &normalized.InputFingerprint,
 		&normalized.TestStart, &normalized.TestEnd, &normalized.CandleCount, &normalized.Fingerprint)
-	if errors.Is(err, pgx.ErrNoRows) { return experiment.WalkForwardWindowTestExecution{}, ErrWalkForwardWindowTestExecutionNotFound }
-	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("read immutable window test execution: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.WalkForwardWindowTestExecution{}, ErrWalkForwardWindowTestExecutionNotFound
+	}
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("read immutable window test execution: %w", err)
+	}
 	var stored experiment.WalkForwardWindowTestExecution
 	if err := json.Unmarshal([]byte(payload), &stored); err != nil {
 		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: decode persisted window execution: %v", ErrInvalidExperimentRecord, err)
@@ -181,15 +215,23 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: normalized execution columns differ from immutable payload", ErrInvalidExperimentRecord)
 	}
 	schedule, err := r.schedules.Get(ctx, experimentID, scheduleFingerprint)
-	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("integrity-read canonical schedule: %w", err) }
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("integrity-read canonical schedule: %w", err)
+	}
 	selection, err := r.selections.Get(ctx, experimentID, scheduleFingerprint, stored.WindowID)
-	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("integrity-read exact window selection: %w", err) }
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("integrity-read exact window selection: %w", err)
+	}
 	plan, err := r.plans.Get(ctx, experimentID)
-	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("read immutable experiment plan: %w", err) }
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("read immutable experiment plan: %w", err)
+	}
 	if err := experiment.ValidateWalkForwardWindowTestExecution(stored, schedule, plan, selection); err != nil {
 		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: persisted window execution integrity failure: %v", ErrInvalidExperimentRecord, err)
 	}
-	if err := tx.Commit(ctx); err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("commit window execution read: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("commit window execution read: %w", err)
+	}
 	return stored, nil
 }
 
@@ -203,8 +245,12 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) LatestEventInTx(
 		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, executionID).Scan(
 		&event.AttemptNumber, &event.Type, &event.OccurredAt, &event.ErrorCode,
 		&event.BacktestRunID, &event.ResultFingerprint)
-	if errors.Is(err, pgx.ErrNoRows) { return experiment.WalkForwardWindowTestExecutionEvent{}, ErrWalkForwardWindowTestExecutionNotFound }
-	if err != nil { return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("read latest window execution event: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.WalkForwardWindowTestExecutionEvent{}, ErrWalkForwardWindowTestExecutionNotFound
+	}
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("read latest window execution event: %w", err)
+	}
 	return event, nil
 }
 
@@ -212,18 +258,26 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) AppendEventInTx(
 	ctx context.Context, tx pgx.Tx, experimentID, scheduleFingerprint, executionID string,
 	next experiment.WalkForwardWindowTestExecutionEvent,
 ) error {
-	if r == nil || tx == nil { return errors.New("window execution repository and transaction are required") }
+	if r == nil || tx == nil {
+		return errors.New("window execution repository and transaction are required")
+	}
 	var persistedExperiment, persistedSchedule string
 	if err := tx.QueryRow(ctx, `SELECT experiment_id::text, schedule_fingerprint
 		FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND execution_id=$3 FOR UPDATE`,
 		experimentID, scheduleFingerprint, executionID).Scan(&persistedExperiment, &persistedSchedule); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return ErrWalkForwardWindowTestExecutionNotFound }
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrWalkForwardWindowTestExecutionNotFound
+		}
 		return fmt.Errorf("lock immutable window execution identity: %w", err)
 	}
 	previous, err := r.LatestEventInTx(ctx, tx, executionID)
-	if err != nil { return err }
-	if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_walk_forward_window_test_execution_events
 		(execution_id, attempt_number, event_type, occurred_at, error_code, backtest_run_id, result_fingerprint)
 		VALUES ($1,$2,$3,$4,NULLIF($5,''),NULLIF($6,''),NULLIF($7,''))`,
@@ -247,13 +301,19 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) LockRunningInTx(
 		FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND execution_id=$3 FOR UPDATE`,
 		experimentID, scheduleFingerprint, executionID).Scan(&storedSelection, &storedInput)
-	if errors.Is(err, pgx.ErrNoRows) { return ErrWalkForwardWindowTestExecutionNotFound }
-	if err != nil { return fmt.Errorf("lock walk-forward execution for finalization: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrWalkForwardWindowTestExecutionNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("lock walk-forward execution for finalization: %w", err)
+	}
 	if storedSelection != selectionFingerprint || storedInput != inputFingerprint {
 		return fmt.Errorf("%w: window execution differs from immutable selection or M13 input", ErrInvalidExperimentRecord)
 	}
 	latest, err := r.LatestEventInTx(ctx, tx, executionID)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if latest.Type != "running" || latest.AttemptNumber != attempt || latest.BacktestRunID != runID ||
 		latest.ErrorCode != "" || latest.ResultFingerprint != "" {
 		return fmt.Errorf("%w: latest window event is not the requested running attempt", ErrInvalidExperimentRecord)
