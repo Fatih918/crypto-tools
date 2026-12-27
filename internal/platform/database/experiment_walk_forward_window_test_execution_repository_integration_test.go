@@ -105,16 +105,13 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if created, err := repository.StoreInTx(ctx, dispatchTx, execution, createdAt.Add(3*time.Minute)); err != nil || !created {
 		t.Fatalf("persist execution in dispatch transaction = (%v, %v), want (true, nil)", created, err)
 	}
-	if err := repository.AppendEventInTx(ctx, dispatchTx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: createdAt.Add(3 * time.Minute)}); err != nil {
-		t.Fatalf("persist initial queued event in dispatch transaction: %v", err)
+	var initialQueuedCount int
+	if err := dispatchTx.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 AND event_type='queued'`, execution.ID).Scan(&initialQueuedCount); err != nil || initialQueuedCount != 1 {
+		t.Fatalf("StoreInTx queued event count = (%d, %v), want (1, nil)", initialQueuedCount, err)
 	}
 	if created, err := repository.StoreInTx(ctx, dispatchTx, execution, createdAt.Add(4*time.Minute)); err != nil || created {
 		t.Fatalf("idempotent execution replay = (%v, %v), want (false, nil)", created, err)
-	}
-	if err := repository.AppendEventInTx(ctx, dispatchTx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: createdAt.Add(4 * time.Minute)}); err != nil {
-		t.Fatalf("idempotent initial queued event replay in dispatch transaction: %v", err)
 	}
 	if err := dispatchTx.Commit(ctx); err != nil {
 		t.Fatalf("commit atomic execution and queue lifecycle admission: %v", err)
@@ -215,8 +212,8 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	}
 	queuedAt := queued.OccurredAt
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err != nil {
-		t.Fatalf("idempotent initial queued event replay: %v", err)
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(time.Minute)}); err == nil {
+		t.Fatal("duplicate queued lifecycle event was accepted")
 	}
 	var queuedCount int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_execution_events
@@ -231,9 +228,8 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if err != nil || running.Type != "running" || running.AttemptNumber != 1 || running.BacktestRunID != runID {
 		t.Fatalf("latest running event = (%+v, %v)", running, err)
 	}
-	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(2 * time.Minute)}); err != nil {
-		t.Fatalf("idempotent dispatch replay after lifecycle start: %v", err)
+	if created, err := repository.StoreInTx(ctx, tx, execution, queuedAt.Add(2*time.Minute)); err != nil || created {
+		t.Fatalf("idempotent dispatch identity replay after lifecycle start = (%v, %v), want (false, nil)", created, err)
 	}
 	afterReplay, err := repository.LatestEventInTx(ctx, tx, execution.ID)
 	if err != nil || afterReplay.Type != "running" || afterReplay.BacktestRunID != runID {
