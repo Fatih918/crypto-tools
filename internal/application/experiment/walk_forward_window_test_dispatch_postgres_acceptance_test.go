@@ -260,4 +260,4 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if queueStatus != "cancelled" || runStatus != string(domainBacktest.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
 		t.Fatalf("cancellation terminal states queue/run/lifecycle = %s/%s/%s", queueStatus, runStatus, lifecycleStatus)
 	}
-	}
+}
