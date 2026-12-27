@@ -172,8 +172,8 @@ func TestResearchComparisonAssemblerAcceptsWalkForwardEvidence(t *testing.T) {
 	runs := base.runs.(comparisonRunStub)
 	walkEvidence := comparisonWalkEvidenceStub{
 		"window-execution-b": {
-			ExecutionID:       "window-execution-b", ExperimentID: "experiment-1",
-			BacktestRunID:      "run-b", InputFingerprint: runs["run-b"].InputFingerprint,
+			ExecutionID: "window-execution-b", ExperimentID: "experiment-1",
+			BacktestRunID: "run-b", InputFingerprint: runs["run-b"].InputFingerprint,
 			ResultFingerprint: fpB, SHA256: strings.Repeat("f", 64),
 		},
 	}
