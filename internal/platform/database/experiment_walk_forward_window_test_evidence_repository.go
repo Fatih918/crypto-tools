@@ -117,15 +117,15 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) Get(ctx context.Cont
 		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: walk-forward evidence digest mismatch", ErrInvalidExperimentRecord)
 	}
 	var manifest struct {
-		SchemaVersion int `json:"schema_version"`
-		ExperimentID string `json:"experiment_id"`
-		ScheduleFingerprint string `json:"schedule_fingerprint"`
-		ExecutionID string `json:"execution_id"`
-		WindowID string `json:"window_id"`
+		SchemaVersion        int    `json:"schema_version"`
+		ExperimentID         string `json:"experiment_id"`
+		ScheduleFingerprint  string `json:"schedule_fingerprint"`
+		ExecutionID          string `json:"execution_id"`
+		WindowID             string `json:"window_id"`
 		SelectionFingerprint string `json:"selection_fingerprint"`
-		BacktestRunID string `json:"backtest_run_id"`
-		InputFingerprint string `json:"input_fingerprint"`
-		ResultFingerprint string `json:"result_fingerprint"`
+		BacktestRunID        string `json:"backtest_run_id"`
+		InputFingerprint     string `json:"input_fingerprint"`
+		ResultFingerprint    string `json:"result_fingerprint"`
 	}
 	if err := json.Unmarshal([]byte(payload), &manifest); err != nil {
 		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: decode walk-forward evidence manifest: %v", ErrInvalidExperimentRecord, err)
