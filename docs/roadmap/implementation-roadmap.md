@@ -615,3 +615,10 @@ Non-goals: cross-window aggregation or pooled ranking, adaptive/warm-start selec
 ### M14.5.5.5 — Walk-forward window evidence report API (implemented in this increment)
 
 Expose one completed window execution through a read-only API backed only by the immutable PostgreSQL evidence repository. The route binds experiment ID, schedule fingerprint, and execution ID; repository digest/manifest verification remains the source-of-truth integrity boundary. The endpoint does not rerun M13, resolve market data, recalculate metrics, synthesize incomplete windows, or aggregate across windows. Cross-window schedule reconciliation and XLSX output remain separate M14.5.5/M14.6 work.
+
+
+### M14.5.5.6 — Walk-forward schedule reconciliation contract (next increment)
+
+Define and implement a deterministic read model that reconciles every canonical executable/skipped schedule window with its persisted per-window selection, execution identity, lifecycle history, and immutable evidence manifest. The reconciler must use integrity-verified repository reads, preserve pending/not-dispatched/queued/running/succeeded/failed/cancelled/integrity-error distinctions, and fail closed on orphan, duplicate, cross-schedule, lifecycle, or evidence mismatches. Successful windows require both terminal-success lifecycle evidence and a matching verified immutable evidence manifest. Skipped windows remain separate with their canonical reasons. No M13 rerun, metric recomputation, cross-window performance aggregation, ranking, or XLSX output is included.
+
+The contract and acceptance boundary are specified in `docs/architecture/m14-5-5-6-walk-forward-schedule-reconciliation.md`. Required validation includes deterministic ordering/counts, every explicit state, skipped-window preservation, malformed or foreign artifacts, lifecycle transition integrity, success/evidence coupling, and PostgreSQL integration through the immutable repositories. The later schedule report API and XLSX presentation must consume this reconciled read model rather than duplicating reconciliation logic.
