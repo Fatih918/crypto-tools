@@ -109,6 +109,41 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 		window.LeakageSafeSplit, windowTrial, domainExperiment.PartitionTrain, executionFingerprint, "a")
 	validation := createTestStartSelectionEvidence(t, ctx, pool, experimentID, windowPlan,
 		window.LeakageSafeSplit, windowTrial, domainExperiment.PartitionValidation, executionFingerprint, "b")
+	makeEligible := func(evidence domainExperiment.PartitionSelectionEvidence, partition domainExperiment.PartitionName, sampleID string) domainExperiment.PartitionSelectionEvidence {
+		var usable domainExperiment.LeakageSafePartition
+		for _, candidate := range window.LeakageSafeSplit.Partitions {
+			if candidate.Name == partition {
+				usable = candidate
+				break
+			}
+		}
+		featureStart := usable.UsableRange.Start
+		featureEnd := featureStart.Add(time.Minute)
+		availableAt := featureEnd
+		outcomeEnd := availableAt.Add(time.Minute)
+		if usable.Name == "" || outcomeEnd.After(usable.UsableRange.End) {
+			t.Fatalf("partition %s usable range cannot contain worker acceptance sample", partition)
+		}
+		validated, err := domainExperiment.ValidateSampleWindows(window.LeakageSafeSplit, []domainExperiment.SampleWindow{{
+			SampleID: sampleID, Partition: partition,
+			FeatureRange: domainExperiment.UTCInterval{Start: featureStart, End: featureEnd},
+			AvailableAt: availableAt,
+			OutcomeRange: domainExperiment.UTCInterval{Start: availableAt, End: outcomeEnd},
+		}})
+		if err != nil {
+			t.Fatalf("validate %s worker acceptance sample: %v", partition, err)
+		}
+		evidence.SampleValidation = validated
+		evidence.Metrics.TradeCount = 1
+		evidence.Metrics.TradeMetricsStatus = domainBacktest.MetricAvailable
+		evidence.Metrics.ProfitFactorStatus = domainBacktest.MetricAvailable
+		evidence.Metrics.ProfitFactor = "1"
+		evidence.Metrics.NetExpectancyPerTrade = "0"
+		evidence.Metrics.AverageRealizedR = "0"
+		return evidence
+	}
+	train = makeEligible(train, domainExperiment.PartitionTrain, "walk-forward-train-"+experimentID)
+	validation = makeEligible(validation, domainExperiment.PartitionValidation, "walk-forward-validation-"+experimentID)
 	policy := domainExperiment.SelectionPolicy{
 		ID: "managed-walk-forward-worker-acceptance", Version: 1,
 		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
