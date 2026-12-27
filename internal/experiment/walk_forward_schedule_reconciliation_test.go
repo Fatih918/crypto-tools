@@ -41,12 +41,16 @@ func TestReconcileWalkForwardScheduleRejectsOrphanAndDuplicateArtifacts(t *testi
 	}
 }
 
-func TestReconcileWalkForwardScheduleRejectsExecutionWithoutLifecycle(t *testing.T) {
+func TestReconcileWalkForwardScheduleMarksExecutionWithoutLifecycleAsIntegrityError(t *testing.T) {
 	schedule := reconciliationScheduleFixture(t)
 	selection, execution := reconciliationArtifacts(schedule)
-	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
-		[]WalkForwardWindowTestExecution{execution}, nil, nil); err == nil {
-		t.Fatal("execution without lifecycle accepted")
+	got, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
+		[]WalkForwardWindowTestExecution{execution}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Windows[0].State != WalkForwardIntegrityError || got.Windows[0].IntegrityDetail == "" {
+		t.Fatalf("missing lifecycle was not marked as integrity_error: %+v", got.Windows[0])
 	}
 }
 
