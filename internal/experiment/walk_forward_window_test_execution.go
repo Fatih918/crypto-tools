@@ -64,7 +64,11 @@ func BuildWalkForwardWindowTestExecution(
 	if err := ValidatePersistedWalkForwardWindowSelection(selection, schedule, plan); err != nil {
 		return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: integrity-validated window selection required: %v", ErrInvalidExperiment, err)
 	}
-	selected, input, err := BuildTestPartitionExecution(plan, selection.SelectionArtifact)
+	windowPlan, err := BuildWalkForwardWindowPlan(plan, window.Range)
+	if err != nil {
+		return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: derive immutable window plan: %v", ErrInvalidExperiment, err)
+	}
+	selected, input, err := BuildTestPartitionExecution(windowPlan, selection.SelectionArtifact)
 	if err != nil {
 		return WalkForwardWindowTestExecution{}, backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: selected window candidate is not executable: %v", ErrInvalidExperiment, err)
 	}
