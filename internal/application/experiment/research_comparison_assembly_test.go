@@ -227,7 +227,8 @@ func TestResearchComparisonAssemblerFailsClosed(t *testing.T) {
 				}}, evidence
 			},
 			want: "incompatible with the comparison cohort",
-		},		{
+		},
+		{
 			name: "wrong experiment",
 			mutate: func(_ *ResearchComparisonAssembler, evidence comparisonFinalEvidenceStub) (AssembleResearchComparisonRequest, comparisonFinalEvidenceStub) {
 				value := evidence["evidence-a"]
