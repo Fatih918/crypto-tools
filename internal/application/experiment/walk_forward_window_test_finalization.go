@@ -25,6 +25,7 @@ type WalkForwardWindowTestSuccessRequest struct {
 	WindowID             string
 	SelectionFingerprint string
 	SelectedTrialID      string
+	DatasetFingerprint   string
 	InputFingerprint     string
 	Attempt              int
 	BacktestRunID        string
@@ -134,6 +135,9 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 	if request.Simulation.RunID != request.BacktestRunID {
 		return fmt.Errorf("%w: M13 result run ID differs from execution binding", ErrInvalidWalkForwardWindowTestFinalization)
 	}
+	if !isLowercaseSHA256(request.DatasetFingerprint) || request.Simulation.DatasetFingerprint != request.DatasetFingerprint {
+		return fmt.Errorf("%w: M13 result dataset fingerprint differs from immutable window execution", ErrInvalidWalkForwardWindowTestFinalization)
+	}
 	tx, err := s.beginner.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin successful window finalization: %w", err)
@@ -176,7 +180,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 		Metrics              domainBacktest.PerformanceMetrics `json:"metrics"`
 	}{1, request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.WindowID, request.SelectionFingerprint, request.SelectedTrialID,
 		request.InputFingerprint, request.BacktestRunID, request.Attempt, request.FinishedAt, resultFingerprint,
-		request.Simulation.DatasetFingerprint, len(request.Simulation.Trades), len(request.Simulation.Equity),
+		request.DatasetFingerprint, len(request.Simulation.Trades), len(request.Simulation.Equity),
 		len(request.Simulation.CarryRecords), len(request.Simulation.Rejections), request.Metrics})
 	if err != nil {
 		return fmt.Errorf("encode immutable window evidence: %w", err)
