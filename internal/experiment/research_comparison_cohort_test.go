@@ -81,3 +81,11 @@ func TestResearchComparisonIdentityRejectsIncompatibleIdentityInputs(t *testing.
 		t.Fatal("invalid cost identity was accepted")
 	}
 }
+
+func TestBuildResearchComparisonCohortRejectsForeignSourceIdentity(t *testing.T) {
+	sources := validResearchComparisonSources()
+	sources[0].IdentityFingerprint = strings.Repeat("9", 64)
+	if _, err := BuildResearchComparisonCohort(validResearchComparisonIdentity(), sources); err == nil {
+		t.Fatal("source with a foreign compatibility identity was accepted")
+	}
+}
