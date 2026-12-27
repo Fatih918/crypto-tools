@@ -113,6 +113,15 @@ func TestBuildValidationProtocolRejectsTemporalLeakage(t *testing.T) {
 			}},
 			finalTest: base.FinalTest,
 		},
+		{
+			name: "walk-forward validation overlaps prior test",
+			development: base.Development, validation: base.Validation,
+			walkForward: []WalkForwardEvaluationWindow{
+				{ID: "wf-01", TrainingRange: validationRange(15, 17), ValidationRange: validationRange(17, 18), TestRange: validationRange(18, 20)},
+				{ID: "wf-02", TrainingRange: validationRange(15, 19), ValidationRange: validationRange(19, 21), TestRange: validationRange(21, 23)},
+			},
+			finalTest: base.FinalTest,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
