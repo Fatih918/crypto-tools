@@ -75,19 +75,19 @@ func TestBuildValidationProtocolIsDeterministicAndSortsWalkForwardWindows(t *tes
 func TestBuildValidationProtocolRejectsTemporalLeakage(t *testing.T) {
 	base := validValidationProtocol(t)
 	tests := []struct {
-		name       string
+		name        string
 		development EvaluationWindow
-		validation EvaluationWindow
+		validation  EvaluationWindow
 		walkForward []WalkForwardEvaluationWindow
-		finalTest  EvaluationWindow
+		finalTest   EvaluationWindow
 	}{
 		{
-			name: "development overlaps validation",
+			name:        "development overlaps validation",
 			development: EvaluationWindow{ID: "development", Range: validationRange(1, 10)},
-			validation: base.Validation, walkForward: base.WalkForward, finalTest: base.FinalTest,
+			validation:  base.Validation, walkForward: base.WalkForward, finalTest: base.FinalTest,
 		},
 		{
-			name: "walk-forward overlaps validation",
+			name:        "walk-forward overlaps validation",
 			development: base.Development, validation: base.Validation,
 			walkForward: []WalkForwardEvaluationWindow{{
 				ID: "wf-01", TrainingRange: validationRange(14, 17),
@@ -96,7 +96,7 @@ func TestBuildValidationProtocolRejectsTemporalLeakage(t *testing.T) {
 			finalTest: base.FinalTest,
 		},
 		{
-			name: "walk-forward test overlaps final test",
+			name:        "walk-forward test overlaps final test",
 			development: base.Development, validation: base.Validation,
 			walkForward: []WalkForwardEvaluationWindow{{
 				ID: "wf-01", TrainingRange: validationRange(15, 17),
@@ -105,7 +105,7 @@ func TestBuildValidationProtocolRejectsTemporalLeakage(t *testing.T) {
 			finalTest: base.FinalTest,
 		},
 		{
-			name: "walk-forward train overlaps its validation",
+			name:        "walk-forward train overlaps its validation",
 			development: base.Development, validation: base.Validation,
 			walkForward: []WalkForwardEvaluationWindow{{
 				ID: "wf-01", TrainingRange: validationRange(15, 18),
@@ -114,7 +114,7 @@ func TestBuildValidationProtocolRejectsTemporalLeakage(t *testing.T) {
 			finalTest: base.FinalTest,
 		},
 		{
-			name: "walk-forward validation overlaps prior test",
+			name:        "walk-forward validation overlaps prior test",
 			development: base.Development, validation: base.Validation,
 			walkForward: []WalkForwardEvaluationWindow{
 				{ID: "wf-01", TrainingRange: validationRange(15, 17), ValidationRange: validationRange(17, 18), TestRange: validationRange(18, 20)},
