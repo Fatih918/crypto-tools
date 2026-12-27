@@ -174,7 +174,7 @@ func (p ValidationProtocol) validateStructure() error {
 		}
 		seenIDs[window.ID] = struct{}{}
 		ranges := []struct {
-			name string
+			name  string
 			value backtest.EvaluationRange
 		}{
 			{name: "training", value: window.TrainingRange},
@@ -230,12 +230,12 @@ func validateNamedEvaluationWindow(window EvaluationWindow, expectedID string, s
 func (p ValidationProtocol) calculateFingerprint() (string, error) {
 	payload := struct {
 		SchemaVersion        int                           `json:"schema_version"`
-		Version               string                        `json:"version"`
-		BaseInputFingerprint  string                        `json:"base_input_fingerprint"`
-		Development           EvaluationWindow              `json:"development"`
-		Validation            EvaluationWindow              `json:"validation"`
-		WalkForward           []WalkForwardEvaluationWindow `json:"walk_forward"`
-		FinalTest             EvaluationWindow              `json:"final_test"`
+		Version              string                        `json:"version"`
+		BaseInputFingerprint string                        `json:"base_input_fingerprint"`
+		Development          EvaluationWindow              `json:"development"`
+		Validation           EvaluationWindow              `json:"validation"`
+		WalkForward          []WalkForwardEvaluationWindow `json:"walk_forward"`
+		FinalTest            EvaluationWindow              `json:"final_test"`
 	}{
 		p.SchemaVersion, p.Version, p.BaseInputFingerprint,
 		p.Development, p.Validation, p.WalkForward, p.FinalTest,
@@ -249,15 +249,15 @@ func (p ValidationProtocol) calculateFingerprint() (string, error) {
 }
 
 type ValidationEvaluationManifest struct {
-	SchemaVersion       int                         `json:"schema_version"`
-	EvaluationID        string                      `json:"evaluation_id"`
-	ProtocolFingerprint string                      `json:"protocol_fingerprint"`
-	WindowID            string                      `json:"window_id"`
-	Role                ValidationWindowRole        `json:"role"`
-	Input               backtest.BacktestReproducibilityInput `json:"input"`
-	InputFingerprint    string                      `json:"input_fingerprint"`
-	ParameterFingerprint string                     `json:"parameter_fingerprint"`
-	Fingerprint         string                      `json:"fingerprint"`
+	SchemaVersion        int                                   `json:"schema_version"`
+	EvaluationID         string                                `json:"evaluation_id"`
+	ProtocolFingerprint  string                                `json:"protocol_fingerprint"`
+	WindowID             string                                `json:"window_id"`
+	Role                 ValidationWindowRole                  `json:"role"`
+	Input                backtest.BacktestReproducibilityInput `json:"input"`
+	InputFingerprint     string                                `json:"input_fingerprint"`
+	ParameterFingerprint string                                `json:"parameter_fingerprint"`
+	Fingerprint          string                                `json:"fingerprint"`
 }
 
 // BuildValidationEvaluationManifest creates the exact immutable M13 input for
@@ -383,4 +383,3 @@ func isValidationSHA256(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && strings.ToLower(value) == value && len(decoded) == sha256.Size
 }
-
