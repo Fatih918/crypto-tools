@@ -95,6 +95,6 @@ func (h *ResearchComparisonAssemblyHandler) ServeHTTP(w http.ResponseWriter, r *
 	writeJSON(w, status, researchComparisonAssemblyResponse{
 		ExperimentID: parts[0], CohortFingerprint: result.Artifact.Cohort.Fingerprint,
 		ArtifactFingerprint: result.Artifact.Fingerprint,
-		SourceCount: result.Artifact.Report.SourceCount, Created: result.Created,
+		SourceCount:         result.Artifact.Report.SourceCount, Created: result.Created,
 	})
 }
