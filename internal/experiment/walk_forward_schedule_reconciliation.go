@@ -55,7 +55,7 @@ type WalkForwardWindowReconciliation struct {
 	SelectionHash   string                               `json:"selection_fingerprint,omitempty"`
 	ResultHash      string                               `json:"result_fingerprint,omitempty"`
 	LatestEvent     string                               `json:"latest_event,omitempty"`
-	UpdatedAt       time.Time                           `json:"updated_at,omitempty"`
+	UpdatedAt       time.Time                            `json:"updated_at,omitempty"`
 	IntegrityDetail string                               `json:"integrity_detail,omitempty"`
 }
 
