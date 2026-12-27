@@ -127,7 +127,7 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 		validated, err := domainExperiment.ValidateSampleWindows(window.LeakageSafeSplit, []domainExperiment.SampleWindow{{
 			SampleID: sampleID, Partition: partition,
 			FeatureRange: domainExperiment.UTCInterval{Start: featureStart, End: featureEnd},
-			AvailableAt: availableAt,
+			AvailableAt:  availableAt,
 			OutcomeRange: domainExperiment.UTCInterval{Start: availableAt, End: outcomeEnd},
 		}})
 		if err != nil {
