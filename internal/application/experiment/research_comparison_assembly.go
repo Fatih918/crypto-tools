@@ -138,7 +138,14 @@ func (a *ResearchComparisonAssembler) Assemble(ctx context.Context, request Asse
 
 func researchComparisonIdentityFromManifest(manifest backtest.BacktestRunManifest) (domain.ResearchComparisonIdentity, error) {
 	input := manifest.Input
-	scopes := append([]backtest.InstrumentScope(nil), input.Scopes...)\n\tsort.Slice(scopes, func(i, j int) bool {\n\t\tif scopes[i].InstrumentID != scopes[j].InstrumentID { return scopes[i].InstrumentID < scopes[j].InstrumentID }\n\t\tif scopes[i].VenueID != scopes[j].VenueID { return scopes[i].VenueID < scopes[j].VenueID }\n\t\tif scopes[i].MarketType != scopes[j].MarketType { return scopes[i].MarketType < scopes[j].MarketType }\n\t\treturn scopes[i].Timeframe < scopes[j].Timeframe\n\t})\n\tscopeFingerprint, err := comparisonFingerprint(scopes); if err != nil { return domain.ResearchComparisonIdentity{}, err }
+	scopes := append([]backtest.InstrumentScope(nil), input.Scopes...)
+\tsort.Slice(scopes, func(i, j int) bool {
+\t\tif scopes[i].InstrumentID != scopes[j].InstrumentID { return scopes[i].InstrumentID < scopes[j].InstrumentID }
+\t\tif scopes[i].VenueID != scopes[j].VenueID { return scopes[i].VenueID < scopes[j].VenueID }
+\t\tif scopes[i].MarketType != scopes[j].MarketType { return scopes[i].MarketType < scopes[j].MarketType }
+\t\treturn scopes[i].Timeframe < scopes[j].Timeframe
+\t})
+\tscopeFingerprint, err := comparisonFingerprint(scopes); if err != nil { return domain.ResearchComparisonIdentity{}, err }
 	universeFingerprint, err := comparisonFingerprint(input.UniversePolicy); if err != nil { return domain.ResearchComparisonIdentity{}, err }
 	executionFingerprint, err := comparisonFingerprint(input.Execution); if err != nil { return domain.ResearchComparisonIdentity{}, err }
 	costFingerprint, err := comparisonFingerprint(struct{Trading backtest.TradingCostPolicy; Carry backtest.CarryCostPolicy}{input.TradingCosts,input.CarryCosts}); if err != nil { return domain.ResearchComparisonIdentity{}, err }
