@@ -217,6 +217,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		}
 		wantErr = database.ErrInvalidExperimentRecord
 		wantErrFragment = "malformed train evidence reference"
+	}
 
 	preflight, err := NewWalkForwardWindowSelectionPreflight(selections)
 	if err != nil {
