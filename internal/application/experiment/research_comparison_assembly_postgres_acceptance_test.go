@@ -1,6 +1,7 @@
 package experiment
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -249,15 +250,13 @@ func rewriteComparisonEvidenceForAcceptance(
 	recomputeDigest bool,
 ) database.TestPartitionEvidenceArtifact {
 	t.Helper()
-	var payload map[string]json.RawMessage
-	if err := json.Unmarshal(original.Payload, &payload); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(original.Payload))
+	decoder.UseNumber()
+	var payload map[string]any
+	if err := decoder.Decode(&payload); err != nil {
 		t.Fatal(err)
 	}
-	encodedValue, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	payload[field] = encodedValue
+	payload[field] = value
 	encodedPayload, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
