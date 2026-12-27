@@ -292,15 +292,36 @@ One PR must close the remaining M14.5.5.6 PostgreSQL acceptance gap and expose t
 
 **Exit:** PostgreSQL success/evidence reconciliation acceptance passes, the read-only endpoint returns the same verified domain read model, and all configured CI checks pass. Cross-window performance aggregation, pooled ranking, and XLSX remain outside this increment and belong to M14.6.
 
-### M14.6 — Research comparison and reporting (planned)
-- Define versioned report schemas for strategy/trial/window comparisons.
-- Compare net-of-cost return, trade count, expectancy, profit factor, drawdown depth/duration, exposure, benchmark context, and regime/window stability.
-- Include all attempted parameter combinations, failed/inconclusive trials, rejected sample counts, date ranges, data-quality warnings, and execution assumptions.
-- Keep unavailable metrics distinct from zero; require minimum sample/coverage rules and disclose uncertainty.
-- Persist report artifacts with source run/evidence fingerprints and deterministic generation metadata; support XLSX and bounded machine-readable exports.
-- PostgreSQL/API acceptance must prove every displayed metric and claim traces to persisted M13/M14 evidence and that incompatible runs cannot be silently compared.
-- **Exit:** reports are reproducible, disclose all trials and limitations, and cannot imply profitability from in-sample or low-sample results.
+### M14.6 — Research comparison and reporting (in progress)
 
+#### M14.6.1 — Evidence-backed comparison cohort identity (this increment)
+
+Implemented in PR #243:
+- Define a versioned, deterministic comparison cohort envelope for two or more immutable run/evidence references.
+- Require a shared compatibility identity covering exact strategy ID/version, implementation, dataset snapshot, scope, universe policy, execution assumptions, cost policy, portfolio policy, engine version, and metric policy.
+- Keep strategy parameter values and evaluation range outside the shared identity so distinct parameter trials and walk-forward windows can be compared, while requiring the same underlying dataset and execution semantics.
+- Require every source to carry valid input, result, and immutable evidence SHA-256 fingerprints; reject missing evidence, duplicate source IDs, malformed digests, and undersized cohorts.
+- Canonically order sources and fingerprint the cohort deterministically. This is a domain contract only: it does not calculate metrics, rank strategies, persist reports, or generate XLSX.
+
+**Exit:** incompatible source identities cannot enter one cohort; identical source sets produce the same cohort fingerprint regardless of input order; unit tests and full CI pass.
+
+#### M14.6.2 — Evidence-derived comparison metrics (planned)
+
+- Load only integrity-verified M13 result/evidence sources admitted by M14.6.1.
+- Define versioned comparison metrics and explicit availability semantics; unavailable and undefined values must never be coerced to zero.
+- Compare net-of-cost return, trade count, expectancy, profit factor, drawdown depth/duration, exposure, benchmark context, and regime/window stability only where source evidence supports the calculation.
+- Preserve sample counts, accepted/rejected observations, date ranges, warnings, and execution assumptions alongside every metric.
+- Add exact formula/denominator definitions and minimum sample/coverage gates; no ranking or profitability language without sufficient evidence.
+
+**Exit:** metrics are reproducible from persisted source evidence, and acceptance proves unavailable/undefined metrics remain distinct from numeric zero.
+
+#### M14.6.3 — Durable comparison report and API (planned)
+
+- Persist versioned report artifacts with source run/evidence fingerprints and deterministic generation metadata.
+- Add bounded read APIs and asynchronous XLSX generation using existing export/storage patterns; never rerun M13 from report endpoints or workers.
+- PostgreSQL/API acceptance must prove every displayed metric and claim traces to persisted M13/M14 evidence and incompatible runs cannot be silently compared.
+
+**Exit:** reports are reproducible, disclose all trials and limitations, and every displayed claim traces to verified evidence.
 ## Phase C — Product completion
 
 ### M15 — Advanced validation
