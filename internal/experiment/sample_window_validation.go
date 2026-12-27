@@ -276,7 +276,7 @@ func BuildTradeSampleWindows(
 	if simulation.DatasetFingerprint == "" || simulation.DatasetFingerprint != split.DatasetFingerprint {
 		return nil, fmt.Errorf("%w: simulation dataset fingerprint does not match leakage-safe split", ErrInvalidExperiment)
 	}
-\tif err := simulation.Validate(); err != nil {
+	if err := simulation.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: validate portfolio simulation result: %v", ErrInvalidExperiment, err)
 	}
 	if len(simulation.Trades) == 0 {
