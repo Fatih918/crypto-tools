@@ -10,7 +10,6 @@ import (
 
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
-	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -169,16 +168,9 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 		if _, err := s.executions.StoreInTx(ctx, tx, execution, request.CreatedAt); err != nil {
 			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist window execution %s: %w", execution.ID, err)
 		}
-		latest, err := s.executions.LatestEventInTx(ctx, tx, execution.ID)
-		if errors.Is(err, database.ErrWalkForwardWindowTestExecutionNotFound) {
-			if err := s.executions.AppendEventInTx(ctx, tx, request.ExperimentID, schedule.Fingerprint, execution.ID,
-				domain.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: request.CreatedAt}); err != nil {
-				return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist initial queued lifecycle event for %s: %w", execution.ID, err)
-			}
-		} else if err != nil {
-			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read window execution lifecycle %s: %w", execution.ID, err)
-		} else if latest.Type == "queued" && latest.AttemptNumber != 0 {
-			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("%w: persisted initial lifecycle event has invalid attempt", ErrInvalidWalkForwardWindowTestDispatch)
+		if err := s.executions.AppendEventInTx(ctx, tx, request.ExperimentID, schedule.Fingerprint, execution.ID,
+			domain.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: request.CreatedAt}); err != nil {
+			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist initial queued lifecycle event for %s: %w", execution.ID, err)
 		}
 		payload := map[string]any{
 			"experiment_id":        request.ExperimentID,
