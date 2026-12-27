@@ -172,7 +172,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	workerID := "walk-forward-window-acceptance-worker"
 	retryWorkerID := "walk-forward-window-acceptance-retry-worker"
 	claimedJob := first.Jobs[0]
-	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET priority=32767 WHERE id=$1`, claimedJob.ID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET priority=32767, available_at=NOW() WHERE id=$1`, claimedJob.ID); err != nil {
 		t.Fatalf("prioritize acceptance queue job: %v", err)
 	}
 	if err := queue.Cancel(ctx, first.Jobs[1].ID); err != nil {
