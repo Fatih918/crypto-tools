@@ -2,6 +2,8 @@ package experiment
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,9 +29,13 @@ func TestWalkForwardSelectionSupervisorPostgresRejectsPersistedTestPartitionEvid
 	runWalkForwardSelectionSupervisorPostgresAcceptance(t, "test-evidence")
 }
 
+func TestWalkForwardSelectionSupervisorPostgresRejectsFutureWindowM13RunReference(t *testing.T) {
+	runWalkForwardSelectionSupervisorPostgresAcceptance(t, "future-m13-evidence")
+}
+
 func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario string) {
 	t.Helper()
-	if scenario != "cross-window" && scenario != "future-window" && scenario != "test-evidence" {
+	if scenario != "cross-window" && scenario != "future-window" && scenario != "test-evidence" && scenario != "future-m13-evidence" {
 		t.Fatalf("unsupported walk-forward supervisor acceptance scenario %q", scenario)
 	}
 
@@ -92,22 +98,29 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	}
 
 	policy := domainExperiment.SelectionPolicy{
-		ID:             "walk-forward-supervisor-acceptance",
-		Version:         1,
-		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction:       domainExperiment.SelectionMaximize,
-		MinTrainSamples: 1,
+		ID:                   "walk-forward-supervisor-acceptance",
+		Version:              1,
+		PrimaryMetric:        domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:            domainExperiment.SelectionMaximize,
+		MinTrainSamples:      1,
 		MinValidationSamples: 1,
 	}
-	candidates := make([]domainExperiment.TrialSelectionEvidence, 0, plan.TrialCount)
-	for _, trial := range plan.Trials {
-		candidates = append(candidates, domainExperiment.TrialSelectionEvidence{
-			TrialID: trial.ID, Ordinal: trial.Ordinal,
-			ParameterFingerprint: trial.ParameterFingerprint,
-			Status: domainExperiment.TrialFailed,
-			FailureReason: "acceptance fixture intentionally has no eligible M13 evidence",
-		})
-	}
+	trial := plan.Trials[0]
+	executionFingerprint := testStartExecutionAssumptionsFingerprint(t, plan.BaseInput)
+	train := createTestStartSelectionEvidence(
+		t, ctx, pool, experimentID, plan, schedule.Windows[0].LeakageSafeSplit,
+		trial, domainExperiment.PartitionTrain, executionFingerprint, "a",
+	)
+	validation := createTestStartSelectionEvidence(
+		t, ctx, pool, experimentID, plan, schedule.Windows[0].LeakageSafeSplit,
+		trial, domainExperiment.PartitionValidation, executionFingerprint, "b",
+	)
+	candidates := []domainExperiment.TrialSelectionEvidence{{
+		TrialID: trial.ID, Ordinal: trial.Ordinal,
+		ParameterFingerprint: trial.ParameterFingerprint,
+		Status: domainExperiment.TrialSucceeded,
+		Train: &train, Validation: &validation,
+	}}
 	artifact, err := domainExperiment.BuildWalkForwardWindowSelection(
 		schedule, schedule.Windows[0].ID, plan, policy, candidates,
 	)
@@ -125,6 +138,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	requestedScheduleFingerprint := schedule.Fingerprint
 	requestedWindowID := schedule.Windows[0].ID
 	var wantErr error
+	wantErrFragment := ""
 	switch scenario {
 	case "cross-window":
 		foreignIdentity := identity
@@ -144,7 +158,7 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		requestedWindowID = foreignSchedule.Windows[0].ID
 		wantErr = database.ErrWalkForwardWindowSelectionNotFound
 
-	case "future-window":
+	case "future-window", "future-m13-evidence":
 		futureRange := plan.BaseInput.Range
 		futureRange.End = futureRange.End.Add(windowDuration)
 		futureSchedule, buildErr := domainExperiment.BuildWalkForwardSchedule(
@@ -159,68 +173,48 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 		if created, storeErr := schedules.Store(ctx, experimentID, futureSchedule, now.Add(3*time.Minute)); storeErr != nil || !created {
 			t.Fatalf("persist future schedule = (%v, %v), want (true, nil)", created, storeErr)
 		}
-		requestedScheduleFingerprint = futureSchedule.Fingerprint
-		requestedWindowID = futureSchedule.Windows[1].ID
-		wantErr = database.ErrWalkForwardWindowSelectionNotFound
+		if scenario == "future-window" {
+			requestedScheduleFingerprint = futureSchedule.Fingerprint
+			requestedWindowID = futureSchedule.Windows[1].ID
+			wantErr = database.ErrWalkForwardWindowSelectionNotFound
+			break
+		}
 
-	case "test-evidence":
-		var payload map[string]any
-		encoded, marshalErr := json.Marshal(artifact)
-		if marshalErr != nil {
-			t.Fatalf("encode valid window selection fixture: %v", marshalErr)
+		futureInput := input
+		futureInput.Dataset.ID = input.Dataset.ID + "-future-window"
+		futureInput.Range = futureSchedule.Windows[1].Range
+		futurePlan, planErr := domainExperiment.BuildPlan(trialStartTestDefinition(), futureInput, []domainExperiment.ParameterGridDimension{
+			{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
+			{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
+		}, 100, domainExperiment.DefaultResourceLimits())
+		if planErr != nil {
+			t.Fatalf("build future-window M13 plan: %v", planErr)
 		}
-		if err := json.Unmarshal(encoded, &payload); err != nil {
-			t.Fatalf("decode valid window selection fixture: %v", err)
+		futureTrain := createTestStartSelectionEvidence(
+			t, ctx, pool, experimentID, futurePlan, futureSchedule.Windows[1].LeakageSafeSplit,
+			futurePlan.Trials[0], domainExperiment.PartitionTrain,
+			testStartExecutionAssumptionsFingerprint(t, futurePlan.BaseInput), "a",
+		)
+		artifact.SelectionArtifact.Candidates[0].Train.RunID = futureTrain.RunID
+		if err := rehashWalkForwardWindowSelection(&artifact); err != nil {
+			t.Fatalf("rehash future-window evidence corruption: %v", err)
 		}
-		selectionArtifact, ok := payload["selection_artifact"].(map[string]any)
-		if !ok {
-			t.Fatal("window selection payload has no embedded selection artifact")
-		}
-		candidateRefs, ok := selectionArtifact["candidates"].([]any)
-		if !ok || len(candidateRefs) == 0 {
-			t.Fatal("window selection payload has no candidate references")
-		}
-		candidateRef, ok := candidateRefs[0].(map[string]any)
-		if !ok {
-			t.Fatal("window selection candidate reference has an unexpected shape")
-		}
-		candidateRef["train"] = map[string]any{
-			"partition": string(domainExperiment.PartitionTest),
-			"run_id": "out-of-band-test-partition-run",
-			"result_fingerprint": strings.Repeat("a", 64),
-			"input_fingerprint": strings.Repeat("b", 64),
-			"sample_validation_fingerprint": strings.Repeat("c", 64),
-			"accepted_samples": 1,
-			"rejected_samples": 0,
-		}
-		corruptedPayload, marshalErr := json.Marshal(payload)
-		if marshalErr != nil {
-			t.Fatalf("encode corrupted test-evidence fixture: %v", marshalErr)
-		}
-		tx, beginErr := pool.Begin(ctx)
-		if beginErr != nil {
-			t.Fatalf("begin privileged test-evidence corruption: %v", beginErr)
-		}
-		defer func() { _ = tx.Rollback(context.Background()) }()
-		if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
-			DISABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
-			t.Fatalf("temporarily disable immutable selection trigger: %v", err)
-		}
-		if _, err := tx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_selections
-			SET artifact_payload=$1::jsonb
-			WHERE experiment_id=$2 AND schedule_fingerprint=$3 AND window_id=$4`,
-			string(corruptedPayload), experimentID, schedule.Fingerprint, requestedWindowID); err != nil {
-			t.Fatalf("inject persisted test-partition evidence: %v", err)
-		}
-		if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
-			ENABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
-			t.Fatalf("restore immutable selection trigger: %v", err)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			t.Fatalf("commit privileged test-evidence corruption: %v", err)
+		if err := overwriteWalkForwardWindowSelectionPayload(ctx, pool, experimentID, schedule.Fingerprint, schedule.Windows[0].ID, artifact); err != nil {
+			t.Fatalf("persist future-window M13 evidence substitution: %v", err)
 		}
 		wantErr = database.ErrInvalidExperimentRecord
-	}
+		wantErrFragment = "M13 run"
+
+	case "test-evidence":
+		artifact.SelectionArtifact.Candidates[0].Train.Partition = domainExperiment.PartitionTest
+		if err := rehashWalkForwardWindowSelection(&artifact); err != nil {
+			t.Fatalf("rehash test-partition evidence corruption: %v", err)
+		}
+		if err := overwriteWalkForwardWindowSelectionPayload(ctx, pool, experimentID, schedule.Fingerprint, schedule.Windows[0].ID, artifact); err != nil {
+			t.Fatalf("persist test-partition evidence corruption: %v", err)
+		}
+		wantErr = database.ErrInvalidExperimentRecord
+		wantErrFragment = "malformed train evidence reference"
 
 	preflight, err := NewWalkForwardWindowSelectionPreflight(selections)
 	if err != nil {
@@ -271,8 +265,8 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	if !errors.Is(runErr, wantErr) {
 		t.Fatalf("supervisor error = %v, want %v", runErr, wantErr)
 	}
-	if scenario == "test-evidence" && !strings.Contains(runErr.Error(), "unsuccessful candidate") {
-		t.Fatalf("test-partition evidence rejection did not identify invalid candidate evidence: %v", runErr)
+	if wantErrFragment != "" && !strings.Contains(runErr.Error(), wantErrFragment) {
+		t.Fatalf("preflight rejection = %v, want evidence failure containing %q", runErr, wantErrFragment)
 	}
 
 	if handler.executeCalls != 0 || handler.successCalls != 0 ||
@@ -297,4 +291,97 @@ func runWalkForwardSelectionSupervisorPostgresAcceptance(t *testing.T, scenario 
 	if evidenceRows != 1 {
 		t.Fatalf("persisted base window-selection evidence rows = %d, want 1", evidenceRows)
 	}
+}
+
+
+// overwriteWalkForwardWindowSelectionPayload simulates privileged storage
+// corruption while restoring the append-only trigger before commit.
+func overwriteWalkForwardWindowSelectionPayload(
+	ctx context.Context,
+	pool interface {
+		Begin(context.Context) (pgx.Tx, error)
+	},
+	experimentID, scheduleFingerprint, windowID string,
+	artifact domainExperiment.WalkForwardWindowSelection,
+) error {
+	encoded, err := json.Marshal(artifact)
+	if err != nil {
+		return fmt.Errorf("marshal corrupted walk-forward selection: %w", err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin privileged artifact mutation: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
+		DISABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
+		return fmt.Errorf("disable immutable selection trigger: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_selections
+		SET artifact_payload=$1::jsonb
+		WHERE experiment_id=$2 AND schedule_fingerprint=$3 AND window_id=$4`,
+		string(encoded), experimentID, scheduleFingerprint, windowID); err != nil {
+		return fmt.Errorf("write corrupted selection payload: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
+		ENABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
+		return fmt.Errorf("restore immutable selection trigger: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit corrupted selection payload: %w", err)
+	}
+	return nil
+}
+
+func rehashWalkForwardWindowSelection(artifact *domainExperiment.WalkForwardWindowSelection) error {
+	selection := artifact.SelectionArtifact
+	selectionPayload := struct {
+		SchemaVersion           int                                      `json:"schema_version"`
+		PlanFingerprint         string                                   `json:"plan_fingerprint"`
+		DatasetFingerprint      string                                   `json:"dataset_fingerprint"`
+		SourceSplitFingerprint  string                                   `json:"source_split_fingerprint"`
+		LeakageSafeSplit        domainExperiment.LeakageSafeSplit        `json:"leakage_safe_split"`
+		Policy                  domainExperiment.SelectionPolicy         `json:"policy"`
+		PolicyFingerprint       string                                   `json:"policy_fingerprint"`
+		CandidateSetFingerprint string                                   `json:"candidate_set_fingerprint"`
+		Candidates              []domainExperiment.SelectionCandidateReference `json:"candidates"`
+		SelectionFingerprint    string                                   `json:"selection_fingerprint"`
+	}{
+		selection.SchemaVersion, selection.PlanFingerprint, selection.DatasetFingerprint,
+		selection.SourceSplitFingerprint, selection.LeakageSafeSplit, selection.Policy,
+		selection.PolicyFingerprint, selection.CandidateSetFingerprint,
+		selection.Candidates, selection.Selection.Fingerprint,
+	}
+	encoded, err := json.Marshal(selectionPayload)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(encoded)
+	artifact.SelectionArtifact.Fingerprint = hex.EncodeToString(sum[:])
+
+	windowPayload := struct {
+		SchemaVersion               int                                      `json:"schema_version"`
+		ScheduleFingerprint         string                                   `json:"schedule_fingerprint"`
+		WindowID                    string                                   `json:"window_id"`
+		WindowIndex                 int                                      `json:"window_index"`
+		WindowRange                 domainBacktest.EvaluationRange          `json:"window_range"`
+		SourceSplitFingerprint      string                                   `json:"source_split_fingerprint"`
+		LeakageSafeSplitFingerprint string                                   `json:"leakage_safe_split_fingerprint"`
+		Identity                    domainExperiment.WalkForwardIdentity    `json:"identity"`
+		PlanFingerprint             string                                   `json:"plan_fingerprint"`
+		Selection                   domainExperiment.SelectionResult        `json:"selection"`
+		SelectionArtifact           domainExperiment.SelectionArtifact      `json:"selection_artifact"`
+	}{
+		artifact.SchemaVersion, artifact.ScheduleFingerprint, artifact.WindowID,
+		artifact.WindowIndex, artifact.WindowRange, artifact.SourceSplitFingerprint,
+		artifact.LeakageSafeSplitFingerprint, artifact.Identity, artifact.PlanFingerprint,
+		artifact.Selection, artifact.SelectionArtifact,
+	}
+	encoded, err = json.Marshal(windowPayload)
+	if err != nil {
+		return err
+	}
+	sum = sha256.Sum256(encoded)
+	artifact.Fingerprint = hex.EncodeToString(sum[:])
+	return nil
 }
