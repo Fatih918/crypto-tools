@@ -46,17 +46,17 @@ type WalkForwardWindowEvidenceManifest struct {
 
 // WalkForwardWindowReconciliation is one canonical schedule entry.
 type WalkForwardWindowReconciliation struct {
-	WindowID        string                              `json:"window_id,omitempty"`
-	WindowIndex     int                                 `json:"window_index"`
-	Skipped         bool                                `json:"skipped,omitempty"`
-	SkipReason      string                              `json:"skip_reason,omitempty"`
+	WindowID        string                               `json:"window_id,omitempty"`
+	WindowIndex     int                                  `json:"window_index"`
+	Skipped         bool                                 `json:"skipped,omitempty"`
+	SkipReason      string                               `json:"skip_reason,omitempty"`
 	State           WalkForwardWindowReconciliationState `json:"state"`
-	ExecutionID     string                              `json:"execution_id,omitempty"`
-	SelectionHash   string                              `json:"selection_fingerprint,omitempty"`
-	ResultHash      string                              `json:"result_fingerprint,omitempty"`
-	LatestEvent     string                              `json:"latest_event,omitempty"`
+	ExecutionID     string                               `json:"execution_id,omitempty"`
+	SelectionHash   string                               `json:"selection_fingerprint,omitempty"`
+	ResultHash      string                               `json:"result_fingerprint,omitempty"`
+	LatestEvent     string                               `json:"latest_event,omitempty"`
 	UpdatedAt       time.Time                           `json:"updated_at,omitempty"`
-	IntegrityDetail string                              `json:"integrity_detail,omitempty"`
+	IntegrityDetail string                               `json:"integrity_detail,omitempty"`
 }
 
 // WalkForwardScheduleReconciliation is deterministic for identical verified
