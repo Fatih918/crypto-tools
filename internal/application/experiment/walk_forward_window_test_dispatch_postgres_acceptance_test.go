@@ -309,10 +309,16 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
 		SelectionFingerprint: successStart.SelectionFingerprint,
-		SelectedTrialID:      successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
+		SelectedTrialID:      successStart.SelectedTrialID, DatasetFingerprint: first.Executions[1].DatasetFingerprint,
+		InputFingerprint: successStart.InputFingerprint,
 		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
 		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
 		Simulation: simulation, Metrics: metrics,
+	}
+	mismatchedDatasetRequest := staleRequest
+	mismatchedDatasetRequest.DatasetFingerprint = strings.Repeat("d", 64)
+	if err := finalization.FinalizeSuccess(ctx, mismatchedDatasetRequest); err == nil {
+		t.Fatal("successful finalization accepted an M13 result from a different dataset identity")
 	}
 	if err := finalization.FinalizeSuccess(ctx, staleRequest); err == nil {
 		t.Fatal("successful finalization accepted a worker whose lease ownership was revoked")
