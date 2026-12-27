@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -379,4 +378,3 @@ func isValidationSHA256(value string) bool {
 	return err == nil && strings.ToLower(value) == value && len(decoded) == sha256.Size
 }
 
-var _ = errors.New
