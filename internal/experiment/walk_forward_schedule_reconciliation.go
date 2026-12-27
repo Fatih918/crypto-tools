@@ -102,7 +102,7 @@ func ReconcileWalkForwardSchedule(
 		if _, exists := selectionByWindow[selection.WindowID]; exists {
 			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: duplicate selection for window %s", ErrInvalidExperiment, selection.WindowID)
 		}
-		if selection.Fingerprint == "" || !isLowerSHA256(selection.Fingerprint) {
+		if selection.Fingerprint == "" || !isLowerSHA256(selection.Fingerprint) || selection.WindowIndex != windows[selection.WindowID].Index || selection.Identity != schedule.Identity {
 			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: invalid selection fingerprint for window %s", ErrInvalidExperiment, selection.WindowID)
 		}
 		selectionByWindow[selection.WindowID] = selection
@@ -156,7 +156,7 @@ func ReconcileWalkForwardSchedule(
 		}
 		if manifest.ExperimentID != experimentID || manifest.ScheduleFingerprint != schedule.Fingerprint ||
 			manifest.WindowID != windowID || manifest.SelectionFingerprint != selection.Fingerprint ||
-			manifest.BacktestRunID == "" || manifest.BacktestRunID != execution.ID && manifest.BacktestRunID == "" ||
+			manifest.BacktestRunID == "" ||
 			manifest.InputFingerprint != execution.InputFingerprint ||
 			!isLowerSHA256(manifest.ResultFingerprint) || !isLowerSHA256(manifest.SHA256) ||
 			manifest.SchemaVersion <= 0 {
