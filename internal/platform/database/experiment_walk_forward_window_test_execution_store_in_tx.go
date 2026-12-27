@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
@@ -21,26 +20,13 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 	if r == nil || r.db == nil || tx == nil {
 		return false, errors.New("window execution repository and transaction are required")
 	}
-	if strings.TrimSpace(execution.ExperimentID) != execution.ExperimentID || execution.ExperimentID == "" ||
-		execution.ID == "" || execution.Fingerprint == "" ||
+	if execution.ExperimentID == "" || execution.ID == "" || execution.Fingerprint == "" ||
 		createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: complete execution identity and explicit UTC timestamp are required", ErrInvalidExperimentRecord)
 	}
-	schedule, err := r.schedules.Get(ctx, execution.ExperimentID, execution.ScheduleFingerprint)
-	if err != nil {
-		return false, fmt.Errorf("load canonical schedule before transactional execution store: %w", err)
-	}
-	selection, err := r.selections.Get(ctx, execution.ExperimentID, execution.ScheduleFingerprint, execution.WindowID)
-	if err != nil {
-		return false, fmt.Errorf("integrity-read exact selection before transactional execution store: %w", err)
-	}
-	plan, err := r.plans.Get(ctx, execution.ExperimentID)
-	if err != nil {
-		return false, fmt.Errorf("load immutable plan before transactional execution store: %w", err)
-	}
-	if err := experiment.ValidateWalkForwardWindowTestExecution(execution, schedule, plan, selection); err != nil {
-		return false, fmt.Errorf("%w: validate transactional execution identity: %v", ErrInvalidExperimentRecord, err)
-	}
+	// The caller must build this value from integrity-read immutable authorities
+	// before opening its transaction. Store performs the full canonical rebuild;
+	// this transaction-scoped method verifies identity replay and normalized data.
 	payload, err := json.Marshal(execution)
 	if err != nil {
 		return false, fmt.Errorf("marshal walk-forward execution: %w", err)
