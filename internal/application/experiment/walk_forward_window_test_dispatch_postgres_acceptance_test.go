@@ -80,9 +80,10 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	}
 	for index, window := range schedule.Windows {
 		suffix := string(rune('a' + index))
-		train := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, window.LeakageSafeSplit,
+		evidenceExperimentID := experimentID + "-window-" + suffix
+		train := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, plan, window.LeakageSafeSplit,
 			trial, domainExperiment.PartitionTrain, executionFingerprint, suffix)
-		validation := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, window.LeakageSafeSplit,
+		validation := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, plan, window.LeakageSafeSplit,
 			trial, domainExperiment.PartitionValidation, executionFingerprint, suffix)
 		candidates := []domainExperiment.TrialSelectionEvidence{{
 			TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
