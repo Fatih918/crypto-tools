@@ -133,7 +133,7 @@ func ReconcileWalkForwardSchedule(
 			!isLowerSHA256(execution.PlanFingerprint) ||
 			execution.InputFingerprint == "" || !isLowerSHA256(execution.InputFingerprint) ||
 			execution.ID == "" || execution.Fingerprint == "" || !isLowerSHA256(execution.Fingerprint) {
-			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s differs from canonical window or selection", ErrInvalidExperiment)
+			return WalkForwardScheduleReconciliation{}, fmt.Errorf("%w: execution %s differs from canonical window or selection", ErrInvalidExperiment, execution.ID)
 		}
 		expectedFingerprint, err := fingerprintWalkForwardWindowTestExecution(execution)
 		if err != nil || expectedFingerprint != execution.Fingerprint || execution.ID != "walk_forward_test_"+expectedFingerprint {
