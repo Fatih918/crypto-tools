@@ -58,12 +58,12 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) StoreInTx(
 	}
 	var existingPayload string
 	var normalized struct {
-		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint string
-		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint string
+		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint      string
+		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint  string
 		SplitFingerprint, LeakageSafeSplitFingerprint, InputFingerprint, Fingerprint string
-		WindowIndex int
-		TestStart, TestEnd time.Time
-		CandleCount int64
+		WindowIndex                                                                  int
+		TestStart, TestEnd                                                           time.Time
+		CandleCount                                                                  int64
 	}
 	err = tx.QueryRow(ctx, `SELECT execution_payload::text, execution_id, window_id, window_index,
 		selection_fingerprint, plan_fingerprint, dataset_fingerprint, strategy_fingerprint,
