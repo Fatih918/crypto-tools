@@ -8,6 +8,7 @@ import (
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestResearchComparisonAssemblerPostgresAcceptance(t *testing.T) {
@@ -116,27 +117,14 @@ func TestResearchComparisonAssemblerPostgresAcceptance(t *testing.T) {
 func newAdditionalTestPartitionFinalizationFixture(
 	t *testing.T,
 	ctx context.Context,
-	pool interface {
-		Begin(context.Context) (pgx.Tx, error)
-	},
+	pool *pgxpool.Pool,
 	base testPartitionFinalizationFixture,
 	suffix string,
 ) testPartitionFinalizationFixture {
 	t.Helper()
-	pgxPool, ok := pool.(*pgxpool.Pool)
-	if !ok {
-		t.Fatal("PostgreSQL pool fixture has unexpected type")
-	}
 	trial := base.plan.Trials[0]
-	executionFingerprint := testStartExecutionAssumptionsFingerprint(t, base.plan.BaseInput)
-	train := createTestStartSelectionEvidence(
-		t, ctx, pgxPool, base.experimentID, base.plan, base.artifact.LeakageSafeSplit,
-		trial, domainExperiment.PartitionTrain, executionFingerprint, "e",
-	)
-	validation := createTestStartSelectionEvidence(
-		t, ctx, pgxPool, base.experimentID, base.plan, base.artifact.LeakageSafeSplit,
-		trial, domainExperiment.PartitionValidation, executionFingerprint, "f",
-	)
+	train := base.train
+	validation := base.validation
 	artifact, err := domainExperiment.BuildSelectionArtifact(base.plan, base.artifact.LeakageSafeSplit, domainExperiment.SelectionPolicy{
 		ID: "finalization-acceptance-" + suffix, Version: 1,
 		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
@@ -149,14 +137,14 @@ func newAdditionalTestPartitionFinalizationFixture(
 	if err != nil {
 		t.Fatalf("build second frozen selection artifact: %v", err)
 	}
-	selections, err := database.NewExperimentSelectionRepository(pgxPool)
+	selections, err := database.NewExperimentSelectionRepository(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created, err := selections.Store(ctx, base.experimentID, artifact, base.now.Add(5*time.Minute)); err != nil || !created {
 		t.Fatalf("persist second frozen selection: created=%v err=%v", created, err)
 	}
-	executionService, err := NewTestPartitionExecutionService(pgxPool)
+	executionService, err := NewTestPartitionExecutionService(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +170,7 @@ func newAdditionalTestPartitionFinalizationFixture(
 	if err != nil || claimed.ID != job.ID {
 		t.Fatalf("claim second final-test queue job: claimed=%s err=%v", claimed.ID, err)
 	}
-	startService, err := NewTestPartitionStartService(pgxPool)
+	startService, err := NewTestPartitionStartService(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
