@@ -31,8 +31,8 @@ type cellSheet struct {
 // Generate validates only the report's structural bindings, then serializes
 // the persisted values as inline strings to preserve exact decimal precision
 // and prevent spreadsheet formula interpretation.
-func Generate(artifact experiment.ResearchComparisonReportArtifact) ([]byte, error) {
-	sheets, err := buildSheets(artifact)
+func Generate(artifact experiment.ResearchComparisonReportArtifact, experimentID string) ([]byte, error) {
+	sheets, err := buildSheets(artifact, experimentID)
 	if err != nil {
 		return nil, err
 	}
@@ -72,9 +72,9 @@ func Generate(artifact experiment.ResearchComparisonReportArtifact) ([]byte, err
 	return output.Bytes(), nil
 }
 
-func buildSheets(a experiment.ResearchComparisonReportArtifact) ([]cellSheet, error) {
+func buildSheets(a experiment.ResearchComparisonReportArtifact, experimentID string) ([]cellSheet, error) {
 	if a.SchemaVersion != experiment.ResearchComparisonReportArtifactSchemaVersion ||
-		strings.TrimSpace(a.Fingerprint) == "" ||
+		strings.TrimSpace(experimentID) == "" || strings.TrimSpace(a.Fingerprint) == "" ||
 		strings.TrimSpace(a.Cohort.Fingerprint) == "" ||
 		len(a.Cohort.Sources) < 2 || len(a.Cohort.Sources) > maxSources ||
 		a.Report.SourceCount != len(a.Cohort.Sources) ||
@@ -85,7 +85,7 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact) ([]cellSheet, er
 
 	summary := cellSheet{name: "Summary", rows: [][]string{
 		{"field", "value"},
-		{"experiment_id", a.IdentityFingerprintPlaceholder()},
+		{"experiment_id", experimentID},
 		{"artifact_schema_version", strconv.Itoa(a.SchemaVersion)},
 		{"artifact_fingerprint", a.Fingerprint},
 		{"cohort_fingerprint", a.Cohort.Fingerprint},
@@ -146,12 +146,6 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact) ([]cellSheet, er
 		}
 	}
 	return []cellSheet{summary, cohort, metrics, observations}, nil
-}
-
-// IdentityFingerprintPlaceholder intentionally avoids deriving an experiment
-// identifier from artifact contents; the identifier is bound by the API route.
-func (a experiment.ResearchComparisonReportArtifact) IdentityFingerprintPlaceholder() string {
-	return ""
 }
 
 func worksheetXML(rows [][]string) string {
