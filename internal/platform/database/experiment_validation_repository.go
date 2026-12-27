@@ -1,286 +1,439 @@
 package database
 
 import (
-    "context"
-    "crypto/sha256"
-    "encoding/hex"
-    "encoding/json"
-    "errors"
-    "fmt"
-    "strings"
-    "time"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
 
-    "github.com/Fatih918/crypto-tools/internal/backtest"
-    "github.com/Fatih918/crypto-tools/internal/experiment"
-    "github.com/jackc/pgx/v5"
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/jackc/pgx/v5"
 )
 
 var (
-    ErrValidationProtocolNotFound = errors.New("validation protocol not found")
-    ErrValidationManifestNotFound = errors.New("validation evaluation manifest not found")
-    ErrValidationAttemptNotFound = errors.New("validation evaluation attempt not found")
-    ErrValidationRecordConflict = errors.New("validation record conflicts with immutable persisted record")
-    ErrInvalidValidationRecord = errors.New("invalid validation record")
-    ErrValidationAttemptSequence = errors.New("validation attempt number is not the next expected attempt")
+	ErrValidationProtocolNotFound = errors.New("validation protocol not found")
+	ErrValidationManifestNotFound = errors.New("validation evaluation manifest not found")
+	ErrValidationAttemptNotFound  = errors.New("validation evaluation attempt not found")
+	ErrValidationRecordConflict   = errors.New("validation record conflicts with immutable persisted record")
+	ErrInvalidValidationRecord    = errors.New("invalid validation record")
+	ErrValidationAttemptSequence  = errors.New("validation attempt number is not the next expected attempt")
 )
 
-type ExperimentValidationRepository struct { db experimentDB }
+type ExperimentValidationRepository struct{ db experimentDB }
 
 func NewExperimentValidationRepository(db experimentDB) (*ExperimentValidationRepository, error) {
-    if db == nil { return nil, errors.New("PostgreSQL database is required") }
-    return &ExperimentValidationRepository{db: db}, nil
+	if db == nil {
+		return nil, errors.New("PostgreSQL database is required")
+	}
+	return &ExperimentValidationRepository{db: db}, nil
 }
 
 // StoreProtocol persists a validated protocol only when its complete M13 input
 // is identical to the immutable experiment plan. Replays are idempotent.
 func (r *ExperimentValidationRepository) StoreProtocol(ctx context.Context, experimentID string, protocol experiment.ValidationProtocol, createdAt time.Time) (bool, error) {
-    if err := r.validateStoreIdentity(experimentID, createdAt); err != nil { return false, err }
-    if err := protocol.Validate(); err != nil { return false, fmt.Errorf("%w: protocol: %v", ErrInvalidValidationRecord, err) }
-    payload, err := json.Marshal(protocol)
-    if err != nil { return false, fmt.Errorf("encode validation protocol: %w", err) }
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return false, fmt.Errorf("begin validation protocol store: %w", err) }
-    defer func(){ _ = tx.Rollback(context.Background()) }()
-    var planPayload string
-    err = tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1 FOR SHARE", experimentID).Scan(&planPayload)
-    if errors.Is(err, pgx.ErrNoRows) { return false, ErrExperimentNotFound }
-    if err != nil { return false, fmt.Errorf("load immutable experiment plan: %w", err) }
-    var plan experiment.Plan
-    if err := json.Unmarshal([]byte(planPayload), &plan); err != nil { return false, fmt.Errorf("%w: decode experiment plan: %v", ErrInvalidValidationRecord, err) }
-    expected, err := backtest.FingerprintBacktestInput(plan.BaseInput)
-    if err != nil || expected != protocol.BaseInputFingerprint {
-        return false, fmt.Errorf("%w: protocol base input differs from immutable experiment plan", ErrInvalidValidationRecord)
-    }
-    canonical, err := canonicalValidationJSON(ctx, tx, payload)
-    if err != nil { return false, err }
-    digest := validationDigest(canonical)
-    tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_protocols
+	if err := r.validateStoreIdentity(experimentID, createdAt); err != nil {
+		return false, err
+	}
+	if err := protocol.Validate(); err != nil {
+		return false, fmt.Errorf("%w: protocol: %v", ErrInvalidValidationRecord, err)
+	}
+	payload, err := json.Marshal(protocol)
+	if err != nil {
+		return false, fmt.Errorf("encode validation protocol: %w", err)
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin validation protocol store: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var planPayload string
+	err = tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1 FOR SHARE", experimentID).Scan(&planPayload)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrExperimentNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("load immutable experiment plan: %w", err)
+	}
+	var plan experiment.Plan
+	if err := json.Unmarshal([]byte(planPayload), &plan); err != nil {
+		return false, fmt.Errorf("%w: decode experiment plan: %v", ErrInvalidValidationRecord, err)
+	}
+	expected, err := backtest.FingerprintBacktestInput(plan.BaseInput)
+	if err != nil || expected != protocol.BaseInputFingerprint {
+		return false, fmt.Errorf("%w: protocol base input differs from immutable experiment plan", ErrInvalidValidationRecord)
+	}
+	canonical, err := canonicalValidationJSON(ctx, tx, payload)
+	if err != nil {
+		return false, err
+	}
+	digest := validationDigest(canonical)
+	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_protocols
         (experiment_id, protocol_fingerprint, schema_version, protocol_payload, protocol_sha256, created_at)
         VALUES ($1,$2,$3,$4::jsonb,$5,$6) ON CONFLICT DO NOTHING`,
-        experimentID, protocol.Fingerprint, protocol.SchemaVersion, canonical, digest, createdAt)
-    if err != nil { return false, fmt.Errorf("insert immutable validation protocol: %w", err) }
-    if tag.RowsAffected() == 0 {
-        var existing, existingDigest string
-        err := tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256
+		experimentID, protocol.Fingerprint, protocol.SchemaVersion, canonical, digest, createdAt)
+	if err != nil {
+		return false, fmt.Errorf("insert immutable validation protocol: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		var existing, existingDigest string
+		err := tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256
             FROM cip.experiment_validation_protocols WHERE experiment_id=$1 AND protocol_fingerprint=$2 FOR SHARE`,
-            experimentID, protocol.Fingerprint).Scan(&existing, &existingDigest)
-        if errors.Is(err, pgx.ErrNoRows) { return false, ErrValidationRecordConflict }
-        if err != nil { return false, fmt.Errorf("read existing validation protocol: %w", err) }
-        if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical { return false, ErrValidationRecordConflict }
-        if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit protocol replay: %w", err) }
-        return false, nil
-    }
-    if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit validation protocol: %w", err) }
-    return true, nil
+			experimentID, protocol.Fingerprint).Scan(&existing, &existingDigest)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrValidationRecordConflict
+		}
+		if err != nil {
+			return false, fmt.Errorf("read existing validation protocol: %w", err)
+		}
+		if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical {
+			return false, ErrValidationRecordConflict
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit protocol replay: %w", err)
+		}
+		return false, nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit validation protocol: %w", err)
+	}
+	return true, nil
 }
 
 func (r *ExperimentValidationRepository) GetProtocol(ctx context.Context, experimentID, fingerprint string) (experiment.ValidationProtocol, error) {
-    if r == nil || r.db == nil { return experiment.ValidationProtocol{}, errors.New("validation repository is not initialized") }
-    if !validValidationRecordKey(experimentID, fingerprint) { return experiment.ValidationProtocol{}, ErrInvalidValidationRecord }
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("begin validation protocol read: %w", err) }
-    defer func(){ _ = tx.Rollback(context.Background()) }()
-    var payload, digest string
-    var schemaVersion int
-    err = tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256, schema_version FROM cip.experiment_validation_protocols
+	if r == nil || r.db == nil {
+		return experiment.ValidationProtocol{}, errors.New("validation repository is not initialized")
+	}
+	if !validValidationRecordKey(experimentID, fingerprint) {
+		return experiment.ValidationProtocol{}, ErrInvalidValidationRecord
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("begin validation protocol read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var payload, digest string
+	var schemaVersion int
+	err = tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256, schema_version FROM cip.experiment_validation_protocols
         WHERE experiment_id=$1 AND protocol_fingerprint=$2`, experimentID, fingerprint).Scan(&payload, &digest, &schemaVersion)
-    if errors.Is(err, pgx.ErrNoRows) { return experiment.ValidationProtocol{}, ErrValidationProtocolNotFound }
-    if err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("read validation protocol: %w", err) }
-    if validationDigest(payload) != digest { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol JSONB digest mismatch", ErrInvalidValidationRecord) }
-    var protocol experiment.ValidationProtocol
-    if err := json.Unmarshal([]byte(payload), &protocol); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("%w: decode protocol: %v", ErrInvalidValidationRecord, err) }
-    if protocol.Fingerprint != fingerprint || protocol.SchemaVersion != schemaVersion { return experiment.ValidationProtocol{}, fmt.Errorf("%w: normalized protocol columns differ from payload", ErrInvalidValidationRecord) }
-    if err := protocol.Validate(); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol integrity validation: %v", ErrInvalidValidationRecord, err) }
-    var planPayload string
-    err = tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1", experimentID).Scan(&planPayload)
-    if errors.Is(err, pgx.ErrNoRows) { return experiment.ValidationProtocol{}, ErrExperimentNotFound }
-    if err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("read parent experiment plan: %w", err) }
-    var plan experiment.Plan
-    if err := json.Unmarshal([]byte(planPayload), &plan); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("%w: decode parent plan: %v", ErrInvalidValidationRecord, err) }
-    expected, err := backtest.FingerprintBacktestInput(plan.BaseInput)
-    if err != nil || expected != protocol.BaseInputFingerprint { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol no longer matches parent experiment plan", ErrInvalidValidationRecord) }
-    if err := tx.Commit(ctx); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("commit validation protocol read: %w", err) }
-    return protocol, nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.ValidationProtocol{}, ErrValidationProtocolNotFound
+	}
+	if err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("read validation protocol: %w", err)
+	}
+	if validationDigest(payload) != digest {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol JSONB digest mismatch", ErrInvalidValidationRecord)
+	}
+	var protocol experiment.ValidationProtocol
+	if err := json.Unmarshal([]byte(payload), &protocol); err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: decode protocol: %v", ErrInvalidValidationRecord, err)
+	}
+	if protocol.Fingerprint != fingerprint || protocol.SchemaVersion != schemaVersion {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: normalized protocol columns differ from payload", ErrInvalidValidationRecord)
+	}
+	if err := protocol.Validate(); err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol integrity validation: %v", ErrInvalidValidationRecord, err)
+	}
+	var planPayload string
+	err = tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1", experimentID).Scan(&planPayload)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.ValidationProtocol{}, ErrExperimentNotFound
+	}
+	if err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("read parent experiment plan: %w", err)
+	}
+	var plan experiment.Plan
+	if err := json.Unmarshal([]byte(planPayload), &plan); err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: decode parent plan: %v", ErrInvalidValidationRecord, err)
+	}
+	expected, err := backtest.FingerprintBacktestInput(plan.BaseInput)
+	if err != nil || expected != protocol.BaseInputFingerprint {
+		return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol no longer matches parent experiment plan", ErrInvalidValidationRecord)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.ValidationProtocol{}, fmt.Errorf("commit validation protocol read: %w", err)
+	}
+	return protocol, nil
 }
 
 // StoreManifest derives trust from the already-persisted protocol, not from a
 // caller-provided protocol payload. Only a protocol-declared manifest is stored.
 func (r *ExperimentValidationRepository) StoreManifest(ctx context.Context, experimentID, protocolFingerprint string, manifest experiment.ValidationEvaluationManifest, createdAt time.Time) (bool, error) {
-    if err := r.validateStoreIdentity(experimentID, createdAt); err != nil { return false, err }
-    protocol, err := r.GetProtocol(ctx, experimentID, protocolFingerprint)
-    if err != nil { return false, err }
-    if err := manifest.Validate(protocol); err != nil { return false, fmt.Errorf("%w: manifest: %v", ErrInvalidValidationRecord, err) }
-    payload, err := json.Marshal(manifest)
-    if err != nil { return false, fmt.Errorf("encode validation manifest: %w", err) }
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return false, fmt.Errorf("begin validation manifest store: %w", err) }
-    defer func(){ _ = tx.Rollback(context.Background()) }()
-    canonical, err := canonicalValidationJSON(ctx, tx, payload)
-    if err != nil { return false, err }
-    digest := validationDigest(canonical)
-    tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_evaluation_manifests
+	if err := r.validateStoreIdentity(experimentID, createdAt); err != nil {
+		return false, err
+	}
+	protocol, err := r.GetProtocol(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return false, err
+	}
+	if err := manifest.Validate(protocol); err != nil {
+		return false, fmt.Errorf("%w: manifest: %v", ErrInvalidValidationRecord, err)
+	}
+	payload, err := json.Marshal(manifest)
+	if err != nil {
+		return false, fmt.Errorf("encode validation manifest: %w", err)
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin validation manifest store: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	canonical, err := canonicalValidationJSON(ctx, tx, payload)
+	if err != nil {
+		return false, err
+	}
+	digest := validationDigest(canonical)
+	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_evaluation_manifests
         (experiment_id,evaluation_id,protocol_fingerprint,window_id,evaluation_role,manifest_fingerprint,
          schema_version,manifest_payload,manifest_sha256,created_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10) ON CONFLICT DO NOTHING`,
-        experimentID, manifest.EvaluationID, protocolFingerprint, manifest.WindowID, string(manifest.Role),
-        manifest.Fingerprint, manifest.SchemaVersion, canonical, digest, createdAt)
-    if err != nil { return false, fmt.Errorf("insert immutable validation manifest: %w", err) }
-    if tag.RowsAffected() == 0 {
-        var existing, existingDigest string
-        err := tx.QueryRow(ctx, `SELECT manifest_payload::text, manifest_sha256
+		experimentID, manifest.EvaluationID, protocolFingerprint, manifest.WindowID, string(manifest.Role),
+		manifest.Fingerprint, manifest.SchemaVersion, canonical, digest, createdAt)
+	if err != nil {
+		return false, fmt.Errorf("insert immutable validation manifest: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		var existing, existingDigest string
+		err := tx.QueryRow(ctx, `SELECT manifest_payload::text, manifest_sha256
             FROM cip.experiment_validation_evaluation_manifests WHERE experiment_id=$1 AND evaluation_id=$2 FOR SHARE`,
-            experimentID, manifest.EvaluationID).Scan(&existing, &existingDigest)
-        if errors.Is(err, pgx.ErrNoRows) { return false, ErrValidationRecordConflict }
-        if err != nil { return false, fmt.Errorf("read existing validation manifest: %w", err) }
-        if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical { return false, ErrValidationRecordConflict }
-        if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit manifest replay: %w", err) }
-        return false, nil
-    }
-    if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit validation manifest: %w", err) }
-    return true, nil
+			experimentID, manifest.EvaluationID).Scan(&existing, &existingDigest)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrValidationRecordConflict
+		}
+		if err != nil {
+			return false, fmt.Errorf("read existing validation manifest: %w", err)
+		}
+		if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical {
+			return false, ErrValidationRecordConflict
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit manifest replay: %w", err)
+		}
+		return false, nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit validation manifest: %w", err)
+	}
+	return true, nil
 }
 
 func (r *ExperimentValidationRepository) GetManifest(ctx context.Context, experimentID, evaluationID string) (experiment.ValidationEvaluationManifest, error) {
-    if r == nil || r.db == nil { return experiment.ValidationEvaluationManifest{}, errors.New("validation repository is not initialized") }
-    if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || strings.TrimSpace(evaluationID) != evaluationID || !strings.HasPrefix(evaluationID, "evaluation_") {
-        return experiment.ValidationEvaluationManifest{}, ErrInvalidValidationRecord
-    }
-    var payload, digest, protocolFingerprint, windowID, role, manifestFingerprint string
-    var schemaVersion int
-    err := r.db.QueryRow(ctx, `SELECT manifest_payload::text,manifest_sha256,protocol_fingerprint,window_id,
+	if r == nil || r.db == nil {
+		return experiment.ValidationEvaluationManifest{}, errors.New("validation repository is not initialized")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || strings.TrimSpace(evaluationID) != evaluationID || !strings.HasPrefix(evaluationID, "evaluation_") {
+		return experiment.ValidationEvaluationManifest{}, ErrInvalidValidationRecord
+	}
+	var payload, digest, protocolFingerprint, windowID, role, manifestFingerprint string
+	var schemaVersion int
+	err := r.db.QueryRow(ctx, `SELECT manifest_payload::text,manifest_sha256,protocol_fingerprint,window_id,
         evaluation_role,manifest_fingerprint,schema_version
         FROM cip.experiment_validation_evaluation_manifests WHERE experiment_id=$1 AND evaluation_id=$2`,
-        experimentID, evaluationID).Scan(&payload,&digest,&protocolFingerprint,&windowID,&role,&manifestFingerprint,&schemaVersion)
-    if errors.Is(err, pgx.ErrNoRows) { return experiment.ValidationEvaluationManifest{}, ErrValidationManifestNotFound }
-    if err != nil { return experiment.ValidationEvaluationManifest{}, fmt.Errorf("read validation manifest: %w", err) }
-    if validationDigest(payload) != digest { return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: manifest JSONB digest mismatch", ErrInvalidValidationRecord) }
-    var manifest experiment.ValidationEvaluationManifest
-    if err := json.Unmarshal([]byte(payload), &manifest); err != nil { return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: decode manifest: %v", ErrInvalidValidationRecord, err) }
-    if manifest.EvaluationID != evaluationID || manifest.ProtocolFingerprint != protocolFingerprint ||
-        manifest.WindowID != windowID || string(manifest.Role) != role || manifest.Fingerprint != manifestFingerprint ||
-        manifest.SchemaVersion != schemaVersion { return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: normalized manifest columns differ from payload", ErrInvalidValidationRecord) }
-    protocol, err := r.GetProtocol(ctx, experimentID, protocolFingerprint)
-    if err != nil { return experiment.ValidationEvaluationManifest{}, err }
-    if err := manifest.Validate(protocol); err != nil { return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: manifest integrity validation: %v", ErrInvalidValidationRecord, err) }
-    return manifest, nil
+		experimentID, evaluationID).Scan(&payload, &digest, &protocolFingerprint, &windowID, &role, &manifestFingerprint, &schemaVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.ValidationEvaluationManifest{}, ErrValidationManifestNotFound
+	}
+	if err != nil {
+		return experiment.ValidationEvaluationManifest{}, fmt.Errorf("read validation manifest: %w", err)
+	}
+	if validationDigest(payload) != digest {
+		return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: manifest JSONB digest mismatch", ErrInvalidValidationRecord)
+	}
+	var manifest experiment.ValidationEvaluationManifest
+	if err := json.Unmarshal([]byte(payload), &manifest); err != nil {
+		return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: decode manifest: %v", ErrInvalidValidationRecord, err)
+	}
+	if manifest.EvaluationID != evaluationID || manifest.ProtocolFingerprint != protocolFingerprint ||
+		manifest.WindowID != windowID || string(manifest.Role) != role || manifest.Fingerprint != manifestFingerprint ||
+		manifest.SchemaVersion != schemaVersion {
+		return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: normalized manifest columns differ from payload", ErrInvalidValidationRecord)
+	}
+	protocol, err := r.GetProtocol(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return experiment.ValidationEvaluationManifest{}, err
+	}
+	if err := manifest.Validate(protocol); err != nil {
+		return experiment.ValidationEvaluationManifest{}, fmt.Errorf("%w: manifest integrity validation: %v", ErrInvalidValidationRecord, err)
+	}
+	return manifest, nil
 }
 
 // RecordAttempt stores one immutable terminal outcome. Attempts must be
 // contiguous and are serialized by locking their manifest row.
 func (r *ExperimentValidationRepository) RecordAttempt(ctx context.Context, experimentID, evaluationID string, attempt experiment.ValidationEvaluationAttempt) (bool, error) {
-    if r == nil || r.db == nil { return false, errors.New("validation repository is not initialized") }
-    if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || attempt.EvaluationID != evaluationID {
-        return false, ErrInvalidValidationRecord
-    }
-    if err := attempt.Validate(); err != nil { return false, fmt.Errorf("%w: attempt: %v", ErrInvalidValidationRecord, err) }
-    manifest, err := r.GetManifest(ctx, experimentID, evaluationID)
-    if err != nil { return false, err }
-    _ = manifest
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return false, fmt.Errorf("begin validation attempt record: %w", err) }
-    defer func(){ _ = tx.Rollback(context.Background()) }()
-    var locked string
-    err = tx.QueryRow(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
+	if r == nil || r.db == nil {
+		return false, errors.New("validation repository is not initialized")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || attempt.EvaluationID != evaluationID {
+		return false, ErrInvalidValidationRecord
+	}
+	if err := attempt.Validate(); err != nil {
+		return false, fmt.Errorf("%w: attempt: %v", ErrInvalidValidationRecord, err)
+	}
+	manifest, err := r.GetManifest(ctx, experimentID, evaluationID)
+	if err != nil {
+		return false, err
+	}
+	_ = manifest
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin validation attempt record: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var locked string
+	err = tx.QueryRow(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
         WHERE experiment_id=$1 AND evaluation_id=$2 FOR UPDATE`, experimentID, evaluationID).Scan(&locked)
-    if errors.Is(err, pgx.ErrNoRows) { return false, ErrValidationManifestNotFound }
-    if err != nil { return false, fmt.Errorf("lock validation manifest: %w", err) }
-    payload, err := json.Marshal(attempt)
-    if err != nil { return false, fmt.Errorf("encode validation attempt: %w", err) }
-    canonical, err := canonicalValidationJSON(ctx, tx, payload)
-    if err != nil { return false, err }
-    digest := validationDigest(canonical)
-    tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_evaluation_attempts
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrValidationManifestNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("lock validation manifest: %w", err)
+	}
+	payload, err := json.Marshal(attempt)
+	if err != nil {
+		return false, fmt.Errorf("encode validation attempt: %w", err)
+	}
+	canonical, err := canonicalValidationJSON(ctx, tx, payload)
+	if err != nil {
+		return false, err
+	}
+	digest := validationDigest(canonical)
+	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_evaluation_attempts
         (experiment_id,evaluation_id,attempt_number,outcome,error_code,occurred_at,attempt_fingerprint,attempt_payload,attempt_sha256)
         VALUES ($1,$2,$3,$4,NULLIF($5,''),$6,$7,$8::jsonb,$9) ON CONFLICT DO NOTHING`,
-        experimentID,evaluationID,attempt.AttemptNumber,string(attempt.Outcome),attempt.ErrorCode,
-        attempt.OccurredAt,attempt.Fingerprint,canonical,digest)
-    if err != nil { return false, fmt.Errorf("insert immutable validation attempt: %w", err) }
-    if tag.RowsAffected() == 0 {
-        var existing, existingDigest string
-        err := tx.QueryRow(ctx, `SELECT attempt_payload::text,attempt_sha256 FROM cip.experiment_validation_evaluation_attempts
+		experimentID, evaluationID, attempt.AttemptNumber, string(attempt.Outcome), attempt.ErrorCode,
+		attempt.OccurredAt, attempt.Fingerprint, canonical, digest)
+	if err != nil {
+		return false, fmt.Errorf("insert immutable validation attempt: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		var existing, existingDigest string
+		err := tx.QueryRow(ctx, `SELECT attempt_payload::text,attempt_sha256 FROM cip.experiment_validation_evaluation_attempts
             WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number=$3 FOR SHARE`,
-            experimentID,evaluationID,attempt.AttemptNumber).Scan(&existing,&existingDigest)
-        if errors.Is(err, pgx.ErrNoRows) { return false, ErrValidationRecordConflict }
-        if err != nil { return false, fmt.Errorf("read existing validation attempt: %w", err) }
-        if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical { return false, ErrValidationRecordConflict }
-        if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit attempt replay: %w", err) }
-        return false, nil
-    }
-    var previous int
-    if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(attempt_number),0) FROM cip.experiment_validation_evaluation_attempts
+			experimentID, evaluationID, attempt.AttemptNumber).Scan(&existing, &existingDigest)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrValidationRecordConflict
+		}
+		if err != nil {
+			return false, fmt.Errorf("read existing validation attempt: %w", err)
+		}
+		if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical {
+			return false, ErrValidationRecordConflict
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit attempt replay: %w", err)
+		}
+		return false, nil
+	}
+	var previous int
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(attempt_number),0) FROM cip.experiment_validation_evaluation_attempts
         WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number < $3`,
-        experimentID,evaluationID,attempt.AttemptNumber).Scan(&previous); err != nil { return false, fmt.Errorf("read prior validation attempt: %w", err) }
-    if attempt.AttemptNumber != previous+1 {
-        return false, fmt.Errorf("%w: got %d after %d", ErrValidationAttemptSequence, attempt.AttemptNumber, previous)
-    }
-    var later int
-    if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_validation_evaluation_attempts
+		experimentID, evaluationID, attempt.AttemptNumber).Scan(&previous); err != nil {
+		return false, fmt.Errorf("read prior validation attempt: %w", err)
+	}
+	if attempt.AttemptNumber != previous+1 {
+		return false, fmt.Errorf("%w: got %d after %d", ErrValidationAttemptSequence, attempt.AttemptNumber, previous)
+	}
+	var later int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_validation_evaluation_attempts
         WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number > $3`,
-        experimentID,evaluationID,attempt.AttemptNumber).Scan(&later); err != nil { return false, fmt.Errorf("check later validation attempts: %w", err) }
-    if later != 0 { return false, ErrValidationAttemptSequence }
-    if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit validation attempt: %w", err) }
-    return true, nil
+		experimentID, evaluationID, attempt.AttemptNumber).Scan(&later); err != nil {
+		return false, fmt.Errorf("check later validation attempts: %w", err)
+	}
+	if later != 0 {
+		return false, ErrValidationAttemptSequence
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit validation attempt: %w", err)
+	}
+	return true, nil
 }
 
 func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, experimentID, evaluationID string) ([]experiment.ValidationEvaluationAttempt, error) {
-    if r == nil || r.db == nil { return nil, errors.New("validation repository is not initialized") }
-    if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || strings.TrimSpace(evaluationID) != evaluationID {
-        return nil, ErrInvalidValidationRecord
-    }
-    if _, err := r.GetManifest(ctx, experimentID, evaluationID); err != nil { return nil, err }
-    queryDB, ok := r.db.(interface{ Query(context.Context,string,...any) (pgx.Rows,error) })
-    if !ok { return nil, errors.New("validation repository database does not support row queries") }
-    rows, err := queryDB.Query(ctx,
-        `SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,error_code,occurred_at,attempt_fingerprint
+	if r == nil || r.db == nil {
+		return nil, errors.New("validation repository is not initialized")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || strings.TrimSpace(evaluationID) != evaluationID {
+		return nil, ErrInvalidValidationRecord
+	}
+	if _, err := r.GetManifest(ctx, experimentID, evaluationID); err != nil {
+		return nil, err
+	}
+	queryDB, ok := r.db.(interface {
+		Query(context.Context, string, ...any) (pgx.Rows, error)
+	})
+	if !ok {
+		return nil, errors.New("validation repository database does not support row queries")
+	}
+	rows, err := queryDB.Query(ctx,
+		`SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,error_code,occurred_at,attempt_fingerprint
          FROM cip.experiment_validation_evaluation_attempts
-         WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID,evaluationID)
-    if err != nil { return nil, fmt.Errorf("query validation attempt history: %w", err) }
-    defer rows.Close()
-    attempts := make([]experiment.ValidationEvaluationAttempt,0)
-    expected := 1
-    for rows.Next() {
-        var number int
-        var payload,digest,outcome,errorCode,fingerprint string
-        var occurredAt time.Time
-        if err := rows.Scan(&number,&payload,&digest,&outcome,&errorCode,&occurredAt,&fingerprint); err != nil { return nil, fmt.Errorf("scan validation attempt: %w", err) }
-        if validationDigest(payload) != digest { return nil, fmt.Errorf("%w: attempt JSONB digest mismatch", ErrInvalidValidationRecord) }
-        var attempt experiment.ValidationEvaluationAttempt
-        if err := json.Unmarshal([]byte(payload),&attempt); err != nil { return nil, fmt.Errorf("%w: decode attempt: %v", ErrInvalidValidationRecord, err) }
-        if number != expected || attempt.AttemptNumber != number || attempt.EvaluationID != evaluationID ||
-            string(attempt.Outcome) != outcome || attempt.ErrorCode != errorCode ||
-            !attempt.OccurredAt.Equal(occurredAt) || attempt.Fingerprint != fingerprint {
-            return nil, fmt.Errorf("%w: normalized attempt columns differ from payload or history contains a gap", ErrInvalidValidationRecord)
-        }
-        if err := attempt.Validate(); err != nil { return nil, fmt.Errorf("%w: attempt integrity validation: %v", ErrInvalidValidationRecord, err) }
-        attempts=append(attempts,attempt)
-        expected++
-    }
-    if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate validation attempts: %w", err) }
-    return attempts,nil
+         WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID, evaluationID)
+	if err != nil {
+		return nil, fmt.Errorf("query validation attempt history: %w", err)
+	}
+	defer rows.Close()
+	attempts := make([]experiment.ValidationEvaluationAttempt, 0)
+	expected := 1
+	for rows.Next() {
+		var number int
+		var payload, digest, outcome, errorCode, fingerprint string
+		var occurredAt time.Time
+		if err := rows.Scan(&number, &payload, &digest, &outcome, &errorCode, &occurredAt, &fingerprint); err != nil {
+			return nil, fmt.Errorf("scan validation attempt: %w", err)
+		}
+		if validationDigest(payload) != digest {
+			return nil, fmt.Errorf("%w: attempt JSONB digest mismatch", ErrInvalidValidationRecord)
+		}
+		var attempt experiment.ValidationEvaluationAttempt
+		if err := json.Unmarshal([]byte(payload), &attempt); err != nil {
+			return nil, fmt.Errorf("%w: decode attempt: %v", ErrInvalidValidationRecord, err)
+		}
+		if number != expected || attempt.AttemptNumber != number || attempt.EvaluationID != evaluationID ||
+			string(attempt.Outcome) != outcome || attempt.ErrorCode != errorCode ||
+			!attempt.OccurredAt.Equal(occurredAt) || attempt.Fingerprint != fingerprint {
+			return nil, fmt.Errorf("%w: normalized attempt columns differ from payload or history contains a gap", ErrInvalidValidationRecord)
+		}
+		if err := attempt.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: attempt integrity validation: %v", ErrInvalidValidationRecord, err)
+		}
+		attempts = append(attempts, attempt)
+		expected++
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate validation attempts: %w", err)
+	}
+	return attempts, nil
 }
 
 func (r *ExperimentValidationRepository) validateStoreIdentity(experimentID string, createdAt time.Time) error {
-    if r == nil || r.db == nil { return errors.New("validation repository is not initialized") }
-    if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
-        return fmt.Errorf("%w: canonical experiment UUID and explicit UTC timestamp are required", ErrInvalidValidationRecord)
-    }
-    return nil
+	if r == nil || r.db == nil {
+		return errors.New("validation repository is not initialized")
+	}
+	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
+		return fmt.Errorf("%w: canonical experiment UUID and explicit UTC timestamp are required", ErrInvalidValidationRecord)
+	}
+	return nil
 }
 
 func validValidationRecordKey(experimentID, fingerprint string) bool {
-    return strings.TrimSpace(experimentID)==experimentID && experimentID!="" && isLowercaseSHA256(fingerprint)
+	return strings.TrimSpace(experimentID) == experimentID && experimentID != "" && isLowercaseSHA256(fingerprint)
 }
 
-func canonicalValidationJSON(ctx context.Context, tx pgx.Tx, payload []byte) (string,error) {
-    var canonical string
-    if err := tx.QueryRow(ctx,"SELECT $1::jsonb::text",string(payload)).Scan(&canonical); err != nil {
-        return "",fmt.Errorf("canonicalize validation JSONB: %w",err)
-    }
-    return canonical,nil
+func canonicalValidationJSON(ctx context.Context, tx pgx.Tx, payload []byte) (string, error) {
+	var canonical string
+	if err := tx.QueryRow(ctx, "SELECT $1::jsonb::text", string(payload)).Scan(&canonical); err != nil {
+		return "", fmt.Errorf("canonicalize validation JSONB: %w", err)
+	}
+	return canonical, nil
 }
 
 func validationDigest(payload string) string {
-    sum:=sha256.Sum256([]byte(payload))
-    return hex.EncodeToString(sum[:])
+	sum := sha256.Sum256([]byte(payload))
+	return hex.EncodeToString(sum[:])
 }
-
