@@ -46,6 +46,11 @@ The API exposes `POST /api/v1/experiments/{experiment_id}/comparisons/assemble`.
 - No automatic ranking, recommendation, or profitability claim.
 - No live trading or order execution.
 
-## Acceptance still required
+## Acceptance verified
 
-Unit tests cover final-test and walk-forward evidence resolution, missing/foreign evidence, input/result fingerprint mismatch, and incompatible source identity. PostgreSQL acceptance now exercises two successful final-test sources from one experiment, integrity-verified report retrieval, idempotent replay, and a missing source. PostgreSQL-backed corruption/tampering and fingerprint/compatibility negative paths remain an exit gate; the milestone must not be marked complete until those database-level paths are covered. The POST API reuses this service and accepts only immutable source identifiers; it does not duplicate source verification logic.
+- Unit tests cover final-test and walk-forward evidence resolution, missing/foreign evidence, input/result fingerprint mismatch, and incompatible source identity.
+- PostgreSQL acceptance assembles two final-test sources from one experiment, verifies the persisted report through the integrity-checking read path, and proves idempotent replay.
+- PostgreSQL negative paths mutate isolated acceptance fixtures to prove fail-closed behavior for missing evidence, corrupt evidence payloads, input/result fingerprint mismatch, and incompatible source identity.
+- CI run [#1190](https://github.com/Fatih918/crypto-tools/actions/runs/52119225197) passed formatting, `go test ./...`, race detector, `go vet`, frontend lint/typecheck/tests/build, and Python contract tests.
+
+The POST API reuses this service and accepts only immutable source identifiers; it does not duplicate source verification logic.
