@@ -332,7 +332,7 @@ Implemented in PR #243:
 - Require evidence experiment/run association, evidence input fingerprint = immutable run input fingerprint, evidence result fingerprint = integrity-verified M13 result fingerprint, and successful M13 lifecycle status.
 - Derive comparison identity exclusively from immutable manifest inputs: strategy/implementation, dataset, canonicalized scopes, universe policy, execution, costs, portfolio, engine, and metric policy.
 - Build the cohort and descriptive metrics from verified source records, then persist through the immutable/idempotent report repository. Replays of identical source sets must converge on the same artifact.
-- Current application contract supports both final-test and walk-forward window-test evidence. It does not rerun M13, create pooled equity curves, rank candidates, or claim profitability.
+- The application contract and `POST /api/v1/experiments/{experiment_id}/comparisons/assemble` support both final-test and walk-forward window-test evidence. The endpoint accepts only evidence references and delegates all verification to the application service. It does not rerun M13, create pooled equity curves, rank candidates, or claim profitability.
 - PostgreSQL-backed application acceptance for missing/corrupt/foreign evidence, result/input fingerprint mismatch, incompatible source identity, and successful idempotent assembly remains an exit gate; do not mark this milestone complete until it passes.
 
 **Exit:** no caller-controlled metric or identity data enters the artifact; all evidence-to-run-to-result links are integrity-verified; PostgreSQL acceptance proves fail-closed and successful paths; full CI passes.
