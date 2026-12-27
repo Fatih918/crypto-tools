@@ -47,3 +47,21 @@ func TestBuildResearchComparisonMetricsRejectsInvalidCohortFingerprint(t *testin
  identity, cohort, sources := comparisonMetricsFixture(t); cohort.Fingerprint=strings.Repeat("0",64)
  if _,err:=BuildResearchComparisonMetrics(identity,cohort,sources);err==nil{t.Fatal("corrupt cohort fingerprint accepted")}
 }
+
+func TestBuildResearchComparisonMetricsKeepsUndefinedSeparateFromUnavailable(t *testing.T) {
+ identity, cohort, sources := comparisonMetricsFixture(t)
+ for i := range sources {
+  sources[i].Metrics.TradeMetricsStatus = backtest.MetricAvailable
+  sources[i].Metrics.TradeCount = 3
+  sources[i].Metrics.NetExpectancyPerTrade = "0"
+  sources[i].Metrics.AverageRealizedR = "0"
+  sources[i].Metrics.ProfitFactorStatus = backtest.MetricUndefined
+  sources[i].Metrics.ProfitFactor = ""
+ }
+ report, err := BuildResearchComparisonMetrics(identity, cohort, sources)
+ if err != nil { t.Fatal(err) }
+ summary := findResearchMetric(t, report, ResearchMetricProfitFactor).Summary
+ if summary.Status != backtest.MetricUndefined || summary.UndefinedCount != 2 || summary.UnavailableCount != 0 || summary.Mean != "" {
+  t.Fatalf("undefined values were not preserved: %+v", summary)
+ }
+}
