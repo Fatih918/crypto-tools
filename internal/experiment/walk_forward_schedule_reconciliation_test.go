@@ -63,9 +63,13 @@ func TestReconcileWalkForwardScheduleRequiresEvidenceForSuccess(t *testing.T) {
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute), BacktestRunID: "m13-run-1"}},
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "succeeded", OccurredAt: now.Add(2 * time.Minute), BacktestRunID: "m13-run-1", ResultFingerprint: strings.Repeat("e", 64)}},
 	}
-	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
-		[]WalkForwardWindowTestExecution{execution}, events, nil); err == nil {
-		t.Fatal("successful lifecycle without evidence accepted")
+	incomplete, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
+		[]WalkForwardWindowTestExecution{execution}, events, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if incomplete.Windows[0].State != WalkForwardIntegrityError {
+		t.Fatalf("successful lifecycle without evidence state = %s, want integrity_error", incomplete.Windows[0].State)
 	}
 	manifest := WalkForwardWindowEvidenceManifest{
 		ExecutionID: execution.ID, ExperimentID: "experiment-1", ScheduleFingerprint: schedule.Fingerprint,
@@ -94,9 +98,13 @@ func TestReconcileWalkForwardScheduleRejectsEvidenceForNonSuccess(t *testing.T) 
 		ScheduleFingerprint: schedule.Fingerprint, WindowID: execution.WindowID, SelectionFingerprint: selection.Fingerprint,
 		BacktestRunID: "m13-run-1", InputFingerprint: execution.InputFingerprint, ResultFingerprint: strings.Repeat("e", 64),
 		SchemaVersion: 1, SHA256: strings.Repeat("f", 64)}
-	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
-		[]WalkForwardWindowTestExecution{execution}, events, []WalkForwardWindowEvidenceManifest{manifest}); err == nil {
-		t.Fatal("evidence attached to non-successful execution accepted")
+	got, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
+		[]WalkForwardWindowTestExecution{execution}, events, []WalkForwardWindowEvidenceManifest{manifest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Windows[0].State != WalkForwardIntegrityError {
+		t.Fatalf("evidence attached to non-successful execution state = %s, want integrity_error", got.Windows[0].State)
 	}
 }
 
