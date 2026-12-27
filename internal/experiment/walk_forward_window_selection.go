@@ -9,7 +9,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
-const WalkForwardWindowSelectionSchemaVersion = 1
+const WalkForwardWindowSelectionSchemaVersion = 2
 
 // WalkForwardWindowSelection is an immutable selection result scoped to exactly
 // one canonical window in one persisted walk-forward schedule. It contains no
