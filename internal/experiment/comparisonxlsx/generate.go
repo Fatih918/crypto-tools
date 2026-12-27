@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 )
@@ -141,7 +143,29 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact, experimentID str
 			})
 		}
 	}
-	return []cellSheet{summary, cohort, metrics, observations}, nil
+	sheets := []cellSheet{summary, cohort, metrics, observations}
+	for _, sheet := range sheets {
+		for _, row := range sheet.rows {
+			for _, value := range row {
+				if !validCellText(value) {
+					return nil, fmt.Errorf("%w: sheet %s contains invalid or oversized cell text", ErrInvalidArtifact, sheet.name)
+				}
+			}
+		}
+	}
+	return sheets, nil
+}
+
+func validCellText(value string) bool {
+	if !utf8.ValidString(value) || utf8.RuneCountInString(value) > 32767 {
+		return false
+	}
+	for _, character := range value {
+		if unicode.IsControl(character) && character != 9 && character != 10 && character != 13 {
+			return false
+		}
+	}
+	return true
 }
 
 func worksheetXML(rows [][]string) string {
