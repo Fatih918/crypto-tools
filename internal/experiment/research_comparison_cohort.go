@@ -123,7 +123,7 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 		IdentityFingerprint string                     `json:"identity_fingerprint"`
 		Sources             []ResearchComparisonSource `json:"sources"`
 	}{
-		SchemaVersion: ResearchComparisonCohortSchemaVersion,
+		SchemaVersion:       ResearchComparisonCohortSchemaVersion,
 		IdentityFingerprint: identityFingerprint,
 		Sources: ordered,
 	}
@@ -133,7 +133,7 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 	}
 	sum := sha256.Sum256(encoded)
 	return ResearchComparisonCohort{
-		SchemaVersion: payload.SchemaVersion,
+		SchemaVersion:       payload.SchemaVersion,
 		IdentityFingerprint: identityFingerprint,
 		Sources: ordered,
 		Fingerprint: hex.EncodeToString(sum[:]),
