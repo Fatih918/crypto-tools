@@ -246,9 +246,6 @@ func ReconcileWalkForwardSchedule(
 					item.IntegrityDetail = "non-successful execution has evidence"
 				}
 			}
-		} else if hasSelection && len(eventsByExecution) > 0 {
-			// Events for this window cannot exist without its execution identity;
-			// orphan detection above rejects that case.
 		}
 		result.Counts[item.State]++
 		result.Windows = append(result.Windows, item)
