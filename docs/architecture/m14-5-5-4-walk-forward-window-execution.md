@@ -121,4 +121,4 @@ PostgreSQL acceptance now covers three-window dispatch, exact reference-only pay
 
 Per-window selection derives a deterministic window-specific plan from the immutable parent plan, recomputing each trial input fingerprint for its exact window while retaining the parent-plan binding. Selection schema v2 binds both plan fingerprints. Window-specific trial IDs remain scoped to derived plans; execution identity maps the selected ordinal back to the parent experiment trial ID to preserve the existing foreign key.
 
-The remaining gate is a full GitHub Actions run on the latest branch head. The milestone must remain draft until formatting, Go tests, race detector, vet, frontend checks/build, Python contract tests, and all PostgreSQL acceptance paths pass on the same head.
+Implementation and PostgreSQL acceptance are complete on PR #239. GitHub Actions run #1096 passed formatting, Go tests, race detector, vet, frontend lint/TypeScript/API tests/build, and Python contract tests. This final documentation-only status update is being revalidated by CI; the PR remains unmerged pending review and explicit merge approval.
