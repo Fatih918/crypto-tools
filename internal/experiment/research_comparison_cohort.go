@@ -73,6 +73,7 @@ func (i ResearchComparisonIdentity) Fingerprint() (string, error) {
 
 type ResearchComparisonSource struct {
 	SourceID            string `json:"source_id"`
+	IdentityFingerprint string `json:"identity_fingerprint"`
 	InputFingerprint    string `json:"input_fingerprint"`
 	ResultFingerprint   string `json:"result_fingerprint"`
 	EvidenceFingerprint string `json:"evidence_fingerprint"`
@@ -103,6 +104,9 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 		}
 		if index > 0 && ordered[index-1].SourceID == source.SourceID {
 			return ResearchComparisonCohort{}, fmt.Errorf("duplicate comparison source %q", source.SourceID)
+		}
+		if source.IdentityFingerprint != identityFingerprint {
+			return ResearchComparisonCohort{}, fmt.Errorf("source %s compatibility identity does not match cohort", source.SourceID)
 		}
 		for name, value := range map[string]string{
 			"input": source.InputFingerprint,
