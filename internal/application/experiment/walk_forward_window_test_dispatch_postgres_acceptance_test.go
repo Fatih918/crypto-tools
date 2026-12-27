@@ -103,13 +103,42 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		}
 	}
 
-	dispatch, err := NewWalkForwardWindowTestDispatchService(pool, 1000)
+	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 1000})
 	if err != nil {
-		t.Fatalf("initialize dispatch service: %v", err)
+		t.Fatal(err)
 	}
+	cancelUnrelatedQueuedJobs(t, ctx, pool, queue, experimentID)
 	request := WalkForwardWindowTestDispatchRequest{
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		CreatedAt: now.Add(5 * time.Minute), MaxAttempts: 3,
+	}
+	limitedDispatch, err := NewWalkForwardWindowTestDispatchService(pool, 2)
+	if err != nil {
+		t.Fatalf("initialize capacity-limited dispatch service: %v", err)
+	}
+	if _, err := limitedDispatch.DispatchAll(ctx, request); err == nil {
+		t.Fatal("dispatch admitted three windows when pending queue capacity was two")
+	}
+	var rolledBackExecutions, rolledBackJobs, rolledBackEvents int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_executions WHERE experiment_id=$1`, experimentID).Scan(&rolledBackExecutions); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.compute_jobs WHERE job_type=$1 AND correlation_id=$2`,
+		WalkForwardWindowTestExecuteJobType, experimentID).Scan(&rolledBackJobs); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_execution_events e
+		JOIN cip.experiment_walk_forward_window_test_executions x USING (execution_id)
+		WHERE x.experiment_id=$1`, experimentID).Scan(&rolledBackEvents); err != nil {
+		t.Fatal(err)
+	}
+	if rolledBackExecutions != 0 || rolledBackJobs != 0 || rolledBackEvents != 0 {
+		t.Fatalf("capacity rejection left execution/job/event rows = %d/%d/%d, want 0/0/0",
+			rolledBackExecutions, rolledBackJobs, rolledBackEvents)
+	}
+	dispatch, err := NewWalkForwardWindowTestDispatchService(pool, 1000)
+	if err != nil {
+		t.Fatalf("initialize dispatch service: %v", err)
 	}
 	first, err := dispatch.DispatchAll(ctx, request)
 	if err != nil {
@@ -165,10 +194,6 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		t.Fatalf("durable dispatch counts execution/queued-event/job = %d/%d/%d, want 3/3/3", executionCount, queuedEventCount, jobCount)
 	}
 
-	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 1000})
-	if err != nil {
-		t.Fatal(err)
-	}
 	workerID := "walk-forward-window-acceptance-worker"
 	retryWorkerID := "walk-forward-window-acceptance-retry-worker"
 	claimedJob := first.Jobs[0]
