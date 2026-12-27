@@ -39,8 +39,8 @@ const (
 )
 
 type ComparisonEvidenceReference struct {
-	Kind ComparisonEvidenceKind
-	ID   string
+	Kind ComparisonEvidenceKind `json:"kind"`
+	ID   string `json:"id"`
 }
 
 type AssembleResearchComparisonRequest struct {
