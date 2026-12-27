@@ -142,7 +142,14 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("begin walk-forward test execution read: %w", err) }
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var payload string
-	var stored experiment.WalkForwardWindowTestExecution
+	var normalized struct {
+		ID, WindowID, SelectionFingerprint, PlanFingerprint, DatasetFingerprint string
+		StrategyFingerprint, EngineVersion, MetricVersion, ExecutionCostFingerprint string
+		SplitFingerprint, LeakageSafeSplitFingerprint, InputFingerprint, Fingerprint string
+		WindowIndex int
+		TestStart, TestEnd time.Time
+		CandleCount int64
+	}
 	err = tx.QueryRow(ctx, `SELECT execution_payload::text, execution_id, window_id, window_index,
 		selection_fingerprint, plan_fingerprint, dataset_fingerprint, strategy_fingerprint,
 		engine_version, metric_version, execution_cost_fingerprint, split_fingerprint,
@@ -151,19 +158,27 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 		FROM cip.experiment_walk_forward_window_test_executions
 		WHERE experiment_id=$1 AND schedule_fingerprint=$2 AND execution_id=$3`,
 		experimentID, scheduleFingerprint, executionID).Scan(
-		&payload, &stored.ID, &stored.WindowID, &stored.WindowIndex, &stored.SelectionFingerprint,
-		&stored.PlanFingerprint, &stored.DatasetFingerprint, &stored.StrategyFingerprint,
-		&stored.EngineVersion, &stored.MetricVersion, &stored.ExecutionCostFingerprint,
-		&stored.SplitFingerprint, &stored.LeakageSafeSplitFingerprint, &stored.InputFingerprint,
-		&stored.TestRange.Start, &stored.TestRange.End, &stored.CandleCount, &stored.Fingerprint)
+		&payload, &normalized.ID, &normalized.WindowID, &normalized.WindowIndex, &normalized.SelectionFingerprint,
+		&normalized.PlanFingerprint, &normalized.DatasetFingerprint, &normalized.StrategyFingerprint,
+		&normalized.EngineVersion, &normalized.MetricVersion, &normalized.ExecutionCostFingerprint,
+		&normalized.SplitFingerprint, &normalized.LeakageSafeSplitFingerprint, &normalized.InputFingerprint,
+		&normalized.TestStart, &normalized.TestEnd, &normalized.CandleCount, &normalized.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) { return experiment.WalkForwardWindowTestExecution{}, ErrWalkForwardWindowTestExecutionNotFound }
 	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("read immutable window test execution: %w", err) }
+	var stored experiment.WalkForwardWindowTestExecution
 	if err := json.Unmarshal([]byte(payload), &stored); err != nil {
 		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: decode persisted window execution: %v", ErrInvalidExperimentRecord, err)
 	}
-	if stored.ID != executionID || stored.ExperimentID != experimentID ||
-		stored.ScheduleFingerprint != scheduleFingerprint {
-		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: execution key differs from payload", ErrInvalidExperimentRecord)
+	if stored.ID != executionID || stored.ExperimentID != experimentID || stored.ScheduleFingerprint != scheduleFingerprint ||
+		normalized.ID != stored.ID || normalized.WindowID != stored.WindowID || normalized.WindowIndex != stored.WindowIndex ||
+		normalized.SelectionFingerprint != stored.SelectionFingerprint || normalized.PlanFingerprint != stored.PlanFingerprint ||
+		normalized.DatasetFingerprint != stored.DatasetFingerprint || normalized.StrategyFingerprint != stored.StrategyFingerprint ||
+		normalized.EngineVersion != stored.EngineVersion || normalized.MetricVersion != stored.MetricVersion ||
+		normalized.ExecutionCostFingerprint != stored.ExecutionCostFingerprint || normalized.SplitFingerprint != stored.SplitFingerprint ||
+		normalized.LeakageSafeSplitFingerprint != stored.LeakageSafeSplitFingerprint || normalized.InputFingerprint != stored.InputFingerprint ||
+		!normalized.TestStart.Equal(stored.TestRange.Start) || !normalized.TestEnd.Equal(stored.TestRange.End) ||
+		normalized.CandleCount != stored.CandleCount || normalized.Fingerprint != stored.Fingerprint {
+		return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("%w: normalized execution columns differ from immutable payload", ErrInvalidExperimentRecord)
 	}
 	schedule, err := r.schedules.Get(ctx, experimentID, scheduleFingerprint)
 	if err != nil { return experiment.WalkForwardWindowTestExecution{}, fmt.Errorf("integrity-read canonical schedule: %w", err) }
