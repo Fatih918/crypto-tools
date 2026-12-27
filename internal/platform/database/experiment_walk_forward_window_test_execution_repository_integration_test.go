@@ -238,6 +238,11 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit lifecycle events: %v", err)
 	}
+
+	verifiedEvents, err := repository.ListEvents(ctx, execution.ID)
+	if err != nil || len(verifiedEvents) != 2 || verifiedEvents[1].Type != "running" {
+		t.Fatalf("integrity-read complete lifecycle history = (%+v, %v)", verifiedEvents, err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_test_execution_events
 		SET error_code='tampered' WHERE execution_id=$1 AND event_type='running'`, execution.ID); err == nil {
 		t.Fatal("append-only lifecycle event ledger accepted UPDATE")
