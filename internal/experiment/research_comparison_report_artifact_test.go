@@ -50,3 +50,19 @@ func TestResearchComparisonReportArtifactRejectsTamperedSourceEvidence(t *testin
 		t.Fatal("artifact with a foreign evidence fingerprint was accepted")
 	}
 }
+
+func TestResearchComparisonReportArtifactRejectsNonCanonicalSourceOrder(t *testing.T) {
+	identity, cohort, sources := comparisonMetricsFixture(t)
+	artifact, err := BuildResearchComparisonReportArtifact(identity, cohort, sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact.Sources[0], artifact.Sources[1] = artifact.Sources[1], artifact.Sources[0]
+	artifact.Fingerprint, err = artifact.calculateFingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := artifact.Validate(); err == nil {
+		t.Fatal("artifact with non-canonical source order was accepted")
+	}
+}
