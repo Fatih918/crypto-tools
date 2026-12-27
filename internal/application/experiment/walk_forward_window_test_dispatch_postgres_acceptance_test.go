@@ -208,7 +208,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		SelectionFingerprint: started.SelectionFingerprint, InputFingerprint: started.InputFingerprint,
 		Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
 		JobID: claimedJob.ID, WorkerID: workerID, OccurredAt: startedAt.Add(time.Minute),
-		Failure: jobs.JobError{Code: "TRANSIENT_WORKER_ERROR", Message: "temporary acceptance interruption", Retryable: true},
+		Failure:    jobs.JobError{Code: "TRANSIENT_WORKER_ERROR", Message: "temporary acceptance interruption", Retryable: true},
 		RetryDelay: time.Second,
 	})
 	if err != nil || retryStatus != "queued" {
