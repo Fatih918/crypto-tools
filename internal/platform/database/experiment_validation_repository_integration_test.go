@@ -102,6 +102,36 @@ func TestExperimentValidationRepositoryPostgresIntegration(t *testing.T) {
     if _,err:=repository.GetManifest(ctx,experimentID,"evaluation_missing"); !errors.Is(err,ErrValidationManifestNotFound) {
         t.Fatalf("missing manifest error=%v",err)
     }
+    // Simulate privileged out-of-band payload corruption; the repository must
+    // detect it even when an administrator bypasses the append-only trigger.
+    manifestCorruptionTx,err:=pool.Begin(ctx)
+    if err!=nil { t.Fatalf("begin manifest corruption fixture: %v",err) }
+    if _,err:=manifestCorruptionTx.Exec(ctx,`ALTER TABLE cip.experiment_validation_evaluation_manifests DISABLE TRIGGER experiment_validation_manifests_immutable`); err!=nil {
+        _=manifestCorruptionTx.Rollback(context.Background()); t.Fatalf("disable manifest trigger: %v",err)
+    }
+    if _,err:=manifestCorruptionTx.Exec(ctx,`UPDATE cip.experiment_validation_evaluation_manifests
+        SET manifest_payload=jsonb_set(manifest_payload,'{window_id}','"tampered"')
+        WHERE experiment_id=$1 AND evaluation_id=$2`,experimentID,manifest.EvaluationID); err!=nil {
+        _=manifestCorruptionTx.Rollback(context.Background()); t.Fatalf("tamper manifest payload: %v",err)
+    }
+    if err:=manifestCorruptionTx.Commit(ctx); err!=nil { t.Fatalf("commit manifest corruption: %v",err) }
+    if _,err:=repository.GetManifest(ctx,experimentID,manifest.EvaluationID); !errors.Is(err,ErrInvalidValidationRecord) {
+        t.Fatalf("tampered manifest read error=%v, want ErrInvalidValidationRecord",err)
+    }
+    protocolCorruptionTx,err:=pool.Begin(ctx)
+    if err!=nil { t.Fatalf("begin protocol corruption fixture: %v",err) }
+    if _,err:=protocolCorruptionTx.Exec(ctx,`ALTER TABLE cip.experiment_validation_protocols DISABLE TRIGGER experiment_validation_protocols_immutable`); err!=nil {
+        _=protocolCorruptionTx.Rollback(context.Background()); t.Fatalf("disable protocol trigger: %v",err)
+    }
+    if _,err:=protocolCorruptionTx.Exec(ctx,`UPDATE cip.experiment_validation_protocols
+        SET protocol_payload=jsonb_set(protocol_payload,'{version}','"tampered"')
+        WHERE experiment_id=$1 AND protocol_fingerprint=$2`,experimentID,protocol.Fingerprint); err!=nil {
+        _=protocolCorruptionTx.Rollback(context.Background()); t.Fatalf("tamper protocol payload: %v",err)
+    }
+    if err:=protocolCorruptionTx.Commit(ctx); err!=nil { t.Fatalf("commit protocol corruption: %v",err) }
+    if _,err:=repository.GetProtocol(ctx,experimentID,protocol.Fingerprint); !errors.Is(err,ErrInvalidValidationRecord) {
+        t.Fatalf("tampered protocol read error=%v, want ErrInvalidValidationRecord",err)
+    }
     if _,err:=pool.Exec(ctx,`UPDATE cip.experiment_validation_protocols SET created_at=$1
         WHERE experiment_id=$2 AND protocol_fingerprint=$3`,createdAt.Add(8*time.Minute),experimentID,protocol.Fingerprint); err==nil {
         t.Fatal("immutable validation protocol accepted UPDATE")
