@@ -42,10 +42,14 @@ func (s comparisonFinalEvidenceStub) Get(_ context.Context, id string) (database
 	return v, nil
 }
 
-type comparisonWalkEvidenceStub struct{}
+type comparisonWalkEvidenceStub map[string]database.WalkForwardWindowTestEvidenceArtifact
 
-func (comparisonWalkEvidenceStub) Get(context.Context, string) (database.WalkForwardWindowTestEvidenceArtifact, error) {
-	return database.WalkForwardWindowTestEvidenceArtifact{}, errors.New("unused")
+func (s comparisonWalkEvidenceStub) Get(_ context.Context, id string) (database.WalkForwardWindowTestEvidenceArtifact, error) {
+	value, ok := s[id]
+	if !ok {
+		return value, errors.New("missing walk-forward evidence")
+	}
+	return value, nil
 }
 
 type comparisonReportStub struct {
@@ -161,6 +165,43 @@ func TestResearchComparisonAssemblerBuildsFromVerifiedSources(t *testing.T) {
 	if err := result.Artifact.Validate(); err != nil {
 		t.Fatalf("assembled artifact invalid: %v", err)
 	}
+}
+
+func TestResearchComparisonAssemblerAcceptsWalkForwardEvidence(t *testing.T) {
+	base, finalEvidence, fpA, fpB := comparisonAssemblerFixture(t)
+	runs := base.runs.(comparisonRunStub)
+	walkEvidence := comparisonWalkEvidenceStub{
+		"window-execution-b": {
+			ExecutionID: "window-execution-b", ExperimentID: "experiment-1",
+			BacktestRunID: "run-b", InputFingerprint: runs["run-b"].InputFingerprint,
+			ResultFingerprint: fpB, SHA256: strings.Repeat("f", 64),
+		},
+	}
+	writer := &comparisonReportStub{created: true}
+	assembler, err := NewResearchComparisonAssembler(
+		runs,
+		base.results,
+		finalEvidence,
+		walkEvidence,
+		writer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := assembler.Assemble(context.Background(), AssembleResearchComparisonRequest{
+		ExperimentID: "experiment-1",
+		Sources: []ComparisonEvidenceReference{
+			{Kind: ComparisonFinalTestEvidence, ID: "evidence-a"},
+			{Kind: ComparisonWalkForwardEvidence, ID: "window-execution-b"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("assemble mixed final-test and walk-forward evidence: %v", err)
+	}
+	if result.Artifact.Report.SourceCount != 2 {
+		t.Fatalf("source count = %d, want 2", result.Artifact.Report.SourceCount)
+	}
+	_ = fpA
 }
 
 func TestResearchComparisonAssemblerFailsClosed(t *testing.T) {
