@@ -161,7 +161,7 @@ func newAdditionalTestPartitionFinalizationFixture(
 		JobType: TestPartitionExecuteJobType, SchemaVersion: TestPartitionExecuteJobSchema,
 		Payload:       map[string]any{"experiment_id": base.experimentID, "test_partition_execution_id": execution.ID},
 		CorrelationID: base.experimentID, IdempotencyKey: "test-finalization:" + suffix + ":" + execution.ID,
-		Priority: 32767, MaxAttempts: 3, AvailableAt: base.now.Add(4 * time.Minute),
+		Priority: 32767, MaxAttempts: 3, AvailableAt: base.now.Add(-time.Minute),
 	})
 	if err != nil {
 		t.Fatal(err)
