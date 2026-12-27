@@ -204,7 +204,7 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("latest running event = (%+v, %v)", running, err)
 	}
 	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
-		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "succeeded", OccurredAt: queuedAt.Add(2*time.Minute), BacktestRunID: runID, ResultFingerprint: resultFingerprint}); err != nil {
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "succeeded", OccurredAt: queuedAt.Add(2 * time.Minute), BacktestRunID: runID, ResultFingerprint: resultFingerprint}); err != nil {
 		t.Fatalf("append succeeded event: %v", err)
 	}
 	if created, err := repository.StoreInTx(ctx, tx, execution, queuedAt.Add(2*time.Minute).UTC()); err != nil || created {
