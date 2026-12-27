@@ -15,27 +15,27 @@ const WalkForwardWindowTestExecutionSchemaVersion = 1
 // WalkForwardWindowTestExecution is the immutable authority to execute the
 // untouched test partition of exactly one persisted schedule window.
 type WalkForwardWindowTestExecution struct {
-	SchemaVersion                int                      `json:"schema_version"`
-	ID                           string                   `json:"id"`
-	ExperimentID                 string                   `json:"experiment_id"`
-	ScheduleFingerprint          string                   `json:"schedule_fingerprint"`
-	WindowID                     string                   `json:"window_id"`
-	WindowIndex                  int                      `json:"window_index"`
-	WindowRange                  backtest.EvaluationRange `json:"window_range"`
-	SelectionFingerprint         string                   `json:"selection_fingerprint"`
-	SelectedTrialID              string                   `json:"selected_trial_id"`
-	PlanFingerprint              string                   `json:"plan_fingerprint"`
-	DatasetFingerprint           string                   `json:"dataset_fingerprint"`
-	StrategyFingerprint          string                   `json:"strategy_fingerprint"`
-	EngineVersion                string                   `json:"engine_version"`
-	MetricVersion                string                   `json:"metric_version"`
-	ExecutionCostFingerprint     string                   `json:"execution_cost_fingerprint"`
-	SplitFingerprint             string                   `json:"split_fingerprint"`
-	LeakageSafeSplitFingerprint  string                   `json:"leakage_safe_split_fingerprint"`
-	InputFingerprint             string                   `json:"input_fingerprint"`
-	TestRange                    backtest.EvaluationRange `json:"test_range"`
-	CandleCount                  int64                    `json:"candle_count"`
-	Fingerprint                  string                   `json:"fingerprint"`
+	SchemaVersion               int                      `json:"schema_version"`
+	ID                          string                   `json:"id"`
+	ExperimentID                string                   `json:"experiment_id"`
+	ScheduleFingerprint         string                   `json:"schedule_fingerprint"`
+	WindowID                    string                   `json:"window_id"`
+	WindowIndex                 int                      `json:"window_index"`
+	WindowRange                 backtest.EvaluationRange `json:"window_range"`
+	SelectionFingerprint        string                   `json:"selection_fingerprint"`
+	SelectedTrialID             string                   `json:"selected_trial_id"`
+	PlanFingerprint             string                   `json:"plan_fingerprint"`
+	DatasetFingerprint          string                   `json:"dataset_fingerprint"`
+	StrategyFingerprint         string                   `json:"strategy_fingerprint"`
+	EngineVersion               string                   `json:"engine_version"`
+	MetricVersion               string                   `json:"metric_version"`
+	ExecutionCostFingerprint    string                   `json:"execution_cost_fingerprint"`
+	SplitFingerprint            string                   `json:"split_fingerprint"`
+	LeakageSafeSplitFingerprint string                   `json:"leakage_safe_split_fingerprint"`
+	InputFingerprint            string                   `json:"input_fingerprint"`
+	TestRange                   backtest.EvaluationRange `json:"test_range"`
+	CandleCount                 int64                    `json:"candle_count"`
+	Fingerprint                 string                   `json:"fingerprint"`
 }
 
 // BuildWalkForwardWindowTestExecution derives an execution identity from the
