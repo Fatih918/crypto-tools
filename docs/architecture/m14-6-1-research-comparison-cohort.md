@@ -28,6 +28,7 @@ Component fingerprints must be derived from integrity-verified immutable run man
 Each source reference contains:
 
 - stable source ID;
+- fingerprint of the source's own compatibility identity, which must equal the cohort identity fingerprint;
 - immutable M13 input fingerprint;
 - persisted result fingerprint;
 - immutable evidence-manifest fingerprint.
