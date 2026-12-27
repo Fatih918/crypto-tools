@@ -60,7 +60,7 @@ func TestValidationEvaluationAttemptRejectsInvalidOutcomes(t *testing.T) {
 	if _, err := BuildValidationEvaluationAttempt("evaluation_example", 1, ValidationAttemptAccepted, at.In(time.FixedZone("offset", 3600)), ""); err == nil {
 		t.Fatal("non-UTC timestamp must fail")
 	}
-	if _, err := BuildValidationEvaluationAttempt(strings.TrimSpace(" evaluation_example "), 1, ValidationAttemptAccepted, at, ""); err == nil {
+	if _, err := BuildValidationEvaluationAttempt(" evaluation_example ", 1, ValidationAttemptAccepted, at, ""); err == nil {
 		t.Fatal("noncanonical evaluation ID must fail")
 	}
 }
