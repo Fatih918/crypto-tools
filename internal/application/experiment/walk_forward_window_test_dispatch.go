@@ -54,7 +54,6 @@ type walkForwardDispatchSelectionReader interface {
 }
 type walkForwardDispatchExecutionWriter interface {
 	StoreInTx(context.Context, pgx.Tx, domain.WalkForwardWindowTestExecution, time.Time) (bool, error)
-	LatestEventInTx(context.Context, pgx.Tx, string) (domain.WalkForwardWindowTestExecutionEvent, error)
 	AppendEventInTx(context.Context, pgx.Tx, string, string, string, domain.WalkForwardWindowTestExecutionEvent) error
 }
 type walkForwardDispatchQueue interface {
