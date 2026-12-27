@@ -79,6 +79,7 @@ func run() error {
 	var walkForwardWindowReportHandler http.Handler
 	var walkForwardScheduleReportHandler http.Handler
 	var researchComparisonReportHandler http.Handler
+	var researchComparisonXLSXHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -152,14 +153,16 @@ func run() error {
 			return fmt.Errorf("initialize research comparison report repository: %w", comparisonRepositoryErr)
 		}
 		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(researchComparisonRepository)
+		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(researchComparisonRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
 		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(nil)
 		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(nil)
 		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(nil)
+		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
