@@ -16,6 +16,9 @@ func BuildWalkForwardWindowPlan(parent Plan, windowRange backtest.EvaluationRang
 	if err := windowRange.Validate(); err != nil {
 		return Plan{}, fmt.Errorf("%w: window range: %v", ErrInvalidExperiment, err)
 	}
+	if windowRange.Start.Before(parent.BaseInput.Range.Start) || windowRange.End.After(parent.BaseInput.Range.End) {
+		return Plan{}, fmt.Errorf("%w: window range falls outside parent experiment source range", ErrInvalidExperiment)
+	}
 	windowPlan := parent
 	windowPlan.Trials = make([]Trial, len(parent.Trials))
 	baseInput, err := cloneBacktestInput(parent.BaseInput)
