@@ -102,16 +102,16 @@ func TestBuildWalkForwardWindowPlanDerivesDeterministicInputsPerWindow(t *testin
 	duration := parent.BaseInput.Range.End.Sub(parent.BaseInput.Range.Start)
 	schedule, err := BuildWalkForwardSchedule(
 		WalkForwardIdentity{
-			DatasetFingerprint: parent.DatasetFingerprint,
-			StrategyFingerprint: strings.Repeat("b", 64),
-			EngineVersion: parent.BaseInput.EngineVersion,
-			MetricVersion: "metrics-v1",
+			DatasetFingerprint:       parent.DatasetFingerprint,
+			StrategyFingerprint:      strings.Repeat("b", 64),
+			EngineVersion:            parent.BaseInput.EngineVersion,
+			MetricVersion:            "metrics-v1",
 			ExecutionCostFingerprint: strings.Repeat("c", 64),
 		},
 		parent.BaseInput.Range, parent.BaseInput.Scopes,
 		WalkForwardSpec{
 			Mode: WalkForwardRolling, WindowDuration: duration / 2, StepDuration: duration / 2,
-			Ratios: DefaultSplitRatios(),
+			Ratios:       DefaultSplitRatios(),
 			PurgeEmbargo: PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
