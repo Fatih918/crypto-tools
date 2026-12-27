@@ -150,6 +150,12 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 		if err != nil {
 			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("integrity-read selection for window %s: %w", window.ID, err)
 		}
+		if selection.Selection.SelectedTrialID == "" {
+			if selection.Selection.NoSelectionReason == "" {
+				return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("%w: window %s has neither a selected trial nor a no-selection reason", ErrInvalidWalkForwardWindowTestDispatch, window.ID)
+			}
+			continue
+		}
 		execution, _, err := domain.BuildWalkForwardWindowTestExecution(request.ExperimentID, schedule, window.ID, plan, selection)
 		if err != nil {
 			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("build test execution for window %s: %w", window.ID, err)
