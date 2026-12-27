@@ -48,7 +48,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		extendedRange, plan.BaseInput.Scopes,
 		domainExperiment.WalkForwardSpec{
 			Mode: domainExperiment.WalkForwardRolling, WindowDuration: windowDuration, StepDuration: windowDuration,
-			Ratios: domainExperiment.DefaultSplitRatios(),
+			Ratios:       domainExperiment.DefaultSplitRatios(),
 			PurgeEmbargo: domainExperiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
@@ -68,8 +68,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 
 	policy := domainExperiment.SelectionPolicy{
 		ID: "walk-forward-dispatch-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	trial := plan.Trials[0]
