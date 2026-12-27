@@ -1,0 +1,166 @@
+package experiment
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/Fatih918/crypto-tools/internal/jobs"
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
+)
+
+func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t *testing.T) {
+	pool := openExperimentSubmissionDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	experimentID := submissionUUID(t)
+	input := trialStartTestInput()
+	input.Dataset.ID = "m14-walk-forward-dispatch-" + experimentID
+	plan, err := domainExperiment.BuildPlan(trialStartTestDefinition(), input, []domainExperiment.ParameterGridDimension{
+		{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
+		{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
+	}, 100, domainExperiment.DefaultResourceLimits())
+	if err != nil {
+		t.Fatalf("build immutable experiment plan: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	plans, err := database.NewExperimentRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plans.Create(ctx, experimentID, plan, now); err != nil {
+		t.Fatalf("persist immutable plan: %v", err)
+	}
+
+	windowDuration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
+	extendedRange := plan.BaseInput.Range
+	extendedRange.End = extendedRange.End.Add(windowDuration)
+	schedule, err := domainExperiment.BuildWalkForwardSchedule(
+		domainExperiment.WalkForwardIdentity{
+			DatasetFingerprint: plan.DatasetFingerprint, StrategyFingerprint: strings.Repeat("b", 64),
+			EngineVersion: plan.BaseInput.EngineVersion, MetricVersion: "cip-metrics-v1",
+			ExecutionCostFingerprint: strings.Repeat("c", 64),
+		},
+		extendedRange, plan.BaseInput.Scopes,
+		domainExperiment.WalkForwardSpec{
+			Mode: domainExperiment.WalkForwardRolling, WindowDuration: windowDuration, StepDuration: windowDuration,
+			Ratios: domainExperiment.DefaultSplitRatios(),
+			PurgeEmbargo: domainExperiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
+		},
+	)
+	if err != nil {
+		t.Fatalf("build two-window schedule: %v", err)
+	}
+	if len(schedule.Windows) != 2 {
+		t.Fatalf("schedule windows = %d, want 2", len(schedule.Windows))
+	}
+	schedules, err := database.NewExperimentWalkForwardScheduleRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created, err := schedules.Store(ctx, experimentID, schedule, now.Add(time.Minute)); err != nil || !created {
+		t.Fatalf("persist schedule = (%v, %v), want (true, nil)", created, err)
+	}
+
+	policy := domainExperiment.SelectionPolicy{
+		ID: "walk-forward-dispatch-acceptance", Version: 1,
+		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction: domainExperiment.SelectionMaximize,
+		MinTrainSamples: 1, MinValidationSamples: 1,
+	}
+	trial := plan.Trials[0]
+	executionFingerprint := testStartExecutionAssumptionsFingerprint(t, plan.BaseInput)
+	selections, err := database.NewExperimentWalkForwardWindowSelectionRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, window := range schedule.Windows {
+		suffix := string(rune('a' + index))
+		train := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, window.LeakageSafeSplit,
+			trial, domainExperiment.PartitionTrain, executionFingerprint, suffix)
+		validation := createTestStartSelectionEvidence(t, ctx, pool, experimentID, plan, window.LeakageSafeSplit,
+			trial, domainExperiment.PartitionValidation, executionFingerprint, suffix)
+		candidates := []domainExperiment.TrialSelectionEvidence{{
+			TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
+			Status: domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
+		}}
+		artifact, err := domainExperiment.BuildWalkForwardWindowSelection(schedule, window.ID, plan, policy, candidates)
+		if err != nil {
+			t.Fatalf("build selection for window %d: %v", index, err)
+		}
+		if created, err := selections.Store(ctx, experimentID, schedule.Fingerprint, artifact, now.Add(time.Duration(index+2)*time.Minute)); err != nil || !created {
+			t.Fatalf("persist selection for window %d = (%v, %v)", index, created, err)
+		}
+	}
+
+	dispatch, err := NewWalkForwardWindowTestDispatchService(pool, 10)
+	if err != nil {
+		t.Fatalf("initialize dispatch service: %v", err)
+	}
+	request := WalkForwardWindowTestDispatchRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		CreatedAt: now.Add(5 * time.Minute), MaxAttempts: 3,
+	}
+	first, err := dispatch.DispatchAll(ctx, request)
+	if err != nil {
+		t.Fatalf("dispatch all executable windows: %v", err)
+	}
+	if len(first.Executions) != 2 || len(first.Jobs) != 2 {
+		t.Fatalf("dispatch produced executions/jobs = %d/%d, want 2/2", len(first.Executions), len(first.Jobs))
+	}
+	for index, job := range first.Jobs {
+		ref, err := ParseWalkForwardWindowTestJob(job)
+		if err != nil {
+			t.Fatalf("parse reference-only job %d: %v", index, err)
+		}
+		if ref.ExperimentID != experimentID || ref.ScheduleFingerprint != schedule.Fingerprint ||
+			ref.ExecutionID != first.Executions[index].ID || len(job.Payload) != 3 {
+			t.Fatalf("job %d does not match immutable execution reference: %+v", index, job)
+		}
+	}
+	second, err := dispatch.DispatchAll(ctx, request)
+	if err != nil {
+		t.Fatalf("replay identical dispatch: %v", err)
+	}
+	if len(second.Executions) != 2 || len(second.Jobs) != 2 {
+		t.Fatalf("replayed dispatch produced executions/jobs = %d/%d, want 2/2", len(second.Executions), len(second.Jobs))
+	}
+	for index := range first.Jobs {
+		if second.Jobs[index].ID != first.Jobs[index].ID ||
+			second.Executions[index].ID != first.Executions[index].ID {
+			t.Fatalf("dispatch replay changed job/execution identity at index %d", index)
+		}
+	}
+
+	var executionCount, queuedEventCount, jobCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_executions WHERE experiment_id=$1`, experimentID).Scan(&executionCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_execution_events e
+		JOIN cip.experiment_walk_forward_window_test_executions x USING (execution_id)
+		WHERE x.experiment_id=$1 AND e.event_type='queued'`, experimentID).Scan(&queuedEventCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.compute_jobs
+		WHERE job_type=$1 AND correlation_id=$2 AND status IN ('queued','running')`,
+		WalkForwardWindowTestExecuteJobType, experimentID).Scan(&jobCount); err != nil {
+		t.Fatal(err)
+	}
+	if executionCount != 2 || queuedEventCount != 2 || jobCount != 2 {
+		t.Fatalf("durable dispatch counts execution/queued-event/job = %d/%d/%d, want 2/2/2", executionCount, queuedEventCount, jobCount)
+	}
+
+	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range first.Jobs {
+		if err := queue.Cancel(ctx, job.ID); err != nil {
+			t.Fatalf("cancel acceptance queue job %s: %v", job.ID, err)
+		}
+	}
+}
