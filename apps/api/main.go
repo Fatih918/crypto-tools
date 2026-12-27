@@ -77,6 +77,7 @@ func run() error {
 	var backtestHandler http.Handler
 	var finalTestReportHandler http.Handler
 	var walkForwardWindowReportHandler http.Handler
+	var walkForwardScheduleReportHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -140,12 +141,18 @@ func run() error {
 			return fmt.Errorf("initialize walk-forward window evidence report repository: %w", walkForwardEvidenceErr)
 		}
 		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(walkForwardEvidenceRepository)
+		walkForwardScheduleRepository, scheduleRepositoryErr := database.NewExperimentWalkForwardScheduleReconciliationRepository(pool)
+		if scheduleRepositoryErr != nil {
+			return fmt.Errorf("initialize walk-forward schedule reconciliation repository: %w", scheduleRepositoryErr)
+		}
+		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(walkForwardScheduleRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
 		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(nil)
+		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)

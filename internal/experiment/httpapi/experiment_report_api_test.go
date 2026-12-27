@@ -9,13 +9,15 @@ import (
 func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 	finalTest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	walkForward := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
-	handler := NewExperimentReportAPI(finalTest, walkForward)
+	schedule := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	handler := NewExperimentReportAPI(finalTest, walkForward, schedule)
 	cases := []struct {
 		path string
 		want int
 	}{
 		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/test-partitions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/report", want: http.StatusAccepted},
 		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/walk-forward-windows/a/b/report", want: http.StatusCreated},
+		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/walk-forward-schedules/a/report", want: http.StatusNoContent},
 	}
 	for _, test := range cases {
 		recorder := httptest.NewRecorder()
