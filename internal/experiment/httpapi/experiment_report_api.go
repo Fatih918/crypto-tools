@@ -7,14 +7,25 @@ import (
 
 // NewExperimentReportAPI dispatches experiment report paths to their dedicated
 // read-only handlers without registering overlapping ServeMux patterns.
-// comparisonReport is optional to preserve existing construction call sites.
+// comparisonReports optionally supplies the JSON report and XLSX download handlers.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
-	var comparisonReport http.Handler
+	var comparisonReport, comparisonXLSXReport http.Handler
 	if len(comparisonReports) > 0 {
 		comparisonReport = comparisonReports[0]
 	}
+	if len(comparisonReports) > 1 {
+		comparisonXLSXReport = comparisonReports[1]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/comparisons/") {
+			if strings.HasSuffix(r.URL.Path, "/report.xlsx") {
+				if comparisonXLSXReport == nil {
+					writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "research_comparison_export_unavailable"})
+					return
+				}
+				comparisonXLSXReport.ServeHTTP(w, r)
+				return
+			}
 			if comparisonReport == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "research_comparison_report_unavailable"})
 				return
