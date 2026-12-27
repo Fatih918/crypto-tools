@@ -102,7 +102,7 @@ func TestReconcileWalkForwardScheduleRejectsEvidenceForNonSuccess(t *testing.T) 
 
 func reconciliationArtifacts(schedule WalkForwardSchedule) (WalkForwardWindowSelection, WalkForwardWindowTestExecution) {
 	window := schedule.Windows[0]
-	selection := WalkForwardWindowSelection{ScheduleFingerprint: schedule.Fingerprint,WindowID:window.ID,
+	selection := WalkForwardWindowSelection{ScheduleFingerprint: schedule.Fingerprint, WindowID: window.ID,
 		WindowIndex: window.Index, Identity: schedule.Identity, Fingerprint: strings.Repeat("a", 64)}
 	execution := WalkForwardWindowTestExecution{
 		SchemaVersion: WalkForwardWindowTestExecutionSchemaVersion, ExperimentID: "experiment-1",
