@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
-	"github.com/jackc/pgx/v5"
 )
 
 // ReconcilePersistedWalkForwardSchedule builds the read model exclusively from
@@ -75,7 +74,6 @@ func ReconcilePersistedWalkForwardSchedule(
 			SchemaVersion:manifest.SchemaVersion, SHA256:manifest.SHA256,
 		})
 	}
-	_ = pgx.ErrNoRows // keep pgx dependency explicit for the repository's query contract
 	return experiment.ReconcileWalkForwardSchedule(experimentID, schedule, selectionArtifacts,
 		executionArtifacts, lifecycleRecords, evidenceArtifacts)
 }
