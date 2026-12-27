@@ -67,6 +67,14 @@ func (a ResearchComparisonReportArtifact) Validate() error {
 	if a.SchemaVersion != ResearchComparisonReportArtifactSchemaVersion {
 		return errors.New("unsupported comparison report artifact schema")
 	}
+	if len(a.Sources) != len(a.Cohort.Sources) {
+		return errors.New("comparison report sources do not match canonical cohort")
+	}
+	for index, source := range a.Sources {
+		if source.Source != a.Cohort.Sources[index] {
+			return errors.New("comparison report sources are not in canonical cohort order")
+		}
+	}
 	report, err := BuildResearchComparisonMetrics(a.Identity, a.Cohort, a.Sources)
 	if err != nil {
 		return fmt.Errorf("validate comparison report metrics: %w", err)
