@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 )
@@ -80,7 +82,8 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact, experimentID str
 		len(a.Cohort.Sources) < 2 || len(a.Cohort.Sources) > maxSources ||
 		a.Report.SourceCount != len(a.Cohort.Sources) ||
 		a.Report.CohortFingerprint != a.Cohort.Fingerprint ||
-		len(a.Report.Series) == 0 {
+		a.Report.SchemaVersion != 1 || a.Report.PolicyVersion != experiment.ResearchComparisonMetricsPolicyVersion ||
+		len(a.Report.Series) != 9 {
 		return nil, fmt.Errorf("%w: artifact header or source count is invalid", ErrInvalidArtifact)
 	}
 
