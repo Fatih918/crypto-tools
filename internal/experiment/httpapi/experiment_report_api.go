@@ -7,8 +7,21 @@ import (
 
 // NewExperimentReportAPI dispatches experiment report paths to their dedicated
 // read-only handlers without registering overlapping ServeMux patterns.
-func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler) http.Handler {
+// comparisonReport is optional to preserve existing construction call sites.
+func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
+	var comparisonReport http.Handler
+	if len(comparisonReports) > 0 {
+		comparisonReport = comparisonReports[0]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/comparisons/") {
+			if comparisonReport == nil {
+				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "research_comparison_report_unavailable"})
+				return
+			}
+			comparisonReport.ServeHTTP(w, r)
+			return
+		}
 		if strings.Contains(r.URL.Path, "/walk-forward-schedules/") {
 			if walkForwardScheduleReport == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "walk_forward_schedule_report_unavailable"})

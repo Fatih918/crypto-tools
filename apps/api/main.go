@@ -78,6 +78,7 @@ func run() error {
 	var finalTestReportHandler http.Handler
 	var walkForwardWindowReportHandler http.Handler
 	var walkForwardScheduleReportHandler http.Handler
+	var researchComparisonReportHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -146,13 +147,19 @@ func run() error {
 			return fmt.Errorf("initialize walk-forward schedule reconciliation repository: %w", scheduleRepositoryErr)
 		}
 		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(walkForwardScheduleRepository)
+		researchComparisonRepository, comparisonRepositoryErr := database.NewExperimentResearchComparisonReportRepository(pool)
+		if comparisonRepositoryErr != nil {
+			return fmt.Errorf("initialize research comparison report repository: %w", comparisonRepositoryErr)
+		}
+		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(researchComparisonRepository)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
 		walkForwardWindowReportHandler = experimenthttpapi.NewWalkForwardWindowReportHandler(nil)
 		walkForwardScheduleReportHandler = experimenthttpapi.NewWalkForwardScheduleReportHandler(nil)
+		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
