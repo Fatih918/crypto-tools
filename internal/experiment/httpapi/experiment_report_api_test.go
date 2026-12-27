@@ -12,7 +12,8 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 	schedule := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	comparison := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	comparisonXLSX := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
-	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX)
+	comparisonAssembly := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly)
 	cases := []struct {
 		path string
 		want int
@@ -29,5 +30,11 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 		if recorder.Code != test.want {
 			t.Fatalf("path %q status = %d, want %d", test.path, recorder.Code, test.want)
 		}
+	}
+	assemblyRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(assemblyRecorder, httptest.NewRequest(http.MethodPost,
+		"/api/v1/experiments/11111111-1111-4111-8111-111111111111/comparisons/assemble", nil))
+	if assemblyRecorder.Code != http.StatusAccepted {
+		t.Fatalf("comparison assembly route status = %d, want %d", assemblyRecorder.Code, http.StatusAccepted)
 	}
 }

@@ -19,6 +19,8 @@ type testPartitionFinalizationFixture struct {
 	experimentID string
 	plan         domainExperiment.Plan
 	artifact     domainExperiment.SelectionArtifact
+	train        domainExperiment.PartitionSelectionEvidence
+	validation   domainExperiment.PartitionSelectionEvidence
 	execution    domainExperiment.TestPartitionExecution
 	queue        *jobs.Repository
 	job          jobs.Job
@@ -346,7 +348,8 @@ func newTestPartitionFinalizationFixture(
 		t.Fatalf("start final-test M13 run: %v", err)
 	}
 	return testPartitionFinalizationFixture{
-		experimentID: experimentID, plan: plan, artifact: artifact, execution: execution,
+		experimentID: experimentID, plan: plan, artifact: artifact,
+		train: train, validation: validation, execution: execution,
 		queue: queue, job: job, workerID: workerID, start: start, now: now,
 	}
 }

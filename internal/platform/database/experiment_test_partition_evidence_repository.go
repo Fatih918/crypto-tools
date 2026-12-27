@@ -136,6 +136,27 @@ func (r *ExperimentTestPartitionEvidenceRepository) Get(
 	if hex.EncodeToString(sum[:]) != artifact.SHA256 {
 		return TestPartitionEvidenceArtifact{}, fmt.Errorf("%w: persisted evidence digest verification failed", ErrInvalidExperimentRecord)
 	}
+	var manifest struct {
+		SchemaVersion       int    `json:"schema_version"`
+		ExperimentID        string `json:"experiment_id"`
+		ExecutionID         string `json:"test_partition_execution_id"`
+		ArtifactFingerprint string `json:"artifact_fingerprint"`
+		InputFingerprint    string `json:"input_fingerprint"`
+		BacktestRunID       string `json:"backtest_run_id"`
+		ResultFingerprint   string `json:"result_fingerprint"`
+	}
+	if err := json.Unmarshal(artifact.Payload, &manifest); err != nil {
+		return TestPartitionEvidenceArtifact{}, fmt.Errorf("%w: decode persisted evidence manifest: %v", ErrInvalidExperimentRecord, err)
+	}
+	if manifest.SchemaVersion != artifact.SchemaVersion ||
+		manifest.ExperimentID != artifact.ExperimentID ||
+		manifest.ExecutionID != artifact.ExecutionID ||
+		manifest.ArtifactFingerprint != artifact.ArtifactFingerprint ||
+		manifest.InputFingerprint != artifact.InputFingerprint ||
+		manifest.BacktestRunID != artifact.BacktestRunID ||
+		manifest.ResultFingerprint != artifact.ResultFingerprint {
+		return TestPartitionEvidenceArtifact{}, fmt.Errorf("%w: normalized evidence columns differ from manifest", ErrInvalidExperimentRecord)
+	}
 	artifact.CreatedAt = artifact.CreatedAt.UTC()
 	return artifact, nil
 }

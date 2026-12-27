@@ -316,13 +316,27 @@ Implemented in PR #243:
 
 **Exit:** identical cohort+source metric inputs reproduce the same report; source/evidence mismatch and invalid availability/value combinations fail closed; unavailable/undefined observations remain excluded from numeric summaries; unit tests and full CI pass.
 
-#### M14.6.3 — Durable comparison report and API (planned)
+#### M14.6.3 — Durable comparison report and API (implemented; PRs #245–#247)
 
-- Persist versioned report artifacts with source run/evidence fingerprints and deterministic generation metadata.
-- Add bounded read APIs and asynchronous XLSX generation using existing export/storage patterns; never rerun M13 from report endpoints or workers.
-- PostgreSQL/API acceptance must prove every displayed metric and claim traces to persisted M13/M14 evidence and incompatible runs cannot be silently compared.
+- M14.6.3.1 persists a versioned, immutable comparison artifact in PostgreSQL with canonical JSONB SHA-256, normalized metadata checks, idempotent writes, and integrity-verified reads.
+- M14.6.3.2 exposes a read-only JSON report endpoint backed exclusively by the verified artifact repository.
+- M14.6.3.3 exports the persisted report as a bounded XLSX workbook (Summary, Cohort, Metrics, Observations) without rerunning M13, recomputing metrics, or introducing a second queue/storage lifecycle.
+- Export preserves decimal values as text and uses inline strings to avoid spreadsheet precision loss and formula injection.
 
-**Exit:** reports are reproducible, disclose all trials and limitations, and every displayed claim traces to verified evidence.
+**Exit:** persistence, read API, and XLSX export are implemented; source assembly from verified M13/M14 repositories is tracked separately in M14.6.4.
+
+#### M14.6.4 — Verified comparison source assembly (implemented; PR #249)
+
+- Accept only an experiment ID plus immutable evidence references (final-test execution IDs or walk-forward window-test execution IDs); clients cannot submit metrics, compatibility identities, or fingerprints.
+- Resolve each evidence record through its integrity-verifying repository, then resolve the linked M13 run manifest and result through integrity-verifying repositories.
+- Require evidence experiment/run association, evidence input fingerprint = immutable run input fingerprint, evidence result fingerprint = integrity-verified M13 result fingerprint, and successful M13 lifecycle status.
+- Derive comparison identity exclusively from immutable manifest inputs: strategy/implementation, dataset, canonicalized scopes, universe policy, execution, costs, portfolio, engine, and metric policy.
+- Build the cohort and descriptive metrics from verified source records, then persist through the immutable/idempotent report repository. Replays of identical source sets converge on the same artifact.
+- `POST /api/v1/experiments/{experiment_id}/comparisons/assemble` supports final-test and walk-forward window-test evidence and accepts references only. It delegates verification to the application service.
+- PostgreSQL acceptance verifies successful two-source assembly, integrity-verified report retrieval, idempotent replay, missing/corrupt evidence, input/result fingerprint mismatch, and incompatible source identity. Unit tests additionally cover walk-forward source assembly and foreign-experiment evidence.
+- No M13 rerun, pooled equity curve, automatic ranking, profitability claim, or live execution is introduced.
+
+**Exit: passed.** No caller-controlled metrics or identity data enter the artifact; evidence-to-run-to-result links are verified; PostgreSQL negative and positive paths pass; full CI passed on run [#1190](https://github.com/Fatih918/crypto-tools/actions/runs/52119225197).
 ## Phase C — Product completion
 
 ### M15 — Advanced validation
