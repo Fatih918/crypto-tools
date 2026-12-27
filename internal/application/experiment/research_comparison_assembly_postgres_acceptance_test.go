@@ -109,7 +109,6 @@ func TestResearchComparisonAssemblerPostgresAcceptance(t *testing.T) {
 		t.Fatal("identical comparison assembly must be idempotent")
 	}
 
-
 	if _, err := assembler.Assemble(ctx, AssembleResearchComparisonRequest{
 		ExperimentID: first.experimentID,
 		Sources: []ComparisonEvidenceReference{
