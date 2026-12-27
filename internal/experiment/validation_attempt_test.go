@@ -1,7 +1,6 @@
 package experiment
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
