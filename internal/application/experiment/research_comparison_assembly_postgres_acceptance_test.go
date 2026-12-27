@@ -239,7 +239,6 @@ func newAdditionalTestPartitionFinalizationFixture(
 	}
 }
 
-
 func rewriteComparisonEvidenceForAcceptance(
 	t *testing.T,
 	ctx context.Context,
