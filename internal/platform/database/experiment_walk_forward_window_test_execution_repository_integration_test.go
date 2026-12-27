@@ -27,7 +27,7 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("apply migrations: %v", err)
 	}
 
-	plan, _, policy, candidates := selectionRepositoryFixture(t)
+	plan, split, policy, candidates := selectionRepositoryFixture(t)
 	experimentID := integrationExperimentUUID(t)
 	createdAt := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	plans, err := NewExperimentRepository(pool)
@@ -67,6 +67,14 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	}
 	if created, err := schedules.Store(ctx, experimentID, schedule, createdAt.Add(time.Minute)); err != nil || !created {
 		t.Fatalf("persist schedule = (%v, %v), want (true, nil)", created, err)
+	}
+	trial := plan.Trials[0]
+	executionFingerprint := selectionRepositoryExecutionFingerprint(t, plan.BaseInput)
+	train := createSelectionRepositoryEvidence(t, ctx, pool, plan, split, trial, experiment.PartitionTrain, executionFingerprint, "a")
+	validation := createSelectionRepositoryEvidence(t, ctx, pool, plan, split, trial, experiment.PartitionValidation, executionFingerprint, "b")
+	candidates[0] = experiment.TrialSelectionEvidence{
+		TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
+		Status: experiment.TrialSucceeded, Train: &train, Validation: &validation,
 	}
 	selection, err := experiment.BuildWalkForwardWindowSelection(schedule, schedule.Windows[0].ID, plan, policy, candidates)
 	if err != nil {
