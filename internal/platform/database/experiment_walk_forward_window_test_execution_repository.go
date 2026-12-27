@@ -299,13 +299,11 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) AppendEventInTx(
 		if err != nil {
 			return err
 		}
-		// Re-dispatch may replay the initial queue admission. Treat the same
-		// queued state as idempotent; never append a duplicate lifecycle fact.
-		if previous.Type == "queued" && next.Type == "queued" &&
-			previous.AttemptNumber == 0 && next.AttemptNumber == 0 &&
-			previous.BacktestRunID == "" && next.BacktestRunID == "" &&
-			previous.ErrorCode == "" && next.ErrorCode == "" &&
-			previous.ResultFingerprint == "" && next.ResultFingerprint == "" {
+		// Re-dispatch may replay the initial queue admission after the
+		// execution has already advanced. The complete existing chain has
+		// just been validated, so an initial queued fact is always a no-op.
+		if next.Type == "queued" && next.AttemptNumber == 0 &&
+			next.BacktestRunID == "" && next.ErrorCode == "" && next.ResultFingerprint == "" {
 			return nil
 		}
 		if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(&previous, next); err != nil {
