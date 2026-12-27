@@ -124,7 +124,9 @@ func TestExperimentWalkForwardWindowSelectionRepositoryPostgresIntegration(t *te
 	// Simulate privileged storage corruption, restoring the append-only trigger
 	// before commit. A normal preflight read must fail closed.
 	tx, err := pool.Begin(ctx)
-	if err != nil { t.Fatalf("begin corrupted window-selection fixture: %v", err) }
+	if err != nil {
+		t.Fatalf("begin corrupted window-selection fixture: %v", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
 		DISABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
@@ -140,7 +142,9 @@ func TestExperimentWalkForwardWindowSelectionRepositoryPostgresIntegration(t *te
 		ENABLE TRIGGER experiment_walk_forward_window_selections_immutable`); err != nil {
 		t.Fatalf("restore immutable window-selection trigger: %v", err)
 	}
-	if err := tx.Commit(ctx); err != nil { t.Fatalf("commit corrupted window-selection fixture: %v", err) }
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit corrupted window-selection fixture: %v", err)
+	}
 	if _, err := repository.Get(ctx, experimentID, schedule.Fingerprint, schedule.Windows[0].ID); !errors.Is(err, ErrInvalidExperimentRecord) {
 		t.Fatalf("corrupted window-selection read error = %v, want ErrInvalidExperimentRecord", err)
 	}
