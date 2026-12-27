@@ -110,3 +110,9 @@ Register the dedicated managed handler in `apps/worker` through the existing sha
 - Adaptive search, warm starts, online learning, or cross-window parameter carry-forward.
 - XLSX or user-facing report API.
 - Live trading or order placement.
+
+## Implementation progress
+
+The current PR branch has introduced the deterministic execution identity, domain lifecycle transition validator, append-only PostgreSQL identity/event/evidence migrations, identity repository, transaction-scoped identity storage, atomic reference-only schedule dispatch, lease-guarded start, M13 result/evidence finalization, managed handler, and worker registration.
+
+This is implementation progress, not milestone acceptance. PostgreSQL repository/dispatch/start/finalization integration tests and real supervisor acceptance for success, retry, permanent failure, cancellation, lease loss, shutdown/reclaim, and rollback are still required. The milestone remains incomplete until those tests pass and the full CI pipeline is green.
