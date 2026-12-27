@@ -23,9 +23,9 @@ func (s comparisonRunStub) Get(_ context.Context, id string) (backtest.BacktestR
 }
 
 type comparisonResultStub struct {
-	metrics     backtest.PerformanceMetrics
+	metrics      backtest.PerformanceMetrics
 	fingerprints map[string]string
-	err         error
+	err          error
 }
 
 func (s comparisonResultStub) GetWithFingerprint(_ context.Context, id string) (backtest.PortfolioSimulationResult, backtest.PerformanceMetrics, string, error) {
@@ -63,7 +63,7 @@ func comparisonManifest(t *testing.T, id string) backtest.BacktestRunManifest {
 	t.Helper()
 	input := backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
-			Identity: backtest.StrategyIdentity{ID: "test-strategy", Version: 1},
+			Identity:         backtest.StrategyIdentity{ID: "test-strategy", Version: 1},
 			ImplementationID: "test-impl", Parameters: []byte(`{}`),
 		},
 		Dataset: backtest.DatasetIdentity{ID: "dataset", Fingerprint: strings.Repeat("a", 64), ProviderID: "test"},
@@ -72,10 +72,10 @@ func comparisonManifest(t *testing.T, id string) backtest.BacktestRunManifest {
 		}},
 		Range: backtest.EvaluationRange{
 			Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed",
-		Execution: backtest.DefaultExecutionPolicy(),
+		Execution:      backtest.DefaultExecutionPolicy(),
 		Portfolio: backtest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
 			Sizing: backtest.PositionSizingPolicy{
@@ -83,10 +83,10 @@ func comparisonManifest(t *testing.T, id string) backtest.BacktestRunManifest {
 				QuantityStep: "0.001", MinimumQuantity: "0.001",
 			},
 		},
-		TradingCosts: backtest.DefaultTradingCostPolicy(),
-		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		TradingCosts:  backtest.DefaultTradingCostPolicy(),
+		CarryCosts:    backtest.DefaultCarryCostPolicy(),
 		EngineVersion: "cip-backtest-v1",
-		Performance: backtest.DefaultPerformancePolicy(),
+		Performance:   backtest.DefaultPerformancePolicy(),
 	}
 	fingerprint, err := backtest.FingerprintBacktestInput(input)
 	if err != nil {
@@ -97,7 +97,7 @@ func comparisonManifest(t *testing.T, id string) backtest.BacktestRunManifest {
 	finished := started.Add(time.Hour)
 	return backtest.BacktestRunManifest{
 		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-		RunID: id, Input: input, InputFingerprint: fingerprint,
+		RunID:         id, Input: input, InputFingerprint: fingerprint,
 		Status: backtest.BacktestRunSucceeded, CreatedAt: created,
 		StartedAt: &started, FinishedAt: &finished,
 	}
@@ -105,7 +105,7 @@ func comparisonManifest(t *testing.T, id string) backtest.BacktestRunManifest {
 
 func comparisonMetrics() backtest.PerformanceMetrics {
 	return backtest.PerformanceMetrics{
-		Policy: backtest.DefaultPerformancePolicy(),
+		Policy:             backtest.DefaultPerformancePolicy(),
 		TradeMetricsStatus: backtest.MetricUnavailable, TradeCount: 0,
 		ProfitFactorStatus: backtest.MetricUnavailable,
 		TotalReturnPercent: "1.25", MaxDrawdownPercent: "2", ExposurePercent: "10",
@@ -165,9 +165,9 @@ func TestResearchComparisonAssemblerBuildsFromVerifiedSources(t *testing.T) {
 
 func TestResearchComparisonAssemblerFailsClosed(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*ResearchComparisonAssembler, comparisonFinalEvidenceStub) (AssembleResearchComparisonRequest, comparisonFinalEvidenceStub)
-		want string
+		want   string
 	}{
 		{
 			name: "missing evidence",
