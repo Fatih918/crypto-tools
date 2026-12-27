@@ -20,6 +20,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	experimentID := submissionUUID(t)
 	input := trialStartTestInput()
 	input.Dataset.ID = "m14-walk-forward-dispatch-" + experimentID
+	windowDuration := input.Range.End.Sub(input.Range.Start)
+	input.Range.End = input.Range.End.Add(windowDuration)
 	plan, err := domainExperiment.BuildPlan(trialStartTestDefinition(), input, []domainExperiment.ParameterGridDimension{
 		{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
 		{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
@@ -36,9 +38,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		t.Fatalf("persist immutable plan: %v", err)
 	}
 
-	windowDuration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
 	extendedRange := plan.BaseInput.Range
-	extendedRange.End = extendedRange.End.Add(windowDuration)
 	schedule, err := domainExperiment.BuildWalkForwardSchedule(
 		domainExperiment.WalkForwardIdentity{
 			DatasetFingerprint: plan.DatasetFingerprint, StrategyFingerprint: strings.Repeat("b", 64),
@@ -81,12 +81,17 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	for index, window := range schedule.Windows {
 		suffix := string(rune('a' + index))
 		evidenceExperimentID := experimentID + "-window-" + suffix
-		train := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, plan, window.LeakageSafeSplit,
-			trial, domainExperiment.PartitionTrain, executionFingerprint, suffix)
-		validation := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, plan, window.LeakageSafeSplit,
-			trial, domainExperiment.PartitionValidation, executionFingerprint, suffix)
+		windowPlan, err := domainExperiment.BuildWalkForwardWindowPlan(plan, window.Range)
+		if err != nil {
+			t.Fatalf("derive plan for window %d: %v", index, err)
+		}
+		windowTrial := windowPlan.Trials[0]
+		train := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, windowPlan, window.LeakageSafeSplit,
+			windowTrial, domainExperiment.PartitionTrain, executionFingerprint, suffix)
+		validation := createTestStartSelectionEvidence(t, ctx, pool, evidenceExperimentID, windowPlan, window.LeakageSafeSplit,
+			windowTrial, domainExperiment.PartitionValidation, executionFingerprint, suffix)
 		candidates := []domainExperiment.TrialSelectionEvidence{{
-			TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
+			TrialID: windowTrial.ID, Ordinal: windowTrial.Ordinal, ParameterFingerprint: windowTrial.ParameterFingerprint,
 			Status: domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
 		}}
 		artifact, err := domainExperiment.BuildWalkForwardWindowSelection(schedule, window.ID, plan, policy, candidates)
