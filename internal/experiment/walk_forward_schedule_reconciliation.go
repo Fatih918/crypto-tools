@@ -46,28 +46,28 @@ type WalkForwardWindowEvidenceManifest struct {
 
 // WalkForwardWindowReconciliation is one canonical schedule entry.
 type WalkForwardWindowReconciliation struct {
-	WindowID        string
-	WindowIndex     int
-	Skipped         bool
-	SkipReason      string
-	State           WalkForwardWindowReconciliationState
-	ExecutionID     string
-	SelectionHash   string
-	ResultHash      string
-	LatestEvent     string
-	UpdatedAt       time.Time
-	IntegrityDetail string
+	WindowID        string                              `json:"window_id,omitempty"`
+	WindowIndex     int                                 `json:"window_index"`
+	Skipped         bool                                `json:"skipped,omitempty"`
+	SkipReason      string                              `json:"skip_reason,omitempty"`
+	State           WalkForwardWindowReconciliationState `json:"state"`
+	ExecutionID     string                              `json:"execution_id,omitempty"`
+	SelectionHash   string                              `json:"selection_fingerprint,omitempty"`
+	ResultHash      string                              `json:"result_fingerprint,omitempty"`
+	LatestEvent     string                              `json:"latest_event,omitempty"`
+	UpdatedAt       time.Time                           `json:"updated_at,omitempty"`
+	IntegrityDetail string                              `json:"integrity_detail,omitempty"`
 }
 
 // WalkForwardScheduleReconciliation is deterministic for identical verified
 // inputs. Counts include executable windows only; skipped windows are separate.
 type WalkForwardScheduleReconciliation struct {
-	ExperimentID        string
-	ScheduleFingerprint string
-	ExecutableCount     int
-	SkippedCount        int
-	Counts              map[WalkForwardWindowReconciliationState]int
-	Windows             []WalkForwardWindowReconciliation
+	ExperimentID        string                                       `json:"experiment_id"`
+	ScheduleFingerprint string                                       `json:"schedule_fingerprint"`
+	ExecutableCount     int                                          `json:"executable_count"`
+	SkippedCount        int                                          `json:"skipped_count"`
+	Counts              map[WalkForwardWindowReconciliationState]int `json:"counts"`
+	Windows             []WalkForwardWindowReconciliation            `json:"windows"`
 }
 
 // ReconcileWalkForwardSchedule derives schedule-wide status from immutable
