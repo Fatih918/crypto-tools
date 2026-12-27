@@ -52,7 +52,7 @@ func BuildWalkForwardWindowSelection(
 	if plan.DatasetFingerprint != schedule.Identity.DatasetFingerprint ||
 		plan.BaseInput.Dataset.Fingerprint != schedule.Identity.DatasetFingerprint ||
 		plan.BaseInput.EngineVersion != schedule.Identity.EngineVersion ||
-		plan.BaseInput.Range != schedule.SourceRange {
+		!sameWalkForwardRange(plan.BaseInput.Range, schedule.SourceRange) {
 		return WalkForwardWindowSelection{}, fmt.Errorf("%w: parent plan dataset, engine, or source range differs from canonical schedule", ErrInvalidExperiment)
 	}
 	windowPlan, err := BuildWalkForwardWindowPlan(plan, window.Range)
@@ -121,7 +121,7 @@ func ValidatePersistedWalkForwardWindowSelection(
 	}
 	if artifact.ScheduleFingerprint != schedule.Fingerprint ||
 		artifact.WindowID != window.ID || artifact.WindowIndex != window.Index ||
-		artifact.WindowRange != window.Range ||
+		!sameWalkForwardRange(artifact.WindowRange, window.Range) ||
 		artifact.SourceSplitFingerprint != window.Split.Fingerprint ||
 		artifact.LeakageSafeSplitFingerprint != window.LeakageSafeSplit.Fingerprint ||
 		artifact.Identity != schedule.Identity ||
