@@ -59,7 +59,7 @@ func TestReconcileWalkForwardScheduleRequiresEvidenceForSuccess(t *testing.T) {
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute), BacktestRunID: "m13-run-1"}},
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "succeeded", OccurredAt: now.Add(2 * time.Minute), BacktestRunID: "m13-run-1", ResultFingerprint: strings.Repeat("e", 64)}},
 	}
-	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule,[]WalkForwardWindowSelection{selection},
+	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
 		[]WalkForwardWindowTestExecution{execution}, events, nil); err == nil {
 		t.Fatal("successful lifecycle without evidence accepted")
 	}
@@ -86,12 +86,12 @@ func TestReconcileWalkForwardScheduleRejectsEvidenceForNonSuccess(t *testing.T) 
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: now}},
 		{ExecutionID: execution.ID, Event: WalkForwardWindowTestExecutionEvent{AttemptNumber: 1, Type: "running", OccurredAt: now.Add(time.Minute), BacktestRunID: "m13-run-1"}},
 	}
-	manifest := WalkForwardWindowEvidenceManifest{ExecutionID:execution.ID,ExperimentID:"experiment-1",
-		ScheduleFingerprint: schedule.Fingerprint,WindowID:execution.WindowID,SelectionFingerprint:selection.Fingerprint,
-		BacktestRunID:"m13-run-1",InputFingerprint:execution.InputFingerprint,ResultFingerprint:strings.Repeat("e",64),
-		SchemaVersion:1,SHA256:strings.Repeat("f",64)}
-	if _,err:=ReconcileWalkForwardSchedule("experiment-1", schedule,[]WalkForwardWindowSelection{selection},
-		[]WalkForwardWindowTestExecution{execution}, events, []WalkForwardWindowEvidenceManifest{manifest});err==nil {
+	manifest := WalkForwardWindowEvidenceManifest{ExecutionID: execution.ID, ExperimentID: "experiment-1",
+		ScheduleFingerprint: schedule.Fingerprint, WindowID: execution.WindowID, SelectionFingerprint: selection.Fingerprint,
+		BacktestRunID: "m13-run-1", InputFingerprint: execution.InputFingerprint, ResultFingerprint: strings.Repeat("e", 64),
+		SchemaVersion: 1, SHA256: strings.Repeat("f", 64)}
+	if _, err := ReconcileWalkForwardSchedule("experiment-1", schedule, []WalkForwardWindowSelection{selection},
+		[]WalkForwardWindowTestExecution{execution}, events, []WalkForwardWindowEvidenceManifest{manifest}); err == nil {
 		t.Fatal("evidence attached to non-successful execution accepted")
 	}
 }
