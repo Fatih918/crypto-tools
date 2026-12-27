@@ -228,7 +228,9 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
         return nil, ErrInvalidValidationRecord
     }
     if _, err := r.GetManifest(ctx, experimentID, evaluationID); err != nil { return nil, err }
-    rows, err := r.db.(interface{ Query(context.Context,string,...any) (pgx.Rows,error) }).Query(ctx,
+    queryDB, ok := r.db.(interface{ Query(context.Context,string,...any) (pgx.Rows,error) })
+    if !ok { return nil, errors.New("validation repository database does not support row queries") }
+    rows, err := queryDB.Query(ctx,
         `SELECT attempt_number,attempt_payload::text,attempt_sha256 FROM cip.experiment_validation_evaluation_attempts
          WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID,evaluationID)
     if err != nil { return nil, fmt.Errorf("query validation attempt history: %w", err) }
@@ -278,6 +280,3 @@ func validationDigest(payload string) string {
     return hex.EncodeToString(sum[:])
 }
 
-// Keep reflect imported as a guard against accidental lossy JSON normalization
-// when protocol/manifest structures evolve.
-var _ = reflect.DeepEqual
