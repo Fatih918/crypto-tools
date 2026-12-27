@@ -318,9 +318,9 @@ func overwriteWalkForwardWindowSelectionPayload(
 		return fmt.Errorf("disable immutable selection trigger: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_selections
-		SET artifact_payload=$1::jsonb
-		WHERE experiment_id=$2 AND schedule_fingerprint=$3 AND window_id=$4`,
-		string(encoded), experimentID, scheduleFingerprint, windowID); err != nil {
+		SET selection_fingerprint=$1, artifact_payload=$2::jsonb
+		WHERE experiment_id=$3 AND schedule_fingerprint=$4 AND window_id=$5`,
+		artifact.Fingerprint, string(encoded), experimentID, scheduleFingerprint, windowID); err != nil {
 		return fmt.Errorf("write corrupted selection payload: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_selections
