@@ -43,7 +43,7 @@ func BuildWalkForwardWindowPlan(parent Plan, windowRange backtest.EvaluationRang
 		}
 		windowPlan.Trials[ordinal] = Trial{
 			Ordinal: ordinal, Parameters: append([]byte(nil), parentTrial.Parameters...),
-			ParameterFingerprint: parentTrial.ParameterFingerprint,
+			ParameterFingerprint:     parentTrial.ParameterFingerprint,
 			BacktestInputFingerprint: fingerprint,
 		}
 		trialInputs[ordinal] = fingerprint
@@ -54,8 +54,8 @@ func BuildWalkForwardWindowPlan(parent Plan, windowRange backtest.EvaluationRang
 		ImplementationID   string                    `json:"implementation_id"`
 		DatasetFingerprint string                    `json:"dataset_fingerprint"`
 		DatasetCandleCount int64                     `json:"dataset_candle_count"`
-		Limits             ResourceLimits             `json:"limits"`
-		TrialInputs        []string                   `json:"trial_inputs"`
+		Limits             ResourceLimits            `json:"limits"`
+		TrialInputs        []string                  `json:"trial_inputs"`
 	}{
 		SchemaVersion: ExperimentSchemaVersion, Strategy: windowPlan.Strategy,
 		ImplementationID: windowPlan.ImplementationID, DatasetFingerprint: windowPlan.DatasetFingerprint,
