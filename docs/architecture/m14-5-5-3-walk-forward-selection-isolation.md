@@ -4,13 +4,14 @@
 
 This document defines the isolation boundary for selecting parameters independently inside each persisted walk-forward window. It is a contract, not proof that execution or persistence currently enforces the rules.
 
-**M14.5.5.3.1 and M14.5.5.3.2 are implemented and merged.** The repository stores one immutable selection per schedule window, verifies the persisted schedule and plan, validates train/validation M13 run references, and performs integrity-checked read-back. The preflight gate binds reads to the exact requested schedule/window. PostgreSQL-backed supervisor acceptance now covers a window ID from another schedule, a canonical future window without a selection artifact, out-of-band insertion of test-partition evidence, and substitution of a real M13 run from a later window while preserving the base artifact's expected input fingerprint and recomputing its integrity digests. The repository rejects the foreign M13 run against its persisted manifest before managed execution. Each rejection is observed through the real worker supervisor and PostgreSQL queue: the job remains running under its claimed lease, while managed execution and all lifecycle finalizers remain untouched. The acceptance handler is test-only; this does not register a production walk-forward execution worker. M14.5.5.3 is complete and merged in PR #238. The supervisor acceptance is test-only; production walk-forward execution is specified separately in docs/architecture/m14-5-5-4-walk-forward-window-execution.md.
+**The original M14.5.5.3.1–.3 implementation is merged in PRs #235–#238. A multi-window plan-binding correction is being completed in PR #239.** The original persistence and supervisor acceptance covered one-window fixtures, but did not prove that one parent experiment plan could produce independent selections for multiple rolling windows. PR #239 derives a deterministic window-specific plan from the immutable parent plan, recomputes trial input fingerprints for the exact window range, and binds both parent and derived plan fingerprints in selection schema version 2. Until this correction and its multi-window acceptance pass CI and merge, the full multi-window M14.5.5.3 contract must not be considered complete. The supervisor acceptance remains test-only; production walk-forward execution is specified separately in docs/architecture/m14-5-5-4-walk-forward-window-execution.md.
 
 ## Isolation model
 
 Each executable schedule window is an independent research experiment:
 
 - One window ID and the immutable schedule fingerprint identify the selection scope.
+- The parent experiment plan range must equal the schedule source range. A deterministic window-specific plan is derived for each window; its trial input fingerprints and plan fingerprint bind the exact window range while preserving the parent's parameter grid and resource bounds.
 - The window's dataset fingerprint, strategy fingerprint, engine version, metric version, and execution-cost fingerprint must match the parent schedule identity.
 - The window's own chronological split and leakage-safe split are the only permitted temporal scope for candidate selection.
 - Candidate train and validation runs must be derived from that window's leakage-safe usable train and validation ranges. The window's test range is never a candidate-selection input.
@@ -38,7 +39,7 @@ A durable per-window selection artifact must bind at least:
 - exact window ID and index;
 - window range, chronological split fingerprint, and leakage-safe split fingerprint;
 - dataset, strategy, engine, metric, and execution-cost identities;
-- immutable window-specific experiment-plan fingerprint;
+- parent experiment-plan fingerprint and deterministic window-plan fingerprint;
 - selection-policy fingerprint and candidate-set fingerprint;
 - every candidate's terminal outcome and train/validation evidence references;
 - selected candidate or explicit no-selection reason;
@@ -52,7 +53,7 @@ The domain validator must fail closed when:
 
 - the supplied schedule is invalid or its fingerprint does not match its complete payload;
 - the window ID/index is absent, duplicated, skipped, or does not exactly match one canonical schedule window;
-- the supplied plan range, dataset, strategy, implementation, engine, metric, or execution-cost identity differs from the selected window/schedule scope;
+- the parent plan source range differs from the schedule source range, or the derived window plan, dataset, strategy, implementation, engine, metric, or execution-cost identity differs from the selected window/schedule scope;
 - the window-specific split or leakage-safe split differs from the schedule's canonical window split;
 - any candidate evidence references a test partition, another window, another schedule, or a range outside the current window's train/validation usable ranges;
 - any test or future-window result, metric, sample artifact, or candle resolver is consulted during selection;
@@ -63,7 +64,7 @@ A validator must recompute canonical fingerprints from supplied payloads. Compar
 
 ## Persistence and worker acceptance
 
-The PostgreSQL repository must reload the immutable schedule and window from canonical persisted records, rebuild the expected window, validate the artifact against the persisted window-specific plan, and enforce append-only storage with idempotent identical writes. Reads must repeat integrity and source-reference validation.
+The PostgreSQL repository must reload the immutable schedule and window from canonical persisted records, rebuild the expected window, validate the artifact against the persisted parent plan and its deterministically reconstructed window-specific plan, and enforce append-only storage with idempotent identical writes. Reads must repeat integrity and source-reference validation.
 
 The worker acceptance must prove:
 
