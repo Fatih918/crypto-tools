@@ -336,7 +336,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		SelectionFingerprint: successStart.SelectionFingerprint,
 		SelectedTrialID:      successStart.SelectedTrialID, DatasetFingerprint: first.Executions[1].DatasetFingerprint,
 		InputFingerprint: successStart.InputFingerprint,
-		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
+		Attempt:          successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
 		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
 		Simulation: simulation, Metrics: metrics,
 	}
