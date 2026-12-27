@@ -14,8 +14,6 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 )
