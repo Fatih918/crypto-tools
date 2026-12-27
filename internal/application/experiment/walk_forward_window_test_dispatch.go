@@ -55,7 +55,6 @@ type walkForwardDispatchSelectionReader interface {
 }
 type walkForwardDispatchExecutionWriter interface {
 	StoreInTx(context.Context, pgx.Tx, domain.WalkForwardWindowTestExecution, time.Time) (bool, error)
-	AppendEventInTx(context.Context, pgx.Tx, string, string, string, domain.WalkForwardWindowTestExecutionEvent) error
 }
 type walkForwardDispatchQueue interface {
 	EnqueueInTx(context.Context, pgx.Tx, jobs.EnqueueRequest) (jobs.Job, error)
@@ -167,10 +166,6 @@ func (s *WalkForwardWindowTestDispatchService) DispatchAll(ctx context.Context, 
 	for _, execution := range executions {
 		if _, err := s.executions.StoreInTx(ctx, tx, execution, request.CreatedAt); err != nil {
 			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist window execution %s: %w", execution.ID, err)
-		}
-		if err := s.executions.AppendEventInTx(ctx, tx, request.ExperimentID, schedule.Fingerprint, execution.ID,
-			domain.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: request.CreatedAt}); err != nil {
-			return WalkForwardWindowTestDispatchResult{}, fmt.Errorf("persist initial queued lifecycle event for %s: %w", execution.ID, err)
 		}
 		payload := map[string]any{
 			"experiment_id":        request.ExperimentID,
