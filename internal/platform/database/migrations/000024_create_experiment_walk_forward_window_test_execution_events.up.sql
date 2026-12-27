@@ -21,6 +21,13 @@ CREATE TABLE cip.experiment_walk_forward_window_test_execution_events (
 CREATE UNIQUE INDEX experiment_walk_forward_window_test_execution_events_queued
     ON cip.experiment_walk_forward_window_test_execution_events(execution_id)
     WHERE event_type = 'queued';
+CREATE UNIQUE INDEX experiment_walk_forward_window_test_execution_events_running_attempt
+    ON cip.experiment_walk_forward_window_test_execution_events(execution_id, attempt_number)
+    WHERE event_type = 'running';
+CREATE UNIQUE INDEX experiment_walk_forward_window_test_execution_events_terminal_attempt
+    ON cip.experiment_walk_forward_window_test_execution_events(execution_id, attempt_number)
+    WHERE event_type IN ('succeeded', 'failed', 'cancelled');
+
 CREATE INDEX experiment_walk_forward_window_test_execution_events_order
     ON cip.experiment_walk_forward_window_test_execution_events(execution_id, event_id);
 CREATE INDEX experiment_walk_forward_window_test_execution_events_run
