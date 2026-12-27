@@ -83,7 +83,7 @@ func buildSheets(a experiment.ResearchComparisonReportArtifact, experimentID str
 		a.Report.SourceCount != len(a.Cohort.Sources) ||
 		a.Report.CohortFingerprint != a.Cohort.Fingerprint ||
 		a.Report.SchemaVersion != 1 || a.Report.PolicyVersion != experiment.ResearchComparisonMetricsPolicyVersion ||
-		len(a.Report.Series) != 9 {
+		len(a.Report.Series) == 0 || len(a.Report.Series) > 9 {
 		return nil, fmt.Errorf("%w: artifact header or source count is invalid", ErrInvalidArtifact)
 	}
 
