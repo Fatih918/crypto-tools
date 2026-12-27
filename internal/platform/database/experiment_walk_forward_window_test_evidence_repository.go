@@ -15,23 +15,25 @@ import (
 var ErrWalkForwardWindowTestEvidenceNotFound = errors.New("walk-forward window test evidence not found")
 
 type WalkForwardWindowTestEvidenceArtifact struct {
-	ExecutionID string
-	ExperimentID string
-	ScheduleFingerprint string
-	WindowID string
+	ExecutionID          string
+	ExperimentID         string
+	ScheduleFingerprint  string
+	WindowID             string
 	SelectionFingerprint string
-	BacktestRunID string
-	InputFingerprint string
-	ResultFingerprint string
-	SchemaVersion int
-	Payload json.RawMessage
-	SHA256 string
+	BacktestRunID        string
+	InputFingerprint     string
+	ResultFingerprint    string
+	SchemaVersion        int
+	Payload              json.RawMessage
+	SHA256               string
 }
 
-type ExperimentWalkForwardWindowTestEvidenceRepository struct { db experimentDB }
+type ExperimentWalkForwardWindowTestEvidenceRepository struct{ db experimentDB }
 
 func NewExperimentWalkForwardWindowTestEvidenceRepository(db experimentDB) (*ExperimentWalkForwardWindowTestEvidenceRepository, error) {
-	if db == nil { return nil, errors.New("PostgreSQL database is required") }
+	if db == nil {
+		return nil, errors.New("PostgreSQL database is required")
+	}
 	return &ExperimentWalkForwardWindowTestEvidenceRepository{db: db}, nil
 }
 
@@ -65,15 +67,23 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) StoreInTx(
 		artifact.ExecutionID, artifact.ExperimentID, artifact.ScheduleFingerprint, artifact.WindowID,
 		artifact.SelectionFingerprint, artifact.BacktestRunID, artifact.InputFingerprint,
 		artifact.ResultFingerprint, artifact.SchemaVersion, canonical, digest, createdAt)
-	if err != nil { return fmt.Errorf("insert immutable walk-forward evidence: %w", err) }
-	if tag.RowsAffected() == 1 { return nil }
+	if err != nil {
+		return fmt.Errorf("insert immutable walk-forward evidence: %w", err)
+	}
+	if tag.RowsAffected() == 1 {
+		return nil
+	}
 	var existingPayload, existingDigest, existingRun, existingInput, existingResult string
 	err = tx.QueryRow(ctx, `SELECT evidence_payload::text, evidence_sha256, backtest_run_id,
 		input_fingerprint, result_fingerprint FROM cip.experiment_walk_forward_window_test_evidence
 		WHERE execution_id=$1 FOR SHARE`, artifact.ExecutionID).Scan(
 		&existingPayload, &existingDigest, &existingRun, &existingInput, &existingResult)
-	if errors.Is(err, pgx.ErrNoRows) { return fmt.Errorf("%w: conflicting evidence identity", ErrInvalidExperimentRecord) }
-	if err != nil { return fmt.Errorf("read existing walk-forward evidence: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%w: conflicting evidence identity", ErrInvalidExperimentRecord)
+	}
+	if err != nil {
+		return fmt.Errorf("read existing walk-forward evidence: %w", err)
+	}
 	existingSum := sha256.Sum256([]byte(existingPayload))
 	if hex.EncodeToString(existingSum[:]) != existingDigest || existingDigest != digest ||
 		existingRun != artifact.BacktestRunID || existingInput != artifact.InputFingerprint ||
@@ -84,7 +94,9 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) StoreInTx(
 }
 
 func (r *ExperimentWalkForwardWindowTestEvidenceRepository) Get(ctx context.Context, executionID string) (WalkForwardWindowTestEvidenceArtifact, error) {
-	if r == nil || r.db == nil { return WalkForwardWindowTestEvidenceArtifact{}, errors.New("walk-forward evidence repository is not initialized") }
+	if r == nil || r.db == nil {
+		return WalkForwardWindowTestEvidenceArtifact{}, errors.New("walk-forward evidence repository is not initialized")
+	}
 	var artifact WalkForwardWindowTestEvidenceArtifact
 	var payload, digest string
 	err := r.db.QueryRow(ctx, `SELECT execution_id, experiment_id::text, schedule_fingerprint, window_id,
@@ -94,10 +106,16 @@ func (r *ExperimentWalkForwardWindowTestEvidenceRepository) Get(ctx context.Cont
 		&artifact.ExecutionID, &artifact.ExperimentID, &artifact.ScheduleFingerprint, &artifact.WindowID,
 		&artifact.SelectionFingerprint, &artifact.BacktestRunID, &artifact.InputFingerprint,
 		&artifact.ResultFingerprint, &artifact.SchemaVersion, &payload, &digest)
-	if errors.Is(err, pgx.ErrNoRows) { return WalkForwardWindowTestEvidenceArtifact{}, ErrWalkForwardWindowTestEvidenceNotFound }
-	if err != nil { return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("read immutable walk-forward evidence: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return WalkForwardWindowTestEvidenceArtifact{}, ErrWalkForwardWindowTestEvidenceNotFound
+	}
+	if err != nil {
+		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("read immutable walk-forward evidence: %w", err)
+	}
 	sum := sha256.Sum256([]byte(payload))
-	if hex.EncodeToString(sum[:]) != digest { return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: walk-forward evidence digest mismatch", ErrInvalidExperimentRecord) }
+	if hex.EncodeToString(sum[:]) != digest {
+		return WalkForwardWindowTestEvidenceArtifact{}, fmt.Errorf("%w: walk-forward evidence digest mismatch", ErrInvalidExperimentRecord)
+	}
 	artifact.Payload = json.RawMessage(payload)
 	artifact.SHA256 = digest
 	return artifact, nil
