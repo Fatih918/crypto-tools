@@ -19,15 +19,15 @@ const ResearchComparisonCohortSchemaVersion = 1
 // intentionally excluded: walk-forward windows and parameter trials differ
 // on those dimensions by design.
 type ResearchComparisonIdentity struct {
-	Strategy                  backtest.StrategyIdentity `json:"strategy"`
-	ImplementationID          string                    `json:"implementation_id"`
-	DatasetFingerprint        string                    `json:"dataset_fingerprint"`
-	ScopeFingerprint          string                    `json:"scope_fingerprint"`
-	UniversePolicyFingerprint string                    `json:"universe_policy_fingerprint"`
-	ExecutionFingerprint      string                    `json:"execution_fingerprint"`
-	CostFingerprint           string                    `json:"cost_fingerprint"`
-	PortfolioFingerprint      string                    `json:"portfolio_fingerprint"`
-	EngineVersion             string                    `json:"engine_version"`
+	Strategy                  backtest.StrategyIdentity  `json:"strategy"`
+	ImplementationID          string                     `json:"implementation_id"`
+	DatasetFingerprint        string                     `json:"dataset_fingerprint"`
+	ScopeFingerprint          string                     `json:"scope_fingerprint"`
+	UniversePolicyFingerprint string                     `json:"universe_policy_fingerprint"`
+	ExecutionFingerprint      string                     `json:"execution_fingerprint"`
+	CostFingerprint           string                     `json:"cost_fingerprint"`
+	PortfolioFingerprint      string                     `json:"portfolio_fingerprint"`
+	EngineVersion             string                     `json:"engine_version"`
 	MetricPolicy              backtest.PerformancePolicy `json:"metric_policy"`
 }
 
@@ -39,12 +39,12 @@ func (i ResearchComparisonIdentity) Validate() error {
 		return errors.New("implementation ID and engine version are required")
 	}
 	for name, value := range map[string]string{
-		"dataset": i.DatasetFingerprint,
-		"scope": i.ScopeFingerprint,
+		"dataset":         i.DatasetFingerprint,
+		"scope":           i.ScopeFingerprint,
 		"universe policy": i.UniversePolicyFingerprint,
-		"execution": i.ExecutionFingerprint,
-		"cost": i.CostFingerprint,
-		"portfolio": i.PortfolioFingerprint,
+		"execution":       i.ExecutionFingerprint,
+		"cost":            i.CostFingerprint,
+		"portfolio":       i.PortfolioFingerprint,
 	} {
 		if !isResearchComparisonSHA256(value) {
 			return fmt.Errorf("%s fingerprint must be a lowercase SHA-256 digest", name)
@@ -80,10 +80,10 @@ type ResearchComparisonSource struct {
 }
 
 type ResearchComparisonCohort struct {
-	SchemaVersion         int                        `json:"schema_version"`
-	IdentityFingerprint   string                     `json:"identity_fingerprint"`
-	Sources               []ResearchComparisonSource `json:"sources"`
-	Fingerprint           string                     `json:"fingerprint"`
+	SchemaVersion       int                        `json:"schema_version"`
+	IdentityFingerprint string                     `json:"identity_fingerprint"`
+	Sources             []ResearchComparisonSource `json:"sources"`
+	Fingerprint         string                     `json:"fingerprint"`
 }
 
 // BuildResearchComparisonCohort creates a stable, evidence-backed set of
@@ -109,8 +109,8 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 			return ResearchComparisonCohort{}, fmt.Errorf("source %s compatibility identity does not match cohort", source.SourceID)
 		}
 		for name, value := range map[string]string{
-			"input": source.InputFingerprint,
-			"result": source.ResultFingerprint,
+			"input":    source.InputFingerprint,
+			"result":   source.ResultFingerprint,
 			"evidence": source.EvidenceFingerprint,
 		} {
 			if !isResearchComparisonSHA256(value) {
@@ -125,7 +125,7 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 	}{
 		SchemaVersion:       ResearchComparisonCohortSchemaVersion,
 		IdentityFingerprint: identityFingerprint,
-		Sources: ordered,
+		Sources:             ordered,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -135,8 +135,8 @@ func BuildResearchComparisonCohort(identity ResearchComparisonIdentity, sources 
 	return ResearchComparisonCohort{
 		SchemaVersion:       payload.SchemaVersion,
 		IdentityFingerprint: identityFingerprint,
-		Sources: ordered,
-		Fingerprint: hex.EncodeToString(sum[:]),
+		Sources:             ordered,
+		Fingerprint:         hex.EncodeToString(sum[:]),
 	}, nil
 }
 

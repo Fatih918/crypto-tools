@@ -55,7 +55,7 @@ func TestBuildResearchComparisonCohortIsDeterministicAndOrdered(t *testing.T) {
 func TestBuildResearchComparisonCohortRejectsInsufficientOrInvalidSources(t *testing.T) {
 	identity := validResearchComparisonIdentity()
 	tests := []struct {
-		name string
+		name    string
 		sources []ResearchComparisonSource
 	}{
 		{name: "single source", sources: validResearchComparisonSources()[:1]},
