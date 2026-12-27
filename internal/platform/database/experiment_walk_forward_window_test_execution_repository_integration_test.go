@@ -211,8 +211,8 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("idempotent dispatch identity replay after lifecycle start = (%v, %v), want (false, nil)", created, err)
 	}
 	afterReplay, err := repository.LatestEventInTx(ctx, tx, execution.ID)
-	if err != nil || afterReplay.Type != "running" || afterReplay.BacktestRunID != runID {
-		t.Fatalf("dispatch replay changed running lifecycle: (%+v, %v)", afterReplay, err)
+	if err != nil || afterReplay.Type != "succeeded" || afterReplay.BacktestRunID != runID {
+		t.Fatalf("dispatch replay changed terminal lifecycle: (%+v, %v)", afterReplay, err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit lifecycle events: %v", err)
