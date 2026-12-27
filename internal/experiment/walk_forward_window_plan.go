@@ -18,7 +18,11 @@ func BuildWalkForwardWindowPlan(parent Plan, windowRange backtest.EvaluationRang
 	}
 	windowPlan := parent
 	windowPlan.Trials = make([]Trial, len(parent.Trials))
-	windowPlan.BaseInput, _ = cloneBacktestInput(parent.BaseInput)
+	baseInput, err := cloneBacktestInput(parent.BaseInput)
+	if err != nil {
+		return Plan{}, fmt.Errorf("%w: clone parent base input: %v", ErrInvalidExperiment, err)
+	}
+	windowPlan.BaseInput = baseInput
 	windowPlan.BaseInput.Range = windowRange
 	trialInputs := make([]string, len(parent.Trials))
 	for ordinal, parentTrial := range parent.Trials {
