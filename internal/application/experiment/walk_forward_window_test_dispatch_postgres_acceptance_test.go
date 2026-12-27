@@ -168,9 +168,62 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, job := range first.Jobs {
-		if err := queue.Cancel(ctx, job.ID); err != nil {
-			t.Fatalf("cancel acceptance queue job %s: %v", job.ID, err)
-		}
+	workerID := "walk-forward-window-acceptance-worker"
+	claimedJob := first.Jobs[0]
+	if tag, err := pool.Exec(ctx, `UPDATE cip.compute_jobs
+		SET status='running', attempts=1, lease_owner=$2,
+			lease_expires_at=NOW()+INTERVAL '5 minutes', heartbeat_at=NOW(), started_at=NOW()
+		WHERE id=$1 AND status='queued'`, claimedJob.ID, workerID); err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("establish active lease for start acceptance = (%v, %v), want one updated row", tag.RowsAffected(), err)
+	}
+	startService, err := NewWalkForwardWindowTestStartService(pool)
+	if err != nil {
+		t.Fatalf("initialize walk-forward start service: %v", err)
+	}
+	startedAt := now.Add(6 * time.Minute)
+	started, err := startService.Start(ctx, WalkForwardWindowTestStartRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[0].ID, JobID: claimedJob.ID, WorkerID: workerID, StartedAt: startedAt,
+	})
+	if err != nil {
+		t.Fatalf("start immutable M13 window test: %v", err)
+	}
+	if started.Attempt != 1 || started.BacktestRunID == "" || started.ReusedExistingRun ||
+		started.SelectedTrialID != plan.Trials[0].ID || started.InputFingerprint != first.Executions[0].InputFingerprint {
+		t.Fatalf("unexpected initial window test start result: %+v", started)
+	}
+	if err := queue.Cancel(ctx, claimedJob.ID); err != nil {
+		t.Fatalf("request cancellation for running window test: %v", err)
+	}
+	finalization, err := NewWalkForwardWindowTestFinalizationService(pool)
+	if err != nil {
+		t.Fatalf("initialize walk-forward finalization service: %v", err)
+	}
+	if err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[0].ID, WindowID: first.Executions[0].WindowID,
+		SelectionFingerprint: started.SelectionFingerprint, InputFingerprint: started.InputFingerprint,
+		Attempt: started.Attempt, BacktestRunID: started.BacktestRunID,
+		JobID: claimedJob.ID, WorkerID: workerID, OccurredAt: startedAt.Add(time.Minute),
+		Failure: jobs.JobError{Code: "CANCELLED", Message: "acceptance cancellation", Retryable: false},
+	}); err != nil {
+		t.Fatalf("atomically finalize cancellation: %v", err)
+	}
+	var queueStatus, runStatus, lifecycleStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.compute_jobs WHERE id=$1`, claimedJob.ID).Scan(&queueStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT status FROM cip.backtest_run_events WHERE run_id=$1 ORDER BY event_id DESC LIMIT 1`, started.BacktestRunID).Scan(&runStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT event_type FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, first.Executions[0].ID).Scan(&lifecycleStatus); err != nil {
+		t.Fatal(err)
+	}
+	if queueStatus != "cancelled" || runStatus != string(domainExperiment.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
+		t.Fatalf("cancellation terminal states queue/run/lifecycle = %s/%s/%s", queueStatus, runStatus, lifecycleStatus)
+	}
+	if err := queue.Cancel(ctx, first.Jobs[1].ID); err != nil {
+		t.Fatalf("cancel unstarted acceptance queue job %s: %v", first.Jobs[1].ID, err)
 	}
 }
