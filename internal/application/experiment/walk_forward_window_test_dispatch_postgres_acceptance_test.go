@@ -22,7 +22,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	input := trialStartTestInput()
 	input.Dataset.ID = "m14-walk-forward-dispatch-" + experimentID
 	windowDuration := input.Range.End.Sub(input.Range.Start)
-	input.Range.End = input.Range.End.Add(windowDuration)
+	input.Range.End = input.Range.End.Add(2 * windowDuration)
 	plan, err := domainExperiment.BuildPlan(trialStartTestDefinition(), input, []domainExperiment.ParameterGridDimension{
 		{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
 		{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
@@ -56,8 +56,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if err != nil {
 		t.Fatalf("build two-window schedule: %v", err)
 	}
-	if len(schedule.Windows) != 2 {
-		t.Fatalf("schedule windows = %d, want 2", len(schedule.Windows))
+	if len(schedule.Windows) != 3 {
+		t.Fatalf("schedule windows = %d, want 3", len(schedule.Windows))
 	}
 	schedules, err := database.NewExperimentWalkForwardScheduleRepository(pool)
 	if err != nil {
@@ -115,8 +115,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if err != nil {
 		t.Fatalf("dispatch all executable windows: %v", err)
 	}
-	if len(first.Executions) != 2 || len(first.Jobs) != 2 {
-		t.Fatalf("dispatch produced executions/jobs = %d/%d, want 2/2", len(first.Executions), len(first.Jobs))
+	if len(first.Executions) != 3 || len(first.Jobs) != 3 {
+		t.Fatalf("dispatch produced executions/jobs = %d/%d, want 3/3", len(first.Executions), len(first.Jobs))
 	}
 	for index, execution := range first.Executions {
 		if execution.SelectedTrialID != plan.Trials[0].ID {
@@ -137,8 +137,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if err != nil {
 		t.Fatalf("replay identical dispatch: %v", err)
 	}
-	if len(second.Executions) != 2 || len(second.Jobs) != 2 {
-		t.Fatalf("replayed dispatch produced executions/jobs = %d/%d, want 2/2", len(second.Executions), len(second.Jobs))
+	if len(second.Executions) != 3 || len(second.Jobs) != 3 {
+		t.Fatalf("replayed dispatch produced executions/jobs = %d/%d, want 3/3", len(second.Executions), len(second.Jobs))
 	}
 	for index := range first.Jobs {
 		if second.Jobs[index].ID != first.Jobs[index].ID ||
@@ -161,8 +161,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		WalkForwardWindowTestExecuteJobType, experimentID).Scan(&jobCount); err != nil {
 		t.Fatal(err)
 	}
-	if executionCount != 2 || queuedEventCount != 2 || jobCount != 2 {
-		t.Fatalf("durable dispatch counts execution/queued-event/job = %d/%d/%d, want 2/2/2", executionCount, queuedEventCount, jobCount)
+	if executionCount != 3 || queuedEventCount != 3 || jobCount != 3 {
+		t.Fatalf("durable dispatch counts execution/queued-event/job = %d/%d/%d, want 3/3/3", executionCount, queuedEventCount, jobCount)
 	}
 
 	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 1000})
@@ -300,7 +300,34 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		t.Fatalf("calculate second window metrics: %v", err)
 	}
 	finishedAt := successStartedAt.Add(time.Minute)
-	if err := finalization.FinalizeSuccess(ctx, WalkForwardWindowTestSuccessRequest{
+	// Simulate lease ownership moving to another worker. The stale owner must
+	// not be able to commit M13 output or terminal evidence.
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET lease_owner=$2 WHERE id=$1 AND status='running'`, successJob.ID, "walk-forward-window-stale-owner"); err != nil {
+		t.Fatalf("simulate stale queue lease: %v", err)
+	}
+	staleRequest := WalkForwardWindowTestSuccessRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
+		SelectionFingerprint: successStart.SelectionFingerprint,
+		SelectedTrialID: successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
+		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
+		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
+		Simulation: simulation, Metrics: metrics,
+	}
+	if err := finalization.FinalizeSuccess(ctx, staleRequest); err == nil {
+		t.Fatal("successful finalization accepted a worker whose lease ownership was revoked")
+	}
+	var staleResultCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.backtest_run_results WHERE run_id=$1`, successStart.BacktestRunID).Scan(&staleResultCount); err != nil {
+		t.Fatal(err)
+	}
+	if staleResultCount != 0 {
+		t.Fatalf("stale lease persisted %d M13 result envelopes, want 0", staleResultCount)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET lease_owner=$2 WHERE id=$1 AND status='running'`, successJob.ID, successWorkerID); err != nil {
+		t.Fatalf("restore active acceptance lease: %v", err)
+	}
+	if err := finalization.FinalizeSuccess(ctx, staleRequest);
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
 		SelectionFingerprint: successStart.SelectionFingerprint,
@@ -361,5 +388,53 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	}
 	if successLifecycle != "succeeded" {
 		t.Fatalf("successful window lifecycle = %q, want succeeded", successLifecycle)
+	}
+
+	// The third window proves non-retryable failure reaches a terminal failed
+	// state across the queue, M13 run, and immutable window lifecycle.
+	failureJob := first.Jobs[2]
+	failureWorkerID := "walk-forward-window-permanent-failure-worker"
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET priority=32767, available_at=NOW() WHERE id=$1 AND status='queued'`, failureJob.ID); err != nil {
+		t.Fatalf("make third window job claimable: %v", err)
+	}
+	failureClaim, err := queue.Claim(ctx, jobs.ClaimOptions{WorkerID: failureWorkerID, LeaseDuration: time.Minute})
+	if err != nil || failureClaim.ID != failureJob.ID {
+		t.Fatalf("claim third window job = (%+v, %v), want %s", failureClaim, err, failureJob.ID)
+	}
+	failureStartedAt := finishedAt.Add(time.Minute)
+	failureStart, err := startService.Start(ctx, WalkForwardWindowTestStartRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[2].ID, JobID: failureJob.ID,
+		WorkerID: failureWorkerID, StartedAt: failureStartedAt,
+	})
+	if err != nil {
+		t.Fatalf("start third window before permanent failure: %v", err)
+	}
+	failureStatus, err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[2].ID, WindowID: first.Executions[2].WindowID,
+		SelectionFingerprint: failureStart.SelectionFingerprint, InputFingerprint: failureStart.InputFingerprint,
+		Attempt: failureStart.Attempt, BacktestRunID: failureStart.BacktestRunID,
+		JobID: failureJob.ID, WorkerID: failureWorkerID, OccurredAt: failureStartedAt.Add(time.Minute),
+		Failure: jobs.JobError{Code: "INVALID_STRATEGY_OUTPUT", Message: "permanent acceptance failure", Retryable: false},
+	})
+	if err != nil || failureStatus != "failed" {
+		t.Fatalf("permanent failure finalization = (%q, %v), want failed", failureStatus, err)
+	}
+	failedJob, err := queue.Get(ctx, failureJob.ID)
+	if err != nil || failedJob.Status != "failed" {
+		t.Fatalf("permanent failure queue state = (%+v, %v), want failed", failedJob, err)
+	}
+	failedRun, err := runRepository.Get(ctx, failureStart.BacktestRunID)
+	if err != nil || failedRun.Status != domainBacktest.BacktestRunFailed {
+		t.Fatalf("permanent failure M13 run state = (%+v, %v), want failed", failedRun, err)
+	}
+	var failedLifecycle string
+	if err := pool.QueryRow(ctx, `SELECT event_type FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, first.Executions[2].ID).Scan(&failedLifecycle); err != nil {
+		t.Fatal(err)
+	}
+	if failedLifecycle != "failed" {
+		t.Fatalf("permanent failure lifecycle = %q, want failed", failedLifecycle)
 	}
 }
