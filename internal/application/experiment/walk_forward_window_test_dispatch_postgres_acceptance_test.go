@@ -212,7 +212,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if err != nil {
 		t.Fatalf("initialize walk-forward finalization service: %v", err)
 	}
-	if err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
+	if nextStatus, err := finalization.FinalizeFailure(ctx, WalkForwardWindowTestFailureRequest{
 		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
 		ExecutionID: first.Executions[0].ID, WindowID: first.Executions[0].WindowID,
 		SelectionFingerprint: started.SelectionFingerprint, InputFingerprint: started.InputFingerprint,
@@ -221,6 +221,8 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		Failure: jobs.JobError{Code: "CANCELLED", Message: "acceptance cancellation", Retryable: false},
 	}); err != nil {
 		t.Fatalf("atomically finalize cancellation: %v", err)
+	} else if nextStatus != "cancelled" {
+		t.Fatalf("cancellation finalizer status = %q, want cancelled", nextStatus)
 	}
 	var queueStatus, runStatus, lifecycleStatus string
 	if err := pool.QueryRow(ctx, `SELECT status FROM cip.compute_jobs WHERE id=$1`, claimedJob.ID).Scan(&queueStatus); err != nil {
