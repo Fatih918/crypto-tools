@@ -82,14 +82,15 @@ func (r *ExperimentValidationRepository) GetProtocol(ctx context.Context, experi
     if err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("begin validation protocol read: %w", err) }
     defer func(){ _ = tx.Rollback(context.Background()) }()
     var payload, digest string
-    err = tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256 FROM cip.experiment_validation_protocols
-        WHERE experiment_id=$1 AND protocol_fingerprint=$2`, experimentID, fingerprint).Scan(&payload, &digest)
+    var schemaVersion int
+    err = tx.QueryRow(ctx, `SELECT protocol_payload::text, protocol_sha256, schema_version FROM cip.experiment_validation_protocols
+        WHERE experiment_id=$1 AND protocol_fingerprint=$2`, experimentID, fingerprint).Scan(&payload, &digest, &schemaVersion)
     if errors.Is(err, pgx.ErrNoRows) { return experiment.ValidationProtocol{}, ErrValidationProtocolNotFound }
     if err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("read validation protocol: %w", err) }
     if validationDigest(payload) != digest { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol JSONB digest mismatch", ErrInvalidValidationRecord) }
     var protocol experiment.ValidationProtocol
     if err := json.Unmarshal([]byte(payload), &protocol); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("%w: decode protocol: %v", ErrInvalidValidationRecord, err) }
-    if protocol.Fingerprint != fingerprint { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol key differs from payload", ErrInvalidValidationRecord) }
+    if protocol.Fingerprint != fingerprint || protocol.SchemaVersion != schemaVersion { return experiment.ValidationProtocol{}, fmt.Errorf("%w: normalized protocol columns differ from payload", ErrInvalidValidationRecord) }
     if err := protocol.Validate(); err != nil { return experiment.ValidationProtocol{}, fmt.Errorf("%w: protocol integrity validation: %v", ErrInvalidValidationRecord, err) }
     var planPayload string
     err = tx.QueryRow(ctx, "SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1", experimentID).Scan(&planPayload)
@@ -231,7 +232,8 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
     queryDB, ok := r.db.(interface{ Query(context.Context,string,...any) (pgx.Rows,error) })
     if !ok { return nil, errors.New("validation repository database does not support row queries") }
     rows, err := queryDB.Query(ctx,
-        `SELECT attempt_number,attempt_payload::text,attempt_sha256 FROM cip.experiment_validation_evaluation_attempts
+        `SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,error_code,occurred_at,attempt_fingerprint
+         FROM cip.experiment_validation_evaluation_attempts
          WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID,evaluationID)
     if err != nil { return nil, fmt.Errorf("query validation attempt history: %w", err) }
     defer rows.Close()
@@ -239,13 +241,16 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
     expected := 1
     for rows.Next() {
         var number int
-        var payload,digest string
-        if err := rows.Scan(&number,&payload,&digest); err != nil { return nil, fmt.Errorf("scan validation attempt: %w", err) }
+        var payload,digest,outcome,errorCode,fingerprint string
+        var occurredAt time.Time
+        if err := rows.Scan(&number,&payload,&digest,&outcome,&errorCode,&occurredAt,&fingerprint); err != nil { return nil, fmt.Errorf("scan validation attempt: %w", err) }
         if validationDigest(payload) != digest { return nil, fmt.Errorf("%w: attempt JSONB digest mismatch", ErrInvalidValidationRecord) }
         var attempt experiment.ValidationEvaluationAttempt
         if err := json.Unmarshal([]byte(payload),&attempt); err != nil { return nil, fmt.Errorf("%w: decode attempt: %v", ErrInvalidValidationRecord, err) }
-        if number != expected || attempt.AttemptNumber != number || attempt.EvaluationID != evaluationID {
-            return nil, fmt.Errorf("%w: attempt history contains a gap or mismatched identity", ErrInvalidValidationRecord)
+        if number != expected || attempt.AttemptNumber != number || attempt.EvaluationID != evaluationID ||
+            string(attempt.Outcome) != outcome || attempt.ErrorCode != errorCode ||
+            !attempt.OccurredAt.Equal(occurredAt) || attempt.Fingerprint != fingerprint {
+            return nil, fmt.Errorf("%w: normalized attempt columns differ from payload or history contains a gap", ErrInvalidValidationRecord)
         }
         if err := attempt.Validate(); err != nil { return nil, fmt.Errorf("%w: attempt integrity validation: %v", ErrInvalidValidationRecord, err) }
         attempts=append(attempts,attempt)
