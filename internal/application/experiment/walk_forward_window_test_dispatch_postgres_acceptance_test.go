@@ -193,6 +193,18 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		started.SelectedTrialID != plan.Trials[0].ID || started.InputFingerprint != first.Executions[0].InputFingerprint {
 		t.Fatalf("unexpected initial window test start result: %+v", started)
 	}
+	retried, err := startService.Start(ctx, WalkForwardWindowTestStartRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[0].ID, JobID: claimedJob.ID, WorkerID: workerID,
+		StartedAt: startedAt.Add(30 * time.Second),
+	})
+	if err != nil {
+		t.Fatalf("retry start after lease interruption: %v", err)
+	}
+	if !retried.ReusedExistingRun || retried.BacktestRunID != started.BacktestRunID ||
+		retried.Attempt != started.Attempt || retried.InputFingerprint != started.InputFingerprint {
+		t.Fatalf("retry did not reuse the original M13 run: first=%+v retry=%+v", started, retried)
+	}
 	if err := queue.Cancel(ctx, claimedJob.ID); err != nil {
 		t.Fatalf("request cancellation for running window test: %v", err)
 	}
