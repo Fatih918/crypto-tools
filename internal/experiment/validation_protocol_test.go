@@ -176,8 +176,9 @@ func TestValidationEvaluationManifestIdentityChangesWithProtocolOrRole(t *testin
 	}
 
 	changedInput := protocol.BaseInput
-	changedInput.TradingCosts = backtest.DefaultTradingCostPolicy()
-	changedInput.TradingCosts.SlippageBPS++
+	changedInput.TradingCosts = backtest.TradingCostPolicy{
+		ID: "custom-validation-test-costs-v1", Version: 1, FeeRate: "0", SlippageBPS: 1,
+	}
 	changedProtocol, err := BuildValidationProtocol(
 		changedInput, protocol.Development, protocol.Validation, protocol.WalkForward, protocol.FinalTest,
 	)
