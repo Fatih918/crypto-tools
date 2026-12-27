@@ -238,20 +238,36 @@ func (r *ExperimentWalkForwardWindowTestExecutionRepository) Get(
 func (r *ExperimentWalkForwardWindowTestExecutionRepository) LatestEventInTx(
 	ctx context.Context, tx pgx.Tx, executionID string,
 ) (experiment.WalkForwardWindowTestExecutionEvent, error) {
-	var event experiment.WalkForwardWindowTestExecutionEvent
-	err := tx.QueryRow(ctx, `SELECT attempt_number, event_type, occurred_at, COALESCE(error_code,''),
+	rows, err := tx.Query(ctx, `SELECT attempt_number, event_type, occurred_at, COALESCE(error_code,''),
 		COALESCE(backtest_run_id,''), COALESCE(result_fingerprint,'')
 		FROM cip.experiment_walk_forward_window_test_execution_events
-		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, executionID).Scan(
-		&event.AttemptNumber, &event.Type, &event.OccurredAt, &event.ErrorCode,
-		&event.BacktestRunID, &event.ResultFingerprint)
-	if errors.Is(err, pgx.ErrNoRows) {
+		WHERE execution_id=$1 ORDER BY event_id`, executionID)
+	if err != nil {
+		return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("read window execution event chain: %w", err)
+	}
+	defer rows.Close()
+	var previous *experiment.WalkForwardWindowTestExecutionEvent
+	count := 0
+	for rows.Next() {
+		var event experiment.WalkForwardWindowTestExecutionEvent
+		if err := rows.Scan(&event.AttemptNumber, &event.Type, &event.OccurredAt, &event.ErrorCode,
+			&event.BacktestRunID, &event.ResultFingerprint); err != nil {
+			return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("scan window execution event: %w", err)
+		}
+		if err := experiment.ValidateWalkForwardWindowTestExecutionEventTransition(previous, event); err != nil {
+			return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("%w: persisted event chain is invalid: %v", ErrInvalidExperimentRecord, err)
+		}
+		copy := event
+		previous = &copy
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("iterate window execution event chain: %w", err)
+	}
+	if count == 0 || previous == nil {
 		return experiment.WalkForwardWindowTestExecutionEvent{}, ErrWalkForwardWindowTestExecutionNotFound
 	}
-	if err != nil {
-		return experiment.WalkForwardWindowTestExecutionEvent{}, fmt.Errorf("read latest window execution event: %w", err)
-	}
-	return event, nil
+	return *previous, nil
 }
 
 func (r *ExperimentWalkForwardWindowTestExecutionRepository) AppendEventInTx(
