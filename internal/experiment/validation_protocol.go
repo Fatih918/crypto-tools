@@ -22,12 +22,12 @@ const (
 type ValidationWindowRole string
 
 const (
-	ValidationRoleDevelopment          ValidationWindowRole = "development"
-	ValidationRoleValidation           ValidationWindowRole = "validation"
-	ValidationRoleWalkForwardTrain     ValidationWindowRole = "walk_forward_train"
+	ValidationRoleDevelopment           ValidationWindowRole = "development"
+	ValidationRoleValidation            ValidationWindowRole = "validation"
+	ValidationRoleWalkForwardTrain      ValidationWindowRole = "walk_forward_train"
 	ValidationRoleWalkForwardValidation ValidationWindowRole = "walk_forward_validation"
-	ValidationRoleWalkForwardTest      ValidationWindowRole = "walk_forward_test"
-	ValidationRoleFinalTest            ValidationWindowRole = "final_test"
+	ValidationRoleWalkForwardTest       ValidationWindowRole = "walk_forward_test"
+	ValidationRoleFinalTest             ValidationWindowRole = "final_test"
 )
 
 // EvaluationWindow is a named, immutable half-open UTC interval.
@@ -40,25 +40,25 @@ type EvaluationWindow struct {
 // cycle. Training ranges may include earlier walk-forward test periods as
 // historical data for later cycles; validation and test ranges remain disjoint.
 type WalkForwardEvaluationWindow struct {
-	ID               string                   `json:"id"`
-	TrainingRange    backtest.EvaluationRange `json:"training_range"`
-	ValidationRange  backtest.EvaluationRange `json:"validation_range"`
-	TestRange        backtest.EvaluationRange `json:"test_range"`
+	ID              string                   `json:"id"`
+	TrainingRange   backtest.EvaluationRange `json:"training_range"`
+	ValidationRange backtest.EvaluationRange `json:"validation_range"`
+	TestRange       backtest.EvaluationRange `json:"test_range"`
 }
 
 // ValidationProtocol freezes all assumptions and temporal partitions before
 // any evaluation is submitted. It is a domain contract; persistence and
 // execution lifecycle are deliberately handled by later M15.1 increments.
 type ValidationProtocol struct {
-	SchemaVersion      int                             `json:"schema_version"`
-	Version            string                          `json:"version"`
-	BaseInput          backtest.BacktestReproducibilityInput `json:"base_input"`
-	BaseInputFingerprint string                        `json:"base_input_fingerprint"`
-	Development        EvaluationWindow                `json:"development"`
-	Validation         EvaluationWindow                `json:"validation"`
-	WalkForward        []WalkForwardEvaluationWindow   `json:"walk_forward"`
-	FinalTest          EvaluationWindow                `json:"final_test"`
-	Fingerprint        string                          `json:"fingerprint"`
+	SchemaVersion        int                                   `json:"schema_version"`
+	Version              string                                `json:"version"`
+	BaseInput            backtest.BacktestReproducibilityInput `json:"base_input"`
+	BaseInputFingerprint string                                `json:"base_input_fingerprint"`
+	Development          EvaluationWindow                      `json:"development"`
+	Validation           EvaluationWindow                      `json:"validation"`
+	WalkForward          []WalkForwardEvaluationWindow         `json:"walk_forward"`
+	FinalTest            EvaluationWindow                      `json:"final_test"`
+	Fingerprint          string                                `json:"fingerprint"`
 }
 
 // BuildValidationProtocol creates a deterministic protocol from a complete
@@ -91,13 +91,13 @@ func BuildValidationProtocol(
 	})
 	protocol := ValidationProtocol{
 		SchemaVersion:        ValidationProtocolSchemaVersion,
-		Version:               ValidationProtocolVersion,
-		BaseInput:             clonedInput,
-		BaseInputFingerprint:  baseFingerprint,
-		Development:           development,
-		Validation:            validation,
-		WalkForward:           windows,
-		FinalTest:             finalTest,
+		Version:              ValidationProtocolVersion,
+		BaseInput:            clonedInput,
+		BaseInputFingerprint: baseFingerprint,
+		Development:          development,
+		Validation:           validation,
+		WalkForward:          windows,
+		FinalTest:            finalTest,
 	}
 	if err := protocol.validateStructure(); err != nil {
 		return ValidationProtocol{}, err
