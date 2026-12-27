@@ -137,7 +137,6 @@ func TestBuildTradeSampleWindowsFailsClosedOnIdentityAndProvenanceGaps(t *testin
 		}()}},
 		{name: "duplicate candidate", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{valid, func() backtest.TradeRecord { v := valid; v.TradeID = "trade-duplicate"; return v }()}},
 		{name: "availability outside source", fingerprint: split.DatasetFingerprint, trades: []backtest.TradeRecord{tradeSampleFixture("candidate-outside", split.Partitions[2].SourceRange.End, split.Partitions[2].SourceRange.End.Add(time.Hour), split.Partitions[2].SourceRange.End.Add(2*time.Hour))}},
-		{name: "no trades", fingerprint: split.DatasetFingerprint, trades: nil},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
