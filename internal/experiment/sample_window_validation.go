@@ -276,8 +276,11 @@ func BuildTradeSampleWindows(
 	if simulation.DatasetFingerprint == "" || simulation.DatasetFingerprint != split.DatasetFingerprint {
 		return nil, fmt.Errorf("%w: simulation dataset fingerprint does not match leakage-safe split", ErrInvalidExperiment)
 	}
-	if err := simulation.Validate(); err != nil {
+\tif err := simulation.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: validate portfolio simulation result: %v", ErrInvalidExperiment, err)
+	}
+	if len(simulation.Trades) == 0 {
+		return nil, fmt.Errorf("%w: portfolio simulation has no realized trades to derive sample windows", ErrInvalidExperiment)
 	}
 	windows := make([]SampleWindow, 0, len(simulation.Trades))
 	seenCandidates := make(map[string]struct{}, len(simulation.Trades))
