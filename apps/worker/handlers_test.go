@@ -31,16 +31,18 @@ func TestBuildManagedJobHandlersRegistersEveryDomainHandler(t *testing.T) {
 	experimentHandler := &registrationTestHandler{name: "experiment"}
 	partitionHandler := &registrationTestHandler{name: "partition"}
 	finalTestHandler := &registrationTestHandler{name: "final-test"}
+	walkForwardWindowTestHandler := &registrationTestHandler{name: "walk-forward-window-test"}
 	exportHandler := &registrationTestHandler{name: "export"}
 
 	handlers := buildManagedJobHandlers(
-		backtestHandler, experimentHandler, partitionHandler, finalTestHandler, exportHandler,
+		backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, exportHandler,
 	)
 	expected := map[string]workersupervisor.ManagedJobHandler{
 		backtest.BacktestExecuteJobType:           backtestHandler,
 		appExperiment.TrialExecuteJobType:         experimentHandler,
 		appExperiment.PartitionExecuteJobType:     partitionHandler,
 		appExperiment.TestPartitionExecuteJobType: finalTestHandler,
+		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
 		backtestExport.XLSXExportJobType:          exportHandler,
 	}
 	if len(handlers) != len(expected) {
