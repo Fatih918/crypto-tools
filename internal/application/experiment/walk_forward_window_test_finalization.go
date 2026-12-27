@@ -160,6 +160,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 		ExperimentID         string                            `json:"experiment_id"`
 		ScheduleFingerprint  string                            `json:"schedule_fingerprint"`
 		ExecutionID          string                            `json:"execution_id"`
+		WindowID             string                            `json:"window_id"`
 		SelectionFingerprint string                            `json:"selection_fingerprint"`
 		SelectedTrialID      string                            `json:"selected_trial_id"`
 		InputFingerprint     string                            `json:"input_fingerprint"`
