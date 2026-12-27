@@ -343,10 +343,12 @@ Implemented in PR #243:
 **Status: planned; begins after M14.5/M14.6 research gates.** This milestone determines whether selected strategies remain robust outside the exact tuning sample. It must not reuse the final test set to choose parameters.
 
 #### M15.1 — Validation protocol and immutable evaluation manifests
-- Define versioned validation protocols and bind each run to strategy/implementation, parameter fingerprint, engine/metric versions, dataset snapshot, costs, timeframe, and UTC range.
-- Define a strict separation between development, validation, final test, and walk-forward windows.
-- Persist protocol/configuration fingerprints and all attempted evaluations.
-- Exit: identical immutable inputs reproduce the same evaluation identity; changed assumptions produce a new identity.
+**Status: in progress.** This sub-milestone is split into domain identity, durable persistence, and application orchestration so temporal isolation is proven before execution is connected.
+
+- **M15.1.1 — Validation protocol domain (this PR):** define a versioned protocol bound to the complete M13 reproducibility input; freeze development, validation, walk-forward train/validation/test, and untouched final-test ranges; derive deterministic protocol and per-window evaluation-manifest identities. Domain tests reject temporal overlap, invalid chronology, out-of-source ranges, unknown roles, and tampered manifests. No persistence or execution.
+- **M15.1.2 — Immutable PostgreSQL records:** persist protocols and evaluation manifests with integrity-verified reads, immutable/idempotent writes, and append-only attempt records. Acceptance covers duplicate replay, conflicting identities, payload tampering, and complete attempt history.
+- **M15.1.3 — Application evaluation orchestration:** resolve only persisted protocol/manifest references, submit bounded M13 runs using derived inputs, and record every attempted evaluation including failed/cancelled outcomes. No client-supplied metrics or evaluation ranges.
+- Exit: identical immutable inputs reproduce the same evaluation identity; changed assumptions produce a new identity; every attempt is auditable; development, validation, walk-forward, and final-test boundaries are enforced by persisted protocol and application gates.
 
 #### M15.2 — Sensitivity and parameter stability
 - Evaluate neighboring parameter values and bounded perturbations around the selected configuration.
