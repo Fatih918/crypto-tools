@@ -70,17 +70,17 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 	windowDuration := plan.BaseInput.Range.End.Sub(plan.BaseInput.Range.Start)
 	schedule, err := domainExperiment.BuildWalkForwardSchedule(
 		domainExperiment.WalkForwardIdentity{
-			DatasetFingerprint: plan.DatasetFingerprint,
-			StrategyFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			EngineVersion: plan.BaseInput.EngineVersion,
-			MetricVersion: "cip-metrics-v1",
+			DatasetFingerprint:       plan.DatasetFingerprint,
+			StrategyFingerprint:      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			EngineVersion:            plan.BaseInput.EngineVersion,
+			MetricVersion:            "cip-metrics-v1",
 			ExecutionCostFingerprint: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
 		},
 		plan.BaseInput.Range, plan.BaseInput.Scopes,
 		domainExperiment.WalkForwardSpec{
-			Mode: domainExperiment.WalkForwardRolling,
+			Mode:           domainExperiment.WalkForwardRolling,
 			WindowDuration: windowDuration, StepDuration: windowDuration,
-			Ratios: domainExperiment.DefaultSplitRatios(),
+			Ratios:       domainExperiment.DefaultSplitRatios(),
 			PurgeEmbargo: domainExperiment.PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour},
 		},
 	)
@@ -111,15 +111,15 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 		window.LeakageSafeSplit, windowTrial, domainExperiment.PartitionValidation, executionFingerprint, "b")
 	policy := domainExperiment.SelectionPolicy{
 		ID: "managed-walk-forward-worker-acceptance", Version: 1,
-		PrimaryMetric: domainExperiment.SelectionMetricTotalReturnPercent,
-		Direction: domainExperiment.SelectionMaximize,
+		PrimaryMetric:   domainExperiment.SelectionMetricTotalReturnPercent,
+		Direction:       domainExperiment.SelectionMaximize,
 		MinTrainSamples: 1, MinValidationSamples: 1,
 	}
 	selection, err := domainExperiment.BuildWalkForwardWindowSelection(schedule, window.ID, plan, policy,
 		[]domainExperiment.TrialSelectionEvidence{{
 			TrialID: windowTrial.ID, Ordinal: windowTrial.Ordinal,
 			ParameterFingerprint: windowTrial.ParameterFingerprint,
-			Status: domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
+			Status:               domainExperiment.TrialSucceeded, Train: &train, Validation: &validation,
 		}})
 	if err != nil {
 		t.Fatalf("build immutable per-window selection: %v", err)
@@ -273,7 +273,7 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 	}
 	var evidenceManifest struct {
 		DatasetFingerprint string `json:"dataset_fingerprint"`
-		ResultFingerprint string `json:"result_fingerprint"`
+		ResultFingerprint  string `json:"result_fingerprint"`
 	}
 	if err := json.Unmarshal(evidence.Payload, &evidenceManifest); err != nil {
 		t.Fatalf("decode immutable final evidence manifest: %v", err)
