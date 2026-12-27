@@ -173,7 +173,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 		CarryRecordCount     int                               `json:"carry_record_count"`
 		RejectionCount       int                               `json:"rejection_count"`
 		Metrics              domainBacktest.PerformanceMetrics `json:"metrics"`
-	}{1, request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.SelectionFingerprint, request.SelectedTrialID,
+	}{1, request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.WindowID, request.SelectionFingerprint, request.SelectedTrialID,
 		request.InputFingerprint, request.BacktestRunID, request.Attempt, request.FinishedAt, resultFingerprint,
 		request.Simulation.DatasetFingerprint, len(request.Simulation.Trades), len(request.Simulation.Equity),
 		len(request.Simulation.CarryRecords), len(request.Simulation.Rejections), request.Metrics})
