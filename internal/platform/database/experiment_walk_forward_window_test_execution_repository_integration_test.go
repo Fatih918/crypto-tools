@@ -231,6 +231,14 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	if err != nil || running.Type != "running" || running.AttemptNumber != 1 || running.BacktestRunID != runID {
 		t.Fatalf("latest running event = (%+v, %v)", running, err)
 	}
+	if err := repository.AppendEventInTx(ctx, tx, experimentID, schedule.Fingerprint, execution.ID,
+		experiment.WalkForwardWindowTestExecutionEvent{AttemptNumber: 0, Type: "queued", OccurredAt: queuedAt.Add(2 * time.Minute)}); err != nil {
+		t.Fatalf("idempotent dispatch replay after lifecycle start: %v", err)
+	}
+	afterReplay, err := repository.LatestEventInTx(ctx, tx, execution.ID)
+	if err != nil || afterReplay.Type != "running" || afterReplay.BacktestRunID != runID {
+		t.Fatalf("dispatch replay changed running lifecycle: (%+v, %v)", afterReplay, err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit lifecycle events: %v", err)
 	}
