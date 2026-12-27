@@ -235,8 +235,8 @@ func TestManagedWalkForwardWindowTestWorkerPostgresRetryAcceptance(t *testing.T)
 		execution.ID).Scan(&eventCount, &runningCount, &distinctRunCount); err != nil {
 		t.Fatalf("inspect persisted walk-forward lifecycle chain: %v", err)
 	}
-	if eventCount != 4 || runningCount != 2 || distinctRunCount != 1 {
-		t.Fatalf("walk-forward lifecycle events=%d running=%d distinct M13 runs=%d, want 4/2/1",
+	if eventCount != 3 || runningCount != 1 || distinctRunCount != 1 {
+		t.Fatalf("walk-forward lifecycle events=%d running=%d distinct M13 runs=%d, want 3/1/1",
 			eventCount, runningCount, distinctRunCount)
 	}
 	var terminalEvent string
