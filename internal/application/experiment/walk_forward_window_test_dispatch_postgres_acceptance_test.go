@@ -175,9 +175,6 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET priority=32767, available_at=NOW() WHERE id=$1`, claimedJob.ID); err != nil {
 		t.Fatalf("prioritize acceptance queue job: %v", err)
 	}
-	if err := queue.Cancel(ctx, first.Jobs[1].ID); err != nil {
-		t.Fatalf("cancel second unstarted acceptance job: %v", err)
-	}
 	firstClaim, err := queue.Claim(ctx, jobs.ClaimOptions{WorkerID: workerID, LeaseDuration: time.Minute})
 	if err != nil || firstClaim.ID != claimedJob.ID {
 		t.Fatalf("claim first walk-forward job = (%+v, %v), want %s", firstClaim, err, claimedJob.ID)
@@ -259,5 +256,110 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 	}
 	if queueStatus != "cancelled" || runStatus != string(domainBacktest.BacktestRunCancelled) || lifecycleStatus != "cancelled" {
 		t.Fatalf("cancellation terminal states queue/run/lifecycle = %s/%s/%s", queueStatus, runStatus, lifecycleStatus)
+	}
+
+	// Exercise the successful terminal path with the second scheduled window.
+	successJob := first.Jobs[1]
+	successWorkerID := "walk-forward-window-success-worker"
+	if _, err := pool.Exec(ctx, `UPDATE cip.compute_jobs SET priority=32767, available_at=NOW() WHERE id=$1 AND status='queued'`, successJob.ID); err != nil {
+		t.Fatalf("make second window job claimable: %v", err)
+	}
+	successClaim, err := queue.Claim(ctx, jobs.ClaimOptions{WorkerID: successWorkerID, LeaseDuration: time.Minute})
+	if err != nil || successClaim.ID != successJob.ID {
+		t.Fatalf("claim second window job = (%+v, %v), want %s", successClaim, err, successJob.ID)
+	}
+	successStartedAt := now.Add(7 * time.Minute)
+	successStart, err := startService.Start(ctx, WalkForwardWindowTestStartRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[1].ID, JobID: successJob.ID,
+		WorkerID: successWorkerID, StartedAt: successStartedAt,
+	})
+	if err != nil {
+		t.Fatalf("start second window M13 execution: %v", err)
+	}
+	testRange := first.Executions[1].TestRange
+	simulation := domainBacktest.PortfolioSimulationResult{
+		RunID: successStart.BacktestRunID, DatasetFingerprint: first.Executions[1].DatasetFingerprint,
+		TradingCosts: domainBacktest.DefaultTradingCostPolicy(),
+		CarryCosts: domainBacktest.DefaultCarryCostPolicy(),
+		Trades: []domainBacktest.TradeRecord{},
+		CarryRecords: []domainBacktest.PortfolioCarryRecord{},
+		Rejections: []domainBacktest.PortfolioOrderRejection{},
+		Equity: []domainBacktest.PortfolioEquityPoint{
+			{At: testRange.Start, Cash: plan.BaseInput.Portfolio.InitialCash, Equity: plan.BaseInput.Portfolio.InitialCash, OpenPositions: 0},
+			{At: testRange.End, Cash: plan.BaseInput.Portfolio.InitialCash, Equity: plan.BaseInput.Portfolio.InitialCash, OpenPositions: 0},
+		},
+	}
+	metrics, err := domainBacktest.CalculatePerformanceMetrics(domainBacktest.PerformanceMetricsRequest{
+		Policy: domainBacktest.DefaultPerformancePolicy(),
+		InitialEquity: plan.BaseInput.Portfolio.InitialCash,
+		EvaluationStart: testRange.Start, EvaluationEnd: testRange.End,
+		Simulation: simulation,
+	})
+	if err != nil {
+		t.Fatalf("calculate second window metrics: %v", err)
+	}
+	finishedAt := successStartedAt.Add(time.Minute)
+	if err := finalization.FinalizeSuccess(ctx, WalkForwardWindowTestSuccessRequest{
+		ExperimentID: experimentID, ScheduleFingerprint: schedule.Fingerprint,
+		ExecutionID: first.Executions[1].ID, WindowID: first.Executions[1].WindowID,
+		SelectionFingerprint: successStart.SelectionFingerprint,
+		SelectedTrialID: successStart.SelectedTrialID, InputFingerprint: successStart.InputFingerprint,
+		Attempt: successStart.Attempt, BacktestRunID: successStart.BacktestRunID,
+		JobID: successJob.ID, WorkerID: successWorkerID, FinishedAt: finishedAt,
+		Simulation: simulation, Metrics: metrics,
+	}); err != nil {
+		t.Fatalf("atomically finalize successful second window: %v", err)
+	}
+	completedJob, err := queue.Get(ctx, successJob.ID)
+	if err != nil || completedJob.Status != "succeeded" {
+		t.Fatalf("successful window queue state = (%+v, %v), want succeeded", completedJob, err)
+	}
+	runRepository, err := database.NewBacktestRunRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runManifest, err := runRepository.Get(ctx, successStart.BacktestRunID)
+	if err != nil || runManifest.Status != domainBacktest.BacktestRunSucceeded {
+		t.Fatalf("successful M13 run manifest = (%+v, %v), want succeeded", runManifest, err)
+	}
+	resultRepository, err := database.NewBacktestResultRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resultRepository.Get(ctx, successStart.BacktestRunID); err != nil {
+		t.Fatalf("read persisted successful M13 result: %v", err)
+	}
+	evidenceRepository, err := database.NewExperimentWalkForwardWindowTestEvidenceRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := evidenceRepository.Get(ctx, first.Executions[1].ID)
+	if err != nil {
+		t.Fatalf("read and verify immutable successful window evidence: %v", err)
+	}
+	if evidence.BacktestRunID != successStart.BacktestRunID ||
+		evidence.InputFingerprint != successStart.InputFingerprint ||
+		evidence.SelectionFingerprint != successStart.SelectionFingerprint ||
+		evidence.ResultFingerprint == "" || evidence.WindowID != first.Executions[1].WindowID {
+		t.Fatalf("successful window evidence does not bind exact M13 execution: %+v", evidence)
+	}
+	var resultEnvelopeCount, evidenceCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.backtest_run_results WHERE run_id=$1`, successStart.BacktestRunID).Scan(&resultEnvelopeCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cip.experiment_walk_forward_window_test_evidence WHERE execution_id=$1`, first.Executions[1].ID).Scan(&evidenceCount); err != nil {
+		t.Fatal(err)
+	}
+	if resultEnvelopeCount != 1 || evidenceCount != 1 {
+		t.Fatalf("successful result/evidence counts = %d/%d, want 1/1", resultEnvelopeCount, evidenceCount)
+	}
+	var successLifecycle string
+	if err := pool.QueryRow(ctx, `SELECT event_type FROM cip.experiment_walk_forward_window_test_execution_events
+		WHERE execution_id=$1 ORDER BY event_id DESC LIMIT 1`, first.Executions[1].ID).Scan(&successLifecycle); err != nil {
+		t.Fatal(err)
+	}
+	if successLifecycle != "succeeded" {
+		t.Fatalf("successful window lifecycle = %q, want succeeded", successLifecycle)
 	}
 }
