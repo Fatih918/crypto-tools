@@ -192,7 +192,42 @@ func TestResearchComparisonAssemblerFailsClosed(t *testing.T) {
 			},
 			want: "result fingerprint",
 		},
+
 		{
+			name: "input fingerprint mismatch",
+			mutate: func(_ *ResearchComparisonAssembler, evidence comparisonFinalEvidenceStub) (AssembleResearchComparisonRequest, comparisonFinalEvidenceStub) {
+				value := evidence["evidence-a"]
+				value.InputFingerprint = strings.Repeat("f", 64)
+				evidence["evidence-a"] = value
+				return AssembleResearchComparisonRequest{ExperimentID: "experiment-1", Sources: []ComparisonEvidenceReference{
+					{Kind: ComparisonFinalTestEvidence, ID: "evidence-a"},
+					{Kind: ComparisonFinalTestEvidence, ID: "evidence-b"},
+				}}, evidence
+			},
+			want: "input fingerprint",
+		},
+		{
+			name: "incompatible source identity",
+			mutate: func(assembler *ResearchComparisonAssembler, evidence comparisonFinalEvidenceStub) (AssembleResearchComparisonRequest, comparisonFinalEvidenceStub) {
+				runs := assembler.runs.(comparisonRunStub)
+				manifest := runs["run-b"]
+				manifest.Input.Strategy.ImplementationID = "different-implementation"
+				fingerprint, err := backtest.FingerprintBacktestInput(manifest.Input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				manifest.InputFingerprint = fingerprint
+				runs["run-b"] = manifest
+				value := evidence["evidence-b"]
+				value.InputFingerprint = fingerprint
+				evidence["evidence-b"] = value
+				return AssembleResearchComparisonRequest{ExperimentID: "experiment-1", Sources: []ComparisonEvidenceReference{
+					{Kind: ComparisonFinalTestEvidence, ID: "evidence-a"},
+					{Kind: ComparisonFinalTestEvidence, ID: "evidence-b"},
+				}}, evidence
+			},
+			want: "incompatible with the comparison cohort",
+		},		{
 			name: "wrong experiment",
 			mutate: func(_ *ResearchComparisonAssembler, evidence comparisonFinalEvidenceStub) (AssembleResearchComparisonRequest, comparisonFinalEvidenceStub) {
 				value := evidence["evidence-a"]
