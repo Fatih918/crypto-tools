@@ -144,8 +144,21 @@ func TestExperimentValidationRepositoryPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("integrity-read attempt history: %v", err)
 	}
-	if len(history) != 2 || history[0].Outcome != experiment.ValidationAttemptFailed || history[1].Outcome != experiment.ValidationAttemptAccepted {
-		t.Fatalf("attempt history does not preserve ordered outcomes: %+v", history)
+	cancelled, err := experiment.BuildValidationEvaluationAttempt(manifest.EvaluationID, 3, experiment.ValidationAttemptCancelled, createdAt.Add(7*time.Minute), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err = repository.RecordAttempt(ctx, experimentID, manifest.EvaluationID, cancelled)
+	if err != nil || !created {
+		t.Fatalf("third cancelled attempt=(%v,%v), want (true,nil)", created, err)
+	}
+	history, err = repository.ListAttempts(ctx, experimentID, manifest.EvaluationID)
+	if err != nil {
+		t.Fatalf("read complete attempt history: %v", err)
+	}
+	if len(history) != 3 || history[0].Outcome != experiment.ValidationAttemptFailed ||
+		history[1].Outcome != experiment.ValidationAttemptAccepted || history[2].Outcome != experiment.ValidationAttemptCancelled {
+		t.Fatalf("attempt history does not preserve all ordered outcomes: %+v", history)
 	}
 	if _, err := repository.GetManifest(ctx, experimentID, "evaluation_missing"); !errors.Is(err, ErrValidationManifestNotFound) {
 		t.Fatalf("missing manifest error=%v", err)
