@@ -303,8 +303,6 @@ func (r *BacktestResultRepository) StoreInTx(ctx context.Context, tx pgx.Tx, sim
 	return nil
 }
 
-// Get reconstructs the complete output and verifies its deterministic digest.
-
 // GetWithFingerprint returns the integrity-verified result metrics and the
 // immutable result fingerprint stored in the result envelope. Get performs
 // the complete reconstruction and digest verification before this value is
@@ -321,6 +319,7 @@ func (r *BacktestResultRepository) GetWithFingerprint(ctx context.Context, runID
 	return simulation, metrics, fingerprint, nil
 }
 
+// Get reconstructs the complete output and verifies its deterministic digest.
 func (r *BacktestResultRepository) Get(ctx context.Context, runID string) (backtest.PortfolioSimulationResult, backtest.PerformanceMetrics, error) {
 	if r == nil || r.db == nil {
 		return backtest.PortfolioSimulationResult{}, backtest.PerformanceMetrics{}, errors.New("backtest result repository is not initialized")
