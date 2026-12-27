@@ -38,6 +38,7 @@ type WalkForwardWindowTestFailureRequest struct {
 	ExperimentID string
 	ScheduleFingerprint string
 	ExecutionID string
+	WindowID string
 	SelectionFingerprint string
 	InputFingerprint string
 	Attempt int
@@ -163,7 +164,7 @@ func (s *WalkForwardWindowTestFinalizationService) FinalizeSuccess(ctx context.C
 
 func (s *WalkForwardWindowTestFinalizationService) FinalizeFailure(ctx context.Context, request WalkForwardWindowTestFailureRequest) (string, error) {
 	if s == nil || s.beginner == nil || s.runs == nil || s.lifecycle == nil || s.queue == nil { return "", errors.New("walk-forward window test finalizer is not initialized") }
-	if err := validateWalkForwardWindowTestFinalizationIdentity(request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.SelectionFingerprint, "", request.InputFingerprint, request.Attempt, request.BacktestRunID, request.JobID, request.WorkerID, request.OccurredAt); err != nil { return "", err }
+	if err := validateWalkForwardWindowTestFinalizationIdentity(request.ExperimentID, request.ScheduleFingerprint, request.ExecutionID, request.WindowID, request.SelectionFingerprint, "", request.InputFingerprint, request.Attempt, request.BacktestRunID, request.JobID, request.WorkerID, request.OccurredAt); err != nil { return "", err }
 	if strings.TrimSpace(request.Failure.Code) == "" || strings.TrimSpace(request.Failure.Message) == "" || request.RetryDelay < 0 { return "", fmt.Errorf("%w: structured failure and non-negative retry delay required", ErrInvalidWalkForwardWindowTestFinalization) }
 	tx, err := s.beginner.Begin(ctx); if err != nil { return "", fmt.Errorf("begin failed window finalization: %w", err) }
 	defer func(){ _ = tx.Rollback(context.Background()) }()
