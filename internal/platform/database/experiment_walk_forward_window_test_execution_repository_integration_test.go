@@ -267,7 +267,7 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 	}
 
 	// Simulate privileged corruption that preserves row-level SQL constraints
-	// but makes the historical transition illegal (queued -> succeeded).
+	// but changes the terminal event into an illegal second running attempt.
 	corruptionTx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin lifecycle corruption fixture: %v", err)
@@ -278,8 +278,8 @@ func TestExperimentWalkForwardWindowTestExecutionLifecyclePostgresIntegration(t 
 		t.Fatalf("disable lifecycle append-only trigger: %v", err)
 	}
 	if _, err := corruptionTx.Exec(ctx, `UPDATE cip.experiment_walk_forward_window_test_execution_events
-		SET event_type='succeeded', result_fingerprint=$1
-		WHERE execution_id=$2 AND event_type='running'`, strings.Repeat("d", 64), execution.ID); err != nil {
+		SET event_type='running', attempt_number=2, result_fingerprint=NULL
+		WHERE execution_id=$1 AND event_type='succeeded'`, execution.ID); err != nil {
 		t.Fatalf("corrupt historical lifecycle transition: %v", err)
 	}
 	if _, err := corruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_walk_forward_window_test_execution_events
