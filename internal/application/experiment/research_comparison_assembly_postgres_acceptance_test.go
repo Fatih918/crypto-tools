@@ -2,9 +2,14 @@ package experiment
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
+	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -103,6 +108,7 @@ func TestResearchComparisonAssemblerPostgresAcceptance(t *testing.T) {
 		t.Fatal("identical comparison assembly must be idempotent")
 	}
 
+
 	if _, err := assembler.Assemble(ctx, AssembleResearchComparisonRequest{
 		ExperimentID: first.experimentID,
 		Sources: []ComparisonEvidenceReference{
@@ -112,6 +118,49 @@ func TestResearchComparisonAssemblerPostgresAcceptance(t *testing.T) {
 	}); err == nil {
 		t.Fatal("missing evidence must fail closed")
 	}
+
+	firstEvidence, err := evidenceRepository.Get(ctx, first.execution.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondEvidence, err := evidenceRepository.Get(ctx, second.execution.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mismatchedResult := rewriteComparisonEvidenceForAcceptance(t, ctx, pool, secondEvidence, "result_fingerprint", strings.Repeat("f", 64), true)
+	if _, err := assembler.Assemble(ctx, request); err == nil || !strings.Contains(err.Error(), "result fingerprint") {
+		t.Fatalf("result fingerprint mismatch error = %v, want fail-closed mismatch", err)
+	}
+	restoreComparisonEvidenceForAcceptance(t, ctx, pool, secondEvidence)
+
+	mismatchedInput := rewriteComparisonEvidenceForAcceptance(t, ctx, pool, secondEvidence, "input_fingerprint", strings.Repeat("e", 64), true)
+	if _, err := assembler.Assemble(ctx, request); err == nil || !strings.Contains(err.Error(), "input fingerprint") {
+		t.Fatalf("input fingerprint mismatch error = %v, want fail-closed mismatch", err)
+	}
+	restoreComparisonEvidenceForAcceptance(t, ctx, pool, secondEvidence)
+
+	manifest, err := runRepository.Get(ctx, second.start.BacktestRunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest.Input.Strategy.ImplementationID = "comparison-incompatible-implementation"
+	manifest.InputFingerprint, err = domainBacktest.FingerprintBacktestInput(manifest.Input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	persistComparisonManifestMutationForAcceptance(t, ctx, pool, manifest)
+	rewriteComparisonEvidenceForAcceptance(t, ctx, pool, secondEvidence, "input_fingerprint", manifest.InputFingerprint, true)
+	if _, err := assembler.Assemble(ctx, request); err == nil || !strings.Contains(err.Error(), "incompatible with the comparison cohort") {
+		t.Fatalf("incompatible identity error = %v, want fail-closed incompatibility", err)
+	}
+
+	rewriteComparisonEvidenceForAcceptance(t, ctx, pool, firstEvidence, "tamper_marker", "corrupted", false)
+	if _, err := assembler.Assemble(ctx, request); err == nil || !strings.Contains(err.Error(), "digest verification failed") {
+		t.Fatalf("corrupted evidence error = %v, want digest verification failure", err)
+	}
+	_ = mismatchedResult
+	_ = mismatchedInput
 }
 
 func newAdditionalTestPartitionFinalizationFixture(
@@ -186,5 +235,126 @@ func newAdditionalTestPartitionFinalizationFixture(
 		experimentID: base.experimentID, plan: base.plan, artifact: artifact,
 		execution: execution, queue: base.queue, job: job, workerID: workerID,
 		start: start, now: base.now,
+	}
+}
+
+
+func rewriteComparisonEvidenceForAcceptance(
+	t *testing.T,
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	original database.TestPartitionEvidenceArtifact,
+	field string,
+	value string,
+	recomputeDigest bool,
+) database.TestPartitionEvidenceArtifact {
+	t.Helper()
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(original.Payload, &payload); err != nil {
+		t.Fatal(err)
+	}
+	encodedValue, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload[field] = encodedValue
+	encodedPayload, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact := original
+	artifact.Payload = encodedPayload
+	switch field {
+	case "input_fingerprint":
+		artifact.InputFingerprint = value
+	case "result_fingerprint":
+		artifact.ResultFingerprint = value
+	}
+	if recomputeDigest {
+		sum := sha256.Sum256(encodedPayload)
+		artifact.SHA256 = hex.EncodeToString(sum[:])
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_test_partition_evidence_artifacts DISABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE cip.experiment_test_partition_evidence_artifacts
+		SET input_fingerprint=$2, result_fingerprint=$3, evidence_payload=$4::jsonb, evidence_sha256=$5
+		WHERE test_partition_execution_id=$1`,
+		artifact.ExecutionID, artifact.InputFingerprint, artifact.ResultFingerprint,
+		string(artifact.Payload), artifact.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_test_partition_evidence_artifacts ENABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return artifact
+}
+
+func restoreComparisonEvidenceForAcceptance(
+	t *testing.T,
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	artifact database.TestPartitionEvidenceArtifact,
+) {
+	t.Helper()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_test_partition_evidence_artifacts DISABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE cip.experiment_test_partition_evidence_artifacts
+		SET input_fingerprint=$2, result_fingerprint=$3, evidence_payload=$4::jsonb, evidence_sha256=$5
+		WHERE test_partition_execution_id=$1`,
+		artifact.ExecutionID, artifact.InputFingerprint, artifact.ResultFingerprint,
+		string(artifact.Payload), artifact.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_test_partition_evidence_artifacts ENABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func persistComparisonManifestMutationForAcceptance(
+	t *testing.T,
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	manifest domainBacktest.BacktestRunManifest,
+) {
+	t.Helper()
+	payload, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.backtest_runs DISABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE cip.backtest_runs SET input_fingerprint=$2, manifest=$3::jsonb WHERE run_id=$1`,
+		manifest.RunID, manifest.InputFingerprint, string(payload)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.backtest_runs ENABLE TRIGGER USER`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
 	}
 }
