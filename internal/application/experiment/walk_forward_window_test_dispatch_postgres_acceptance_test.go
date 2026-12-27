@@ -98,7 +98,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		}
 	}
 
-	dispatch, err := NewWalkForwardWindowTestDispatchService(pool, 10)
+	dispatch, err := NewWalkForwardWindowTestDispatchService(pool, 1000)
 	if err != nil {
 		t.Fatalf("initialize dispatch service: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestWalkForwardWindowTestDispatchPostgresAcceptanceIsAtomicAndIdempotent(t 
 		t.Fatalf("durable dispatch counts execution/queued-event/job = %d/%d/%d, want 2/2/2", executionCount, queuedEventCount, jobCount)
 	}
 
-	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 10})
+	queue, err := jobs.NewRepositoryWithConfig(pool, jobs.RepositoryConfig{MaxPendingJobs: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
