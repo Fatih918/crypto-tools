@@ -42,22 +42,24 @@ The event ledger is append-only and starts with one queued event created in the 
 ## Lifecycle state machine
 
 ```text
-queued -> running(attempt 1)
-failed -> running(attempt N+1)
+queued -> running(logical attempt 1)
 running -> succeeded | failed | cancelled
+failed -> running(logical attempt N+1), only under an explicit restart policy
 ```
 
 Rules:
 - queued is unique, attempt 0, and has no M13 run, error, or result fingerprint;
-- running has a positive attempt and one M13 run ID;
-- retry after failed increments attempt exactly once and reuses the same M13 run only if its immutable input fingerprint and active M13 status still match; a terminally failed M13 run requires a new run identity under an explicitly modeled new attempt policy;
+- running has a positive logical attempt and exactly one bound M13 run ID;
+- retryable infrastructure failure requeues the compute job but preserves the running lifecycle event, logical attempt, and M13 run;
+- process shutdown and lease reclaim follow the same rule: queue delivery attempts may increase while the logical attempt and M13 run remain unchanged;
+- a new logical attempt after terminal failure requires an explicit restart policy and a new M13 run identity; it is not an ordinary queue retry;
 - succeeded requires the verified result fingerprint;
 - failed requires a structured error code and no result fingerprint;
 - cancelled requires a bound run and no result fingerprint;
 - timestamps are explicit UTC and never regress;
 - terminal events cannot be followed by another transition.
 
-Queue attempt and lifecycle attempt must remain consistent. A retryable infrastructure error must not append a failed lifecycle event if the M13 run and logical execution are intentionally retained as running. Permanent failure and cancellation must terminalize queue, lifecycle, and M13 run atomically.
+Queue delivery attempts and lifecycle logical attempts are separate counters. They must be correlated with the same immutable execution and M13 run, but must not be forced to increment together. Permanent failure and cancellation must terminalize queue, lifecycle, and M13 run atomically.
 
 ## Dispatch
 
@@ -113,6 +115,10 @@ Register the dedicated managed handler in `apps/worker` through the existing sha
 
 ## Implementation progress
 
-The current PR branch has introduced the deterministic execution identity, domain lifecycle transition validator, append-only PostgreSQL identity/event/evidence migrations, identity repository, transaction-scoped identity storage, atomic reference-only schedule dispatch, lease-guarded start, M13 result/evidence finalization, managed handler, and worker registration.
+The current PR branch implements the deterministic execution identity, domain lifecycle transition validator, append-only PostgreSQL identity/event/evidence migrations, canonical identity repository, transaction-scoped persistence, atomic reference-only schedule dispatch, lease-guarded start, M13 result/evidence finalization, managed handler, and production worker registration.
 
-PostgreSQL integration coverage now includes immutable execution identity create/replay/readback, initial queued event atomicity, strict queued/running transitions, append-only enforcement, corrupted lifecycle-chain rejection, evidence manifest readback and normalized metadata tampering. An application-level PostgreSQL acceptance test also dispatches two executable windows, verifies reference-only job payloads, and proves identical replay preserves job/execution identities without duplicate rows or lifecycle events. Per-window selection now derives a deterministic window-specific plan from the immutable parent plan, recomputing each trial input fingerprint for that exact window while retaining the parent plan fingerprint as the selection's parent binding. The window plan fingerprint is included in the version-2 selection envelope. This closes the previous single-plan/single-window constraint and allows independent selections across rolling windows. Window-specific trial IDs remain scoped to each derived plan; the durable execution identity maps the selected ordinal back to the parent experiment trial ID so the existing experiment-trial foreign key remains authoritative. Dispatch-capacity rollback and conflicting-reference acceptance, start/finalization integration, and real supervisor acceptance for success, retry, permanent failure, cancellation, lease loss, shutdown/reclaim, and rollback remain required. The milestone remains incomplete until those tests pass and the full CI pipeline is green.
+PostgreSQL acceptance now covers three-window dispatch, exact reference-only payloads, identical replay, conflicting idempotency payload rejection, and queue-capacity rollback with zero partial identity/event/job rows. Finalization acceptance covers successful M13 result/evidence persistence, dataset-fingerprint mismatch rejection, stale-lease rejection, injected evidence-insert failure with rollback across result/evidence/run/lifecycle/queue state, transient retry, permanent failure, and cancellation. The production managed-handler supervisor acceptance covers a transient resolver retry with one M13 run and one final result, plus process shutdown followed by lease expiry, second-worker reclaim, and exactly-once result/evidence persistence.
+
+Per-window selection derives a deterministic window-specific plan from the immutable parent plan, recomputing each trial input fingerprint for its exact window while retaining the parent-plan binding. Selection schema v2 binds both plan fingerprints. Window-specific trial IDs remain scoped to derived plans; execution identity maps the selected ordinal back to the parent experiment trial ID to preserve the existing foreign key.
+
+The remaining gate is a full GitHub Actions run on the latest branch head. The milestone must remain draft until formatting, Go tests, race detector, vet, frontend checks/build, Python contract tests, and all PostgreSQL acceptance paths pass on the same head.
