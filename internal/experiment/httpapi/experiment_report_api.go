@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// NewExperimentReportAPI dispatches experiment report paths to their dedicated
-// read-only handlers without registering overlapping ServeMux patterns.
-// comparisonReports optionally supplies the JSON report and XLSX download handlers.
+// NewExperimentReportAPI dispatches experiment report and assembly paths to their
+// dedicated handlers without registering overlapping ServeMux patterns.
+// comparisonReports optionally supplies JSON, XLSX, and assembly handlers.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
 	var comparisonReport, comparisonXLSXReport, comparisonAssembly http.Handler
 	if len(comparisonReports) > 0 {
