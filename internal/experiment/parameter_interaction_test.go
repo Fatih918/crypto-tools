@@ -72,6 +72,6 @@ func TestBuildParameterInteractionPlanEnforcesCandidateAndCandleBudgets(t *testi
 	})
 	if err != nil { t.Fatal(err) }
 	parent.Limits.MaxTrials = 2
-	_, err = BuildParameterInteractionPlan(parent,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	_, err = BuildParameterInteractionPlan(parent,artifact,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
 	if !errors.Is(err,ErrExperimentTooLarge) { t.Fatalf("budget error=%v, want ErrExperimentTooLarge",err) }
 }
