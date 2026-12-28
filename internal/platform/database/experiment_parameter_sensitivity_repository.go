@@ -137,17 +137,25 @@ func (r *ExperimentParameterSensitivityRepository) Get(ctx context.Context, expe
         if err:=rows.Scan(&id,&ordinal,&name,&direction,&paramFP,&inputFP,&params,&candidateJSON);err!=nil { rows.Close();return experiment.ParameterSensitivityPlan{},fmt.Errorf("scan sensitivity candidate: %w",err) }
         var candidate experiment.ParameterSensitivityCandidate
         if err:=json.Unmarshal([]byte(candidateJSON),&candidate);err!=nil { rows.Close();return experiment.ParameterSensitivityPlan{},fmt.Errorf("%w: decode candidate: %v",ErrInvalidSensitivityRecord,err) }
-        if candidate.ID!=id || candidate.Ordinal!=ordinal || candidate.ParameterName!=name ||
+        canonicalCandidateParams, canonicalErr := canonicalSensitivityRawJSON(candidate.Parameters)
+        canonicalRowParams, rowErr := canonicalSensitivityRawJSON(json.RawMessage(params))
+        if canonicalErr != nil || rowErr != nil || candidate.ID!=id || candidate.Ordinal!=ordinal || candidate.ParameterName!=name ||
             string(candidate.Direction)!=direction || candidate.ParameterFingerprint!=paramFP ||
-            candidate.InputFingerprint!=inputFP || string(candidate.Parameters)!=params {
+            candidate.InputFingerprint!=inputFP || string(canonicalCandidateParams)!=string(canonicalRowParams) {
             rows.Close();return experiment.ParameterSensitivityPlan{},fmt.Errorf("%w: candidate normalized columns differ from payload",ErrInvalidSensitivityRecord)
         }
+        candidate.Parameters = canonicalCandidateParams
         candidates=append(candidates,candidate)
     }
     rowsErr:=rows.Err();rows.Close()
     if rowsErr!=nil { return experiment.ParameterSensitivityPlan{},fmt.Errorf("iterate sensitivity candidates: %w",rowsErr) }
     if len(candidates)!=count { return experiment.ParameterSensitivityPlan{},fmt.Errorf("%w: candidate row count mismatch",ErrInvalidSensitivityRecord) }
     for i:=range candidates { if !reflect.DeepEqual(candidates[i],stored.Candidates[i]) { return experiment.ParameterSensitivityPlan{},fmt.Errorf("%w: candidate row order or content mismatch",ErrInvalidSensitivityRecord) } }
+    for i := range stored.Candidates {
+        normalized, normalizeErr := canonicalSensitivityRawJSON(stored.Candidates[i].Parameters)
+        if normalizeErr != nil { return experiment.ParameterSensitivityPlan{}, fmt.Errorf("%w: canonicalize plan candidate parameters: %v", ErrInvalidSensitivityRecord, normalizeErr) }
+        stored.Candidates[i].Parameters = normalized
+    }
     stored.Candidates=candidates
     var parentPayload string
     if err:=tx.QueryRow(ctx,"SELECT plan_payload::text FROM cip.experiments WHERE experiment_id=$1",experimentID).Scan(&parentPayload);err!=nil {
@@ -172,3 +180,11 @@ func canonicalSensitivityJSON(ctx context.Context, db interface{ QueryRow(contex
     return canonical,nil
 }
 func sensitivityDigest(payload string) string { sum:=sha256.Sum256([]byte(payload));return hex.EncodeToString(sum[:]) }
+
+func canonicalSensitivityRawJSON(raw json.RawMessage) ([]byte,error) {
+    var value any
+    decoder := json.NewDecoder(strings.NewReader(string(raw)))
+    decoder.UseNumber()
+    if err := decoder.Decode(&value); err != nil { return nil, err }
+    return json.Marshal(value)
+}
