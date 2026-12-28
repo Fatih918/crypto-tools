@@ -2,8 +2,10 @@ package experiment
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
@@ -69,6 +71,11 @@ func TestValidationProtocolSubmissionPostgresAcceptance(t *testing.T) {
 	submissionRequest := ValidationEvaluationSubmissionRequest{
 		ExperimentID: experimentID, ProtocolFingerprint: protocol.Fingerprint,
 		EvaluationID: manifest.EvaluationID, MaxAttempts: 4,
+	}
+	wrongProtocolRequest := submissionRequest
+	wrongProtocolRequest.ProtocolFingerprint = strings.Repeat("f", 64)
+	if _, err := service.SubmitEvaluation(ctx, wrongProtocolRequest); !errors.Is(err, ErrInvalidValidationDispatch) {
+		t.Fatalf("cross-protocol evaluation submission error=%v, want ErrInvalidValidationDispatch", err)
 	}
 	first, err := service.SubmitEvaluation(ctx, submissionRequest)
 	if err != nil {
