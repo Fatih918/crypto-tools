@@ -147,7 +147,7 @@ func (s *ValidationProtocolSubmissionService) SubmitEvaluation(ctx context.Conte
 		return ValidationEvaluationSubmission{}, errors.New("validation protocol submission service is not initialized")
 	}
 	if !canonicalValidationExperimentID(request.ExperimentID) || !isCanonicalValidationFingerprint(request.ProtocolFingerprint) ||
-		request.EvaluationID == "" || request.EvaluationID != strings.TrimSpace(request.EvaluationID) || !strings.HasPrefix(request.EvaluationID, "evaluation_") {
+		!isCanonicalValidationEvaluationID(request.EvaluationID) {
 		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: canonical experiment, protocol and evaluation references are required", ErrInvalidValidationDispatch)
 	}
 	if request.MaxAttempts < 0 || request.MaxAttempts > 100 {
@@ -183,4 +183,10 @@ func isCanonicalValidationFingerprint(value string) bool {
 		}
 	}
 	return true
+}
+
+func isCanonicalValidationEvaluationID(value string) bool {
+	const prefix = "evaluation_"
+	return len(value) == len(prefix)+64 && strings.HasPrefix(value, prefix) &&
+		isCanonicalValidationFingerprint(strings.TrimPrefix(value, prefix))
 }
