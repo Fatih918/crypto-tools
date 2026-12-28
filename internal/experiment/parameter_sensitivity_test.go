@@ -1,9 +1,11 @@
 package experiment
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/strategy"
@@ -17,6 +19,49 @@ func parameterSensitivityFixture(t *testing.T) (Plan, SelectionArtifact, strateg
 		t.Fatalf("build selection artifact: %v", err)
 	}
 	return plan, artifact, experimentDefinition()
+}
+
+
+func parameterSensitivityBudgetFixture(t *testing.T) (Plan, SelectionArtifact, strategy.Definition) {
+	t.Helper()
+	definition := experimentDefinition()
+	limits := DefaultResourceLimits()
+	limits.MaxTotalCandles = 100
+	plan, err := BuildPlan(definition, validExperimentInput(t), []ParameterGridDimension{
+		{Name: "threshold", Values: []json.RawMessage{json.RawMessage("1.0")}},
+		{Name: "window", Values: []json.RawMessage{json.RawMessage("3")}},
+	}, 100, limits)
+	if err != nil {
+		t.Fatalf("build bounded sensitivity source plan: %v", err)
+	}
+	source, err := BuildChronologicalSplit(plan.DatasetFingerprint, plan.BaseInput.Range, plan.BaseInput.Scopes, DefaultSplitRatios())
+	if err != nil {
+		t.Fatal(err)
+	}
+	split, err := ApplyPurgeEmbargo(source, PurgeEmbargoPolicy{PurgeDuration: time.Hour, EmbargoDuration: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := SelectionPolicy{
+		ID: "validation-net-return", Version: 1,
+		PrimaryMetric: SelectionMetricTotalReturnPercent, Direction: SelectionMaximize,
+		MinTrainSamples: 5, MinValidationSamples: 5,
+	}
+	executionFingerprint, err := selectionExecutionFingerprint(plan.BaseInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trial := plan.Trials[0]
+	train := selectionEvidence(plan, split, trial, PartitionTrain, executionFingerprint, "2")
+	validation := selectionEvidence(plan, split, trial, PartitionValidation, executionFingerprint, "5")
+	artifact, err := BuildSelectionArtifact(plan, split, policy, []TrialSelectionEvidence{{
+		TrialID: trial.ID, Ordinal: trial.Ordinal, ParameterFingerprint: trial.ParameterFingerprint,
+		Status: TrialSucceeded, Train: &train, Validation: &validation,
+	}})
+	if err != nil {
+		t.Fatalf("build bounded sensitivity selection artifact: %v", err)
+	}
+	return plan, artifact, definition
 }
 
 func TestBuildParameterSensitivityPlanIsDeterministicAndOneFactorAtATime(t *testing.T) {
@@ -129,8 +174,8 @@ func TestBuildParameterSensitivityPlanRejectsTamperedSelectionAndResourceOverflo
 	if _, err := BuildParameterSensitivityPlan(plan, tampered, definition, []ParameterSensitivityDimension{{Name: "window", Step: "1"}}); err == nil {
 		t.Fatal("tampered selection artifact was accepted")
 	}
-	plan.Limits.MaxTotalCandles = 300
-	_, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
+	budgetPlan, budgetArtifact, budgetDefinition := parameterSensitivityBudgetFixture(t)
+	_, err := BuildParameterSensitivityPlan(budgetPlan, budgetArtifact, budgetDefinition, []ParameterSensitivityDimension{
 		{Name: "window", Step: "1"},
 		{Name: "threshold", Step: "0.25"},
 	})
