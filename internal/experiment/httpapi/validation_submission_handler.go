@@ -224,7 +224,7 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_evaluation_request"})
 		return
 	}
-	if strings.TrimSpace(body.EvaluationID) != body.EvaluationID || !strings.HasPrefix(body.EvaluationID, "evaluation_") ||
+	if !canonicalValidationEvaluationID(body.EvaluationID) ||
 		body.MaxAttempts < 0 || body.MaxAttempts > 100 {
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_evaluation_request"})
 		return
@@ -277,4 +277,10 @@ func decodeStrictJSON(w http.ResponseWriter, r *http.Request, limit int64, targe
 	}
 	var trailing any
 	return errors.Is(decoder.Decode(&trailing), io.EOF)
+}
+
+func canonicalValidationEvaluationID(value string) bool {
+	const prefix = "evaluation_"
+	return len(value) == len(prefix)+64 && strings.HasPrefix(value, prefix) &&
+		canonicalFingerprint(strings.TrimPrefix(value, prefix))
 }
