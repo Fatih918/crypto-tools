@@ -100,14 +100,14 @@ func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing
 	handler := NewValidationSubmissionHandler(stub)
 	request := httptest.NewRequest(http.MethodPost,
 		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations",
-		strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","priority":5,"max_attempts":4}`))
+		strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","max_attempts":4}`))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
 	if stub.evaluationRequest.Role != domain.ValidationRoleWalkForwardTest ||
-		stub.evaluationRequest.WindowID != "wf-01" || stub.evaluationRequest.Priority != 5 ||
+		stub.evaluationRequest.WindowID != "wf-01" ||
 		stub.evaluationRequest.MaxAttempts != 4 {
 		t.Fatalf("unexpected evaluation request: %+v", stub.evaluationRequest)
 	}
