@@ -78,7 +78,7 @@ func TestValidationEvaluationFailureFinalizationPostgresAcceptance(t *testing.T)
 		ExperimentID: experimentID, EvaluationID: manifest.EvaluationID, JobID: firstLease.ID,
 		BacktestRunID: first.BacktestRunID, WorkerID: "validation-failure-worker-one",
 		QueueAttempt: firstLease.Attempts, OccurredAt: created.Add(5 * time.Minute),
-		Failure: jobs.JobError{Code: "TEMPORARY_DATA_UNAVAILABLE", Message: "temporary dataset read failure", Retryable: true},
+		Failure:    jobs.JobError{Code: "TEMPORARY_DATA_UNAVAILABLE", Message: "temporary dataset read failure", Retryable: true},
 		RetryDelay: time.Second,
 	})
 	if err != nil || retryStatus != "queued" {
@@ -106,7 +106,7 @@ func TestValidationEvaluationFailureFinalizationPostgresAcceptance(t *testing.T)
 		ExperimentID: experimentID, EvaluationID: manifest.EvaluationID, JobID: secondLease.ID,
 		BacktestRunID: second.BacktestRunID, WorkerID: "validation-failure-worker-two",
 		QueueAttempt: secondLease.Attempts, OccurredAt: created.Add(7 * time.Minute),
-		Failure: jobs.JobError{Code: "CANCEL_REQUESTED", Message: "queue cancellation takes precedence", Retryable: true},
+		Failure:    jobs.JobError{Code: "CANCEL_REQUESTED", Message: "queue cancellation takes precedence", Retryable: true},
 		RetryDelay: time.Second,
 	})
 	if err != nil || cancelStatus != "cancelled" {
