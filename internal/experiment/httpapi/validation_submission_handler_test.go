@@ -14,13 +14,13 @@ import (
 )
 
 type validationSubmissionStub struct {
-	protocolRequest app.ValidationProtocolCreateRequest
+	protocolRequest   app.ValidationProtocolCreateRequest
 	evaluationRequest app.ValidationEvaluationSubmissionRequest
-	protocol domain.ValidationProtocol
-	protocolCreated bool
-	submission app.ValidationEvaluationSubmission
-	protocolErr error
-	submissionErr error
+	protocol          domain.ValidationProtocol
+	protocolCreated   bool
+	submission        app.ValidationEvaluationSubmission
+	protocolErr       error
+	submissionErr     error
 }
 
 func (s *validationSubmissionStub) CreateProtocol(_ context.Context, request app.ValidationProtocolCreateRequest) (domain.ValidationProtocol, bool, error) {
@@ -37,11 +37,11 @@ func TestValidationSubmissionHandlerCreatesProtocolWithoutClientM13Input(t *test
 	stub := &validationSubmissionStub{
 		protocol: domain.ValidationProtocol{
 			SchemaVersion: 1, Version: domain.ValidationProtocolVersion,
-			BaseInputFingerprint: strings.Repeat("a", 64),
-			Development: domain.EvaluationWindow{ID: "development"},
-			Validation: domain.EvaluationWindow{ID: "validation"},
-			WalkForward: []domain.WalkForwardEvaluationWindow{{ID: "wf-01"}},
-			FinalTest: domain.EvaluationWindow{ID: "final_test"},
+			BaseInputFingerprint:          strings.Repeat("a", 64),
+			Development:          domain.EvaluationWindow{ID: "development"},
+			Validation:           domain.EvaluationWindow{ID: "validation"},
+			WalkForward:          []domain.WalkForwardEvaluationWindow{{ID: "wf-01"}},
+			FinalTest:            domain.EvaluationWindow{ID: "final_test"},
 			Fingerprint: strings.Repeat("b", 64),
 		},
 		protocolCreated: true,
@@ -91,7 +91,7 @@ func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing
 				ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
 			},
 			Dispatch: app.ValidationEvaluationDispatch{
-				Job: jobs.Job{ID: "queue-job-id", Status: "queued"},
+				Job:     jobs.Job{ID: "queue-job-id", Status: "queued"},
 				Attempt: domain.ValidationEvaluationAttempt{AttemptNumber: 1},
 			},
 			Created: true,
@@ -99,7 +99,7 @@ func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing
 	}
 	handler := NewValidationSubmissionHandler(stub)
 	request := httptest.NewRequest(http.MethodPost,
-		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/"+strings.Repeat("a", 64)+"/evaluations",
+		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations",
 		strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","priority":5,"max_attempts":4}`))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
@@ -138,7 +138,10 @@ func TestValidationSubmissionHandlerMapsQueueFullAndRejectsQuery(t *testing.T) {
 
 func TestValidationSubmissionHandlerRejectsWrongMethodAndMalformedIdentity(t *testing.T) {
 	handler := NewValidationSubmissionHandler(&validationSubmissionStub{})
-	cases := []struct{ method, path string; want int }{
+	cases := []struct {
+		method, path string
+		want         int
+	}{
 		{http.MethodGet, "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols", http.StatusMethodNotAllowed},
 		{http.MethodPost, "/api/v1/experiments/not-a-uuid/validation-protocols", http.StatusNotFound},
 		{http.MethodPost, "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/bad/evaluations", http.StatusNotFound},
