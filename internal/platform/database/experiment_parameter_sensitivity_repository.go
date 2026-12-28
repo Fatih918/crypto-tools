@@ -213,17 +213,21 @@ func (r *ExperimentParameterSensitivityRepository) Get(ctx context.Context, expe
 	if len(candidates) != count {
 		return experiment.ParameterSensitivityPlan{}, fmt.Errorf("%w: candidate row count mismatch", ErrInvalidSensitivityRecord)
 	}
-	for i := range candidates {
-		if !reflect.DeepEqual(candidates[i], stored.Candidates[i]) {
-			return experiment.ParameterSensitivityPlan{}, fmt.Errorf("%w: candidate row order or content mismatch", ErrInvalidSensitivityRecord)
-		}
-	}
+	// JSONB canonicalizes nested parameter objects and numbers. Normalize
+	// the copy embedded in the parent payload before comparing it with the
+	// independently persisted candidate rows; otherwise semantically equal
+	// JSON values can differ only because one side passed through JSONB.
 	for i := range stored.Candidates {
 		normalized, normalizeErr := canonicalSensitivityRawJSON(stored.Candidates[i].Parameters)
 		if normalizeErr != nil {
 			return experiment.ParameterSensitivityPlan{}, fmt.Errorf("%w: canonicalize plan candidate parameters: %v", ErrInvalidSensitivityRecord, normalizeErr)
 		}
 		stored.Candidates[i].Parameters = normalized
+	}
+	for i := range candidates {
+		if !reflect.DeepEqual(candidates[i], stored.Candidates[i]) {
+			return experiment.ParameterSensitivityPlan{}, fmt.Errorf("%w: candidate row order or content mismatch", ErrInvalidSensitivityRecord)
+		}
 	}
 	stored.Candidates = candidates
 	var parentPayload string
