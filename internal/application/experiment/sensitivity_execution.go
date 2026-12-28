@@ -112,7 +112,7 @@ func parseSensitivityCandidateJob(job jobs.Job)(sensitivityCandidateJobReference
  return sensitivityCandidateJobReference{exp,fp,candidate},nil
 }
 type SensitivityCandidateStartRequest struct{ExperimentID,SensitivityFingerprint,CandidateID,JobID,WorkerID string;QueueAttempt int;StartedAt time.Time}
-type SensitivityCandidateStart struct{ExperimentID,SensitivityFingerprint,CandidateID,JobID,BacktestRunID,InputFingerprint string;QueueAttempt int;ReusedExistingRun bool}
+type SensitivityCandidateStart struct{ExperimentID,SensitivityFingerprint,CandidateID,ExecutionID,JobID,BacktestRunID,InputFingerprint string;QueueAttempt int;ReusedExistingRun bool}
 type SensitivityCandidateStartService struct{
  pool *pgxpool.Pool
  plans *database.ExperimentRepository
@@ -163,7 +163,7 @@ func(s *SensitivityCandidateStartService)Start(ctx context.Context,req Sensitivi
  if _,err:=tx.Exec(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_events(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,queue_attempt,event_type,occurred_at)
  VALUES($1,$2,$3,$4,$5,$6,$7,'started',$8) ON CONFLICT DO NOTHING`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,manifest.ExecutionID,req.JobID,runID,req.QueueAttempt,req.StartedAt);err!=nil{return SensitivityCandidateStart{},err}
  if err:=tx.Commit(ctx);err!=nil{return SensitivityCandidateStart{},err}
- return SensitivityCandidateStart{ExperimentID:req.ExperimentID,SensitivityFingerprint:req.SensitivityFingerprint,CandidateID:req.CandidateID,JobID:req.JobID,BacktestRunID:runID,InputFingerprint:inputFP,QueueAttempt:req.QueueAttempt,ReusedExistingRun:!created},nil
+ return SensitivityCandidateStart{ExperimentID:req.ExperimentID,SensitivityFingerprint:req.SensitivityFingerprint,CandidateID:req.CandidateID,ExecutionID:manifest.ExecutionID,JobID:req.JobID,BacktestRunID:runID,InputFingerprint:inputFP,QueueAttempt:req.QueueAttempt,ReusedExistingRun:!created},nil
 }
 
 type SensitivityCandidateSuccessRequest struct{ExperimentID,SensitivityFingerprint,CandidateID,ExecutionID,JobID,BacktestRunID,WorkerID string;QueueAttempt int;FinishedAt time.Time;Simulation domainBacktest.PortfolioSimulationResult;Metrics domainBacktest.PerformanceMetrics}
