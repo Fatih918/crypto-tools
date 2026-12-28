@@ -50,7 +50,6 @@ type createValidationProtocolResponse struct {
 type submitValidationEvaluationRequest struct {
 	Role        domain.ValidationWindowRole `json:"role"`
 	WindowID    string                      `json:"window_id"`
-	Priority    int16                       `json:"priority,omitempty"`
 	MaxAttempts int                         `json:"max_attempts,omitempty"`
 }
 
@@ -162,7 +161,7 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 	}
 	result, err := h.service.SubmitEvaluation(r.Context(), app.ValidationEvaluationSubmissionRequest{
 		ExperimentID: experimentID, ProtocolFingerprint: protocolFingerprint,
-		Role: body.Role, WindowID: body.WindowID, Priority: body.Priority, MaxAttempts: body.MaxAttempts,
+		Role: body.Role, WindowID: body.WindowID, MaxAttempts: body.MaxAttempts,
 	})
 	if err != nil {
 		switch {
