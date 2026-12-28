@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -212,4 +211,3 @@ func validationDispatchProtocol(t *testing.T, input backtest.BacktestReproducibi
 	return protocol
 }
 
-var _ = fmt.Sprintf
