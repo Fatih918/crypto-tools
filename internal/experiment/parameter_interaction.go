@@ -47,14 +47,9 @@ type ParameterInteractionPlan struct {
 // BuildParameterInteractionPlan composes only explicitly requested pairs from
 // already validated one-factor neighbors. It never enumerates a Cartesian grid,
 // executes M13, or accesses the final-test partition.
-func BuildParameterInteractionPlan(parent Plan, sensitivity ParameterSensitivityPlan, definition strategy.Definition, pairs []ParameterInteractionPair) (ParameterInteractionPlan, error) {
-	if err := ValidateParameterSensitivityPlan(sensitivity, parent, selectionArtifactForSensitivityValidation(sensitivity), definition); err != nil {
-		// The caller must supply a source-verified sensitivity plan. The lightweight
-		// checks below are repeated here because the selection artifact is not
-		// embedded in this design artifact.
-		if sensitivity.Fingerprint == "" || sensitivity.SourcePlanFingerprint != parent.Fingerprint {
-			return ParameterInteractionPlan{}, fmt.Errorf("%w: sensitivity source binding is invalid", ErrInvalidExperiment)
-		}
+func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sensitivity ParameterSensitivityPlan, definition strategy.Definition, pairs []ParameterInteractionPair) (ParameterInteractionPlan, error) {
+	if err := ValidateParameterSensitivityPlan(sensitivity, parent, artifact, definition); err != nil {
+		return ParameterInteractionPlan{}, fmt.Errorf("%w: source sensitivity plan: %v", ErrInvalidExperiment, err)
 	}
 	if err := definition.Validate(); err != nil || definition.Identity != parent.Strategy || definition.ImplementationID != parent.ImplementationID {
 		return ParameterInteractionPlan{}, fmt.Errorf("%w: strategy definition does not match parent plan", ErrInvalidExperiment)
@@ -178,8 +173,8 @@ func BuildParameterInteractionPlan(parent Plan, sensitivity ParameterSensitivity
 
 // ValidateParameterInteractionPlan rebuilds the deterministic interaction
 // design from its source sensitivity artifact and declared pair list.
-func ValidateParameterInteractionPlan(got ParameterInteractionPlan, parent Plan, sensitivity ParameterSensitivityPlan, definition strategy.Definition) error {
-	expected, err := BuildParameterInteractionPlan(parent, sensitivity, definition, got.Pairs)
+func ValidateParameterInteractionPlan(got ParameterInteractionPlan, parent Plan, artifact SelectionArtifact, sensitivity ParameterSensitivityPlan, definition strategy.Definition) error {
+	expected, err := BuildParameterInteractionPlan(parent, artifact, sensitivity, definition, got.Pairs)
 	if err != nil { return err }
 	if expected.Fingerprint != got.Fingerprint { return fmt.Errorf("%w: interaction plan differs from canonical reconstruction", ErrInvalidExperiment) }
 	return nil
@@ -193,8 +188,3 @@ func fingerprintParameterInteractionPlan(plan ParameterInteractionPlan) (string,
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// selectionArtifactForSensitivityValidation intentionally returns no fabricated
-// evidence; full source validation belongs to the repository boundary.
-func selectionArtifactForSensitivityValidation(ParameterSensitivityPlan) SelectionArtifact {
-	return SelectionArtifact{}
-}
