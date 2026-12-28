@@ -16,8 +16,8 @@ import (
 
 const (
 	ParameterSensitivitySchemaVersion = 1
-	MaxSensitivityDimensions           = 8
-	MaxSensitivityCandidates            = 16
+	MaxSensitivityDimensions          = 8
+	MaxSensitivityCandidates           = 16
 )
 
 type SensitivityDirection string
@@ -35,12 +35,12 @@ type ParameterSensitivityDimension struct {
 }
 
 type SensitivityBaselineReference struct {
-	TrialID              string                   `json:"trial_id"`
-	TrialOrdinal         int                      `json:"trial_ordinal"`
-	ParameterFingerprint string                   `json:"parameter_fingerprint"`
-	ValidationRunID      string                   `json:"validation_run_id"`
-	ResultFingerprint    string                   `json:"result_fingerprint"`
-	InputFingerprint     string                   `json:"input_fingerprint"`
+	TrialID              string `json:"trial_id"`
+	TrialOrdinal         int    `json:"trial_ordinal"`
+	ParameterFingerprint string `json:"parameter_fingerprint"`
+	ValidationRunID      string `json:"validation_run_id"`
+	ResultFingerprint    string `json:"result_fingerprint"`
+	InputFingerprint     string `json:"input_fingerprint"`
 }
 
 type ParameterSensitivityCandidate struct {
@@ -54,17 +54,17 @@ type ParameterSensitivityCandidate struct {
 }
 
 type ParameterSensitivityPlan struct {
-	SchemaVersion              int                             `json:"schema_version"`
-	SourcePlanFingerprint      string                          `json:"source_plan_fingerprint"`
-	SelectionArtifactFingerprint string                         `json:"selection_artifact_fingerprint"`
-	DatasetFingerprint         string                          `json:"dataset_fingerprint"`
-	Strategy                  backtest.StrategyIdentity       `json:"strategy"`
-	ImplementationID          string                          `json:"implementation_id"`
-	ValidationRange           backtest.EvaluationRange        `json:"validation_range"`
-	Baseline                  SensitivityBaselineReference    `json:"baseline"`
-	Dimensions                []ParameterSensitivityDimension `json:"dimensions"`
-	Candidates                []ParameterSensitivityCandidate `json:"candidates"`
-	Fingerprint               string                          `json:"fingerprint"`
+	SchemaVersion                int                             `json:"schema_version"`
+	SourcePlanFingerprint        string                          `json:"source_plan_fingerprint"`
+	SelectionArtifactFingerprint string                          `json:"selection_artifact_fingerprint"`
+	DatasetFingerprint           string                          `json:"dataset_fingerprint"`
+	Strategy                     backtest.StrategyIdentity       `json:"strategy"`
+	ImplementationID             string                          `json:"implementation_id"`
+	ValidationRange              backtest.EvaluationRange        `json:"validation_range"`
+	Baseline                     SensitivityBaselineReference    `json:"baseline"`
+	Dimensions                   []ParameterSensitivityDimension `json:"dimensions"`
+	Candidates                   []ParameterSensitivityCandidate `json:"candidates"`
+	Fingerprint                  string                          `json:"fingerprint"`
 }
 
 // BuildParameterSensitivityPlan creates a deterministic one-factor-at-a-time
@@ -266,7 +266,7 @@ func BuildParameterSensitivityPlan(
 		SelectionArtifactFingerprint: artifact.Fingerprint,
 		DatasetFingerprint:           plan.DatasetFingerprint,
 		Strategy:                     plan.Strategy,
-		ImplementationID:              plan.ImplementationID,
+		ImplementationID:             plan.ImplementationID,
 		ValidationRange:              validationPartition.UsableRange,
 		Baseline: SensitivityBaselineReference{
 			TrialID:              baselineTrial.ID,
