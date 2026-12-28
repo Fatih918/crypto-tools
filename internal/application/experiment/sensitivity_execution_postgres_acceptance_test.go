@@ -72,34 +72,14 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 	assertSensitivityAttemptHistory(t, ctx, pool, experimentID, sensitivity, request.CandidateID, 1, "failed", "")
 	// Privileged storage corruption that creates an attempt-number gap must be
 	// detected before another queue admission can be appended.
-	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
-		DISABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
-		t.Fatalf("disable append-only trigger for corruption fixture: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_attempts
-		SET attempt_number=2 WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
-		experimentID, sensitivity.Fingerprint, request.CandidateID); err != nil {
+	if err := rewriteSensitivityAttemptNumberForAcceptance(ctx, pool, experimentID, sensitivity.Fingerprint, request.CandidateID, 2); err != nil {
 		t.Fatalf("create dispatch attempt gap: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
-		ENABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
-		t.Fatalf("restore append-only trigger after corruption fixture: %v", err)
 	}
 	if _, err := dispatch.Submit(ctx, request); !errors.Is(err, database.ErrInvalidSensitivityRecord) {
 		t.Fatalf("corrupt attempt sequence error=%v, want ErrInvalidSensitivityRecord", err)
 	}
-	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
-		DISABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
-		t.Fatalf("disable append-only trigger to restore fixture: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_attempts
-		SET attempt_number=1 WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
-		experimentID, sensitivity.Fingerprint, request.CandidateID); err != nil {
+	if err := rewriteSensitivityAttemptNumberForAcceptance(ctx, pool, experimentID, sensitivity.Fingerprint, request.CandidateID, 1); err != nil {
 		t.Fatalf("restore contiguous attempt history: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
-		ENABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
-		t.Fatalf("restore append-only trigger: %v", err)
 	}
 	var failedQueueJobs int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.compute_jobs
@@ -527,4 +507,26 @@ func assertSensitivityQueueAndRunStatus(t *testing.T, ctx context.Context, queue
 	if run.Status != wantRun {
 		t.Fatalf("candidate M13 run status=%q, want %q", run.Status, wantRun)
 	}
+}
+
+func rewriteSensitivityAttemptNumberForAcceptance(ctx context.Context, pool *pgxpool.Pool, experimentID, fingerprint, candidateID string, attempt int) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		DISABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_attempts
+		SET attempt_number=$1 WHERE experiment_id=$2 AND sensitivity_fingerprint=$3 AND candidate_id=$4`,
+		attempt, experimentID, fingerprint, candidateID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		ENABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
