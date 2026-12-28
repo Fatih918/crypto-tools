@@ -110,7 +110,7 @@ func (h *ValidationSubmissionHandler) createProtocol(w http.ResponseWriter, r *h
 		return
 	}
 	var body createValidationProtocolRequest
-	if !decodeStrictJSON(w, r, 64*1024, &body) {
+	if !decodeStrictJSON(w, r, 512*1024, &body) {
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_protocol_request"})
 		return
 	}
@@ -122,6 +122,8 @@ func (h *ValidationSubmissionHandler) createProtocol(w http.ResponseWriter, r *h
 		switch {
 		case errors.Is(err, database.ErrExperimentNotFound):
 			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
+		case errors.Is(err, database.ErrValidationRecordConflict):
+			writeJSON(w, http.StatusConflict, apiError{Error: "validation_protocol_conflict"})
 		case errors.Is(err, domain.ErrInvalidExperiment):
 			writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation_protocol_rejected"})
 		default:
@@ -154,7 +156,7 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 		return
 	}
 	if body.Role == "" || strings.TrimSpace(body.WindowID) != body.WindowID || body.WindowID == "" ||
-		body.Priority < -100 || body.Priority > 100 || body.MaxAttempts < 0 || body.MaxAttempts > 100 {
+		body.MaxAttempts < 0 || body.MaxAttempts > 100 {
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_evaluation_request"})
 		return
 	}
@@ -168,6 +170,8 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 			writeJSON(w, http.StatusNotFound, apiError{Error: "validation_protocol_not_found"})
 		case errors.Is(err, database.ErrExperimentNotFound):
 			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
+		case errors.Is(err, database.ErrValidationRecordConflict):
+			writeJSON(w, http.StatusConflict, apiError{Error: "validation_manifest_conflict"})
 		case errors.Is(err, app.ErrInvalidValidationDispatch), errors.Is(err, domain.ErrInvalidExperiment):
 			writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation_evaluation_rejected"})
 		case errors.Is(err, jobs.ErrQueueFull):
