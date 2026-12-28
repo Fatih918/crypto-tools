@@ -202,7 +202,6 @@ func TestParameterSensitivityInputRejectsTamperedCandidateEvenWithRehashedEnvelo
 	}
 }
 
-
 func TestBuildSensitivityCandidateExecutionManifestIsDeterministicAndValidationBound(t *testing.T) {
 	plan, artifact, definition := parameterSensitivityFixture(t)
 	sensitivity, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
