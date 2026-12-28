@@ -5,14 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
 	app "github.com/Fatih918/crypto-tools/internal/application/experiment"
+	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
-	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 )
 
 type sensitivityCandidateSubmitter interface {
@@ -113,5 +112,5 @@ func canonicalSensitivityCandidateID(value string) bool {
 		return false
 	}
 	decoded, err := hex.DecodeString(strings.TrimPrefix(value, prefix))
-	return err == nil && len(decoded) == 16 && strconv.FormatUint(uint64(len(decoded)), 10) == "16"
+	return err == nil && len(decoded) == 16
 }
