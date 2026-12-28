@@ -477,28 +477,24 @@ const SensitivityCandidateExecutionManifestSchemaVersion = 1
 // input derived from the persisted sensitivity plan and never includes the
 // selected baseline or final-test input.
 type SensitivityCandidateExecutionManifest struct {
-	SchemaVersion                int                              `json:"schema_version"`
-	ExecutionID                  string                           `json:"execution_id"`
-	SensitivityFingerprint       string                           `json:"sensitivity_fingerprint"`
-	CandidateID                  string                           `json:"candidate_id"`
-	CandidateOrdinal             int                              `json:"candidate_ordinal"`
-	SourcePlanFingerprint        string                           `json:"source_plan_fingerprint"`
-	SelectionArtifactFingerprint string                           `json:"selection_artifact_fingerprint"`
-	DatasetFingerprint            string                           `json:"dataset_fingerprint"`
-	ValidationRange               backtest.EvaluationRange         `json:"validation_range"`
-	Input                         backtest.BacktestReproducibilityInput `json:"input"`
-	InputFingerprint              string                           `json:"input_fingerprint"`
-	Fingerprint                   string                           `json:"fingerprint"`
+	SchemaVersion                int                                   `json:"schema_version"`
+	ExecutionID                  string                                `json:"execution_id"`
+	SensitivityFingerprint       string                                `json:"sensitivity_fingerprint"`
+	CandidateID                  string                                `json:"candidate_id"`
+	CandidateOrdinal             int                                   `json:"candidate_ordinal"`
+	SourcePlanFingerprint        string                                `json:"source_plan_fingerprint"`
+	SelectionArtifactFingerprint string                                `json:"selection_artifact_fingerprint"`
+	DatasetFingerprint           string                                `json:"dataset_fingerprint"`
+	ValidationRange              backtest.EvaluationRange              `json:"validation_range"`
+	Input                        backtest.BacktestReproducibilityInput `json:"input"`
+	InputFingerprint             string                                `json:"input_fingerprint"`
+	Fingerprint                  string                                `json:"fingerprint"`
 }
 
 // BuildSensitivityCandidateExecutionManifest derives one candidate's exact
 // M13 input from the immutable sensitivity plan and parent plan. The stable
 // execution identity is independent of queue delivery attempts.
-func BuildSensitivityCandidateExecutionManifest(
-	sensitivity ParameterSensitivityPlan,
-	parent Plan,
-	ordinal int,
-) (SensitivityCandidateExecutionManifest, error) {
+func BuildSensitivityCandidateExecutionManifest(sensitivity ParameterSensitivityPlan, parent Plan, ordinal int) (SensitivityCandidateExecutionManifest, error) {
 	input, err := sensitivity.InputForCandidate(parent, ordinal)
 	if err != nil {
 		return SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: reconstruct sensitivity candidate input: %v", ErrInvalidExperiment, err)
@@ -533,11 +529,7 @@ func BuildSensitivityCandidateExecutionManifest(
 
 // ValidateSensitivityCandidateExecutionManifest rebuilds the manifest from
 // canonical domain inputs. It does not trust the embedded M13 input or IDs.
-func ValidateSensitivityCandidateExecutionManifest(
-	got SensitivityCandidateExecutionManifest,
-	sensitivity ParameterSensitivityPlan,
-	parent Plan,
-) error {
+func ValidateSensitivityCandidateExecutionManifest(got SensitivityCandidateExecutionManifest, sensitivity ParameterSensitivityPlan, parent Plan) error {
 	expected, err := BuildSensitivityCandidateExecutionManifest(sensitivity, parent, got.CandidateOrdinal)
 	if err != nil {
 		return err
