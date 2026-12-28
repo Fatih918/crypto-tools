@@ -64,7 +64,7 @@ If queue admission fails, the immutable manifest remains available and the dispa
 - Invalid JSON/unknown fields/query parameters: `400 Bad Request`.
 - Unknown experiment/protocol/manifest: `404 Not Found`.
 - Invalid temporal protocol or role/window: `422 Unprocessable Entity`.
-- Immutable identity conflict: `409 Conflict`.
+- Immutable identity or already-terminal evaluation conflict: `409 Conflict`.
 - Queue capacity rejection: `429 Too Many Requests`.
 - Persistence/dispatch dependency failures: `500` or `503` according to the failure boundary.
 
