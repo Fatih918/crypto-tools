@@ -2,7 +2,7 @@ CREATE TABLE cip.experiment_validation_evaluation_runs (
     experiment_id UUID NOT NULL,
     evaluation_id TEXT NOT NULL,
     job_id UUID NOT NULL,
-    run_id UUID NOT NULL,
+    run_id TEXT NOT NULL,
     evaluation_role TEXT NOT NULL CHECK (evaluation_role IN (
         'development', 'validation', 'walk_forward_train',
         'walk_forward_validation', 'walk_forward_test', 'final_test'
