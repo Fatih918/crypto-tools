@@ -177,7 +177,7 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 			}
 		}
 	}
-	if len(result.Candidates) == 0 || int64(len(result.Candidates)) > parent.Limits.MaxTrials ||
+	if len(result.Candidates) == 0 || len(result.Candidates) > parent.Limits.MaxTrials ||
 		(parent.DatasetCandleCount > 0 && int64(len(result.Candidates)) > parent.Limits.MaxTotalCandles/parent.DatasetCandleCount) {
 		return ParameterInteractionPlan{}, fmt.Errorf("%w: interaction plan exceeds candidate or candle budget", ErrExperimentTooLarge)
 	}
