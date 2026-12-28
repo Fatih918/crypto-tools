@@ -3,8 +3,7 @@ package experiment
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
-	"testing"
+		"testing"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
@@ -16,9 +15,9 @@ func TestBuildParameterInteractionPlanIsDeterministicAndChangesExactlyTwoParamet
 	})
 	if err != nil { t.Fatal(err) }
 	pairs := []ParameterInteractionPair{{First:"window",Second:"threshold"}}
-	first, err := BuildParameterInteractionPlan(parent, sensitivity, definition, pairs)
+	first, err := BuildParameterInteractionPlan(parent, artifact, sensitivity, definition, pairs)
 	if err != nil { t.Fatalf("build interaction plan: %v", err) }
-	second, err := BuildParameterInteractionPlan(parent, sensitivity, definition, []ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	second, err := BuildParameterInteractionPlan(parent, artifact, sensitivity, definition, []ParameterInteractionPair{{First:"threshold",Second:"window"}})
 	if err != nil { t.Fatal(err) }
 	if first.Fingerprint != second.Fingerprint { t.Fatal("pair order changed deterministic fingerprint") }
 	if len(first.Candidates) != 4 { t.Fatalf("candidate count=%d, want 4", len(first.Candidates)) }
@@ -41,7 +40,7 @@ func TestBuildParameterInteractionPlanIsDeterministicAndChangesExactlyTwoParamet
 		if changed != 2 { t.Fatalf("candidate %s changed %d parameters, want exactly 2", candidate.ID, changed) }
 		if candidate.ID == "" || candidate.ParameterFingerprint == "" || candidate.InputFingerprint == "" { t.Fatal("candidate identity incomplete") }
 	}
-	if err := ValidateParameterInteractionPlan(first, parent, sensitivity, definition); err != nil { t.Fatal(err) }
+	if err := ValidateParameterInteractionPlan(first, parent, artifact, sensitivity, definition); err != nil { t.Fatal(err) }
 }
 
 func TestBuildParameterInteractionPlanRejectsInvalidPairsAndTampering(t *testing.T) {
@@ -56,14 +55,14 @@ func TestBuildParameterInteractionPlanRejectsInvalidPairsAndTampering(t *testing
 		{{First:"missing",Second:"window"}},
 		{{First:"window",Second:"threshold"},{First:"threshold",Second:"window"}},
 	} {
-		if _, err := BuildParameterInteractionPlan(parent,sensitivity,definition,pairs); err == nil { t.Fatalf("invalid pair list accepted: %+v",pairs) }
+		if _, err := BuildParameterInteractionPlan(parent,artifact,sensitivity,definition,pairs); err == nil { t.Fatalf("invalid pair list accepted: %+v",pairs) }
 	}
-	plan, err := BuildParameterInteractionPlan(parent,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	plan, err := BuildParameterInteractionPlan(parent,artifact,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
 	if err != nil { t.Fatal(err) }
 	plan.Candidates[0].Parameters = json.RawMessage(`{"threshold":999,"window":999,"enabled":true}`)
 	plan.Fingerprint, err = fingerprintParameterInteractionPlan(plan)
 	if err != nil { t.Fatal(err) }
-	if err := ValidateParameterInteractionPlan(plan,parent,sensitivity,definition); err == nil { t.Fatal("tampered interaction candidate accepted after envelope rehash") }
+	if err := ValidateParameterInteractionPlan(plan,parent,artifact,sensitivity,definition); err == nil { t.Fatal("tampered interaction candidate accepted after envelope rehash") }
 }
 
 func TestBuildParameterInteractionPlanEnforcesCandidateAndCandleBudgets(t *testing.T) {
@@ -75,5 +74,4 @@ func TestBuildParameterInteractionPlanEnforcesCandidateAndCandleBudgets(t *testi
 	parent.Limits.MaxTrials = 2
 	_, err = BuildParameterInteractionPlan(parent,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
 	if !errors.Is(err,ErrExperimentTooLarge) { t.Fatalf("budget error=%v, want ErrExperimentTooLarge",err) }
-	_ = reflect.DeepEqual
 }
