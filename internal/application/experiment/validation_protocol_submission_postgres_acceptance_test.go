@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -40,10 +41,12 @@ func TestValidationProtocolSubmissionPostgresAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create validation protocol from persisted plan: %v", err)
 	}
-	if !created || protocol.BaseInputFingerprint != plan.BaseInputFingerprintForTest() {
-		// The experiment plan is the sole source of the base M13 input. Verify
-		// the persisted protocol fingerprint against the plan's actual input.
-		t.Fatalf("protocol was not created from immutable parent plan: created=%v protocol=%+v", created, protocol)
+	expectedBaseFingerprint, err := backtest.FingerprintBacktestInput(plan.BaseInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !created || protocol.BaseInputFingerprint != expectedBaseFingerprint {
+		t.Fatalf("protocol was not created from immutable parent plan: created=%v fingerprint=%s want=%s", created, protocol.BaseInputFingerprint, expectedBaseFingerprint)
 	}
 	replayedProtocol, replayCreated, err := service.CreateProtocol(ctx, request)
 	if err != nil || replayCreated || replayedProtocol.Fingerprint != protocol.Fingerprint {
