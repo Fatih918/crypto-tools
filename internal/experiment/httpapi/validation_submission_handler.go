@@ -193,8 +193,6 @@ func (h *ValidationSubmissionHandler) createManifest(w http.ResponseWriter, r *h
 			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
 		case errors.Is(err, database.ErrValidationRecordConflict):
 			writeJSON(w, http.StatusConflict, apiError{Error: "validation_manifest_conflict"})
-		case errors.Is(err, app.ErrValidationEvaluationAlreadyDone):
-			writeJSON(w, http.StatusConflict, apiError{Error: "validation_evaluation_already_terminal"})
 		case errors.Is(err, app.ErrInvalidValidationDispatch), errors.Is(err, domain.ErrInvalidExperiment):
 			writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation_manifest_rejected"})
 		default:
@@ -245,6 +243,8 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
 		case errors.Is(err, database.ErrValidationRecordConflict):
 			writeJSON(w, http.StatusConflict, apiError{Error: "validation_manifest_conflict"})
+		case errors.Is(err, app.ErrValidationEvaluationAlreadyDone):
+			writeJSON(w, http.StatusConflict, apiError{Error: "validation_evaluation_already_terminal"})
 		case errors.Is(err, app.ErrInvalidValidationDispatch), errors.Is(err, domain.ErrInvalidExperiment):
 			writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation_evaluation_rejected"})
 		case errors.Is(err, jobs.ErrQueueFull):
