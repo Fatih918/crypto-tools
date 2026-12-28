@@ -150,13 +150,13 @@ func sensitivityRepositoryDefinition() strategy.Definition {
 	minimum, maximum := 1.0, 10.0
 	return strategy.Definition{
 		Identity: backtest.StrategyIdentity{ID: "cip.test.selection-artifact", Version: 1},
-		Name: "Selection Artifact Test", Hypothesis: "Test-only immutable artifact persistence.",
+		Name:     "Selection Artifact Test", Hypothesis: "Test-only immutable artifact persistence.",
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
 			{Name: "enabled", Type: strategy.ParameterBoolean, Default: json.RawMessage("true")},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
 		SignalAvailability: "After confirmation.", EntrySemantics: "Next open.",
 		StopSemantics: "Structural.", InvalidationSemantics: "Structure invalidation.",
 		ExitSemantics: "Fixed risk multiple.", UnsupportedBehavior: "Reject unsupported inputs.",
