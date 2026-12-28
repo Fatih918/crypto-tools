@@ -13,7 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/strategy"
 )
 
-func TestExperimentParameterSensitivityRepositoryPostgresIntegration(t *testing.T) {
+func TestExperimentParameterSensitivityExecutionRepositoryPostgresIntegration(t *testing.T) {
 	databaseURL := os.Getenv("CIP_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("CIP_TEST_DATABASE_URL is not set")
@@ -30,7 +30,7 @@ func TestExperimentParameterSensitivityRepositoryPostgresIntegration(t *testing.
 	}
 
 	plan, split, policy, candidates := selectionRepositoryFixture(t)
-	definition := sensitivityRepositoryDefinition()
+	definition := sensitivityExecutionRepositoryDefinition()
 	experimentID := integrationExperimentUUID(t)
 	now := time.Date(2026, 12, 28, 5, 0, 0, 0, time.UTC)
 	plans, err := NewExperimentRepository(pool)
@@ -177,7 +177,7 @@ func TestExperimentParameterSensitivityRepositoryPostgresIntegration(t *testing.
 	}
 }
 
-func sensitivityRepositoryDefinition() strategy.Definition {
+func sensitivityExecutionRepositoryDefinition() strategy.Definition {
 	minimum, maximum := 1.0, 10.0
 	return strategy.Definition{
 		Identity: backtest.StrategyIdentity{ID: "cip.test.selection-artifact", Version: 1},
