@@ -14,17 +14,17 @@ import (
 )
 
 type validationSubmissionStub struct {
-	protocolRequest  app.ValidationProtocolCreateRequest
-	manifestRequest  app.ValidationManifestCreateRequest
+	protocolRequest   app.ValidationProtocolCreateRequest
+	manifestRequest   app.ValidationManifestCreateRequest
 	evaluationRequest app.ValidationEvaluationSubmissionRequest
-	protocol         domain.ValidationProtocol
-	protocolCreated  bool
-	manifest         domain.ValidationEvaluationManifest
-	manifestCreated  bool
-	submission       app.ValidationEvaluationSubmission
-	protocolErr      error
-	manifestErr      error
-	submissionErr    error
+	protocol          domain.ValidationProtocol
+	protocolCreated   bool
+	manifest          domain.ValidationEvaluationManifest
+	manifestCreated   bool
+	submission        app.ValidationEvaluationSubmission
+	protocolErr       error
+	manifestErr       error
+	submissionErr     error
 }
 
 func (s *validationSubmissionStub) CreateProtocol(_ context.Context, request app.ValidationProtocolCreateRequest) (domain.ValidationProtocol, bool, error) {
@@ -136,7 +136,7 @@ func TestValidationSubmissionHandlerSubmitsPersistedEvaluationReference(t *testi
 				ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
 			},
 			Dispatch: app.ValidationEvaluationDispatch{
-				Job: jobs.Job{ID: "queue-job-id", Status: "queued"},
+				Job:     jobs.Job{ID: "queue-job-id", Status: "queued"},
 				Attempt: domain.ValidationEvaluationAttempt{AttemptNumber: 1},
 			},
 			Created: true,
