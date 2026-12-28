@@ -14,7 +14,8 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 	comparisonXLSX := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
 	comparisonAssembly := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	validationSubmission := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
-	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly, validationSubmission)
+	sensitivityDispatch := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly, validationSubmission, sensitivityDispatch)
 	cases := []struct {
 		path string
 		want int
@@ -42,5 +43,11 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 		"/api/v1/experiments/11111111-1111-4111-8111-111111111111/comparisons/assemble", nil))
 	if assemblyRecorder.Code != http.StatusAccepted {
 		t.Fatalf("comparison assembly route status = %d, want %d", assemblyRecorder.Code, http.StatusAccepted)
+	}
+	sensitivityRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(sensitivityRecorder, httptest.NewRequest(http.MethodPost,
+		"/api/v1/experiments/11111111-1111-4111-8111-111111111111/parameter-sensitivity/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/candidates/sensitivity_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/dispatch", nil))
+	if sensitivityRecorder.Code != http.StatusAccepted {
+		t.Fatalf("sensitivity candidate dispatch route status = %d, want %d", sensitivityRecorder.Code, http.StatusAccepted)
 	}
 }
