@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
-	"sort"
 	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
@@ -58,7 +57,7 @@ func (p SensitivityStabilityPolicy) Validate() error {
 			(item.allowZero && value.Sign() < 0) || (!item.allowZero && value.Sign() <= 0) {
 			return fmt.Errorf("%w: %s threshold must be a canonical %s decimal", ErrInvalidExperiment, item.name, map[bool]string{true: "non-negative", false: "positive"}[item.allowZero])
 		}
-			if item.name == "minimum coverage" && value.Cmp(big.NewRat(100, 1)) > 0 {
+		if item.name == "minimum coverage" && value.Cmp(big.NewRat(100, 1)) > 0 {
 			return fmt.Errorf("%w: minimum coverage cannot exceed 100 percent", ErrInvalidExperiment)
 		}
 	}
@@ -426,10 +425,3 @@ func fingerprintParameterStabilityReport(report ParameterStabilityReport) (strin
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// CanonicalStabilityCandidateOutcomes returns a defensive copy in candidate
-// ordinal order; callers can use it before persistence or deterministic export.
-func CanonicalStabilityCandidateOutcomes(outcomes []SensitivityCandidateOutcome) []SensitivityCandidateOutcome {
-	result := append([]SensitivityCandidateOutcome(nil), outcomes...)
-	sort.Slice(result, func(i, j int) bool { return result[i].CandidateID < result[j].CandidateID })
-	return result
-}
