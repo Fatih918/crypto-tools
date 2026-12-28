@@ -152,6 +152,9 @@ func TestBuildParameterStabilityReportPreservesFailedAndInsufficientEvidence(t *
 		if report.Candidates[0].Classification != StabilityInsufficientEvidence || report.InsufficientCount != 1 {
 			t.Fatalf("low sample candidate was classified: %+v", report.Candidates[0])
 		}
+		if report.Candidates[0].CoveragePercent != "40" {
+			t.Fatalf("low-sample coverage=%q, want visible 40 percent", report.Candidates[0].CoveragePercent)
+		}
 	})
 	t.Run("coverage below policy", func(t *testing.T) {
 		parent, artifact, sensitivity, baseline, outcomes, policy := stabilityFixture(t)
@@ -159,6 +162,9 @@ func TestBuildParameterStabilityReportPreservesFailedAndInsufficientEvidence(t *
 		report := buildStabilityReport(t, parent, artifact, sensitivity, baseline, outcomes, policy)
 		if report.Candidates[0].Classification != StabilityInsufficientEvidence {
 			t.Fatalf("low coverage candidate classification=%q", report.Candidates[0].Classification)
+		}
+		if report.Candidates[0].CoveragePercent != "80" {
+			t.Fatalf("coverage=%q, want visible 80 percent", report.Candidates[0].CoveragePercent)
 		}
 	})
 }
