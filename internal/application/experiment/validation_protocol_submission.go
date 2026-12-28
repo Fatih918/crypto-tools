@@ -154,4 +154,3 @@ func isCanonicalValidationFingerprint(value string) bool {
 	}
 	return true
 }
-
