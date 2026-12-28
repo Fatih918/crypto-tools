@@ -12,13 +12,12 @@ import (
 
 func TestValidationEvaluationFailureFinalizationPostgresAcceptance(t *testing.T) {
 	pool := openExperimentSubmissionDatabase(t)
-	if _, err := pool.Exec(context.Background(), "UPDATE cip.compute_jobs SET available_at=NOW()+INTERVAL '1 day' WHERE status='queued'"); err != nil {
-		t.Fatalf("isolate validation queue acceptance: %v", err)
-	}
+	isolateValidationQueueClaims(t, pool)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	created := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	experimentID := submissionUUID(t)
+	cleanupValidationQueueJobs(t, pool, experimentID)
 	plan := validationDispatchPlan(t)
 	plans, err := database.NewExperimentRepository(pool)
 	if err != nil {
