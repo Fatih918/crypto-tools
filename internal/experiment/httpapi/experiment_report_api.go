@@ -9,7 +9,7 @@ import (
 // dedicated handlers without registering overlapping ServeMux patterns.
 // comparisonReports optionally supplies JSON, XLSX, and assembly handlers.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
-	var comparisonReport, comparisonXLSXReport, comparisonAssembly http.Handler
+	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission http.Handler
 	if len(comparisonReports) > 0 {
 		comparisonReport = comparisonReports[0]
 	}
@@ -19,7 +19,18 @@ func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwar
 	if len(comparisonReports) > 2 {
 		comparisonAssembly = comparisonReports[2]
 	}
+	if len(comparisonReports) > 3 {
+		validationSubmission = comparisonReports[3]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/validation-protocols") {
+			if validationSubmission == nil {
+				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "validation_submission_unavailable"})
+				return
+			}
+			validationSubmission.ServeHTTP(w, r)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/comparisons/assemble") {
 			if comparisonAssembly == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "research_comparison_assembly_unavailable"})
