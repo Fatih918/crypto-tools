@@ -50,7 +50,7 @@ If queue admission fails, the immutable manifest remains available and the dispa
 - Unknown JSON fields, trailing JSON values, query parameters, malformed identifiers, and oversized bodies are rejected (protocol bodies are capped at 512 KiB; manifest/evaluation bodies at 8 KiB).
 - Protocol creation derives all M13 assumptions from the immutable parent experiment plan.
 - Manifest creation reads the protocol through the repository's digest, normalized-column, domain-fingerprint, and parent-plan integrity checks.
-- The manifest builder selects only a protocol-declared role/window and narrows only the evaluation range.
+- The manifest builder selects only a protocol-declared role/window and narrows only the evaluation range. M13 engine and carry-market support are validated before the manifest is persisted.
 - Evaluation submission verifies the persisted manifest's protocol binding and validates its M13 input before dispatch.
 - The worker continues to re-resolve the manifest at lease time; HTTP responses never become worker authority.
 - Responses use `Cache-Control: private, no-store` and expose fingerprints/references, not M13 input or result data.
