@@ -76,7 +76,7 @@ func (s *ValidationEvaluationStartService) Start(ctx context.Context, req Valida
   if oldJob!=req.JobID||oldFingerprint!=fingerprint||oldRole!=string(manifest.Role){return ValidationEvaluationStart{},fmt.Errorf("%w: persisted evaluation is bound to a different job or input",ErrInvalidValidationExecution)}
  } else if err!=nil {
   var pgErr *pgconn.PgError
-  if errors.As(err,&pgErr)&&pgErr.Code=="23505"&&manifest.Role==domainExperiment.ValidationRoleFinalTest{return ValidationEvaluationStart{},fmt.Errorf("%w: only one final-test run is allowed per experiment",ErrValidationFinalTestClaimed)}
+  if errors.As(err,&pgErr)&&pgErr.Code=="23505"&&pgErr.ConstraintName=="experiment_validation_final_test_once"{return ValidationEvaluationStart{},fmt.Errorf("%w: only one final-test run is allowed per experiment",ErrValidationFinalTestClaimed)}
   return ValidationEvaluationStart{},fmt.Errorf("persist immutable evaluation-to-run binding: %w",err)
  }
  if created {
