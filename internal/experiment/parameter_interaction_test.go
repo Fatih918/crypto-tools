@@ -28,7 +28,9 @@ func TestBuildParameterInteractionPlanIsDeterministicAndChangesExactlyTwoParamet
 		input := baseline
 		input.Strategy.Parameters = candidate.Parameters
 		if input.Range != sensitivity.ValidationRange { t.Fatal("interaction escaped validation range") }
-		if _, err := backtest.FingerprintBacktestInput(input); err != nil { t.Fatal(err) }
+		inputFingerprint, err := backtest.FingerprintBacktestInput(input)
+		if err != nil { t.Fatal(err) }
+		if inputFingerprint != candidate.InputFingerprint { t.Fatalf("candidate input fingerprint=%s, recomputed=%s", candidate.InputFingerprint, inputFingerprint) }
 		values, err := decodeJSONObject(candidate.Parameters)
 		if err != nil { t.Fatal(err) }
 		baseValues, err := decodeJSONObject(baseline.Strategy.Parameters)
