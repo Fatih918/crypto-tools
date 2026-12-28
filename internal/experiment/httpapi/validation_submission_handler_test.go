@@ -94,7 +94,7 @@ func TestValidationSubmissionHandlerRejectsClientControlledM13InputAndUnknownFie
 func TestValidationSubmissionHandlerCreatesManifestFromRoleAndWindowOnly(t *testing.T) {
 	stub := &validationSubmissionStub{
 		manifest: domain.ValidationEvaluationManifest{
-			EvaluationID: "evaluation_example", ProtocolFingerprint: strings.Repeat("a", 64),
+			EvaluationID: "evaluation_" + strings.Repeat("e", 64), ProtocolFingerprint: strings.Repeat("a", 64),
 			Fingerprint: strings.Repeat("b", 64), InputFingerprint: strings.Repeat("c", 64),
 			ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
 		},
@@ -144,13 +144,14 @@ func TestValidationSubmissionHandlerSubmitsPersistedEvaluationReference(t *testi
 	}
 	handler := NewValidationSubmissionHandler(stub)
 	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
-	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example","max_attempts":4}`))
+	evaluationID := "evaluation_" + strings.Repeat("e", 64)
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"`+evaluationID+`","max_attempts":4}`))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
-	if stub.evaluationRequest.EvaluationID != "evaluation_example" || stub.evaluationRequest.ProtocolFingerprint != strings.Repeat("a", 64) ||
+	if stub.evaluationRequest.EvaluationID != evaluationID || stub.evaluationRequest.ProtocolFingerprint != strings.Repeat("a", 64) ||
 		stub.evaluationRequest.MaxAttempts != 4 {
 		t.Fatalf("unexpected evaluation request: %+v", stub.evaluationRequest)
 	}
@@ -163,7 +164,7 @@ func TestValidationSubmissionHandlerMapsQueueFullAndRejectsQuery(t *testing.T) {
 	stub := &validationSubmissionStub{submissionErr: jobs.ErrQueueFull}
 	handler := NewValidationSubmissionHandler(stub)
 	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
-	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`))
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"`+"evaluation_"+strings.Repeat("e", 64)+`"}`))
 	request.URL.RawQuery = "override=true"
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
