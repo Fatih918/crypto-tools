@@ -168,7 +168,7 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 					ID: "interaction_" + hex.EncodeToString(sum[:16]), Ordinal: ordinal,
 					FirstParameter: pair.First, FirstDirection: firstDirection,
 					SecondParameter: pair.Second, SecondDirection: secondDirection,
-					Parameters:           append(json.RawMessage(nil), normalized...),
+					Parameters: append(json.RawMessage(nil), normalized...),
 					ParameterFingerprint: parameterFP, InputFingerprint: inputFP,
 				})
 				if len(result.Candidates) > MaxParameterInteractionCandidates {
@@ -177,9 +177,8 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 			}
 		}
 	}
-	if len(result.Candidates) == 0 || len(result.Candidates) > parent.Limits.MaxTrials ||
-		(parent.DatasetCandleCount > 0 && int64(len(result.Candidates)) > parent.Limits.MaxTotalCandles/parent.DatasetCandleCount) {
-		return ParameterInteractionPlan{}, fmt.Errorf("%w: interaction plan exceeds candidate or candle budget", ErrExperimentTooLarge)
+	if err := validateParameterInteractionBudgets(len(result.Candidates), parent); err != nil {
+		return ParameterInteractionPlan{}, err
 	}
 	fingerprint, err := fingerprintParameterInteractionPlan(result)
 	if err != nil {
@@ -187,6 +186,14 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 	}
 	result.Fingerprint = fingerprint
 	return result, nil
+}
+
+func validateParameterInteractionBudgets(candidateCount int, parent Plan) error {
+	if candidateCount <= 0 || candidateCount > parent.Limits.MaxTrials ||
+		(parent.DatasetCandleCount > 0 && int64(candidateCount) > parent.Limits.MaxTotalCandles/parent.DatasetCandleCount) {
+		return fmt.Errorf("%w: interaction plan exceeds candidate or candle budget", ErrExperimentTooLarge)
+	}
+	return nil
 }
 
 // ValidateParameterInteractionPlan rebuilds the deterministic interaction
