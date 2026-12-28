@@ -16,6 +16,7 @@ import (
 
 type validationProtocolSubmitter interface {
 	CreateProtocol(context.Context, app.ValidationProtocolCreateRequest) (domain.ValidationProtocol, bool, error)
+	CreateManifest(context.Context, app.ValidationManifestCreateRequest) (domain.ValidationEvaluationManifest, bool, error)
 	SubmitEvaluation(context.Context, app.ValidationEvaluationSubmissionRequest) (app.ValidationEvaluationSubmission, error)
 }
 
@@ -47,10 +48,26 @@ type createValidationProtocolResponse struct {
 	Created              bool                                 `json:"created"`
 }
 
+type createValidationManifestRequest struct {
+	Role     domain.ValidationWindowRole `json:"role"`
+	WindowID string                      `json:"window_id"`
+}
+
+type createValidationManifestResponse struct {
+	ExperimentID         string                      `json:"experiment_id"`
+	ProtocolFingerprint  string                      `json:"protocol_fingerprint"`
+	EvaluationID         string                      `json:"evaluation_id"`
+	ManifestFingerprint  string                      `json:"manifest_fingerprint"`
+	InputFingerprint     string                      `json:"input_fingerprint"`
+	ParameterFingerprint string                      `json:"parameter_fingerprint"`
+	Role                 domain.ValidationWindowRole `json:"role"`
+	WindowID             string                      `json:"window_id"`
+	Created              bool                        `json:"created"`
+}
+
 type submitValidationEvaluationRequest struct {
-	Role        domain.ValidationWindowRole `json:"role"`
-	WindowID    string                      `json:"window_id"`
-	MaxAttempts int                         `json:"max_attempts,omitempty"`
+	EvaluationID string `json:"evaluation_id"`
+	MaxAttempts  int    `json:"max_attempts,omitempty"`
 }
 
 type submitValidationEvaluationResponse struct {
@@ -70,7 +87,7 @@ type submitValidationEvaluationResponse struct {
 
 // ValidationSubmissionHandler exposes strict DTOs. The protocol base input is
 // always loaded from the immutable experiment plan; evaluation manifests are
-// derived from the persisted protocol and never accepted from the client.
+// derived from persisted protocols and never accepted from the client.
 func (h *ValidationSubmissionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	const prefix = "/api/v1/experiments/"
 	remainder := strings.TrimPrefix(r.URL.Path, prefix)
@@ -91,6 +108,12 @@ func (h *ValidationSubmissionHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	switch {
 	case len(parts) == 2 && parts[1] == "validation-protocols":
 		h.createProtocol(w, r, parts[0])
+	case len(parts) == 4 && parts[1] == "validation-protocols" && parts[3] == "manifests":
+		if !canonicalFingerprint(parts[2]) {
+			writeJSON(w, http.StatusNotFound, apiError{Error: "not_found"})
+			return
+		}
+		h.createManifest(w, r, parts[0], parts[2])
 	case len(parts) == 4 && parts[1] == "validation-protocols" && parts[3] == "evaluations":
 		if !canonicalFingerprint(parts[2]) {
 			writeJSON(w, http.StatusNotFound, apiError{Error: "not_found"})
@@ -143,6 +166,53 @@ func (h *ValidationSubmissionHandler) createProtocol(w http.ResponseWriter, r *h
 	})
 }
 
+func (h *ValidationSubmissionHandler) createManifest(w http.ResponseWriter, r *http.Request, experimentID, protocolFingerprint string) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeJSON(w, http.StatusMethodNotAllowed, apiError{Error: "method_not_allowed"})
+		return
+	}
+	var body createValidationManifestRequest
+	if !decodeStrictJSON(w, r, 8*1024, &body) {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_manifest_request"})
+		return
+	}
+	if body.Role == "" || strings.TrimSpace(body.WindowID) != body.WindowID || body.WindowID == "" {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_manifest_request"})
+		return
+	}
+	manifest, created, err := h.service.CreateManifest(r.Context(), app.ValidationManifestCreateRequest{
+		ExperimentID: experimentID, ProtocolFingerprint: protocolFingerprint,
+		Role: body.Role, WindowID: body.WindowID,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, database.ErrValidationProtocolNotFound):
+			writeJSON(w, http.StatusNotFound, apiError{Error: "validation_protocol_not_found"})
+		case errors.Is(err, database.ErrExperimentNotFound):
+			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
+		case errors.Is(err, database.ErrValidationRecordConflict):
+			writeJSON(w, http.StatusConflict, apiError{Error: "validation_manifest_conflict"})
+		case errors.Is(err, app.ErrInvalidValidationDispatch), errors.Is(err, domain.ErrInvalidExperiment):
+			writeJSON(w, http.StatusUnprocessableEntity, apiError{Error: "validation_manifest_rejected"})
+		default:
+			writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "validation_manifest_persistence_failed"})
+		}
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, status, createValidationManifestResponse{
+		ExperimentID: experimentID, ProtocolFingerprint: manifest.ProtocolFingerprint,
+		EvaluationID: manifest.EvaluationID, ManifestFingerprint: manifest.Fingerprint,
+		InputFingerprint: manifest.InputFingerprint, ParameterFingerprint: manifest.ParameterFingerprint,
+		Role: manifest.Role, WindowID: manifest.WindowID, Created: created,
+	})
+}
+
 func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r *http.Request, experimentID, protocolFingerprint string) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
@@ -154,19 +224,21 @@ func (h *ValidationSubmissionHandler) submitEvaluation(w http.ResponseWriter, r 
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_evaluation_request"})
 		return
 	}
-	if body.Role == "" || strings.TrimSpace(body.WindowID) != body.WindowID || body.WindowID == "" ||
+	if strings.TrimSpace(body.EvaluationID) != body.EvaluationID || !strings.HasPrefix(body.EvaluationID, "evaluation_") ||
 		body.MaxAttempts < 0 || body.MaxAttempts > 100 {
 		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid_validation_evaluation_request"})
 		return
 	}
 	result, err := h.service.SubmitEvaluation(r.Context(), app.ValidationEvaluationSubmissionRequest{
 		ExperimentID: experimentID, ProtocolFingerprint: protocolFingerprint,
-		Role: body.Role, WindowID: body.WindowID, MaxAttempts: body.MaxAttempts,
+		EvaluationID: body.EvaluationID, MaxAttempts: body.MaxAttempts,
 	})
 	if err != nil {
 		switch {
 		case errors.Is(err, database.ErrValidationProtocolNotFound):
 			writeJSON(w, http.StatusNotFound, apiError{Error: "validation_protocol_not_found"})
+		case errors.Is(err, database.ErrValidationManifestNotFound):
+			writeJSON(w, http.StatusNotFound, apiError{Error: "validation_manifest_not_found"})
 		case errors.Is(err, database.ErrExperimentNotFound):
 			writeJSON(w, http.StatusNotFound, apiError{Error: "experiment_not_found"})
 		case errors.Is(err, database.ErrValidationRecordConflict):
