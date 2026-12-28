@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS cip.experiment_parameter_sensitivity_execution_events;
+DROP TABLE IF EXISTS cip.experiment_parameter_sensitivity_execution_attempts;
+DROP TABLE IF EXISTS cip.experiment_parameter_sensitivity_execution_runs;
+DROP TABLE IF EXISTS cip.experiment_parameter_sensitivity_execution_manifests;

@@ -201,3 +201,74 @@ func TestParameterSensitivityInputRejectsTamperedCandidateEvenWithRehashedEnvelo
 		t.Fatal("semantically altered sensitivity plan passed source rebuild validation")
 	}
 }
+
+func TestBuildSensitivityCandidateExecutionManifestIsDeterministicAndValidationBound(t *testing.T) {
+	plan, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
+		{Name: "threshold", Step: "0.25"},
+		{Name: "window", Step: "1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := BuildSensitivityCandidateExecutionManifest(sensitivity, plan, 0)
+	if err != nil {
+		t.Fatalf("build candidate execution manifest: %v", err)
+	}
+	second, err := BuildSensitivityCandidateExecutionManifest(sensitivity, plan, 0)
+	if err != nil {
+		t.Fatalf("rebuild candidate execution manifest: %v", err)
+	}
+	if !reflect.DeepEqual(first, second) {
+		t.Fatal("candidate execution manifest identity is not deterministic")
+	}
+	if first.ExecutionID == "" || first.Fingerprint == "" ||
+		first.SensitivityFingerprint != sensitivity.Fingerprint ||
+		first.CandidateID != sensitivity.Candidates[0].ID ||
+		first.InputFingerprint != sensitivity.Candidates[0].InputFingerprint {
+		t.Fatalf("candidate execution manifest has incomplete identity: %+v", first)
+	}
+	if first.ValidationRange != sensitivity.ValidationRange || first.Input.Range != sensitivity.ValidationRange {
+		t.Fatalf("manifest input escaped validation range: manifest=%+v input=%+v", first.ValidationRange, first.Input.Range)
+	}
+	if err := ValidateSensitivityCandidateExecutionManifest(first, sensitivity, plan); err != nil {
+		t.Fatalf("validate canonical candidate execution manifest: %v", err)
+	}
+}
+
+func TestValidateSensitivityCandidateExecutionManifestRejectsTampering(t *testing.T) {
+	plan, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
+		{Name: "window", Step: "1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := BuildSensitivityCandidateExecutionManifest(sensitivity, plan, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest.Input.Range = plan.BaseInput.Range
+	manifest.Fingerprint, err = fingerprintSensitivityCandidateExecutionManifest(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateSensitivityCandidateExecutionManifest(manifest, sensitivity, plan); err == nil {
+		t.Fatal("tampered candidate execution range passed canonical reconstruction")
+	}
+}
+
+func TestBuildSensitivityCandidateExecutionManifestRejectsInvalidOrdinal(t *testing.T) {
+	plan, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
+		{Name: "window", Step: "1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ordinal := range []int{-1, len(sensitivity.Candidates)} {
+		if _, err := BuildSensitivityCandidateExecutionManifest(sensitivity, plan, ordinal); err == nil {
+			t.Fatalf("invalid candidate ordinal %d was accepted", ordinal)
+		}
+	}
+}

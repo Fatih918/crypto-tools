@@ -10,8 +10,8 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 30 {
-		t.Fatalf("got %d migrations, want 30", len(migrations))
+	if len(migrations) != 31 {
+		t.Fatalf("got %d migrations, want 31", len(migrations))
 	}
 
 	want := []struct {
@@ -49,6 +49,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 28, name: "bind_validation_attempts_to_queue_jobs", filename: "000028_bind_validation_attempts_to_queue_jobs.up.sql"},
 		{version: 29, name: "create_experiment_validation_execution_lifecycle", filename: "000029_create_experiment_validation_execution_lifecycle.up.sql"},
 		{version: 30, name: "create_experiment_parameter_sensitivity_plans", filename: "000030_create_experiment_parameter_sensitivity_plans.up.sql"},
+		{version: 31, name: "create_experiment_parameter_sensitivity_execution_lifecycle", filename: "000031_create_experiment_parameter_sensitivity_execution_lifecycle.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]

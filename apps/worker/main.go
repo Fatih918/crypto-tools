@@ -17,6 +17,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
+	"github.com/Fatih918/crypto-tools/internal/strategy"
 	"github.com/Fatih918/crypto-tools/internal/workermetrics"
 	"github.com/Fatih918/crypto-tools/internal/workerprocess"
 	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
@@ -144,6 +145,15 @@ func run() error {
 		return fmt.Errorf("initialize validation evaluation managed handler: %w", err)
 	}
 
+	strategyCatalog := strategy.NewCatalog()
+	if err := strategyCatalog.Register(backtest.InverseHeadShouldersV1Definition()); err != nil {
+		return fmt.Errorf("register sensitivity strategy definition: %w", err)
+	}
+	sensitivityCandidateHandler, err := appExperiment.NewPostgresManagedSensitivityCandidateHandler(pool, executionPipeline, strategyCatalog)
+	if err != nil {
+		return fmt.Errorf("initialize sensitivity candidate managed handler: %w", err)
+	}
+
 	evidenceRepository, err := database.NewExperimentPartitionSampleEvidenceRepository(pool)
 	if err != nil {
 		return fmt.Errorf("initialize partition sample evidence repository: %w", err)
@@ -177,7 +187,7 @@ func run() error {
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
 		ManagedHandlers: buildManagedJobHandlers(
-			backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, validationEvaluationHandler, exportHandler,
+			backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, validationEvaluationHandler, sensitivityCandidateHandler, exportHandler,
 		),
 	})
 	if err != nil {
