@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-		"testing"
+	"testing"
 	"time"
 
 	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
