@@ -58,9 +58,17 @@ func (p SensitivityStabilityPolicy) Validate() error {
 			(item.allowZero && value.Sign() < 0) || (!item.allowZero && value.Sign() <= 0) {
 			return fmt.Errorf("%w: %s threshold must be a canonical %s decimal", ErrInvalidExperiment, item.name, map[bool]string{true: "non-negative", false: "positive"}[item.allowZero])
 		}
-		if item.name == "minimum coverage" && value.Cmp(big.NewRat(100, 1)) > 0 {
+			if item.name == "minimum coverage" && value.Cmp(big.NewRat(100, 1)) > 0 {
 			return fmt.Errorf("%w: minimum coverage cannot exceed 100 percent", ErrInvalidExperiment)
 		}
+	}
+	plateauReturn, _ := new(big.Rat).SetString(p.PlateauReturnTolerancePercent)
+	plateauDrawdown, _ := new(big.Rat).SetString(p.PlateauDrawdownTolerancePct)
+	cliffReturn, _ := new(big.Rat).SetString(p.CliffReturnDropPercent)
+	cliffDrawdown, _ := new(big.Rat).SetString(p.CliffDrawdownIncreasePercent)
+	instabilityGain, _ := new(big.Rat).SetString(p.InstabilityReturnGainPercent)
+	if cliffReturn.Cmp(plateauReturn) <= 0 || cliffDrawdown.Cmp(plateauDrawdown) <= 0 || instabilityGain.Cmp(plateauReturn) <= 0 {
+		return fmt.Errorf("%w: cliff and instability thresholds must exceed their plateau tolerances", ErrInvalidExperiment)
 	}
 	return nil
 }
@@ -194,6 +202,9 @@ func BuildParameterStabilityReport(
 			}
 			if err := validateStabilityEvidence(*outcome.Evidence, candidate.InputFingerprint, nil); err != nil {
 				return ParameterStabilityReport{}, fmt.Errorf("%w: candidate %q evidence: %v", ErrInvalidExperiment, candidate.ID, err)
+			}
+			if outcome.Evidence.Metrics.Policy != baseline.Metrics.Policy {
+				return ParameterStabilityReport{}, fmt.Errorf("%w: candidate %q performance policy differs from baseline", ErrInvalidExperiment, candidate.ID)
 			}
 			result.AcceptedSamples = outcome.Evidence.AcceptedSamples
 			result.RejectedSamples = outcome.Evidence.RejectedSamples
