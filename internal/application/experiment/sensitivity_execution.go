@@ -12,11 +12,12 @@ import (
  "time"
 
  domain "github.com/Fatih918/crypto-tools/internal/experiment"
- "github.com/Fatih918/crypto-tools/internal/backtest"
+ domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
  "github.com/Fatih918/crypto-tools/internal/jobs"
  "github.com/Fatih918/crypto-tools/internal/platform/database"
  "github.com/Fatih918/crypto-tools/internal/strategy"
  "github.com/jackc/pgx/v5"
+ "github.com/jackc/pgx/v5/pgxpool"
  "github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,7 +29,7 @@ var (
  ErrInvalidSensitivityDispatch = errors.New("invalid sensitivity candidate dispatch")
  ErrInvalidSensitivityExecution = errors.New("invalid sensitivity candidate execution")
 )
-type sensitivityDefinitionResolver interface { Resolve(backtest.StrategyIdentity)(strategy.Definition,error) }
+type sensitivityDefinitionResolver interface { Resolve(domainBacktest.StrategyIdentity)(strategy.Definition,error) }
 type SensitivityCandidateDispatchRequest struct {
  ExperimentID string
  SensitivityFingerprint string
@@ -98,4 +99,67 @@ func(s *SensitivityCandidateDispatchService)Submit(ctx context.Context,req Sensi
 }
 func validSensitivityCandidateQueueBinding(job jobs.Job,exp,fp,candidate string)bool{
  return job.ID!=""&&job.JobType==SensitivityCandidateExecuteJobType&&job.SchemaVersion==SensitivityCandidateExecuteJobSchema&&job.CorrelationID==exp&&reflect.DeepEqual(job.Payload,map[string]any{"experiment_id":exp,"sensitivity_fingerprint":fp,"candidate_id":candidate,"manifest_schema_version":float64(domain.SensitivityCandidateExecutionManifestSchemaVersion)})
+}
+
+type sensitivityCandidateJobReference struct{ experimentID,sensitivityFingerprint,candidateID string }
+func parseSensitivityCandidateJob(job jobs.Job)(sensitivityCandidateJobReference,error){
+ if job.JobType!=SensitivityCandidateExecuteJobType||job.SchemaVersion!=SensitivityCandidateExecuteJobSchema||job.ID==""||len(job.Payload)!=4{return sensitivityCandidateJobReference{},errors.New("invalid sensitivity candidate job envelope")}
+ exp,eok:=job.Payload["experiment_id"].(string);fp,fok:=job.Payload["sensitivity_fingerprint"].(string);candidate,cok:=job.Payload["candidate_id"].(string)
+ version,vok:=validationIntegerPayload(job.Payload["manifest_schema_version"])
+ if !eok||!fok||!cok||!vok||version!=domain.SensitivityCandidateExecutionManifestSchemaVersion||strings.TrimSpace(exp)!=exp||exp==""||len(fp)!=64||strings.TrimSpace(candidate)!=candidate||candidate==""||job.CorrelationID!=exp{return sensitivityCandidateJobReference{},errors.New("malformed or inconsistent sensitivity candidate references")}
+ return sensitivityCandidateJobReference{exp,fp,candidate},nil
+}
+type SensitivityCandidateStartRequest struct{ExperimentID,SensitivityFingerprint,CandidateID,JobID,WorkerID string;QueueAttempt int;StartedAt time.Time}
+type SensitivityCandidateStart struct{ExperimentID,SensitivityFingerprint,CandidateID,JobID,BacktestRunID,InputFingerprint string;QueueAttempt int;ReusedExistingRun bool}
+type SensitivityCandidateStartService struct{
+ pool *pgxpool.Pool
+ plans *database.ExperimentRepository
+ sensitivities *database.ExperimentParameterSensitivityRepository
+ executions *database.ExperimentParameterSensitivityExecutionRepository
+ definitions sensitivityDefinitionResolver
+ runs interface{CreateInTx(context.Context,pgx.Tx,domainBacktest.BacktestRunManifest)error;EnsureRunningInTx(context.Context,pgx.Tx,string,time.Time)error;AssertInputFingerprintInTx(context.Context,pgx.Tx,string,string)error}
+ queue interface{AssertLeaseInTx(context.Context,pgx.Tx,string,string)error}
+}
+func NewPostgresSensitivityCandidateStartService(pool *pgxpool.Pool,definitions sensitivityDefinitionResolver)(*SensitivityCandidateStartService,error){
+ if pool==nil||definitions==nil{return nil,errors.New("PostgreSQL pool and strategy resolver are required")}
+ plans,err:=database.NewExperimentRepository(pool);if err!=nil{return nil,err}
+ sens,err:=database.NewExperimentParameterSensitivityRepository(pool);if err!=nil{return nil,err}
+ execs,err:=database.NewExperimentParameterSensitivityExecutionRepository(pool);if err!=nil{return nil,err}
+ runs,err:=database.NewBacktestRunRepository(pool);if err!=nil{return nil,err}
+ queue,err:=jobs.NewRepository(pool);if err!=nil{return nil,err}
+ return &SensitivityCandidateStartService{pool:pool,plans:plans,sensitivities:sens,executions:execs,definitions:definitions,runs:runs,queue:queue},nil
+}
+func(s *SensitivityCandidateStartService)Start(ctx context.Context,req SensitivityCandidateStartRequest)(SensitivityCandidateStart,error){
+ if s==nil||s.pool==nil||s.plans==nil||s.sensitivities==nil||s.executions==nil||s.definitions==nil||s.runs==nil||s.queue==nil{return SensitivityCandidateStart{},errors.New("sensitivity candidate start service is not initialized")}
+ if req.ExperimentID==""||len(req.SensitivityFingerprint)!=64||req.CandidateID==""||req.JobID==""||req.WorkerID==""||req.QueueAttempt<1||req.QueueAttempt>100||req.StartedAt.IsZero()||req.StartedAt.Location()!=time.UTC{return SensitivityCandidateStart{},ErrInvalidSensitivityExecution}
+ parent,err:=s.plans.Get(ctx,req.ExperimentID);if err!=nil{return SensitivityCandidateStart{},err}
+ definition,err:=s.definitions.Resolve(parent.Strategy);if err!=nil{return SensitivityCandidateStart{},err}
+ sensitivity,err:=s.sensitivities.Get(ctx,req.ExperimentID,req.SensitivityFingerprint,definition);if err!=nil{return SensitivityCandidateStart{},err}
+ manifest,err:=s.executions.GetManifest(ctx,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,sensitivity,parent);if err!=nil{return SensitivityCandidateStart{},err}
+ if err:=manifest.Input.Validate();err!=nil{return SensitivityCandidateStart{},fmt.Errorf("%w: derived M13 input: %v",ErrInvalidSensitivityExecution,err)}
+ if err:=domainBacktest.ValidateBacktestEngineVersion(manifest.Input.EngineVersion);err!=nil{return SensitivityCandidateStart{},err}
+ inputFP,err:=domainBacktest.FingerprintBacktestInput(manifest.Input);if err!=nil||inputFP!=manifest.InputFingerprint{return SensitivityCandidateStart{},ErrInvalidSensitivityExecution}
+ tx,err:=s.pool.Begin(ctx);if err!=nil{return SensitivityCandidateStart{},err};defer func(){_=tx.Rollback(context.Background())}()
+ if err:=s.queue.AssertLeaseInTx(ctx,tx,req.JobID,req.WorkerID);err!=nil{return SensitivityCandidateStart{},err}
+ proposed,err:=newTrialRunID();if err!=nil{return SensitivityCandidateStart{},err}
+ var runID string
+ err=tx.QueryRow(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_runs(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,input_fingerprint,created_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(experiment_id,sensitivity_fingerprint,candidate_id) DO NOTHING RETURNING run_id::text`,
+ req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,manifest.ExecutionID,req.JobID,proposed,inputFP,req.StartedAt).Scan(&runID)
+ created:=err==nil
+ if errors.Is(err,pgx.ErrNoRows){
+  var oldJob,oldExecution,oldInput string
+  if err:=tx.QueryRow(ctx,`SELECT job_id::text,execution_id,input_fingerprint,run_id::text FROM cip.experiment_parameter_sensitivity_execution_runs WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 FOR UPDATE`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID).Scan(&oldJob,&oldExecution,&oldInput,&runID);err!=nil{return SensitivityCandidateStart{},err}
+  if oldJob!=req.JobID||oldExecution!=manifest.ExecutionID||oldInput!=inputFP{return SensitivityCandidateStart{},fmt.Errorf("%w: candidate is bound to another job or input",ErrInvalidSensitivityExecution)}
+ }else if err!=nil{return SensitivityCandidateStart{},err}
+ if created{
+  run:=domainBacktest.BacktestRunManifest{SchemaVersion:domainBacktest.BacktestRunManifestSchemaVersion,RunID:runID,Input:manifest.Input,InputFingerprint:inputFP,Status:domainBacktest.BacktestRunQueued,CreatedAt:req.StartedAt.UTC().Truncate(time.Microsecond),Warnings:[]string{},MissingData:[]domainBacktest.BacktestMissingData{}}
+  if err:=s.runs.CreateInTx(ctx,tx,run);err!=nil{return SensitivityCandidateStart{},err}
+ }
+ if err:=s.runs.AssertInputFingerprintInTx(ctx,tx,runID,inputFP);err!=nil{return SensitivityCandidateStart{},err}
+ if err:=s.runs.EnsureRunningInTx(ctx,tx,runID,req.StartedAt);err!=nil{return SensitivityCandidateStart{},err}
+ if _,err:=tx.Exec(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_events(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,queue_attempt,event_type,occurred_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,'started',$8) ON CONFLICT DO NOTHING`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,manifest.ExecutionID,req.JobID,runID,req.QueueAttempt,req.StartedAt);err!=nil{return SensitivityCandidateStart{},err}
+ if err:=tx.Commit(ctx);err!=nil{return SensitivityCandidateStart{},err}
+ return SensitivityCandidateStart{ExperimentID:req.ExperimentID,SensitivityFingerprint:req.SensitivityFingerprint,CandidateID:req.CandidateID,JobID:req.JobID,BacktestRunID:runID,InputFingerprint:inputFP,QueueAttempt:req.QueueAttempt,ReusedExistingRun:!created},nil
 }
