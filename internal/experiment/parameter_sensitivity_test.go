@@ -129,7 +129,7 @@ func TestBuildParameterSensitivityPlanRejectsTamperedSelectionAndResourceOverflo
 	if _, err := BuildParameterSensitivityPlan(plan, tampered, definition, []ParameterSensitivityDimension{{Name: "window", Step: "1"}}); err == nil {
 		t.Fatal("tampered selection artifact was accepted")
 	}
-	plan.Limits.MaxTrials = 2
+	plan.Limits.MaxTotalCandles = 300
 	_, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
 		{Name: "window", Step: "1"},
 		{Name: "threshold", Step: "0.25"},
