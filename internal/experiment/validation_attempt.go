@@ -109,10 +109,14 @@ func canonicalValidationJobID(value string) bool {
 	}
 	for i, r := range value {
 		if i == 8 || i == 13 || i == 18 || i == 23 {
-			if r != '-' { return false }
+			if r != '-' {
+				return false
+			}
 			continue
 		}
-		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) { return false }
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+			return false
+		}
 	}
 	return true
 }
