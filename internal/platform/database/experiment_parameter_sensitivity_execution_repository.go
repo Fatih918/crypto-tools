@@ -16,9 +16,9 @@ import (
 // ExperimentParameterSensitivityExecutionRepository persists the canonical
 // per-candidate execution contract before any queue job can reference it.
 type ExperimentParameterSensitivityExecutionRepository struct {
-	db          experimentDB
+	db            experimentDB
 	sensitivities *ExperimentParameterSensitivityRepository
-	plans       *ExperimentRepository
+	plans         *ExperimentRepository
 }
 
 func NewExperimentParameterSensitivityExecutionRepository(db experimentDB) (*ExperimentParameterSensitivityExecutionRepository, error) {

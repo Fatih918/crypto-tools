@@ -272,4 +272,3 @@ func TestBuildSensitivityCandidateExecutionManifestRejectsInvalidOrdinal(t *test
 		}
 	}
 }
-

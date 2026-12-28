@@ -469,7 +469,6 @@ func canonicalSensitivityDecimal(value *big.Rat) string {
 	return formatted
 }
 
-
 const SensitivityCandidateExecutionManifestSchemaVersion = 1
 
 // SensitivityCandidateExecutionManifest is the immutable, referenceable
@@ -512,12 +511,12 @@ func BuildSensitivityCandidateExecutionManifest(sensitivity ParameterSensitivity
 		SensitivityFingerprint:       sensitivity.Fingerprint,
 		CandidateID:                  candidate.ID,
 		CandidateOrdinal:             ordinal,
-		SourcePlanFingerprint:         sensitivity.SourcePlanFingerprint,
+		SourcePlanFingerprint:        sensitivity.SourcePlanFingerprint,
 		SelectionArtifactFingerprint: sensitivity.SelectionArtifactFingerprint,
-		DatasetFingerprint:            sensitivity.DatasetFingerprint,
-		ValidationRange:               sensitivity.ValidationRange,
-		Input:                         input,
-		InputFingerprint:              inputFingerprint,
+		DatasetFingerprint:           sensitivity.DatasetFingerprint,
+		ValidationRange:              sensitivity.ValidationRange,
+		Input:                        input,
+		InputFingerprint:             inputFingerprint,
 	}
 	fingerprint, err := fingerprintSensitivityCandidateExecutionManifest(manifest)
 	if err != nil {

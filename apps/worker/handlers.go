@@ -24,7 +24,7 @@ func buildManagedJobHandlers(
 		appExperiment.TestPartitionExecuteJobType:         finalTestHandler,
 		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
 		appExperiment.ValidationEvaluationExecuteJobType:  validationEvaluationHandler,
-		appExperiment.SensitivityCandidateExecuteJobType: sensitivityCandidateHandler,
+		appExperiment.SensitivityCandidateExecuteJobType:  sensitivityCandidateHandler,
 		backtestExport.XLSXExportJobType:                  exportHandler,
 	}
 }
