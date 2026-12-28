@@ -26,7 +26,7 @@ func TestParseValidationEvaluationJobRequiresExactReferenceEnvelope(t *testing.T
 func TestValidationEvaluationStartPostgresAcceptance(t *testing.T) {
  pool:=openExperimentSubmissionDatabase(t)
  ctx,cancel:=context.WithTimeout(context.Background(),60*time.Second);defer cancel()
- created:=time.Date(2026,12,28,10,0,0,0,time.UTC)
+ created:=time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
  experimentID:=submissionUUID(t)
  plan:=validationDispatchPlan(t)
  plans,err:=database.NewExperimentRepository(pool);if err!=nil{t.Fatal(err)}
