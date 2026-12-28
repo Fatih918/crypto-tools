@@ -12,6 +12,8 @@ CREATE TABLE cip.experiment_validation_evaluation_runs (
     PRIMARY KEY (experiment_id, evaluation_id),
     UNIQUE (job_id),
     UNIQUE (run_id),
+    FOREIGN KEY (run_id) REFERENCES cip.backtest_runs(run_id)
+        ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (experiment_id, evaluation_id)
         REFERENCES cip.experiment_validation_evaluation_manifests(experiment_id, evaluation_id)
         ON DELETE RESTRICT
