@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/big"
 	"sort"
 	"strings"
@@ -340,17 +341,15 @@ func fingerprintParameterSensitivityPlan(plan ParameterSensitivityPlan) (string,
 }
 
 func sensitivityValueWithinBounds(parameter strategy.ParameterDefinition, value *big.Rat) bool {
-	if parameter.Minimum != nil {
-		minimum := new(big.Rat).SetFloat64(*parameter.Minimum)
-		if minimum != nil && value.Cmp(minimum) < 0 {
-			return false
-		}
+	numeric, _ := value.Float64()
+	if math.IsNaN(numeric) || math.IsInf(numeric, 0) {
+		return false
 	}
-	if parameter.Maximum != nil {
-		maximum := new(big.Rat).SetFloat64(*parameter.Maximum)
-		if maximum != nil && value.Cmp(maximum) > 0 {
-			return false
-		}
+	if parameter.Minimum != nil && numeric < *parameter.Minimum {
+		return false
+	}
+	if parameter.Maximum != nil && numeric > *parameter.Maximum {
+		return false
 	}
 	return true
 }
