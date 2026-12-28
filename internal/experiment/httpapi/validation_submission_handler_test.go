@@ -210,3 +210,16 @@ func TestValidationSubmissionHandlerMapsServiceUnavailable(t *testing.T) {
 		t.Fatalf("status=%d, want 503", recorder.Code)
 	}
 }
+
+func TestValidationSubmissionHandlerMapsTerminalEvaluationConflict(t *testing.T) {
+	stub := &validationSubmissionStub{submissionErr: app.ErrValidationEvaluationAlreadyDone}
+	handler := NewValidationSubmissionHandler(stub)
+	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
+	evaluationID := "evaluation_" + strings.Repeat("e", 64)
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"`+evaluationID+`"}`))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("terminal evaluation status=%d, want 409", recorder.Code)
+	}
+}
