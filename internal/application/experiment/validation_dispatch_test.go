@@ -23,6 +23,7 @@ func TestValidationEvaluationDispatchRequestValidation(t *testing.T) {
 		mutate func(*ValidationEvaluationDispatchRequest)
 	}{
 		{"noncanonical experiment ID", func(r *ValidationEvaluationDispatchRequest) { r.ExperimentID = " " + r.ExperimentID }},
+		{"malformed experiment UUID", func(r *ValidationEvaluationDispatchRequest) { r.ExperimentID = "not-a-uuid" }},
 		{"invalid evaluation ID", func(r *ValidationEvaluationDispatchRequest) { r.EvaluationID = "evaluation_ " }},
 		{"missing timestamp", func(r *ValidationEvaluationDispatchRequest) { r.CreatedAt = time.Time{} }},
 		{"non-UTC timestamp", func(r *ValidationEvaluationDispatchRequest) { r.CreatedAt = r.CreatedAt.In(time.FixedZone("offset", 3600)) }},
