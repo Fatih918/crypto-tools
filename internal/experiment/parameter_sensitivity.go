@@ -17,7 +17,7 @@ import (
 const (
 	ParameterSensitivitySchemaVersion = 1
 	MaxSensitivityDimensions          = 8
-	MaxSensitivityCandidates           = 16
+	MaxSensitivityCandidates          = 16
 )
 
 type SensitivityDirection string
