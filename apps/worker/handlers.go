@@ -22,7 +22,7 @@ func buildManagedJobHandlers(
 		appExperiment.PartitionExecuteJobType:             partitionHandler,
 		appExperiment.TestPartitionExecuteJobType:         finalTestHandler,
 		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
-		appExperiment.ValidationEvaluationExecuteJobType: validationEvaluationHandler,
+		appExperiment.ValidationEvaluationExecuteJobType:  validationEvaluationHandler,
 		backtestExport.XLSXExportJobType:                  exportHandler,
 	}
 }
