@@ -204,8 +204,8 @@ func TestParameterSensitivityInputRejectsTamperedCandidateEvenWithRehashedEnvelo
 
 
 func TestBuildSensitivityCandidateExecutionManifestIsDeterministicAndValidationBound(t *testing.T) {
-	plan, _, definition := parameterSensitivityFixture(t)
-	sensitivity, err := BuildParameterSensitivityPlan(plan, mustSelectionArtifactForSensitivity(t, plan), definition, []ParameterSensitivityDimension{
+	plan, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(plan, artifact, definition, []ParameterSensitivityDimension{
 		{Name: "threshold", Step: "0.25"},
 		{Name: "window", Step: "1"},
 	})
@@ -274,11 +274,3 @@ func TestBuildSensitivityCandidateExecutionManifestRejectsInvalidOrdinal(t *test
 	}
 }
 
-func mustSelectionArtifactForSensitivity(t *testing.T, plan Plan) SelectionArtifact {
-	t.Helper()
-	_, artifact, _ := parameterSensitivityFixture(t)
-	if artifact.PlanFingerprint != plan.Fingerprint {
-		t.Fatal("fixture plan mismatch")
-	}
-	return artifact
-}
