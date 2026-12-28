@@ -312,7 +312,11 @@ func assertSensitivityAttemptHistory(t *testing.T, ctx context.Context, pool int
 	t.Helper()
 	var count int
 	var outcome, jobID string
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*), COALESCE(MAX(outcome),''), COALESCE(MAX(job_id::text),'')
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*),
+		COALESCE((SELECT outcome FROM cip.experiment_parameter_sensitivity_execution_attempts
+			WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 ORDER BY attempt_number DESC LIMIT 1),''),
+		COALESCE((SELECT job_id::text FROM cip.experiment_parameter_sensitivity_execution_attempts
+			WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 ORDER BY attempt_number DESC LIMIT 1),'')
 		FROM cip.experiment_parameter_sensitivity_execution_attempts
 		WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
 		experimentID, sensitivity.Fingerprint, candidateID).Scan(&count, &outcome, &jobID); err != nil {
@@ -442,5 +446,36 @@ func finalizeSensitivityCandidateSuccess(t *testing.T, ctx context.Context, pool
 	summary, err := results.ReadSummary(ctx, started.BacktestRunID)
 	if err != nil || summary.ResultFingerprint == "" {
 		t.Fatalf("candidate result evidence=(%+v,%v), want immutable result fingerprint", summary, err)
+	}
+}
+
+func assertSensitivityQueueAndRunStatus(t *testing.T, ctx context.Context, queue *jobs.Repository, pool *pgxpool.Pool, jobID, runID, want string) {
+	t.Helper()
+	job, err := queue.Get(ctx, jobID)
+	if err != nil {
+		t.Fatalf("read candidate queue job %s: %v", jobID, err)
+	}
+	if job.Status != want {
+		t.Fatalf("candidate queue status=%q, want %q", job.Status, want)
+	}
+	runs, err := database.NewBacktestRunRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := runs.Get(ctx, runID)
+	if err != nil {
+		t.Fatalf("read candidate M13 run %s: %v", runID, err)
+	}
+	var wantRun domainBacktest.BacktestRunStatus
+	switch want {
+	case "failed":
+		wantRun = domainBacktest.BacktestRunFailed
+	case "cancelled":
+		wantRun = domainBacktest.BacktestRunCancelled
+	default:
+		t.Fatalf("unsupported expected terminal status %q", want)
+	}
+	if run.Status != wantRun {
+		t.Fatalf("candidate M13 run status=%q, want %q", run.Status, wantRun)
 	}
 }
