@@ -5,8 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
-	"testing"
+		"testing"
 	"time"
 
 	domainBacktest "github.com/Fatih918/crypto-tools/internal/backtest"
@@ -15,6 +14,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/strategy"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type sensitivityAcceptanceQueue interface {
@@ -111,7 +111,7 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 
 	// Retry and lease reclaim must reuse the exact same immutable M13 run.
 	firstLease := claimSensitivityCandidate(t, ctx, queue, accepted.Job.ID, "sensitivity-worker-one")
-	firstStart := startSensitivityCandidate(t, ctx, startService, accepted, firstLease, "sensitivity-worker-one")
+	firstStart := startSensitivityCandidate(t, ctx, startService, experimentID, sensitivity.Fingerprint, accepted.Manifest.CandidateID, accepted, firstLease, "sensitivity-worker-one")
 	if firstStart.ReusedExistingRun {
 		t.Fatal("first lease unexpectedly reused a pre-existing candidate run")
 	}
@@ -133,17 +133,17 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 		t.Fatal(err)
 	}
 	secondLease := claimSensitivityCandidate(t, ctx, queue, accepted.Job.ID, "sensitivity-worker-two")
-	secondStart := startSensitivityCandidate(t, ctx, startService, accepted, secondLease, "sensitivity-worker-two")
+	secondStart := startSensitivityCandidate(t, ctx, startService, experimentID, sensitivity.Fingerprint, accepted.Manifest.CandidateID, accepted, secondLease, "sensitivity-worker-two")
 	if secondStart.BacktestRunID != firstStart.BacktestRunID || !secondStart.ReusedExistingRun {
 		t.Fatalf("lease reclaim changed candidate-to-run binding: first=%+v second=%+v", firstStart, secondStart)
 	}
-	finalizeSensitivityCandidateSuccess(t, ctx, finalizer, secondStart, secondLease, "sensitivity-worker-two", sensitivity)
+	finalizeSensitivityCandidateSuccess(t, ctx, pool, finalizer, secondStart, secondLease, "sensitivity-worker-two")
 
 	// A separate candidate exercises permanent failure without sharing a run.
 	permanentCandidate := sensitivity.Candidates[1]
 	permanentDispatch := dispatchSensitivityCandidate(t, ctx, dispatch, experimentID, sensitivity, permanentCandidate.ID)
 	permanentLease := claimSensitivityCandidate(t, ctx, queue, permanentDispatch.Job.ID, "sensitivity-worker-permanent")
-	permanentStart := startSensitivityCandidate(t, ctx, startService, permanentDispatch, permanentLease, "sensitivity-worker-permanent")
+	permanentStart := startSensitivityCandidate(t, ctx, startService, experimentID, sensitivity.Fingerprint, permanentCandidate.ID, permanentDispatch, permanentLease, "sensitivity-worker-permanent")
 	status, err := finalizer.FinalizeFailure(ctx, SensitivityCandidateFailureRequest{
 		ExperimentID: experimentID, SensitivityFingerprint: sensitivity.Fingerprint,
 		CandidateID: permanentCandidate.ID, ExecutionID: permanentStart.ExecutionID,
@@ -162,7 +162,7 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 	cancelCandidate := sensitivity.Candidates[2]
 	cancelDispatch := dispatchSensitivityCandidate(t, ctx, dispatch, experimentID, sensitivity, cancelCandidate.ID)
 	cancelLease := claimSensitivityCandidate(t, ctx, queue, cancelDispatch.Job.ID, "sensitivity-worker-cancel")
-	cancelStart := startSensitivityCandidate(t, ctx, startService, cancelDispatch, cancelLease, "sensitivity-worker-cancel")
+	cancelStart := startSensitivityCandidate(t, ctx, startService, experimentID, sensitivity.Fingerprint, cancelCandidate.ID, cancelDispatch, cancelLease, "sensitivity-worker-cancel")
 	if _, err := pool.Exec(ctx, "UPDATE cip.compute_jobs SET cancel_requested_at=NOW() WHERE id=$1", cancelLease.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -205,11 +205,7 @@ func (r sensitivityAcceptanceResolver) Resolve(identity domainBacktest.StrategyI
 	return r.definition, nil
 }
 
-func createSensitivityLifecycleFixture(t *testing.T, ctx context.Context, pool interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-	QueryRow(context.Context, string, ...any) pgx.Row
-	Begin(context.Context) (pgx.Tx, error)
-}) (string, domain.Plan, strategy.Definition, domain.ParameterSensitivityPlan, domain.LeakageSafeSplit) {
+func createSensitivityLifecycleFixture(t *testing.T, ctx context.Context, pool *pgxpool.Pool) (string, domain.Plan, strategy.Definition, domain.ParameterSensitivityPlan, domain.LeakageSafeSplit) {
 	t.Helper()
 	minWindow, maxWindow := 1.0, 10.0
 	minThreshold, maxThreshold := 0.1, 5.0
@@ -351,11 +347,11 @@ func claimSensitivityCandidate(t *testing.T, ctx context.Context, queue *jobs.Re
 	return lease
 }
 
-func startSensitivityCandidate(t *testing.T, ctx context.Context, service *SensitivityCandidateStartService, dispatch SensitivityCandidateDispatch, lease jobs.Job, workerID string) SensitivityCandidateStart {
+func startSensitivityCandidate(t *testing.T, ctx context.Context, service *SensitivityCandidateStartService, experimentID, sensitivityFingerprint, candidateID string, dispatch SensitivityCandidateDispatch, lease jobs.Job, workerID string) SensitivityCandidateStart {
 	t.Helper()
 	started, err := service.Start(ctx, SensitivityCandidateStartRequest{
-		ExperimentID: dispatch.Manifest.ExperimentID, SensitivityFingerprint: dispatch.Manifest.SensitivityFingerprint,
-		CandidateID: dispatch.Manifest.CandidateID, JobID: lease.ID, WorkerID: workerID,
+		ExperimentID: experimentID, SensitivityFingerprint: sensitivityFingerprint,
+		CandidateID: candidateID, JobID: lease.ID, WorkerID: workerID,
 		QueueAttempt: lease.Attempts, StartedAt: time.Now().UTC(),
 	})
 	if err != nil {
@@ -386,20 +382,65 @@ func assertSensitivityRunRange(t *testing.T, ctx context.Context, pool interface
 	}
 }
 
-func finalizeSensitivityCandidateSuccess(t *testing.T, ctx context.Context, finalizer *SensitivityCandidateFinalizationService, started SensitivityCandidateStart, lease jobs.Job, workerID string, sensitivity domain.ParameterSensitivityPlan) {
+func finalizeSensitivityCandidateSuccess(t *testing.T, ctx context.Context, pool *pgxpool.Pool, finalizer *SensitivityCandidateFinalizationService, started SensitivityCandidateStart, lease jobs.Job, workerID string) {
 	t.Helper()
-	_ = sensitivity
-	inputFingerprint := started.InputFingerprint
-	_ = inputFingerprint
-	// The persisted M13 run manifest is the source of the simulation input.
-	var payload string
-	// The run is already bound to this candidate; read only the immutable run manifest.
-	// The fixture is intentionally empty-trade so this test validates lifecycle persistence,
-	// not strategy signal generation.
-	// pool is supplied by the caller in the actual assertion below.
-	_ = payload
-	_ = finalizer
-	_ = started
-	_ = lease
-	_ = workerID
+	runs, err := database.NewBacktestRunRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := runs.Get(ctx, started.BacktestRunID)
+	if err != nil {
+		t.Fatalf("read immutable candidate M13 run: %v", err)
+	}
+	input := run.Input
+	initial := input.Portfolio.InitialCash
+	simulation := domainBacktest.PortfolioSimulationResult{
+		RunID: started.BacktestRunID, DatasetFingerprint: input.Dataset.Fingerprint,
+		TradingCosts: input.TradingCosts, CarryCosts: input.CarryCosts,
+		CarryRecords: []domainBacktest.PortfolioCarryRecord{}, Trades: []domainBacktest.TradeRecord{},
+		Equity: []domainBacktest.PortfolioEquityPoint{
+			{At: input.Range.Start, Cash: initial, Equity: initial, OpenPositions: 0},
+			{At: input.Range.End, Cash: initial, Equity: initial, OpenPositions: 0},
+		},
+		Rejections: []domainBacktest.PortfolioOrderRejection{},
+	}
+	metrics, err := domainBacktest.CalculatePerformanceMetrics(domainBacktest.PerformanceMetricsRequest{
+		Policy: input.Performance, InitialEquity: initial,
+		EvaluationStart: input.Range.Start, EvaluationEnd: input.Range.End, Simulation: simulation,
+	})
+	if err != nil {
+		t.Fatalf("calculate deterministic candidate metrics: %v", err)
+	}
+	if err := finalizer.FinalizeSuccess(ctx, SensitivityCandidateSuccessRequest{
+		ExperimentID: started.ExperimentID, SensitivityFingerprint: started.SensitivityFingerprint,
+		CandidateID: started.CandidateID, ExecutionID: started.ExecutionID,
+		JobID: lease.ID, BacktestRunID: started.BacktestRunID, WorkerID: workerID,
+		QueueAttempt: lease.Attempts, FinishedAt: time.Now().UTC(),
+		Simulation: simulation, Metrics: metrics,
+	}); err != nil {
+		t.Fatalf("atomically finalize sensitivity candidate success: %v", err)
+	}
+	job, err := jobs.NewRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	persisted, err := job.Get(ctx, lease.ID)
+	if err != nil || persisted.Status != "succeeded" {
+		t.Fatalf("successful candidate queue state=(%+v,%v), want succeeded", persisted, err)
+	}
+	if run.Status != domainBacktest.BacktestRunRunning {
+		t.Fatalf("candidate run was not running before finalization: %s", run.Status)
+	}
+	persistedRun, err := runs.Get(ctx, started.BacktestRunID)
+	if err != nil || persistedRun.Status != domainBacktest.BacktestRunSucceeded {
+		t.Fatalf("successful candidate run state=(%+v,%v), want succeeded", persistedRun, err)
+	}
+	results, err := database.NewBacktestResultRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := results.ReadSummary(ctx, started.BacktestRunID)
+	if err != nil || summary.ResultFingerprint == "" {
+		t.Fatalf("candidate result evidence=(%+v,%v), want immutable result fingerprint", summary, err)
+	}
 }
