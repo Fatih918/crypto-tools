@@ -111,7 +111,7 @@ func TestValidationSubmissionHandlerCreatesManifestFromRoleAndWindowOnly(t *test
 	if stub.manifestRequest.Role != domain.ValidationRoleWalkForwardTest || stub.manifestRequest.WindowID != "wf-01" {
 		t.Fatalf("unexpected manifest derivation request: %+v", stub.manifestRequest)
 	}
-	if strings.Contains(recorder.Body.String(), `"input":`) || !strings.Contains(recorder.Body.String(), "evaluation_example") {
+	if strings.Contains(recorder.Body.String(), `"input":`) || !strings.Contains(recorder.Body.String(), "evaluation_"+strings.Repeat("e", 64)) {
 		t.Fatalf("manifest response must expose fingerprints and identity, not M13 input: %s", recorder.Body.String())
 	}
 }
@@ -205,7 +205,7 @@ func TestValidationSubmissionHandlerMapsServiceUnavailable(t *testing.T) {
 	handler := NewValidationSubmissionHandler(stub)
 	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`)))
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"`+"evaluation_"+strings.Repeat("e", 64)+`"}`)))
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status=%d, want 503", recorder.Code)
 	}
