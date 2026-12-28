@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	domain "github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
@@ -122,9 +123,6 @@ func (s *ValidationEvaluationDispatchService) Submit(ctx context.Context, reques
 	manifest, err := s.manifests.GetManifest(ctx, request.ExperimentID, request.EvaluationID)
 	if err != nil {
 		return ValidationEvaluationDispatch{}, fmt.Errorf("resolve persisted validation evaluation manifest: %w", err)
-	}
-	if err := manifest.ValidateForDispatch(); err != nil {
-		return ValidationEvaluationDispatch{}, fmt.Errorf("%w: persisted manifest cannot be dispatched: %v", ErrInvalidValidationDispatch, err)
 	}
 	if err := validateM13ValidationInput(manifest); err != nil {
 		return ValidationEvaluationDispatch{}, err
@@ -262,8 +260,11 @@ func validateM13ValidationInput(manifest domain.ValidationEvaluationManifest) er
 	if err := manifest.Input.Validate(); err != nil {
 		return fmt.Errorf("%w: derived M13 input: %v", ErrInvalidValidationDispatch, err)
 	}
-	if err := backtestValidateEngineAndCarry(manifest.Input); err != nil {
-		return fmt.Errorf("%w: M13 input is not executable: %v", ErrInvalidValidationDispatch, err)
+	if err := backtest.ValidateBacktestEngineVersion(manifest.Input.EngineVersion); err != nil {
+		return fmt.Errorf("%w: M13 engine version: %v", ErrInvalidValidationDispatch, err)
+	}
+	if err := backtest.ValidateCarryMarketSupport(manifest.Input.Scopes, manifest.Input.Portfolio); err != nil {
+		return fmt.Errorf("%w: M13 carry-market support: %v", ErrInvalidValidationDispatch, err)
 	}
 	return nil
 }
@@ -274,7 +275,7 @@ func validValidationEvaluationQueueBinding(job jobs.Job, experimentID, evaluatio
 		reflect.DeepEqual(job.Payload, map[string]any{
 			"experiment_id": experimentID,
 			"evaluation_id": evaluationID,
-			"manifest_schema_version": domain.ValidationEvaluationSchemaVersion,
+			"manifest_schema_version": float64(domain.ValidationEvaluationSchemaVersion),
 		}) &&
 		job.IdempotencyKey == validationEvaluationJobNamespace+experimentID+":"+evaluationID+fmt.Sprintf(":%d", attemptNumber)
 }
