@@ -35,13 +35,13 @@ type ParameterInteractionCandidate struct {
 }
 
 type ParameterInteractionPlan struct {
-	SchemaVersion               int                              `json:"schema_version"`
+	SchemaVersion                int                             `json:"schema_version"`
 	SourceSensitivityFingerprint string                          `json:"source_sensitivity_fingerprint"`
-	DatasetFingerprint          string                           `json:"dataset_fingerprint"`
-	ValidationRange             backtest.EvaluationRange         `json:"validation_range"`
-	Pairs                       []ParameterInteractionPair      `json:"pairs"`
-	Candidates                  []ParameterInteractionCandidate `json:"candidates"`
-	Fingerprint                 string                           `json:"fingerprint"`
+	DatasetFingerprint           string                          `json:"dataset_fingerprint"`
+	ValidationRange              backtest.EvaluationRange        `json:"validation_range"`
+	Pairs                        []ParameterInteractionPair      `json:"pairs"`
+	Candidates                   []ParameterInteractionCandidate `json:"candidates"`
+	Fingerprint                  string                          `json:"fingerprint"`
 }
 
 // BuildParameterInteractionPlan composes only explicitly requested pairs from
@@ -110,33 +110,47 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 		}
 	}
 	result := ParameterInteractionPlan{
-		SchemaVersion: ParameterInteractionSchemaVersion,
+		SchemaVersion:                ParameterInteractionSchemaVersion,
 		SourceSensitivityFingerprint: sensitivity.Fingerprint,
-		DatasetFingerprint: sensitivity.DatasetFingerprint,
-		ValidationRange: sensitivity.ValidationRange,
-		Pairs: canonicalPairs,
-		Candidates: make([]ParameterInteractionCandidate, 0, len(canonicalPairs)*4),
+		DatasetFingerprint:           sensitivity.DatasetFingerprint,
+		ValidationRange:              sensitivity.ValidationRange,
+		Pairs:                        canonicalPairs,
+		Candidates:                   make([]ParameterInteractionCandidate, 0, len(canonicalPairs)*4),
 	}
 	seen := map[string]struct{}{sensitivity.Baseline.ParameterFingerprint: {}}
 	for _, pair := range canonicalPairs {
 		for _, firstDirection := range []SensitivityDirection{SensitivityLower, SensitivityUpper} {
 			first, firstOK := neighbors[pair.First][firstDirection]
-			if !firstOK { continue }
+			if !firstOK {
+				continue
+			}
 			for _, secondDirection := range []SensitivityDirection{SensitivityLower, SensitivityUpper} {
 				second, secondOK := neighbors[pair.Second][secondDirection]
-				if !secondOK { continue }
+				if !secondOK {
+					continue
+				}
 				firstValues, err := decodeJSONObject(first.params)
-				if err != nil { return ParameterInteractionPlan{}, err }
+				if err != nil {
+					return ParameterInteractionPlan{}, err
+				}
 				secondValues, err := decodeJSONObject(second.params)
-				if err != nil { return ParameterInteractionPlan{}, err }
+				if err != nil {
+					return ParameterInteractionPlan{}, err
+				}
 				updated := make(map[string]json.RawMessage, len(baseParams))
-				for name, value := range baseParams { updated[name] = append(json.RawMessage(nil), value...) }
+				for name, value := range baseParams {
+					updated[name] = append(json.RawMessage(nil), value...)
+				}
 				updated[pair.First] = append(json.RawMessage(nil), firstValues[pair.First]...)
 				updated[pair.Second] = append(json.RawMessage(nil), secondValues[pair.Second]...)
 				encoded, err := json.Marshal(updated)
-				if err != nil { return ParameterInteractionPlan{}, err }
+				if err != nil {
+					return ParameterInteractionPlan{}, err
+				}
 				normalized, parameterFP, err := definition.NormalizeParameters(encoded)
-				if err != nil { return ParameterInteractionPlan{}, fmt.Errorf("%w: normalize interaction candidate: %v", ErrInvalidExperiment, err) }
+				if err != nil {
+					return ParameterInteractionPlan{}, fmt.Errorf("%w: normalize interaction candidate: %v", ErrInvalidExperiment, err)
+				}
 				if _, exists := seen[parameterFP]; exists {
 					return ParameterInteractionPlan{}, fmt.Errorf("%w: interaction design produces duplicate parameter configuration", ErrInvalidExperiment)
 				}
@@ -144,7 +158,9 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 				input := base
 				input.Strategy.Parameters = normalized
 				inputFP, err := backtest.FingerprintBacktestInput(input)
-				if err != nil { return ParameterInteractionPlan{}, err }
+				if err != nil {
+					return ParameterInteractionPlan{}, err
+				}
 				ordinal := len(result.Candidates)
 				seed := fmt.Sprintf("%s:%s:%s:%s:%s:%s", sensitivity.Fingerprint, pair.First, firstDirection, pair.Second, secondDirection, inputFP)
 				sum := sha256.Sum256([]byte(seed))
@@ -152,7 +168,7 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 					ID: "interaction_" + hex.EncodeToString(sum[:16]), Ordinal: ordinal,
 					FirstParameter: pair.First, FirstDirection: firstDirection,
 					SecondParameter: pair.Second, SecondDirection: secondDirection,
-					Parameters: append(json.RawMessage(nil), normalized...),
+					Parameters:           append(json.RawMessage(nil), normalized...),
 					ParameterFingerprint: parameterFP, InputFingerprint: inputFP,
 				})
 				if len(result.Candidates) > MaxParameterInteractionCandidates {
@@ -166,7 +182,9 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 		return ParameterInteractionPlan{}, fmt.Errorf("%w: interaction plan exceeds candidate or candle budget", ErrExperimentTooLarge)
 	}
 	fingerprint, err := fingerprintParameterInteractionPlan(result)
-	if err != nil { return ParameterInteractionPlan{}, err }
+	if err != nil {
+		return ParameterInteractionPlan{}, err
+	}
 	result.Fingerprint = fingerprint
 	return result, nil
 }
@@ -175,16 +193,21 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 // design from its source sensitivity artifact and declared pair list.
 func ValidateParameterInteractionPlan(got ParameterInteractionPlan, parent Plan, artifact SelectionArtifact, sensitivity ParameterSensitivityPlan, definition strategy.Definition) error {
 	expected, err := BuildParameterInteractionPlan(parent, artifact, sensitivity, definition, got.Pairs)
-	if err != nil { return err }
-	if expected.Fingerprint != got.Fingerprint { return fmt.Errorf("%w: interaction plan differs from canonical reconstruction", ErrInvalidExperiment) }
+	if err != nil {
+		return err
+	}
+	if expected.Fingerprint != got.Fingerprint {
+		return fmt.Errorf("%w: interaction plan differs from canonical reconstruction", ErrInvalidExperiment)
+	}
 	return nil
 }
 
 func fingerprintParameterInteractionPlan(plan ParameterInteractionPlan) (string, error) {
 	plan.Fingerprint = ""
 	payload, err := json.Marshal(plan)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(payload)
 	return hex.EncodeToString(sum[:]), nil
 }
-
