@@ -81,6 +81,13 @@ func (r *ExperimentParameterSensitivityRepository) Store(ctx context.Context, ex
             return false, ErrSensitivityPlanConflict
         }
         if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit sensitivity replay: %w", err) }
+        // A matching parent payload is not sufficient for idempotency: child
+        // candidate rows are part of the immutable artifact and may have been
+        // corrupted or incompletely written by an out-of-band actor. Re-read
+        // through the full integrity boundary before accepting a replay.
+        if _, err := r.Get(ctx, experimentID, sensitivity.Fingerprint, definition); err != nil {
+            return false, fmt.Errorf("verify existing sensitivity replay: %w", err)
+        }
         return false, nil
     }
     for _, candidate := range sensitivity.Candidates {
