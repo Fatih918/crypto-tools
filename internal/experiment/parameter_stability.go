@@ -180,8 +180,8 @@ func BuildParameterStabilityReport(
 		CandidateCount: len(sensitivity.Candidates),
 		Candidates:     make([]ParameterStabilityCandidateResult, 0, len(sensitivity.Candidates)),
 	}
-	baselineCoverage, baselineCovered := stabilityEvidenceCoverage(baseline, policy)
-	if baselineCovered {
+	baselineCoverage, baselineSufficient := stabilityEvidenceCoverage(baseline, policy)
+	if baselineCoverage != nil {
 		report.BaselineCoveragePercent = canonicalSensitivityDecimal(baselineCoverage)
 	}
 	for _, candidate := range sensitivity.Candidates {
@@ -207,11 +207,11 @@ func BuildParameterStabilityReport(
 			}
 			result.AcceptedSamples = outcome.Evidence.AcceptedSamples
 			result.RejectedSamples = outcome.Evidence.RejectedSamples
-			coverage, covered := stabilityEvidenceCoverage(*outcome.Evidence, policy)
-			if covered {
+			coverage, candidateSufficient := stabilityEvidenceCoverage(*outcome.Evidence, policy)
+			if coverage != nil {
 				result.CoveragePercent = canonicalSensitivityDecimal(coverage)
 			}
-			if !baselineCovered || !covered {
+			if !baselineSufficient || !candidateSufficient {
 				result.Classification = StabilityInsufficientEvidence
 				result.Reason = "baseline or candidate sample count/coverage is below the declared policy"
 				report.InsufficientCount++
@@ -239,7 +239,7 @@ func BuildParameterStabilityReport(
 		}
 		report.Candidates = append(report.Candidates, result)
 	}
-	if baselineCovered && report.InsufficientCount == 0 && report.CandidateCount > 0 {
+	if baselineSufficient && report.InsufficientCount == 0 && report.CandidateCount > 0 {
 		switch {
 		case report.CliffCount > 0:
 			report.Classification = StabilityCliff
