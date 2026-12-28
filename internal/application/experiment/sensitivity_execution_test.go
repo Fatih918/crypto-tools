@@ -47,24 +47,29 @@ func TestParseSensitivityCandidateJobRequiresExactReferenceEnvelope(t *testing.T
 }
 
 func TestValidSensitivityCandidateQueueBindingRejectsConflictingPayload(t *testing.T) {
+	const (
+		experimentID = "123e4567-e89b-12d3-a456-426614174001"
+		fingerprint  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		candidateID  = "sensitivity_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	)
 	job := jobs.Job{
 		ID:             "123e4567-e89b-12d3-a456-426614174000",
 		JobType:        SensitivityCandidateExecuteJobType,
 		SchemaVersion:  SensitivityCandidateExecuteJobSchema,
-		CorrelationID:  "123e4567-e89b-12d3-a456-426614174001",
-		IdempotencyKey: "sensitivity:candidate:" + job.CorrelationID + ":" + job.Payload["sensitivity_fingerprint"].(string) + ":" + job.Payload["candidate_id"].(string) + ":1",
+		CorrelationID:  experimentID,
+		IdempotencyKey: "sensitivity:candidate:" + experimentID + ":" + fingerprint + ":" + candidateID + ":1",
 		Payload: map[string]any{
-			"experiment_id":           "123e4567-e89b-12d3-a456-426614174001",
-			"sensitivity_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			"candidate_id":            "sensitivity_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			"experiment_id":           experimentID,
+			"sensitivity_fingerprint": fingerprint,
+			"candidate_id":            candidateID,
 			"manifest_schema_version": float64(domain.SensitivityCandidateExecutionManifestSchemaVersion),
 		},
 	}
-	if !validSensitivityCandidateQueueBinding(job, job.CorrelationID, job.Payload["sensitivity_fingerprint"].(string), job.Payload["candidate_id"].(string), 1) {
+	if !validSensitivityCandidateQueueBinding(job, experimentID, fingerprint, candidateID, 1) {
 		t.Fatal("canonical reference-only queue binding rejected")
 	}
 	job.Payload["input"] = map[string]any{"range": "forbidden"}
-	if validSensitivityCandidateQueueBinding(job, job.CorrelationID, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sensitivity_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") {
+	if validSensitivityCandidateQueueBinding(job, experimentID, fingerprint, candidateID, 1) {
 		t.Fatal("queue binding accepted caller-controlled input")
 	}
 }
