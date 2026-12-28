@@ -107,17 +107,33 @@ func TestBuildParameterInteractionPlanRejectsInvalidPairsAndTampering(t *testing
 	}
 }
 
-func TestBuildParameterInteractionPlanEnforcesCandidateAndCandleBudgets(t *testing.T) {
-	parent, artifact, definition := parameterSensitivityFixture(t)
-	sensitivity, err := BuildParameterSensitivityPlan(parent, artifact, definition, []ParameterSensitivityDimension{
-		{Name: "threshold", Step: "0.25"}, {Name: "window", Step: "1"},
+func TestParameterInteractionBudgetsRejectCandidateAndCandleOverflow(t *testing.T) {
+	parent, _, _ := parameterSensitivityFixture(t)
+
+	t.Run("candidate count", func(t *testing.T) {
+		bounded := parent
+		bounded.Limits.MaxTrials = 2
+		err := validateParameterInteractionBudgets(4, bounded)
+		if !errors.Is(err, ErrExperimentTooLarge) {
+			t.Fatalf("budget error=%v, want ErrExperimentTooLarge", err)
+		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	parent.Limits.MaxTrials = 2
-	_, err = BuildParameterInteractionPlan(parent, artifact, sensitivity, definition, []ParameterInteractionPair{{First: "threshold", Second: "window"}})
-	if !errors.Is(err, ErrExperimentTooLarge) {
-		t.Fatalf("budget error=%v, want ErrExperimentTooLarge", err)
-	}
+
+	t.Run("aggregate candles", func(t *testing.T) {
+		bounded := parent
+		bounded.Limits.MaxTotalCandles = 3 * bounded.DatasetCandleCount
+		err := validateParameterInteractionBudgets(4, bounded)
+		if !errors.Is(err, ErrExperimentTooLarge) {
+			t.Fatalf("budget error=%v, want ErrExperimentTooLarge", err)
+		}
+	})
+
+	t.Run("exact boundary accepted", func(t *testing.T) {
+		bounded := parent
+		bounded.Limits.MaxTrials = 4
+		bounded.Limits.MaxTotalCandles = 4 * bounded.DatasetCandleCount
+		if err := validateParameterInteractionBudgets(4, bounded); err != nil {
+			t.Fatalf("exact budget boundary rejected: %v", err)
+		}
+	})
 }
