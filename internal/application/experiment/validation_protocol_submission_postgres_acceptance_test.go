@@ -56,7 +56,7 @@ func TestValidationProtocolSubmissionPostgresAcceptance(t *testing.T) {
 	submissionRequest := ValidationEvaluationSubmissionRequest{
 		ExperimentID: experimentID, ProtocolFingerprint: protocol.Fingerprint,
 		Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
-		Priority: 5, MaxAttempts: 4,
+		MaxAttempts: 4,
 	}
 	first, err := service.SubmitEvaluation(ctx, submissionRequest)
 	if err != nil {
