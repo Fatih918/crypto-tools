@@ -265,29 +265,71 @@ func (r *ExperimentValidationRepository) GetManifest(ctx context.Context, experi
 
 // RecordAttempt stores one immutable terminal outcome. Attempts must be
 // contiguous and are serialized by locking their manifest row.
+// RecordAttempt stores one immutable terminal outcome in its own transaction.
 func (r *ExperimentValidationRepository) RecordAttempt(ctx context.Context, experimentID, evaluationID string, attempt experiment.ValidationEvaluationAttempt) (bool, error) {
 	if r == nil || r.db == nil {
 		return false, errors.New("validation repository is not initialized")
 	}
-	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" || attempt.EvaluationID != evaluationID {
-		return false, ErrInvalidValidationRecord
-	}
-	if err := attempt.Validate(); err != nil {
-		return false, fmt.Errorf("%w: attempt: %v", ErrInvalidValidationRecord, err)
-	}
-	manifest, err := r.GetManifest(ctx, experimentID, evaluationID)
-	if err != nil {
+	if _, err := r.GetManifest(ctx, experimentID, evaluationID); err != nil {
 		return false, err
 	}
-	_ = manifest
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return false, fmt.Errorf("begin validation attempt record: %w", err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
+	created, err := r.RecordAttemptInTx(ctx, tx, experimentID, evaluationID, attempt)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit validation attempt: %w", err)
+	}
+	return created, nil
+}
+
+// NextAttemptNumberInTx locks the immutable manifest row and reserves the next
+// contiguous logical submission number for the caller's transaction.
+func (r *ExperimentValidationRepository) NextAttemptNumberInTx(ctx context.Context, tx pgx.Tx, experimentID, evaluationID string) (int, error) {
+	if r == nil || r.db == nil || tx == nil ||
+		strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
+		strings.TrimSpace(evaluationID) != evaluationID || !strings.HasPrefix(evaluationID, "evaluation_") {
+		return 0, ErrInvalidValidationRecord
+	}
 	var locked string
-	err = tx.QueryRow(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
-        WHERE experiment_id=$1 AND evaluation_id=$2 FOR UPDATE`, experimentID, evaluationID).Scan(&locked)
+	err := tx.QueryRow(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
+		WHERE experiment_id=$1 AND evaluation_id=$2 FOR UPDATE`, experimentID, evaluationID).Scan(&locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrValidationManifestNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("lock validation manifest for next attempt: %w", err)
+	}
+	var next int
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(attempt_number),0)+1
+		FROM cip.experiment_validation_evaluation_attempts
+		WHERE experiment_id=$1 AND evaluation_id=$2`, experimentID, evaluationID).Scan(&next); err != nil {
+		return 0, fmt.Errorf("read next validation attempt number: %w", err)
+	}
+	if next < 1 || next > 1000 {
+		return 0, ErrValidationAttemptSequence
+	}
+	return next, nil
+}
+
+// RecordAttemptInTx appends a verified attempt without committing. It is used
+// to make queue admission and the immutable accepted/failed outcome atomic.
+func (r *ExperimentValidationRepository) RecordAttemptInTx(ctx context.Context, tx pgx.Tx, experimentID, evaluationID string, attempt experiment.ValidationEvaluationAttempt) (bool, error) {
+	if r == nil || r.db == nil || tx == nil ||
+		strings.TrimSpace(experimentID) != experimentID || experimentID == "" || attempt.EvaluationID != evaluationID {
+		return false, ErrInvalidValidationRecord
+	}
+	if err := attempt.Validate(); err != nil {
+		return false, fmt.Errorf("%w: attempt: %v", ErrInvalidValidationRecord, err)
+	}
+	var locked string
+	err := tx.QueryRow(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
+		WHERE experiment_id=$1 AND evaluation_id=$2 FOR UPDATE`, experimentID, evaluationID).Scan(&locked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrValidationManifestNotFound
 	}
@@ -304,35 +346,34 @@ func (r *ExperimentValidationRepository) RecordAttempt(ctx context.Context, expe
 	}
 	digest := validationDigest(canonical)
 	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_validation_evaluation_attempts
-        (experiment_id,evaluation_id,attempt_number,outcome,error_code,occurred_at,attempt_fingerprint,attempt_payload,attempt_sha256)
-        VALUES ($1,$2,$3,$4,NULLIF($5,''),$6,$7,$8::jsonb,$9) ON CONFLICT DO NOTHING`,
+		(experiment_id,evaluation_id,attempt_number,outcome,error_code,job_id,occurred_at,attempt_fingerprint,attempt_payload,attempt_sha256)
+		VALUES ($1,$2,$3,$4,NULLIF($5,''),NULLIF($6,'')::uuid,$7,$8,$9::jsonb,$10) ON CONFLICT DO NOTHING`,
 		experimentID, evaluationID, attempt.AttemptNumber, string(attempt.Outcome), attempt.ErrorCode,
-		attempt.OccurredAt, attempt.Fingerprint, canonical, digest)
+		attempt.JobID, attempt.OccurredAt, attempt.Fingerprint, canonical, digest)
 	if err != nil {
 		return false, fmt.Errorf("insert immutable validation attempt: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		var existing, existingDigest string
-		err := tx.QueryRow(ctx, `SELECT attempt_payload::text,attempt_sha256 FROM cip.experiment_validation_evaluation_attempts
-            WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number=$3 FOR SHARE`,
-			experimentID, evaluationID, attempt.AttemptNumber).Scan(&existing, &existingDigest)
+		var existing, existingDigest, existingJobID string
+		err := tx.QueryRow(ctx, `SELECT attempt_payload::text,attempt_sha256,COALESCE(job_id::text,'')
+			FROM cip.experiment_validation_evaluation_attempts
+			WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number=$3 FOR SHARE`,
+			experimentID, evaluationID, attempt.AttemptNumber).Scan(&existing, &existingDigest, &existingJobID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, ErrValidationRecordConflict
 		}
 		if err != nil {
 			return false, fmt.Errorf("read existing validation attempt: %w", err)
 		}
-		if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical {
+		if validationDigest(existing) != existingDigest || existingDigest != digest ||
+			existing != canonical || existingJobID != attempt.JobID {
 			return false, ErrValidationRecordConflict
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return false, fmt.Errorf("commit attempt replay: %w", err)
 		}
 		return false, nil
 	}
 	var previous int
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(attempt_number),0) FROM cip.experiment_validation_evaluation_attempts
-        WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number < $3`,
+		WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number < $3`,
 		experimentID, evaluationID, attempt.AttemptNumber).Scan(&previous); err != nil {
 		return false, fmt.Errorf("read prior validation attempt: %w", err)
 	}
@@ -352,15 +393,12 @@ func (r *ExperimentValidationRepository) RecordAttempt(ctx context.Context, expe
 	}
 	var later int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_validation_evaluation_attempts
-        WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number > $3`,
+		WHERE experiment_id=$1 AND evaluation_id=$2 AND attempt_number > $3`,
 		experimentID, evaluationID, attempt.AttemptNumber).Scan(&later); err != nil {
 		return false, fmt.Errorf("check later validation attempts: %w", err)
 	}
 	if later != 0 {
 		return false, ErrValidationAttemptSequence
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit validation attempt: %w", err)
 	}
 	return true, nil
 }
@@ -382,7 +420,7 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 		return nil, errors.New("validation repository database does not support row queries")
 	}
 	rows, err := queryDB.Query(ctx,
-		`SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,COALESCE(error_code, ''),occurred_at,attempt_fingerprint
+		`SELECT attempt_number,attempt_payload::text,attempt_sha256,outcome,COALESCE(error_code, ''),COALESCE(job_id::text,''),occurred_at,attempt_fingerprint
          FROM cip.experiment_validation_evaluation_attempts
          WHERE experiment_id=$1 AND evaluation_id=$2 ORDER BY attempt_number`, experimentID, evaluationID)
 	if err != nil {
@@ -394,9 +432,9 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 	var previousAt time.Time
 	for rows.Next() {
 		var number int
-		var payload, digest, outcome, errorCode, fingerprint string
+		var payload, digest, outcome, errorCode, jobID, fingerprint string
 		var occurredAt time.Time
-		if err := rows.Scan(&number, &payload, &digest, &outcome, &errorCode, &occurredAt, &fingerprint); err != nil {
+		if err := rows.Scan(&number, &payload, &digest, &outcome, &errorCode, &jobID, &occurredAt, &fingerprint); err != nil {
 			return nil, fmt.Errorf("scan validation attempt: %w", err)
 		}
 		if validationDigest(payload) != digest {
@@ -407,7 +445,7 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 			return nil, fmt.Errorf("%w: decode attempt: %v", ErrInvalidValidationRecord, err)
 		}
 		if number != expected || attempt.AttemptNumber != number || attempt.EvaluationID != evaluationID ||
-			string(attempt.Outcome) != outcome || attempt.ErrorCode != errorCode ||
+			string(attempt.Outcome) != outcome || attempt.ErrorCode != errorCode || attempt.JobID != jobID ||
 			!attempt.OccurredAt.Equal(occurredAt) || attempt.Fingerprint != fingerprint {
 			return nil, fmt.Errorf("%w: normalized attempt columns differ from payload or history contains a gap", ErrInvalidValidationRecord)
 		}

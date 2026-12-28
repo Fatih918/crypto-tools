@@ -63,3 +63,34 @@ func TestValidationEvaluationAttemptRejectsInvalidOutcomes(t *testing.T) {
 		t.Fatal("noncanonical evaluation ID must fail")
 	}
 }
+
+func TestValidationEvaluationAttemptBindsAcceptedQueueJob(t *testing.T) {
+	at := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	jobID := "123e4567-e89b-12d3-a456-426614174000"
+	first, err := BuildValidationEvaluationAttemptWithJobID("evaluation_example", 1, ValidationAttemptAccepted, at, "", jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := BuildValidationEvaluationAttemptWithJobID("evaluation_example", 1, ValidationAttemptAccepted, at, "", jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Fingerprint != replay.Fingerprint || first.JobID != jobID {
+		t.Fatal("accepted attempt must have stable identity bound to its queue job")
+	}
+	changed, err := BuildValidationEvaluationAttemptWithJobID("evaluation_example", 1, ValidationAttemptAccepted, at, "", "123e4567-e89b-12d3-a456-426614174001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.Fingerprint == first.Fingerprint {
+		t.Fatal("changing the queue job must change the attempt fingerprint")
+	}
+	tampered := first
+	tampered.JobID = "123e4567-e89b-12d3-a456-426614174001"
+	if err := tampered.Validate(); err == nil {
+		t.Fatal("tampered queue job binding must be rejected")
+	}
+	if _, err := BuildValidationEvaluationAttemptWithJobID("evaluation_example", 1, ValidationAttemptFailed, at, "queue_full", jobID); err == nil {
+		t.Fatal("failed queue admission must not carry a job ID")
+	}
+}
