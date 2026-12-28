@@ -37,12 +37,12 @@ func TestValidationSubmissionHandlerCreatesProtocolWithoutClientM13Input(t *test
 	stub := &validationSubmissionStub{
 		protocol: domain.ValidationProtocol{
 			SchemaVersion: 1, Version: domain.ValidationProtocolVersion,
-			BaseInputFingerprint:          strings.Repeat("a", 64),
+			BaseInputFingerprint: strings.Repeat("a", 64),
 			Development:          domain.EvaluationWindow{ID: "development"},
 			Validation:           domain.EvaluationWindow{ID: "validation"},
 			WalkForward:          []domain.WalkForwardEvaluationWindow{{ID: "wf-01"}},
 			FinalTest:            domain.EvaluationWindow{ID: "final_test"},
-			Fingerprint: strings.Repeat("b", 64),
+			Fingerprint:          strings.Repeat("b", 64),
 		},
 		protocolCreated: true,
 	}
@@ -99,7 +99,7 @@ func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing
 	}
 	handler := NewValidationSubmissionHandler(stub)
 	request := httptest.NewRequest(http.MethodPost,
-		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations",
+		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/"+strings.Repeat("a", 64)+"/evaluations",
 		strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","max_attempts":4}`))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
