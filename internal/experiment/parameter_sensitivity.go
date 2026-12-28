@@ -460,3 +460,11 @@ func validSensitivityDigest(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && len(decoded) == sha256.Size && value == strings.ToLower(value)
 }
+
+func canonicalSensitivityDecimal(value *big.Rat) string {
+	formatted, err := formatSensitivityDecimal(value)
+	if err != nil {
+		return ""
+	}
+	return formatted
+}
