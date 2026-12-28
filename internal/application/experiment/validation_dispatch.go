@@ -245,7 +245,7 @@ func (s *ValidationEvaluationDispatchService) Submit(ctx context.Context, reques
 }
 
 func validateValidationEvaluationDispatchRequest(request ValidationEvaluationDispatchRequest) error {
-	if strings.TrimSpace(request.ExperimentID) != request.ExperimentID || request.ExperimentID == "" ||
+	if !canonicalValidationExperimentID(request.ExperimentID) ||
 		strings.TrimSpace(request.EvaluationID) != request.EvaluationID || !strings.HasPrefix(request.EvaluationID, "evaluation_") ||
 		request.CreatedAt.IsZero() || request.CreatedAt.Location() != time.UTC {
 		return fmt.Errorf("%w: canonical experiment/evaluation IDs and explicit UTC creation time are required", ErrInvalidValidationDispatch)
@@ -254,6 +254,24 @@ func validateValidationEvaluationDispatchRequest(request ValidationEvaluationDis
 		return fmt.Errorf("%w: max attempts must be between zero (default) and 100", ErrInvalidValidationDispatch)
 	}
 	return nil
+}
+
+func canonicalValidationExperimentID(value string) bool {
+	if len(value) != 36 || strings.ToLower(value) != value {
+		return false
+	}
+	for i, r := range value {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if r != '-' {
+				return false
+			}
+			continue
+		}
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+			return false
+		}
+	}
+	return true
 }
 
 func validateM13ValidationInput(manifest domain.ValidationEvaluationManifest) error {
