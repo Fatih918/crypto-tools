@@ -9,6 +9,8 @@ import (
  "fmt"
  "reflect"
  "strings"
+ "sync"
+ appBacktest "github.com/Fatih918/crypto-tools/internal/application/backtest"
  "time"
 
  domain "github.com/Fatih918/crypto-tools/internal/experiment"
@@ -227,3 +229,61 @@ func lockSensitivityCandidateRun(ctx context.Context,tx pgx.Tx,experimentID,sens
 func validSensitivityFinalizationRequest(exp,fp,candidate,execution,job,run,worker string,attempt int,at time.Time)bool{
  return exp!=""&&len(fp)==64&&candidate!=""&&execution!=""&&job!=""&&run!=""&&worker!=""&&attempt>=1&&attempt<=100&&!at.IsZero()&&at.Location()==time.UTC
 }
+
+type sensitivityExecutionPipeline interface{Execute(context.Context,string)(appBacktest.ExecutionOutput,error)}
+type ManagedSensitivityCandidateHandler struct{
+ pipeline sensitivityExecutionPipeline
+ start *SensitivityCandidateStartService
+ finalize *SensitivityCandidateFinalizationService
+ now func()time.Time
+ mu sync.Mutex
+ started map[string]SensitivityCandidateStart
+}
+func NewManagedSensitivityCandidateHandler(pipeline sensitivityExecutionPipeline,start *SensitivityCandidateStartService,finalize *SensitivityCandidateFinalizationService)(*ManagedSensitivityCandidateHandler,error){
+ if pipeline==nil||start==nil||finalize==nil{return nil,errors.New("M13 pipeline and candidate lifecycle services are required")}
+ return &ManagedSensitivityCandidateHandler{pipeline:pipeline,start:start,finalize:finalize,now:func()time.Time{return time.Now().UTC()},started:map[string]SensitivityCandidateStart{}},nil
+}
+func NewPostgresManagedSensitivityCandidateHandler(pool *pgxpool.Pool,pipeline sensitivityExecutionPipeline,definitions sensitivityDefinitionResolver)(*ManagedSensitivityCandidateHandler,error){
+ start,err:=NewPostgresSensitivityCandidateStartService(pool,definitions);if err!=nil{return nil,err}
+ finalize,err:=NewSensitivityCandidateFinalizationService(pool);if err!=nil{return nil,err}
+ return NewManagedSensitivityCandidateHandler(pipeline,start,finalize)
+}
+func(h *ManagedSensitivityCandidateHandler)Start(ctx context.Context,job jobs.Job,workerID string)error{
+ ref,err:=parseSensitivityCandidateJob(job);if err!=nil{return permanentTrialJobError("INVALID_SENSITIVITY_CANDIDATE_JOB",err)}
+ if strings.TrimSpace(workerID)==""{return permanentTrialJobError("INVALID_WORKER_ID",errors.New("worker ID is required"))}
+ started,err:=h.start.Start(ctx,SensitivityCandidateStartRequest{ExperimentID:ref.experimentID,SensitivityFingerprint:ref.sensitivityFingerprint,CandidateID:ref.candidateID,JobID:job.ID,WorkerID:workerID,QueueAttempt:job.Attempts,StartedAt:h.timestamp()})
+ if err!=nil{return fmt.Errorf("start candidate execution under active queue lease: %w",err)}
+ if started.BacktestRunID==""||started.JobID!=job.ID||started.QueueAttempt!=job.Attempts{return permanentTrialJobError("INVALID_SENSITIVITY_START_RESULT",errors.New("candidate start returned incomplete or mismatched binding"))}
+ h.mu.Lock();h.started[job.ID]=started;h.mu.Unlock()
+ return nil
+}
+func(h *ManagedSensitivityCandidateHandler)Execute(ctx context.Context,job jobs.Job)(any,error){
+ ref,err:=parseSensitivityCandidateJob(job);if err!=nil{return nil,permanentTrialJobError("INVALID_SENSITIVITY_CANDIDATE_JOB",err)}
+ started,ok:=h.getStarted(job.ID);if !ok{return nil,permanentTrialJobError("SENSITIVITY_CANDIDATE_NOT_STARTED",errors.New("candidate must start under current lease"))}
+ if started.ExperimentID!=ref.experimentID||started.SensitivityFingerprint!=ref.sensitivityFingerprint||started.CandidateID!=ref.candidateID{return nil,permanentTrialJobError("SENSITIVITY_START_BINDING_MISMATCH",errors.New("started candidate differs from queue references"))}
+ output,err:=h.pipeline.Execute(ctx,started.BacktestRunID);if err!=nil{return nil,classifyTrialExecutionError(err)}
+ return output,nil
+}
+func(h *ManagedSensitivityCandidateHandler)FinalizeSuccess(ctx context.Context,job jobs.Job,workerID string,value any)error{
+ ref,err:=parseSensitivityCandidateJob(job);if err!=nil{return permanentTrialJobError("INVALID_SENSITIVITY_CANDIDATE_JOB",err)}
+ started,ok:=h.getStarted(job.ID);if !ok{return errors.New("candidate start binding is missing")}
+ output,ok:=value.(appBacktest.ExecutionOutput);if !ok{return permanentTrialJobError("INVALID_SENSITIVITY_OUTPUT",fmt.Errorf("expected ExecutionOutput, received %T",value))}
+ if output.Simulation.RunID!=started.BacktestRunID{return permanentTrialJobError("SENSITIVITY_OUTPUT_RUN_MISMATCH",errors.New("M13 result run differs from immutable binding"))}
+ err=h.finalize.FinalizeSuccess(ctx,SensitivityCandidateSuccessRequest{ExperimentID:ref.experimentID,SensitivityFingerprint:ref.sensitivityFingerprint,CandidateID:ref.candidateID,ExecutionID:started.ExecutionID,JobID:job.ID,BacktestRunID:started.BacktestRunID,WorkerID:workerID,QueueAttempt:job.Attempts,FinishedAt:h.timestamp(),Simulation:output.Simulation,Metrics:output.Metrics})
+ if err==nil{h.deleteStarted(job.ID)}
+ return err
+}
+func(h *ManagedSensitivityCandidateHandler)FinalizeFailure(ctx context.Context,job jobs.Job,workerID string,failure jobs.JobError,retryDelay time.Duration)(string,error){
+ ref,err:=parseSensitivityCandidateJob(job);if err!=nil{return "",permanentTrialJobError("INVALID_SENSITIVITY_CANDIDATE_JOB",err)}
+ started,ok:=h.getStarted(job.ID);if !ok{return "",errors.New("candidate start binding is missing")}
+ status,err:=h.finalize.FinalizeFailure(ctx,SensitivityCandidateFailureRequest{ExperimentID:ref.experimentID,SensitivityFingerprint:ref.sensitivityFingerprint,CandidateID:ref.candidateID,ExecutionID:started.ExecutionID,JobID:job.ID,BacktestRunID:started.BacktestRunID,WorkerID:workerID,QueueAttempt:job.Attempts,OccurredAt:h.timestamp(),Failure:failure,RetryDelay:retryDelay})
+ if err==nil{h.deleteStarted(job.ID)}
+ return status,err
+}
+func(h *ManagedSensitivityCandidateHandler)FinalizeCancellation(ctx context.Context,job jobs.Job,workerID string)error{
+ status,err:=h.FinalizeFailure(ctx,job,workerID,jobs.JobError{Code:"SENSITIVITY_CANDIDATE_CANCELLED",Message:"candidate execution cancellation requested",Retryable:false},0)
+ if err!=nil{return err};if status!="cancelled"{return fmt.Errorf("candidate cancellation returned status %q, want cancelled",status)};return nil
+}
+func(h *ManagedSensitivityCandidateHandler)getStarted(jobID string)(SensitivityCandidateStart,bool){h.mu.Lock();defer h.mu.Unlock();v,ok:=h.started[jobID];return v,ok}
+func(h *ManagedSensitivityCandidateHandler)deleteStarted(jobID string){h.mu.Lock();defer h.mu.Unlock();delete(h.started,jobID)}
+func(h *ManagedSensitivityCandidateHandler)timestamp()time.Time{if h!=nil&&h.now!=nil{return h.now().UTC()};return time.Now().UTC()}
