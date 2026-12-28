@@ -260,13 +260,13 @@ func createSensitivityLifecycleFixture(t *testing.T, ctx context.Context, pool *
 	minThreshold, maxThreshold := 0.1, 5.0
 	definition := strategy.Definition{
 		Identity: domainBacktest.StrategyIdentity{ID: "cip.test.sensitivity-lifecycle", Version: 1},
-		Name: "Sensitivity Lifecycle Test", Hypothesis: "Exercise immutable candidate execution lifecycle.",
+		Name:     "Sensitivity Lifecycle Test", Hypothesis: "Exercise immutable candidate execution lifecycle.",
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minWindow, Maximum: &maxWindow},
 			{Name: "threshold", Type: strategy.ParameterNumber, Required: true, Minimum: &minThreshold, Maximum: &maxThreshold},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
 		SignalAvailability: "After confirmation.", EntrySemantics: "Next open.",
 		StopSemantics: "Structural.", InvalidationSemantics: "Structure invalidation.",
 		ExitSemantics: "Fixed risk multiple.", UnsupportedBehavior: "Reject unsupported inputs.",
@@ -274,10 +274,10 @@ func createSensitivityLifecycleFixture(t *testing.T, ctx context.Context, pool *
 	}
 	experimentID := submissionUUID(t)
 	input := domainBacktest.BacktestReproducibilityInput{
-		Strategy: domainBacktest.StrategyConfiguration{Identity: definition.Identity, ImplementationID: definition.ImplementationID, Parameters: json.RawMessage(`{}`)},
-		Dataset: domainBacktest.DatasetIdentity{ID: "sensitivity-lifecycle-" + experimentID, ProviderID: "binance", Fingerprint: domainBacktest.FingerprintDataset([]byte(experimentID))},
-		Scopes: []domainBacktest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
-		Range: domainBacktest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)},
+		Strategy:       domainBacktest.StrategyConfiguration{Identity: definition.Identity, ImplementationID: definition.ImplementationID, Parameters: json.RawMessage(`{}`)},
+		Dataset:        domainBacktest.DatasetIdentity{ID: "sensitivity-lifecycle-" + experimentID, ProviderID: "binance", Fingerprint: domainBacktest.FingerprintDataset([]byte(experimentID))},
+		Scopes:         []domainBacktest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
+		Range:          domainBacktest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)},
 		UniversePolicy: "fixed-universe-v1", Execution: domainBacktest.DefaultExecutionPolicy(),
 		Portfolio: domainBacktest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
