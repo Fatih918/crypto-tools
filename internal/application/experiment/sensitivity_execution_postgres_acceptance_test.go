@@ -70,6 +70,37 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 		t.Fatalf("queue-full dispatch result=%+v, want failed attempt 1 without a job", failed)
 	}
 	assertSensitivityAttemptHistory(t, ctx, pool, experimentID, sensitivity, request.CandidateID, 1, "failed", "")
+	// Privileged storage corruption that creates an attempt-number gap must be
+	// detected before another queue admission can be appended.
+	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		DISABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		t.Fatalf("disable append-only trigger for corruption fixture: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_attempts
+		SET attempt_number=2 WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
+		experimentID, sensitivity.Fingerprint, request.CandidateID); err != nil {
+		t.Fatalf("create dispatch attempt gap: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		ENABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		t.Fatalf("restore append-only trigger after corruption fixture: %v", err)
+	}
+	if _, err := dispatch.Submit(ctx, request); !errors.Is(err, database.ErrInvalidSensitivityRecord) {
+		t.Fatalf("corrupt attempt sequence error=%v, want ErrInvalidSensitivityRecord", err)
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		DISABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		t.Fatalf("disable append-only trigger to restore fixture: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_attempts
+		SET attempt_number=1 WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
+		experimentID, sensitivity.Fingerprint, request.CandidateID); err != nil {
+		t.Fatalf("restore contiguous attempt history: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE cip.experiment_parameter_sensitivity_execution_attempts
+		ENABLE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only`); err != nil {
+		t.Fatalf("restore append-only trigger: %v", err)
+	}
 	var failedQueueJobs int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.compute_jobs
 		WHERE job_type=$1 AND correlation_id=$2`, SensitivityCandidateExecuteJobType, experimentID).Scan(&failedQueueJobs); err != nil {
@@ -107,6 +138,24 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 	finalizer, err := NewSensitivityCandidateFinalizationService(pool)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// A worker that does not own the queue lease cannot create a run binding.
+	if _, err := startService.Start(ctx, SensitivityCandidateStartRequest{
+		ExperimentID: experimentID, SensitivityFingerprint: sensitivity.Fingerprint,
+		CandidateID: request.CandidateID, JobID: accepted.Job.ID, WorkerID: "wrong-worker",
+		QueueAttempt: 1, StartedAt: time.Now().UTC(),
+	}); err == nil {
+		t.Fatal("candidate start accepted a worker without the active queue lease")
+	}
+	var prematureBindings int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cip.experiment_parameter_sensitivity_execution_runs
+		WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3`,
+		experimentID, sensitivity.Fingerprint, request.CandidateID).Scan(&prematureBindings); err != nil {
+		t.Fatal(err)
+	}
+	if prematureBindings != 0 {
+		t.Fatalf("invalid lease created %d candidate run bindings, want 0", prematureBindings)
 	}
 
 	// Retry and lease reclaim must reuse the exact same immutable M13 run.
