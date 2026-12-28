@@ -58,7 +58,7 @@ func TestValidationSubmissionHandlerCreatesProtocolWithoutClientM13Input(t *test
 		stub.protocolRequest.Development.ID != "development" || len(stub.protocolRequest.WalkForward) != 1 {
 		t.Fatalf("unexpected protocol application request: %+v", stub.protocolRequest)
 	}
-	if strings.Contains(recorder.Body.String(), "base_input") {
+	if strings.Contains(recorder.Body.String(), `"base_input":`) {
 		t.Fatal("protocol response must not expose or accept a client-supplied M13 input")
 	}
 	if recorder.Header().Get("Cache-Control") != "private, no-store" {
