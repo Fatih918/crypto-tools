@@ -158,7 +158,7 @@ func TestValidationSubmissionHandlerRejectsWrongMethodAndMalformedIdentity(t *te
 func TestValidationSubmissionHandlerMapsServiceUnavailable(t *testing.T) {
 	stub := &validationSubmissionStub{submissionErr: errors.New("database unavailable")}
 	handler := NewValidationSubmissionHandler(stub)
-	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/"+strings.Repeat("a", 64)+"/evaluations"
+	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"validation","window_id":"validation"}`)))
 	if recorder.Code != http.StatusServiceUnavailable {
