@@ -3,6 +3,7 @@ package experiment
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,6 +94,12 @@ func TestValidationEvaluationStartPostgresAcceptance(t *testing.T) {
 	}
 	if first.BacktestRunID == "" || first.ReusedExistingRun {
 		t.Fatalf("first start should create one run: %+v", first)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE cip.experiment_validation_evaluation_runs SET input_fingerprint=$1 WHERE experiment_id=$2 AND evaluation_id=$3", strings.Repeat("0", 64), experimentID, manifest.EvaluationID); err == nil {
+		t.Fatal("immutable validation evaluation-to-run binding accepted an update")
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM cip.experiment_validation_execution_events WHERE experiment_id=$1 AND evaluation_id=$2 AND event_type='started'", experimentID, manifest.EvaluationID); err == nil {
+		t.Fatal("append-only validation execution evidence accepted a delete")
 	}
 
 	// Expire the lease to simulate worker loss. The next worker must reuse the
