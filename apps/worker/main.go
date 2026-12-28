@@ -139,6 +139,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize walk-forward window test managed handler: %w", err)
 	}
+	validationEvaluationHandler, err := appExperiment.NewPostgresManagedValidationEvaluationHandler(pool, executionPipeline)
+	if err != nil {
+		return fmt.Errorf("initialize validation evaluation managed handler: %w", err)
+	}
 
 	evidenceRepository, err := database.NewExperimentPartitionSampleEvidenceRepository(pool)
 	if err != nil {
@@ -173,7 +177,7 @@ func run() error {
 		RetryDelay:        workerConfig.RetryDelay,
 		Observer:          metrics,
 		ManagedHandlers: buildManagedJobHandlers(
-			backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, exportHandler,
+			backtestHandler, experimentHandler, partitionHandler, finalTestHandler, walkForwardWindowTestHandler, validationEvaluationHandler, exportHandler,
 		),
 	})
 	if err != nil {
