@@ -71,3 +71,27 @@ FOR EACH ROW EXECUTE FUNCTION cip.reject_experiment_record_mutation();
 CREATE TRIGGER experiment_parameter_sensitivity_execution_events_append_only
 BEFORE UPDATE OR DELETE ON cip.experiment_parameter_sensitivity_execution_events
 FOR EACH ROW EXECUTE FUNCTION cip.reject_experiment_record_mutation();
+
+CREATE TABLE cip.experiment_parameter_sensitivity_execution_attempts (
+    experiment_id UUID NOT NULL,
+    sensitivity_fingerprint CHAR(64) NOT NULL,
+    candidate_id TEXT NOT NULL,
+    attempt_number INTEGER NOT NULL CHECK (attempt_number BETWEEN 1 AND 1000),
+    outcome TEXT NOT NULL CHECK (outcome IN ('accepted','failed')),
+    job_id UUID,
+    error_code TEXT,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    attempt_payload JSONB NOT NULL,
+    attempt_sha256 CHAR(64) NOT NULL CHECK (attempt_sha256 ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY (experiment_id,sensitivity_fingerprint,candidate_id,attempt_number),
+    UNIQUE (job_id),
+    FOREIGN KEY (experiment_id,sensitivity_fingerprint,candidate_id)
+        REFERENCES cip.experiment_parameter_sensitivity_execution_manifests(experiment_id,sensitivity_fingerprint,candidate_id)
+        ON DELETE RESTRICT,
+    CHECK ((outcome='accepted' AND job_id IS NOT NULL AND error_code IS NULL)
+        OR (outcome='failed' AND job_id IS NULL AND error_code IS NOT NULL AND length(error_code) BETWEEN 1 AND 200))
+);
+
+CREATE TRIGGER experiment_parameter_sensitivity_execution_attempts_append_only
+BEFORE UPDATE OR DELETE ON cip.experiment_parameter_sensitivity_execution_attempts
+FOR EACH ROW EXECUTE FUNCTION cip.reject_experiment_record_mutation();
