@@ -353,11 +353,26 @@ func (p ParameterSensitivityPlan) InputForCandidate(parent Plan, ordinal int) (b
 			return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate %d ID mismatch", ErrInvalidExperiment, index)
 		}
 	}
+	var sourceTrial *Trial
+	for index := range parent.Trials {
+		if parent.Trials[index].Ordinal == p.Baseline.TrialOrdinal {
+			sourceTrial = &parent.Trials[index]
+			break
+		}
+	}
+	if sourceTrial == nil || sourceTrial.ID != p.Baseline.TrialID ||
+		sourceTrial.ParameterFingerprint != p.Baseline.ParameterFingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity baseline trial binding mismatch", ErrInvalidExperiment)
+	}
 	baseline, err := parent.InputForTrial(p.Baseline.TrialOrdinal)
 	if err != nil {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: reconstruct sensitivity baseline: %v", ErrInvalidExperiment, err)
 	}
 	baseline.Range = p.ValidationRange
+	baselineFingerprint, err := backtest.FingerprintBacktestInput(baseline)
+	if err != nil || baselineFingerprint != p.Baseline.InputFingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity baseline validation input fingerprint mismatch", ErrInvalidExperiment)
+	}
 	candidate := p.Candidates[ordinal]
 	input, err := cloneBacktestInput(baseline)
 	if err != nil {
