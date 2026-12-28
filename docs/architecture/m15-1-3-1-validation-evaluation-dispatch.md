@@ -26,7 +26,7 @@ The service locks the immutable manifest row to serialize logical submission att
 - accepted replay returns the already-bound job and does not create another attempt or queue item;
 - a later submission is permitted only after a prior admission attempt was recorded as failed.
 
-Migration `000028_bind_validation_attempts_to_queue_jobs` adds a restrictive foreign key and unique index for non-null job references. The job ID participates in the attempt fingerprint and is cross-checked on integrity reads. Historical M15.1.2 accepted records without job references remain readable but cannot be silently dispatched again.
+Migration `000028_bind_validation_attempts_to_queue_jobs` adds a nullable UUID job reference and unique index for non-null references. The reference is intentionally not a foreign key: queue retention/reset must not mutate or delete immutable audit history. The job ID participates in the attempt fingerprint and is cross-checked on integrity reads. Historical M15.1.2 accepted records without job references remain readable but cannot be silently dispatched again.
 
 ## Scope boundary
 
