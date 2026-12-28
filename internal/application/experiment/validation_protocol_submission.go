@@ -132,6 +132,9 @@ func (s *ValidationProtocolSubmissionService) CreateManifest(ctx context.Context
 	if err != nil {
 		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("%w: derive evaluation manifest: %v", ErrInvalidValidationDispatch, err)
 	}
+	if err := validateM13ValidationInput(manifest); err != nil {
+		return domain.ValidationEvaluationManifest{}, false, err
+	}
 	created, err := s.records.StoreManifest(ctx, request.ExperimentID, protocol.Fingerprint, manifest, s.now().UTC())
 	if err != nil {
 		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("persist immutable evaluation manifest: %w", err)
