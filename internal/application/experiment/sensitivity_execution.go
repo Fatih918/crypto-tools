@@ -143,6 +143,9 @@ func (s *SensitivityCandidateDispatchService) Submit(ctx context.Context, req Se
 			rows.Close()
 			return SensitivityCandidateDispatch{}, err
 		}
+		if p.n != len(history)+1 {
+			return SensitivityCandidateDispatch{}, fmt.Errorf("%w: dispatch attempt history is not contiguous", database.ErrInvalidSensitivityRecord)
+		}
 		sum := sha256.Sum256([]byte(p.payload))
 		if hex.EncodeToString(sum[:]) != p.digest {
 			return SensitivityCandidateDispatch{}, fmt.Errorf("%w: dispatch attempt digest mismatch", database.ErrInvalidSensitivityRecord)
@@ -154,6 +157,10 @@ func (s *SensitivityCandidateDispatchService) Submit(ctx context.Context, req Se
 		number, ok := decoded["attempt_number"].(float64)
 		if !ok || int(number) != p.n || decoded["outcome"] != p.outcome || decoded["job_id"] != p.job {
 			return SensitivityCandidateDispatch{}, fmt.Errorf("%w: dispatch attempt columns differ from payload", database.ErrInvalidSensitivityRecord)
+		}
+		if (p.outcome == "accepted" && p.job == "") || (p.outcome == "failed" && p.job != "") ||
+			(p.outcome != "accepted" && p.outcome != "failed") {
+			return SensitivityCandidateDispatch{}, fmt.Errorf("%w: dispatch attempt outcome/job binding is invalid", database.ErrInvalidSensitivityRecord)
 		}
 		history = append(history, p)
 	}
@@ -316,6 +323,9 @@ func (s *SensitivityCandidateStartService) Start(ctx context.Context, req Sensit
 	}
 	if err := domainBacktest.ValidateBacktestEngineVersion(manifest.Input.EngineVersion); err != nil {
 		return SensitivityCandidateStart{}, err
+	}
+	if err := domainBacktest.ValidateCarryMarketSupport(manifest.Input.Scopes, manifest.Input.Portfolio); err != nil {
+		return SensitivityCandidateStart{}, fmt.Errorf("%w: M13 carry-market support: %v", ErrInvalidSensitivityExecution, err)
 	}
 	inputFP, err := domainBacktest.FingerprintBacktestInput(manifest.Input)
 	if err != nil || inputFP != manifest.InputFingerprint {

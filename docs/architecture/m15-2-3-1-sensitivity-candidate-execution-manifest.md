@@ -73,4 +73,4 @@ The request body is empty or contains only `max_attempts` (bounded to 100). Expe
 
 A newly admitted job returns HTTP 202; an identical accepted replay returns HTTP 200 with the original queue job reference. Queue saturation returns HTTP 429. Responses are marked `private, no-store`.
 
-This endpoint does not establish end-to-end acceptance by itself. PostgreSQL tests must still prove queue idempotency and rollback behavior, and managed-worker acceptance must prove lease reclaim and every terminal lifecycle path before M15.2.3 is complete.
+PostgreSQL acceptance is being extended in PR #259. Its lifecycle fixture uses real immutable M14 selection evidence and persisted M15 sensitivity artifacts, then exercises queue-full rollback, accepted replay, lease ownership, retry/reclaim, success, permanent failure, cancellation, and the validation-only M13 input range. These checks must pass on the exact PR head before M15.2.3 can be closed.
