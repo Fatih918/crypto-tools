@@ -10,8 +10,8 @@ import (
 
 	app "github.com/Fatih918/crypto-tools/internal/application/experiment"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
-	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
+	"github.com/Fatih918/crypto-tools/internal/platform/database"
 )
 
 type validationProtocolSubmitter interface {
@@ -35,16 +35,16 @@ type createValidationProtocolRequest struct {
 }
 
 type createValidationProtocolResponse struct {
-	ExperimentID          string                                `json:"experiment_id"`
-	SchemaVersion         int                                   `json:"schema_version"`
-	Version               string                                `json:"version"`
-	BaseInputFingerprint  string                                `json:"base_input_fingerprint"`
-	Development           domain.EvaluationWindow               `json:"development"`
-	Validation            domain.EvaluationWindow               `json:"validation"`
-	WalkForward           []domain.WalkForwardEvaluationWindow  `json:"walk_forward"`
-	FinalTest             domain.EvaluationWindow               `json:"final_test"`
-	ProtocolFingerprint   string                                `json:"protocol_fingerprint"`
-	Created               bool                                  `json:"created"`
+	ExperimentID         string                                `json:"experiment_id"`
+	SchemaVersion        int                                   `json:"schema_version"`
+	Version              string                                `json:"version"`
+	BaseInputFingerprint string                                `json:"base_input_fingerprint"`
+	Development          domain.EvaluationWindow               `json:"development"`
+	Validation           domain.EvaluationWindow               `json:"validation"`
+	WalkForward          []domain.WalkForwardEvaluationWindow  `json:"walk_forward"`
+	FinalTest            domain.EvaluationWindow               `json:"final_test"`
+	ProtocolFingerprint  string                                `json:"protocol_fingerprint"`
+	Created              bool                                  `json:"created"`
 }
 
 type submitValidationEvaluationRequest struct {
@@ -55,18 +55,18 @@ type submitValidationEvaluationRequest struct {
 }
 
 type submitValidationEvaluationResponse struct {
-	ExperimentID        string                      `json:"experiment_id"`
-	EvaluationID        string                      `json:"evaluation_id"`
-	ProtocolFingerprint string                      `json:"protocol_fingerprint"`
-	ManifestFingerprint string                      `json:"manifest_fingerprint"`
-	InputFingerprint    string                      `json:"input_fingerprint"`
+	ExperimentID         string                      `json:"experiment_id"`
+	EvaluationID         string                      `json:"evaluation_id"`
+	ProtocolFingerprint  string                      `json:"protocol_fingerprint"`
+	ManifestFingerprint  string                      `json:"manifest_fingerprint"`
+	InputFingerprint     string                      `json:"input_fingerprint"`
 	ParameterFingerprint string                     `json:"parameter_fingerprint"`
-	Role                domain.ValidationWindowRole `json:"role"`
-	WindowID            string                      `json:"window_id"`
-	QueueJobID          string                      `json:"queue_job_id"`
-	QueueStatus         string                      `json:"queue_status"`
-	AttemptNumber       int                         `json:"attempt_number"`
-	Created             bool                        `json:"created"`
+	Role                 domain.ValidationWindowRole `json:"role"`
+	WindowID             string                      `json:"window_id"`
+	QueueJobID           string                      `json:"queue_job_id"`
+	QueueStatus          string                      `json:"queue_status"`
+	AttemptNumber        int                         `json:"attempt_number"`
+	Created              bool                        `json:"created"`
 }
 
 // ValidationSubmissionHandler exposes strict DTOs. The protocol base input is
