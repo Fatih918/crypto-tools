@@ -23,7 +23,6 @@ The response contains protocol identity, base-input fingerprint, and declared wi
 The strict request DTO accepts only:
 - `role`
 - `window_id`
-- optional bounded `priority`
 - optional bounded `max_attempts`
 
 The application integrity-reads the persisted protocol, derives the evaluation manifest from the declared role/window, persists that immutable manifest, and calls the M15.1.3.1 dispatch service. Queue admission remains reference-only and atomic with its accepted attempt record. The API never accepts or constructs a client-supplied M13 input, range, run ID, metrics, or queue payload.
