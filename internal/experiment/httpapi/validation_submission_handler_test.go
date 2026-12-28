@@ -14,18 +14,27 @@ import (
 )
 
 type validationSubmissionStub struct {
-	protocolRequest   app.ValidationProtocolCreateRequest
+	protocolRequest  app.ValidationProtocolCreateRequest
+	manifestRequest  app.ValidationManifestCreateRequest
 	evaluationRequest app.ValidationEvaluationSubmissionRequest
-	protocol          domain.ValidationProtocol
-	protocolCreated   bool
-	submission        app.ValidationEvaluationSubmission
-	protocolErr       error
-	submissionErr     error
+	protocol         domain.ValidationProtocol
+	protocolCreated  bool
+	manifest         domain.ValidationEvaluationManifest
+	manifestCreated  bool
+	submission       app.ValidationEvaluationSubmission
+	protocolErr      error
+	manifestErr      error
+	submissionErr    error
 }
 
 func (s *validationSubmissionStub) CreateProtocol(_ context.Context, request app.ValidationProtocolCreateRequest) (domain.ValidationProtocol, bool, error) {
 	s.protocolRequest = request
 	return s.protocol, s.protocolCreated, s.protocolErr
+}
+
+func (s *validationSubmissionStub) CreateManifest(_ context.Context, request app.ValidationManifestCreateRequest) (domain.ValidationEvaluationManifest, bool, error) {
+	s.manifestRequest = request
+	return s.manifest, s.manifestCreated, s.manifestErr
 }
 
 func (s *validationSubmissionStub) SubmitEvaluation(_ context.Context, request app.ValidationEvaluationSubmissionRequest) (app.ValidationEvaluationSubmission, error) {
@@ -82,7 +91,43 @@ func TestValidationSubmissionHandlerRejectsClientControlledM13InputAndUnknownFie
 	}
 }
 
-func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing.T) {
+func TestValidationSubmissionHandlerCreatesManifestFromRoleAndWindowOnly(t *testing.T) {
+	stub := &validationSubmissionStub{
+		manifest: domain.ValidationEvaluationManifest{
+			EvaluationID: "evaluation_example", ProtocolFingerprint: strings.Repeat("a", 64),
+			Fingerprint: strings.Repeat("b", 64), InputFingerprint: strings.Repeat("c", 64),
+			ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
+		},
+		manifestCreated: true,
+	}
+	handler := NewValidationSubmissionHandler(stub)
+	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/manifests"
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01"}`))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if stub.manifestRequest.Role != domain.ValidationRoleWalkForwardTest || stub.manifestRequest.WindowID != "wf-01" {
+		t.Fatalf("unexpected manifest derivation request: %+v", stub.manifestRequest)
+	}
+	if strings.Contains(recorder.Body.String(), `"input":`) || !strings.Contains(recorder.Body.String(), "evaluation_example") {
+		t.Fatalf("manifest response must expose fingerprints and identity, not M13 input: %s", recorder.Body.String())
+	}
+}
+
+func TestValidationSubmissionHandlerRejectsManifestInputOverride(t *testing.T) {
+	handler := NewValidationSubmissionHandler(&validationSubmissionStub{})
+	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/manifests"
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","input":{"range":{}}}`))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status=%d, want 400", recorder.Code)
+	}
+}
+
+func TestValidationSubmissionHandlerSubmitsPersistedEvaluationReference(t *testing.T) {
 	stub := &validationSubmissionStub{
 		submission: app.ValidationEvaluationSubmission{
 			Manifest: domain.ValidationEvaluationManifest{
@@ -91,27 +136,25 @@ func TestValidationSubmissionHandlerSubmitsOnlyRoleAndWindowReference(t *testing
 				ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
 			},
 			Dispatch: app.ValidationEvaluationDispatch{
-				Job:     jobs.Job{ID: "queue-job-id", Status: "queued"},
+				Job: jobs.Job{ID: "queue-job-id", Status: "queued"},
 				Attempt: domain.ValidationEvaluationAttempt{AttemptNumber: 1},
 			},
 			Created: true,
 		},
 	}
 	handler := NewValidationSubmissionHandler(stub)
-	request := httptest.NewRequest(http.MethodPost,
-		"/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/"+strings.Repeat("a", 64)+"/evaluations",
-		strings.NewReader(`{"role":"walk_forward_test","window_id":"wf-01","max_attempts":4}`))
+	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example","max_attempts":4}`))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
-	if stub.evaluationRequest.Role != domain.ValidationRoleWalkForwardTest ||
-		stub.evaluationRequest.WindowID != "wf-01" ||
+	if stub.evaluationRequest.EvaluationID != "evaluation_example" || stub.evaluationRequest.ProtocolFingerprint != strings.Repeat("a", 64) ||
 		stub.evaluationRequest.MaxAttempts != 4 {
 		t.Fatalf("unexpected evaluation request: %+v", stub.evaluationRequest)
 	}
-	if strings.Contains(recorder.Body.String(), "input\":") || !strings.Contains(recorder.Body.String(), "queue-job-id") {
+	if strings.Contains(recorder.Body.String(), `"input":`) || !strings.Contains(recorder.Body.String(), "queue-job-id") {
 		t.Fatalf("response must expose references, not M13 input: %s", recorder.Body.String())
 	}
 }
@@ -120,7 +163,7 @@ func TestValidationSubmissionHandlerMapsQueueFullAndRejectsQuery(t *testing.T) {
 	stub := &validationSubmissionStub{submissionErr: jobs.ErrQueueFull}
 	handler := NewValidationSubmissionHandler(stub)
 	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
-	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"validation","window_id":"validation"}`))
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`))
 	request.URL.RawQuery = "override=true"
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
@@ -128,7 +171,7 @@ func TestValidationSubmissionHandlerMapsQueueFullAndRejectsQuery(t *testing.T) {
 		t.Fatalf("unexpected query status=%d", recorder.Code)
 	}
 
-	request = httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"validation","window_id":"validation"}`))
+	request = httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`))
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusTooManyRequests {
@@ -144,6 +187,7 @@ func TestValidationSubmissionHandlerRejectsWrongMethodAndMalformedIdentity(t *te
 	}{
 		{http.MethodGet, "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols", http.StatusMethodNotAllowed},
 		{http.MethodPost, "/api/v1/experiments/not-a-uuid/validation-protocols", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/bad/manifests", http.StatusNotFound},
 		{http.MethodPost, "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/bad/evaluations", http.StatusNotFound},
 	}
 	for _, tc := range cases {
@@ -160,7 +204,7 @@ func TestValidationSubmissionHandlerMapsServiceUnavailable(t *testing.T) {
 	handler := NewValidationSubmissionHandler(stub)
 	path := "/api/v1/experiments/123e4567-e89b-12d3-a456-426614174000/validation-protocols/" + strings.Repeat("a", 64) + "/evaluations"
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"role":"validation","window_id":"validation"}`)))
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`)))
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status=%d, want 503", recorder.Code)
 	}
