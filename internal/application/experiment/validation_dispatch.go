@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	domain "github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
