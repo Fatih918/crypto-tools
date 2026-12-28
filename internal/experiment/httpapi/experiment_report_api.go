@@ -7,7 +7,7 @@ import (
 
 // NewExperimentReportAPI dispatches experiment report and assembly paths to their
 // dedicated handlers without registering overlapping ServeMux patterns.
-// comparisonReports optionally supplies JSON, XLSX, and assembly handlers.
+// comparisonReports optionally supplies JSON, XLSX, assembly, and validation submission handlers.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
 	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission http.Handler
 	if len(comparisonReports) > 0 {
