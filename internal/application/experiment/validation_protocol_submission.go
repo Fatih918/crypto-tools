@@ -19,6 +19,7 @@ type validationProtocolStore interface {
 	StoreProtocol(context.Context, string, domain.ValidationProtocol, time.Time) (bool, error)
 	GetProtocol(context.Context, string, string) (domain.ValidationProtocol, error)
 	StoreManifest(context.Context, string, string, domain.ValidationEvaluationManifest, time.Time) (bool, error)
+	GetManifest(context.Context, string, string) (domain.ValidationEvaluationManifest, error)
 }
 
 type ValidationProtocolCreateRequest struct {
@@ -29,11 +30,17 @@ type ValidationProtocolCreateRequest struct {
 	FinalTest    domain.EvaluationWindow
 }
 
-type ValidationEvaluationSubmissionRequest struct {
+type ValidationManifestCreateRequest struct {
 	ExperimentID        string
 	ProtocolFingerprint string
 	Role                domain.ValidationWindowRole
 	WindowID            string
+}
+
+type ValidationEvaluationSubmissionRequest struct {
+	ExperimentID        string
+	ProtocolFingerprint string
+	EvaluationID        string
 	MaxAttempts         int
 }
 
@@ -99,38 +106,61 @@ func (s *ValidationProtocolSubmissionService) CreateProtocol(ctx context.Context
 	if err != nil {
 		return domain.ValidationProtocol{}, false, err
 	}
-	createdAt := s.now().UTC()
-	created, err := s.records.StoreProtocol(ctx, request.ExperimentID, protocol, createdAt)
+	created, err := s.records.StoreProtocol(ctx, request.ExperimentID, protocol, s.now().UTC())
 	if err != nil {
 		return domain.ValidationProtocol{}, false, fmt.Errorf("persist immutable validation protocol: %w", err)
 	}
 	return protocol, created, nil
 }
 
-// SubmitEvaluation derives and persists a manifest from the integrity-verified
-// protocol before asking the existing dispatch service to atomically admit work.
-// A queue-admission failure leaves a replayable immutable manifest and a
-// durable failed attempt; retrying the same request is safe.
+// CreateManifest resolves the integrity-verified protocol and derives the
+// complete evaluation manifest from one declared role/window. No M13 input or
+// evaluation range is accepted from the caller.
+func (s *ValidationProtocolSubmissionService) CreateManifest(ctx context.Context, request ValidationManifestCreateRequest) (domain.ValidationEvaluationManifest, bool, error) {
+	if s == nil || s.records == nil {
+		return domain.ValidationEvaluationManifest{}, false, errors.New("validation protocol submission service is not initialized")
+	}
+	if !canonicalValidationExperimentID(request.ExperimentID) || !isCanonicalValidationFingerprint(request.ProtocolFingerprint) {
+		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("%w: canonical experiment ID and protocol fingerprint are required", ErrInvalidValidationDispatch)
+	}
+	protocol, err := s.records.GetProtocol(ctx, request.ExperimentID, request.ProtocolFingerprint)
+	if err != nil {
+		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("resolve immutable validation protocol: %w", err)
+	}
+	manifest, err := domain.BuildValidationEvaluationManifest(protocol, request.Role, request.WindowID)
+	if err != nil {
+		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("%w: derive evaluation manifest: %v", ErrInvalidValidationDispatch, err)
+	}
+	created, err := s.records.StoreManifest(ctx, request.ExperimentID, protocol.Fingerprint, manifest, s.now().UTC())
+	if err != nil {
+		return domain.ValidationEvaluationManifest{}, false, fmt.Errorf("persist immutable evaluation manifest: %w", err)
+	}
+	return manifest, created, nil
+}
+
+// SubmitEvaluation dispatches an already-persisted manifest. It verifies the
+// manifest belongs to the protocol named by the route before atomic queue
+// admission. Accepted replays return the original job.
 func (s *ValidationProtocolSubmissionService) SubmitEvaluation(ctx context.Context, request ValidationEvaluationSubmissionRequest) (ValidationEvaluationSubmission, error) {
 	if s == nil || s.records == nil || s.dispatch == nil {
 		return ValidationEvaluationSubmission{}, errors.New("validation protocol submission service is not initialized")
 	}
-	if !canonicalValidationExperimentID(request.ExperimentID) || !isCanonicalValidationFingerprint(request.ProtocolFingerprint) {
-		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: canonical experiment ID and protocol fingerprint are required", ErrInvalidValidationDispatch)
+	if !canonicalValidationExperimentID(request.ExperimentID) || !isCanonicalValidationFingerprint(request.ProtocolFingerprint) ||
+		request.EvaluationID == "" || request.EvaluationID != strings.TrimSpace(request.EvaluationID) || !strings.HasPrefix(request.EvaluationID, "evaluation_") {
+		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: canonical experiment, protocol and evaluation references are required", ErrInvalidValidationDispatch)
 	}
 	if request.MaxAttempts < 0 || request.MaxAttempts > 100 {
 		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: max attempts must be between zero and 100", ErrInvalidValidationDispatch)
 	}
-	protocol, err := s.records.GetProtocol(ctx, request.ExperimentID, request.ProtocolFingerprint)
+	manifest, err := s.records.GetManifest(ctx, request.ExperimentID, request.EvaluationID)
 	if err != nil {
-		return ValidationEvaluationSubmission{}, fmt.Errorf("resolve immutable validation protocol: %w", err)
+		return ValidationEvaluationSubmission{}, fmt.Errorf("resolve persisted validation evaluation manifest: %w", err)
 	}
-	manifest, err := domain.BuildValidationEvaluationManifest(protocol, request.Role, request.WindowID)
-	if err != nil {
-		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: derive evaluation manifest: %v", ErrInvalidValidationDispatch, err)
+	if manifest.ProtocolFingerprint != request.ProtocolFingerprint {
+		return ValidationEvaluationSubmission{}, fmt.Errorf("%w: evaluation manifest belongs to a different protocol", ErrInvalidValidationDispatch)
 	}
-	if _, err := s.records.StoreManifest(ctx, request.ExperimentID, protocol.Fingerprint, manifest, s.now().UTC()); err != nil {
-		return ValidationEvaluationSubmission{}, fmt.Errorf("persist immutable evaluation manifest: %w", err)
+	if err := validateM13ValidationInput(manifest); err != nil {
+		return ValidationEvaluationSubmission{}, err
 	}
 	dispatch, err := s.dispatch.Submit(ctx, ValidationEvaluationDispatchRequest{
 		ExperimentID: request.ExperimentID, EvaluationID: manifest.EvaluationID,
