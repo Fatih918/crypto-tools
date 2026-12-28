@@ -25,7 +25,7 @@ The strict request DTO accepts only:
 - `window_id`
 - optional bounded `max_attempts`
 
-The application integrity-reads the persisted protocol, derives the evaluation manifest from the declared role/window, persists that immutable manifest, and calls the M15.1.3.1 dispatch service. Queue admission remains reference-only and atomic with its accepted attempt record. The API never accepts or constructs a client-supplied M13 input, range, run ID, metrics, or queue payload.
+The application integrity-reads the persisted protocol, derives the evaluation manifest from the declared role/window, persists that immutable manifest, and calls the M15.1.3.1 dispatch service. Queue admission remains reference-only and atomic with its accepted attempt record. Admission timestamps are canonicalized to PostgreSQL microsecond precision before the immutable attempt payload and normalized timestamp column are written. The API never accepts or constructs a client-supplied M13 input, range, run ID, metrics, or queue payload.
 
 A manifest is persisted before queue admission. This is intentionally retry-safe rather than one large transaction: if queue admission fails, the immutable manifest remains available and the dispatch service records the failed admission attempt. Retrying the same endpoint derives the same evaluation identity and may create the next explicit queue-admission attempt; an already accepted evaluation replays its original queue job.
 
