@@ -33,7 +33,7 @@ A manifest is persisted before queue admission. This is intentionally retry-safe
 ## Trust boundaries and validation
 
 - Experiment IDs and protocol fingerprints must be canonical.
-- Unknown JSON fields, trailing JSON values, query parameters, and oversized bodies are rejected.
+- Unknown JSON fields, trailing JSON values, query parameters, and oversized bodies are rejected (protocol bodies are capped at 512 KiB; evaluation bodies at 8 KiB).
 - Protocol creation derives all M13 assumptions from the immutable parent experiment plan.
 - Evaluation submission reads the protocol through the repository's digest, normalized-column, domain-fingerprint, and parent-plan integrity checks.
 - The manifest builder selects only a protocol-declared role/window and narrows only the evaluation range.
