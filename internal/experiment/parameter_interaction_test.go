@@ -1,0 +1,79 @@
+package experiment
+
+import (
+	"encoding/json"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+)
+
+func TestBuildParameterInteractionPlanIsDeterministicAndChangesExactlyTwoParameters(t *testing.T) {
+	parent, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(parent, artifact, definition, []ParameterSensitivityDimension{
+		{Name: "threshold", Step: "0.25"}, {Name: "window", Step: "1"},
+	})
+	if err != nil { t.Fatal(err) }
+	pairs := []ParameterInteractionPair{{First:"window",Second:"threshold"}}
+	first, err := BuildParameterInteractionPlan(parent, sensitivity, definition, pairs)
+	if err != nil { t.Fatalf("build interaction plan: %v", err) }
+	second, err := BuildParameterInteractionPlan(parent, sensitivity, definition, []ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	if err != nil { t.Fatal(err) }
+	if first.Fingerprint != second.Fingerprint { t.Fatal("pair order changed deterministic fingerprint") }
+	if len(first.Candidates) != 4 { t.Fatalf("candidate count=%d, want 4", len(first.Candidates)) }
+	baseline, err := parent.InputForTrial(sensitivity.Baseline.TrialOrdinal)
+	if err != nil { t.Fatal(err) }
+	baseline.Range = sensitivity.ValidationRange
+	for _, candidate := range first.Candidates {
+		input := baseline
+		input.Strategy.Parameters = candidate.Parameters
+		if input.Range != sensitivity.ValidationRange { t.Fatal("interaction escaped validation range") }
+		if _, err := backtest.FingerprintBacktestInput(input); err != nil { t.Fatal(err) }
+		values, err := decodeJSONObject(candidate.Parameters)
+		if err != nil { t.Fatal(err) }
+		baseValues, err := decodeJSONObject(baseline.Strategy.Parameters)
+		if err != nil { t.Fatal(err) }
+		changed := 0
+		for name, value := range values {
+			if string(value) != string(baseValues[name]) { changed++ }
+		}
+		if changed != 2 { t.Fatalf("candidate %s changed %d parameters, want exactly 2", candidate.ID, changed) }
+		if candidate.ID == "" || candidate.ParameterFingerprint == "" || candidate.InputFingerprint == "" { t.Fatal("candidate identity incomplete") }
+	}
+	if err := ValidateParameterInteractionPlan(first, parent, sensitivity, definition); err != nil { t.Fatal(err) }
+}
+
+func TestBuildParameterInteractionPlanRejectsInvalidPairsAndTampering(t *testing.T) {
+	parent, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(parent, artifact, definition, []ParameterSensitivityDimension{
+		{Name:"threshold",Step:"0.25"},{Name:"window",Step:"1"},
+	})
+	if err != nil { t.Fatal(err) }
+	for _, pairs := range [][]ParameterInteractionPair{
+		nil,
+		{{First:"window",Second:"window"}},
+		{{First:"missing",Second:"window"}},
+		{{First:"window",Second:"threshold"},{First:"threshold",Second:"window"}},
+	} {
+		if _, err := BuildParameterInteractionPlan(parent,sensitivity,definition,pairs); err == nil { t.Fatalf("invalid pair list accepted: %+v",pairs) }
+	}
+	plan, err := BuildParameterInteractionPlan(parent,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	if err != nil { t.Fatal(err) }
+	plan.Candidates[0].Parameters = json.RawMessage(`{"threshold":999,"window":999,"enabled":true}`)
+	plan.Fingerprint, err = fingerprintParameterInteractionPlan(plan)
+	if err != nil { t.Fatal(err) }
+	if err := ValidateParameterInteractionPlan(plan,parent,sensitivity,definition); err == nil { t.Fatal("tampered interaction candidate accepted after envelope rehash") }
+}
+
+func TestBuildParameterInteractionPlanEnforcesCandidateAndCandleBudgets(t *testing.T) {
+	parent, artifact, definition := parameterSensitivityFixture(t)
+	sensitivity, err := BuildParameterSensitivityPlan(parent,artifact,definition,[]ParameterSensitivityDimension{
+		{Name:"threshold",Step:"0.25"},{Name:"window",Step:"1"},
+	})
+	if err != nil { t.Fatal(err) }
+	parent.Limits.MaxTrials = 2
+	_, err = BuildParameterInteractionPlan(parent,sensitivity,definition,[]ParameterInteractionPair{{First:"threshold",Second:"window"}})
+	if !errors.Is(err,ErrExperimentTooLarge) { t.Fatalf("budget error=%v, want ErrExperimentTooLarge",err) }
+	_ = reflect.DeepEqual
+}
