@@ -168,7 +168,7 @@ func BuildParameterInteractionPlan(parent Plan, artifact SelectionArtifact, sens
 					ID: "interaction_" + hex.EncodeToString(sum[:16]), Ordinal: ordinal,
 					FirstParameter: pair.First, FirstDirection: firstDirection,
 					SecondParameter: pair.Second, SecondDirection: secondDirection,
-					Parameters: append(json.RawMessage(nil), normalized...),
+					Parameters:           append(json.RawMessage(nil), normalized...),
 					ParameterFingerprint: parameterFP, InputFingerprint: inputFP,
 				})
 				if len(result.Candidates) > MaxParameterInteractionCandidates {
