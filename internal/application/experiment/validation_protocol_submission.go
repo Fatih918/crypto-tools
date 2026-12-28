@@ -7,7 +7,6 @@ import (
 	"time"
 
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
-	"github.com/Fatih918/crypto-tools/internal/jobs"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -156,4 +155,3 @@ func isCanonicalValidationFingerprint(value string) bool {
 	return true
 }
 
-var _ = jobs.DefaultMaxPendingJobs
