@@ -131,7 +131,7 @@ func TestValidationSubmissionHandlerSubmitsPersistedEvaluationReference(t *testi
 	stub := &validationSubmissionStub{
 		submission: app.ValidationEvaluationSubmission{
 			Manifest: domain.ValidationEvaluationManifest{
-				EvaluationID: "evaluation_example", ProtocolFingerprint: strings.Repeat("a", 64),
+				EvaluationID: "evaluation_" + strings.Repeat("e", 64), ProtocolFingerprint: strings.Repeat("a", 64),
 				Fingerprint: strings.Repeat("b", 64), InputFingerprint: strings.Repeat("c", 64),
 				ParameterFingerprint: strings.Repeat("d", 64), Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
 			},
@@ -172,7 +172,7 @@ func TestValidationSubmissionHandlerMapsQueueFullAndRejectsQuery(t *testing.T) {
 		t.Fatalf("unexpected query status=%d", recorder.Code)
 	}
 
-	request = httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"evaluation_example"}`))
+	request = httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"evaluation_id":"`+"evaluation_"+strings.Repeat("e", 64)+`"}`))
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusTooManyRequests {
