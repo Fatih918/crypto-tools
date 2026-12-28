@@ -13,7 +13,8 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 	comparison := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	comparisonXLSX := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
 	comparisonAssembly := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
-	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly)
+	validationSubmission := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
+	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly, validationSubmission)
 	cases := []struct {
 		path string
 		want int
@@ -30,6 +31,11 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 		if recorder.Code != test.want {
 			t.Fatalf("path %q status = %d, want %d", test.path, recorder.Code, test.want)
 		}
+	}
+	validationRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(validationRecorder, httptest.NewRequest(http.MethodPost, "/api/v1/experiments/11111111-1111-4111-8111-111111111111/validation-protocols", nil))
+	if validationRecorder.Code != http.StatusCreated {
+		t.Fatalf("validation submission route status = %d, want %d", validationRecorder.Code, http.StatusCreated)
 	}
 	assemblyRecorder := httptest.NewRecorder()
 	handler.ServeHTTP(assemblyRecorder, httptest.NewRequest(http.MethodPost,

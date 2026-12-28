@@ -82,6 +82,7 @@ func run() error {
 	var researchComparisonReportHandler http.Handler
 	var researchComparisonXLSXHandler http.Handler
 	var researchComparisonAssemblyHandler http.Handler
+	var validationSubmissionHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -164,6 +165,11 @@ func run() error {
 			return fmt.Errorf("initialize verified research comparison assembler: %w", assemblerErr)
 		}
 		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(researchComparisonAssembler)
+		validationSubmissionService, validationSubmissionErr := experimentapp.NewPostgresValidationProtocolSubmissionService(pool, jobs.DefaultMaxPendingJobs)
+		if validationSubmissionErr != nil {
+			return fmt.Errorf("initialize validation submission service: %w", validationSubmissionErr)
+		}
+		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(validationSubmissionService)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
@@ -172,8 +178,9 @@ func run() error {
 		researchComparisonReportHandler = experimenthttpapi.NewResearchComparisonReportHandler(nil)
 		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(nil)
 		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(nil)
+		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
