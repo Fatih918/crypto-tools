@@ -21,7 +21,6 @@ func parameterSensitivityFixture(t *testing.T) (Plan, SelectionArtifact, strateg
 	return plan, artifact, experimentDefinition()
 }
 
-
 func parameterSensitivityBudgetFixture(t *testing.T) (Plan, SelectionArtifact, strategy.Definition) {
 	t.Helper()
 	definition := experimentDefinition()
