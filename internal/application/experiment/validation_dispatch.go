@@ -186,8 +186,8 @@ func (s *ValidationEvaluationDispatchService) Submit(ctx context.Context, reques
 	job, enqueueErr := s.queue.EnqueueInTx(ctx, tx, jobs.EnqueueRequest{
 		JobType: ValidationEvaluationExecuteJobType, SchemaVersion: ValidationEvaluationExecuteJobSchema,
 		Payload: map[string]any{
-			"experiment_id": request.ExperimentID,
-			"evaluation_id": request.EvaluationID,
+			"experiment_id":           request.ExperimentID,
+			"evaluation_id":           request.EvaluationID,
 			"manifest_schema_version": manifest.SchemaVersion,
 		},
 		CorrelationID: request.ExperimentID, IdempotencyKey: idempotencyKey,
@@ -291,8 +291,8 @@ func validValidationEvaluationQueueBinding(job jobs.Job, experimentID, evaluatio
 	return job.ID != "" && job.JobType == ValidationEvaluationExecuteJobType &&
 		job.SchemaVersion == ValidationEvaluationExecuteJobSchema && job.CorrelationID == experimentID &&
 		reflect.DeepEqual(job.Payload, map[string]any{
-			"experiment_id": experimentID,
-			"evaluation_id": evaluationID,
+			"experiment_id":           experimentID,
+			"evaluation_id":           evaluationID,
 			"manifest_schema_version": float64(domain.ValidationEvaluationSchemaVersion),
 		}) &&
 		job.IdempotencyKey == validationEvaluationJobNamespace+experimentID+":"+evaluationID+fmt.Sprintf(":%d", attemptNumber)
