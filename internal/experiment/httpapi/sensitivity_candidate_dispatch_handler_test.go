@@ -35,12 +35,12 @@ func TestSensitivityCandidateDispatchHandlerSubmitsOnlyPersistedCandidateReferen
 	stub := &sensitivityCandidateSubmitterStub{
 		result: app.SensitivityCandidateDispatch{
 			Manifest: domain.SensitivityCandidateExecutionManifest{
-				ExecutionID: "sensitivity-execution-01",
-				Fingerprint: strings.Repeat("c", 64),
+				ExecutionID:      "sensitivity-execution-01",
+				Fingerprint:      strings.Repeat("c", 64),
 				InputFingerprint: strings.Repeat("d", 64),
 			},
 			Attempt: 1,
-			Job: jobs.Job{ID: "queue-job-01", Status: "queued"},
+			Job:     jobs.Job{ID: "queue-job-01", Status: "queued"},
 			Created: true,
 		},
 	}
@@ -110,7 +110,7 @@ func TestSensitivityCandidateDispatchHandlerRejectsWrongMethodMalformedPathAndQu
 		strings.Repeat("a", 64) + "/candidates/sensitivity_" + strings.Repeat("b", 32) + "/dispatch"
 	cases := []struct {
 		method, path string
-		want int
+		want         int
 	}{
 		{http.MethodGet, base, http.StatusMethodNotAllowed},
 		{http.MethodPost, strings.Replace(base, "sensitivity_", "candidate_", 1), http.StatusNotFound},
