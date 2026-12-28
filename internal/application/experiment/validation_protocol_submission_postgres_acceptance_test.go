@@ -101,7 +101,7 @@ func TestValidationProtocolSubmissionPostgresAcceptance(t *testing.T) {
 	}
 }
 
-func TestValidationProtocolSubmissionRejectsUnknownExperimentAndInvalidWindows(t *testing.T) {
+func TestValidationProtocolSubmissionRejectsUnknownExperiment(t *testing.T) {
 	pool := openExperimentSubmissionDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
