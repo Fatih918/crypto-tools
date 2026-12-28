@@ -170,7 +170,7 @@ func BuildParameterSensitivityPlan(
 			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity parameter %q must be numeric", ErrInvalidExperiment, dimension.Name)
 		}
 		step, ok := new(big.Rat).SetString(dimension.Step)
-		if !ok || step.Sign() <= 0 || canonicalSensitivityDecimal(step) != dimension.Step {
+		if len(dimension.Step) == 0 || len(dimension.Step) > 64 || !ok || step.Sign() <= 0 || canonicalSensitivityDecimal(step) != dimension.Step {
 			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity step for %q must be a positive canonical decimal", ErrInvalidExperiment, dimension.Name)
 		}
 		if parameter.Type == strategy.ParameterInteger && !step.IsInt() {
