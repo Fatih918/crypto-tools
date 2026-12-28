@@ -1,0 +1,392 @@
+package experiment
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"sort"
+	"strings"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/strategy"
+)
+
+const (
+	ParameterSensitivitySchemaVersion = 1
+	MaxSensitivityDimensions           = 8
+	MaxSensitivityCandidates            = 16
+)
+
+type SensitivityDirection string
+
+const (
+	SensitivityLower SensitivityDirection = "lower"
+	SensitivityUpper SensitivityDirection = "upper"
+)
+
+// ParameterSensitivityDimension declares one explicit positive numeric step.
+// Values are generated one factor at a time; the selected baseline is not rerun.
+type ParameterSensitivityDimension struct {
+	Name string `json:"name"`
+	Step string `json:"step"`
+}
+
+type SensitivityBaselineReference struct {
+	TrialID              string                   `json:"trial_id"`
+	TrialOrdinal         int                      `json:"trial_ordinal"`
+	ParameterFingerprint string                   `json:"parameter_fingerprint"`
+	ValidationRunID      string                   `json:"validation_run_id"`
+	ResultFingerprint    string                   `json:"result_fingerprint"`
+	InputFingerprint     string                   `json:"input_fingerprint"`
+}
+
+type ParameterSensitivityCandidate struct {
+	ID                   string               `json:"id"`
+	Ordinal              int                  `json:"ordinal"`
+	ParameterName        string               `json:"parameter_name"`
+	Direction            SensitivityDirection `json:"direction"`
+	Parameters           json.RawMessage      `json:"parameters"`
+	ParameterFingerprint string               `json:"parameter_fingerprint"`
+	InputFingerprint     string               `json:"input_fingerprint"`
+}
+
+type ParameterSensitivityPlan struct {
+	SchemaVersion              int                             `json:"schema_version"`
+	SourcePlanFingerprint      string                          `json:"source_plan_fingerprint"`
+	SelectionArtifactFingerprint string                         `json:"selection_artifact_fingerprint"`
+	DatasetFingerprint         string                          `json:"dataset_fingerprint"`
+	Strategy                  backtest.StrategyIdentity       `json:"strategy"`
+	ImplementationID          string                          `json:"implementation_id"`
+	ValidationRange           backtest.EvaluationRange        `json:"validation_range"`
+	Baseline                  SensitivityBaselineReference    `json:"baseline"`
+	Dimensions                []ParameterSensitivityDimension `json:"dimensions"`
+	Candidates                []ParameterSensitivityCandidate `json:"candidates"`
+	Fingerprint               string                          `json:"fingerprint"`
+}
+
+// BuildParameterSensitivityPlan creates a deterministic one-factor-at-a-time
+// neighborhood around the validation-selected candidate. It never reads or
+// evaluates the final-test partition and never changes non-parameter inputs.
+func BuildParameterSensitivityPlan(
+	plan Plan,
+	artifact SelectionArtifact,
+	definition strategy.Definition,
+	dimensions []ParameterSensitivityDimension,
+) (ParameterSensitivityPlan, error) {
+	if err := ValidateSelectionArtifact(artifact, plan); err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selection artifact: %v", ErrInvalidExperiment, err)
+	}
+	if err := definition.Validate(); err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: strategy definition: %v", ErrInvalidExperiment, err)
+	}
+	if definition.Identity != plan.Strategy || definition.ImplementationID != plan.ImplementationID {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: strategy definition does not match immutable plan", ErrInvalidExperiment)
+	}
+	if err := plan.Limits.Validate(); err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: resource limits: %v", ErrInvalidExperiment, err)
+	}
+	if len(dimensions) == 0 || len(dimensions) > MaxSensitivityDimensions {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity dimensions must be between 1 and %d", ErrInvalidExperiment, MaxSensitivityDimensions)
+	}
+	if artifact.Selection.SelectedTrialID == "" {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selection artifact has no selected baseline", ErrInvalidExperiment)
+	}
+
+	var baselineTrial *Trial
+	for index := range plan.Trials {
+		if plan.Trials[index].ID == artifact.Selection.SelectedTrialID {
+			baselineTrial = &plan.Trials[index]
+			break
+		}
+	}
+	if baselineTrial == nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selected baseline trial is missing from immutable plan", ErrInvalidExperiment)
+	}
+	var baselineDecision *SelectionDecision
+	for index := range artifact.Selection.Decisions {
+		if artifact.Selection.Decisions[index].TrialID == artifact.Selection.SelectedTrialID {
+			baselineDecision = &artifact.Selection.Decisions[index]
+			break
+		}
+	}
+	if baselineDecision == nil || !baselineDecision.Eligible || baselineDecision.Status != TrialSucceeded {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selected baseline is not an eligible successful candidate", ErrInvalidExperiment)
+	}
+	var baselineReference *SelectionCandidateReference
+	for index := range artifact.Candidates {
+		if artifact.Candidates[index].TrialID == artifact.Selection.SelectedTrialID {
+			baselineReference = &artifact.Candidates[index]
+			break
+		}
+	}
+	if baselineReference == nil || baselineReference.Validation == nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selected baseline has no validation evidence reference", ErrInvalidExperiment)
+	}
+
+	var validationPartition *LeakageSafePartition
+	for index := range artifact.LeakageSafeSplit.Partitions {
+		if artifact.LeakageSafeSplit.Partitions[index].Name == PartitionValidation {
+			validationPartition = &artifact.LeakageSafeSplit.Partitions[index]
+			break
+		}
+	}
+	if validationPartition == nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: leakage-safe validation partition is missing", ErrInvalidExperiment)
+	}
+
+	baselineInput, err := plan.InputForTrial(baselineTrial.Ordinal)
+	if err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: reconstruct selected baseline: %v", ErrInvalidExperiment, err)
+	}
+	baselineInput.Range = validationPartition.UsableRange
+	baselineInputFingerprint, err := backtest.FingerprintBacktestInput(baselineInput)
+	if err != nil || baselineInputFingerprint != baselineReference.Validation.InputFingerprint {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: selected baseline validation input does not match immutable evidence", ErrInvalidExperiment)
+	}
+
+	parameterDefinitions := make(map[string]strategy.ParameterDefinition, len(definition.Parameters))
+	for _, parameter := range definition.Parameters {
+		parameterDefinitions[parameter.Name] = parameter
+	}
+	canonicalDimensions := append([]ParameterSensitivityDimension(nil), dimensions...)
+	sort.Slice(canonicalDimensions, func(i, j int) bool { return canonicalDimensions[i].Name < canonicalDimensions[j].Name })
+	seenDimensions := make(map[string]struct{}, len(canonicalDimensions))
+	for _, dimension := range canonicalDimensions {
+		if strings.TrimSpace(dimension.Name) != dimension.Name || dimension.Name == "" {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity parameter name is not canonical", ErrInvalidExperiment)
+		}
+		if _, exists := seenDimensions[dimension.Name]; exists {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: duplicate sensitivity parameter %q", ErrInvalidExperiment, dimension.Name)
+		}
+		seenDimensions[dimension.Name] = struct{}{}
+		parameter, exists := parameterDefinitions[dimension.Name]
+		if !exists {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: unknown sensitivity parameter %q", ErrInvalidExperiment, dimension.Name)
+		}
+		if parameter.Type != strategy.ParameterInteger && parameter.Type != strategy.ParameterNumber {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity parameter %q must be numeric", ErrInvalidExperiment, dimension.Name)
+		}
+		step, ok := new(big.Rat).SetString(dimension.Step)
+		if !ok || step.Sign() <= 0 || canonicalSensitivityDecimal(step) != dimension.Step {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity step for %q must be a positive canonical decimal", ErrInvalidExperiment, dimension.Name)
+		}
+		if parameter.Type == strategy.ParameterInteger && !step.IsInt() {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: integer sensitivity parameter %q requires an integer step", ErrInvalidExperiment, dimension.Name)
+		}
+	}
+
+	baseParameters, err := decodeJSONObject(baselineTrial.Parameters)
+	if err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: decode selected baseline parameters: %v", ErrInvalidExperiment, err)
+	}
+	baseParameterFingerprint := baselineTrial.ParameterFingerprint
+	candidates := make([]ParameterSensitivityCandidate, 0, len(canonicalDimensions)*2)
+	seenFingerprints := map[string]struct{}{baseParameterFingerprint: {}}
+	for _, dimension := range canonicalDimensions {
+		parameter := parameterDefinitions[dimension.Name]
+		rawBase, exists := baseParameters[dimension.Name]
+		if !exists {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: selected baseline is missing parameter %q", ErrInvalidExperiment, dimension.Name)
+		}
+		baseValue, ok := new(big.Rat).SetString(string(rawBase))
+		if !ok {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: baseline parameter %q is not numeric", ErrInvalidExperiment, dimension.Name)
+		}
+		step, _ := new(big.Rat).SetString(dimension.Step)
+		validNeighbors := 0
+		for _, direction := range []struct {
+			name string
+			sign int64
+		}{{name: string(SensitivityLower), sign: -1}, {name: string(SensitivityUpper), sign: 1}} {
+			delta := new(big.Rat).Mul(step, new(big.Rat).SetInt64(direction.sign))
+			neighbor := new(big.Rat).Add(new(big.Rat).Set(baseValue), delta)
+			if parameter.Type == strategy.ParameterInteger && !neighbor.IsInt() {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: integer neighbor for %q is not integral", ErrInvalidExperiment, dimension.Name)
+			}
+			if !sensitivityValueWithinBounds(parameter, neighbor) {
+				continue
+			}
+			neighborJSON, err := formatSensitivityDecimal(neighbor)
+			if err != nil {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: format neighbor for %q: %v", ErrInvalidExperiment, dimension.Name, err)
+			}
+			updated := make(map[string]json.RawMessage, len(baseParameters))
+			for name, value := range baseParameters {
+				updated[name] = append(json.RawMessage(nil), value...)
+			}
+			updated[dimension.Name] = json.RawMessage(neighborJSON)
+			encoded, err := json.Marshal(updated)
+			if err != nil {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: encode neighbor parameters: %v", ErrInvalidExperiment, err)
+			}
+			normalized, parameterFingerprint, err := definition.NormalizeParameters(encoded)
+			if err != nil {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: normalize neighbor %q: %v", ErrInvalidExperiment, dimension.Name, err)
+			}
+			if _, duplicate := seenFingerprints[parameterFingerprint]; duplicate {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity grid creates duplicate parameter configuration", ErrInvalidExperiment)
+			}
+			seenFingerprints[parameterFingerprint] = struct{}{}
+			input, err := cloneBacktestInput(baselineInput)
+			if err != nil {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: clone baseline input: %v", ErrInvalidExperiment, err)
+			}
+			input.Strategy.Parameters = normalized
+			inputFingerprint, err := backtest.FingerprintBacktestInput(input)
+			if err != nil {
+				return ParameterSensitivityPlan{}, fmt.Errorf("%w: fingerprint sensitivity input: %v", ErrInvalidExperiment, err)
+			}
+			candidates = append(candidates, ParameterSensitivityCandidate{
+				Ordinal:              len(candidates),
+				ParameterName:        dimension.Name,
+				Direction:            SensitivityDirection(direction.name),
+				Parameters:           append(json.RawMessage(nil), normalized...),
+				ParameterFingerprint: parameterFingerprint,
+				InputFingerprint:     inputFingerprint,
+			})
+			validNeighbors++
+		}
+		if validNeighbors == 0 {
+			return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity step for %q produces no in-bound neighbor", ErrInvalidExperiment, dimension.Name)
+		}
+	}
+	if len(candidates) == 0 || len(candidates) > MaxSensitivityCandidates || len(candidates) > plan.Limits.MaxTrials {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity candidate count %d exceeds configured bounds", ErrExperimentTooLarge, len(candidates))
+	}
+	if plan.DatasetCandleCount > 0 && int64(len(candidates)) > plan.Limits.MaxTotalCandles/plan.DatasetCandleCount {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: sensitivity plan exceeds total candle evaluation budget", ErrExperimentTooLarge)
+	}
+
+	result := ParameterSensitivityPlan{
+		SchemaVersion:                ParameterSensitivitySchemaVersion,
+		SourcePlanFingerprint:        plan.Fingerprint,
+		SelectionArtifactFingerprint: artifact.Fingerprint,
+		DatasetFingerprint:           plan.DatasetFingerprint,
+		Strategy:                     plan.Strategy,
+		ImplementationID:              plan.ImplementationID,
+		ValidationRange:              validationPartition.UsableRange,
+		Baseline: SensitivityBaselineReference{
+			TrialID:              baselineTrial.ID,
+			TrialOrdinal:         baselineTrial.Ordinal,
+			ParameterFingerprint: baselineTrial.ParameterFingerprint,
+			ValidationRunID:      baselineReference.Validation.RunID,
+			ResultFingerprint:    baselineReference.Validation.ResultFingerprint,
+			InputFingerprint:     baselineReference.Validation.InputFingerprint,
+		},
+		Dimensions: canonicalDimensions,
+		Candidates: candidates,
+	}
+	for index := range result.Candidates {
+		candidate := &result.Candidates[index]
+		sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%d:%s", plan.Fingerprint, artifact.Fingerprint, candidate.Ordinal, candidate.InputFingerprint)))
+		candidate.ID = "sensitivity_" + hex.EncodeToString(sum[:16])
+	}
+	fingerprint, err := fingerprintParameterSensitivityPlan(result)
+	if err != nil {
+		return ParameterSensitivityPlan{}, fmt.Errorf("%w: fingerprint sensitivity plan: %v", ErrInvalidExperiment, err)
+	}
+	result.Fingerprint = fingerprint
+	return result, nil
+}
+
+// InputForCandidate reconstructs an exact M13 input using the immutable parent
+// plan and the validation range frozen into this sensitivity plan.
+func (p ParameterSensitivityPlan) InputForCandidate(parent Plan, ordinal int) (backtest.BacktestReproducibilityInput, error) {
+	if p.SchemaVersion != ParameterSensitivitySchemaVersion || p.SourcePlanFingerprint != parent.Fingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity plan source identity mismatch", ErrInvalidExperiment)
+	}
+	fingerprint, err := fingerprintParameterSensitivityPlan(p)
+	if err != nil || fingerprint != p.Fingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity plan fingerprint mismatch", ErrInvalidExperiment)
+	}
+	if ordinal < 0 || ordinal >= len(p.Candidates) || p.Candidates[ordinal].Ordinal != ordinal {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate ordinal %d not found", ErrInvalidExperiment, ordinal)
+	}
+	baseline, err := parent.InputForTrial(p.Baseline.TrialOrdinal)
+	if err != nil {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: reconstruct sensitivity baseline: %v", ErrInvalidExperiment, err)
+	}
+	baseline.Range = p.ValidationRange
+	candidate := p.Candidates[ordinal]
+	input, err := cloneBacktestInput(baseline)
+	if err != nil {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: clone sensitivity input: %v", ErrInvalidExperiment, err)
+	}
+	canonicalParameters, err := canonicalizeJSON(candidate.Parameters)
+	if err != nil {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: canonicalize sensitivity parameters: %v", ErrInvalidExperiment, err)
+	}
+	input.Strategy.Parameters = canonicalParameters
+	if err := input.Validate(); err != nil {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: reconstructed sensitivity input: %v", ErrInvalidExperiment, err)
+	}
+	inputFingerprint, err := backtest.FingerprintBacktestInput(input)
+	if err != nil || inputFingerprint != candidate.InputFingerprint {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate input fingerprint mismatch", ErrInvalidExperiment)
+	}
+	return input, nil
+}
+
+func fingerprintParameterSensitivityPlan(plan ParameterSensitivityPlan) (string, error) {
+	plan.Fingerprint = ""
+	payload, err := json.Marshal(plan)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func sensitivityValueWithinBounds(parameter strategy.ParameterDefinition, value *big.Rat) bool {
+	if parameter.Minimum != nil {
+		minimum := new(big.Rat).SetFloat64(*parameter.Minimum)
+		if minimum != nil && value.Cmp(minimum) < 0 {
+			return false
+		}
+	}
+	if parameter.Maximum != nil {
+		maximum := new(big.Rat).SetFloat64(*parameter.Maximum)
+		if maximum != nil && value.Cmp(maximum) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func formatSensitivityDecimal(value *big.Rat) (string, error) {
+	denominator := new(big.Int).Set(value.Denom())
+	twos, fives := 0, 0
+	two, five := big.NewInt(2), big.NewInt(5)
+	zero := big.NewInt(0)
+	for new(big.Int).Mod(denominator, two).Cmp(zero) == 0 {
+		denominator.Div(denominator, two)
+		twos++
+	}
+	for new(big.Int).Mod(denominator, five).Cmp(zero) == 0 {
+		denominator.Div(denominator, five)
+		fives++
+	}
+	if denominator.Cmp(big.NewInt(1)) != 0 {
+		return "", fmt.Errorf("value has no finite decimal representation")
+	}
+	scale := twos
+	if fives > scale {
+		scale = fives
+	}
+	if scale > 18 {
+		return "", fmt.Errorf("decimal precision exceeds 18 places")
+	}
+	formatted := value.FloatString(scale)
+	if strings.Contains(formatted, ".") {
+		formatted = strings.TrimRight(strings.TrimRight(formatted, "0"), ".")
+	}
+	if formatted == "-0" || formatted == "" {
+		formatted = "0"
+	}
+	if len(formatted) > 64 {
+		return "", fmt.Errorf("decimal representation exceeds 64 bytes")
+	}
+	return formatted, nil
+}
