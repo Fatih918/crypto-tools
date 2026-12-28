@@ -52,7 +52,7 @@ func TestValidSensitivityCandidateQueueBindingRejectsConflictingPayload(t *testi
 		JobType: SensitivityCandidateExecuteJobType,
 		SchemaVersion: SensitivityCandidateExecuteJobSchema,
 		CorrelationID: "123e4567-e89b-12d3-a456-426614174001",
-		IdempotencyKey: "sensitivity:candidate:stable",
+		IdempotencyKey: "sensitivity:candidate:"+job.CorrelationID+":"+job.Payload["sensitivity_fingerprint"].(string)+":"+job.Payload["candidate_id"].(string)+":1",
 		Payload: map[string]any{
 			"experiment_id": "123e4567-e89b-12d3-a456-426614174001",
 			"sensitivity_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -60,7 +60,7 @@ func TestValidSensitivityCandidateQueueBindingRejectsConflictingPayload(t *testi
 			"manifest_schema_version": float64(domain.SensitivityCandidateExecutionManifestSchemaVersion),
 		},
 	}
-	if !validSensitivityCandidateQueueBinding(job, job.CorrelationID, job.Payload["sensitivity_fingerprint"].(string), job.Payload["candidate_id"].(string)) {
+	if !validSensitivityCandidateQueueBinding(job, job.CorrelationID, job.Payload["sensitivity_fingerprint"].(string), job.Payload["candidate_id"].(string),1) {
 		t.Fatal("canonical reference-only queue binding rejected")
 	}
 	job.Payload["input"] = map[string]any{"range": "forbidden"}
