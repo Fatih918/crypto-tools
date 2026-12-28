@@ -292,18 +292,66 @@ func BuildParameterSensitivityPlan(
 	return result, nil
 }
 
+// ValidateParameterSensitivityPlan rebuilds the complete domain artifact from
+// the immutable source plan, selection evidence, strategy definition, and its
+// declared numeric steps. It rejects a self-consistent but semantically altered payload.
+func ValidateParameterSensitivityPlan(
+	got ParameterSensitivityPlan,
+	parent Plan,
+	artifact SelectionArtifact,
+	definition strategy.Definition,
+) error {
+	expected, err := BuildParameterSensitivityPlan(parent, artifact, definition, got.Dimensions)
+	if err != nil {
+		return err
+	}
+	if expected.Fingerprint != got.Fingerprint {
+		return fmt.Errorf("%w: sensitivity plan does not match its immutable sources", ErrInvalidExperiment)
+	}
+	return nil
+}
+
 // InputForCandidate reconstructs an exact M13 input using the immutable parent
 // plan and the validation range frozen into this sensitivity plan.
 func (p ParameterSensitivityPlan) InputForCandidate(parent Plan, ordinal int) (backtest.BacktestReproducibilityInput, error) {
-	if p.SchemaVersion != ParameterSensitivitySchemaVersion || p.SourcePlanFingerprint != parent.Fingerprint {
+	if p.SchemaVersion != ParameterSensitivitySchemaVersion || p.SourcePlanFingerprint != parent.Fingerprint ||
+		p.DatasetFingerprint != parent.DatasetFingerprint || p.Strategy != parent.Strategy ||
+		p.ImplementationID != parent.ImplementationID {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity plan source identity mismatch", ErrInvalidExperiment)
 	}
 	fingerprint, err := fingerprintParameterSensitivityPlan(p)
 	if err != nil || fingerprint != p.Fingerprint {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity plan fingerprint mismatch", ErrInvalidExperiment)
 	}
+	if len(p.Candidates) == 0 || len(p.Candidates) > MaxSensitivityCandidates {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate count is invalid", ErrInvalidExperiment)
+	}
 	if ordinal < 0 || ordinal >= len(p.Candidates) || p.Candidates[ordinal].Ordinal != ordinal {
 		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate ordinal %d not found", ErrInvalidExperiment, ordinal)
+	}
+	if !validSensitivityDigest(p.Baseline.ParameterFingerprint) ||
+		!validSensitivityDigest(p.Baseline.ResultFingerprint) ||
+		!validSensitivityDigest(p.Baseline.InputFingerprint) {
+		return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity baseline fingerprints are invalid", ErrInvalidExperiment)
+	}
+	for index, item := range p.Candidates {
+		if item.Ordinal != index || item.ID == "" || item.ParameterName == "" ||
+			(item.Direction != SensitivityLower && item.Direction != SensitivityUpper) ||
+			!validSensitivityDigest(item.ParameterFingerprint) || !validSensitivityDigest(item.InputFingerprint) {
+			return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate %d identity is invalid", ErrInvalidExperiment, index)
+		}
+		canonical, canonicalErr := canonicalizeJSON(item.Parameters)
+		if canonicalErr != nil || string(canonical) != string(item.Parameters) {
+			return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate %d parameters are not canonical", ErrInvalidExperiment, index)
+		}
+		sum := sha256.Sum256(canonical)
+		if hex.EncodeToString(sum[:]) != item.ParameterFingerprint {
+			return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate %d parameter fingerprint mismatch", ErrInvalidExperiment, index)
+		}
+		expectedID := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%d:%s", p.SourcePlanFingerprint, p.SelectionArtifactFingerprint, item.Ordinal, item.InputFingerprint)))
+		if item.ID != "sensitivity_"+hex.EncodeToString(expectedID[:16]) {
+			return backtest.BacktestReproducibilityInput{}, fmt.Errorf("%w: sensitivity candidate %d ID mismatch", ErrInvalidExperiment, index)
+		}
 	}
 	baseline, err := parent.InputForTrial(p.Baseline.TrialOrdinal)
 	if err != nil {
@@ -388,4 +436,12 @@ func formatSensitivityDecimal(value *big.Rat) (string, error) {
 		return "", fmt.Errorf("decimal representation exceeds 64 bytes")
 	}
 	return formatted, nil
+}
+
+func validSensitivityDigest(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == sha256.Size && value == strings.ToLower(value)
 }
