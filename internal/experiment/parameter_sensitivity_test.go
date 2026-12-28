@@ -4,6 +4,9 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+	"github.com/Fatih918/crypto-tools/internal/strategy"
 )
 
 func parameterSensitivityFixture(t *testing.T) (Plan, SelectionArtifact, strategy.Definition) {
