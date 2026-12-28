@@ -24,6 +24,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/platform/config"
 	"github.com/Fatih918/crypto-tools/internal/platform/database"
 	"github.com/Fatih918/crypto-tools/internal/platform/httpserver"
+	"github.com/Fatih918/crypto-tools/internal/strategy"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -83,6 +84,7 @@ func run() error {
 	var researchComparisonXLSXHandler http.Handler
 	var researchComparisonAssemblyHandler http.Handler
 	var validationSubmissionHandler http.Handler
+	var sensitivityCandidateDispatchHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
 		scannerRepository, err = marketdata.NewRepository(pool)
@@ -170,6 +172,15 @@ func run() error {
 			return fmt.Errorf("initialize validation submission service: %w", validationSubmissionErr)
 		}
 		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(validationSubmissionService)
+		sensitivityStrategyCatalog := strategy.NewCatalog()
+		if err := sensitivityStrategyCatalog.Register(backtestapp.InverseHeadShouldersV1Definition()); err != nil {
+			return fmt.Errorf("register sensitivity strategy definition: %w", err)
+		}
+		sensitivityDispatchService, sensitivityDispatchErr := experimentapp.NewPostgresSensitivityCandidateDispatchService(pool, jobs.DefaultMaxPendingJobs, sensitivityStrategyCatalog)
+		if sensitivityDispatchErr != nil {
+			return fmt.Errorf("initialize sensitivity candidate dispatch service: %w", sensitivityDispatchErr)
+		}
+		sensitivityCandidateDispatchHandler = experimenthttpapi.NewSensitivityCandidateDispatchHandler(sensitivityDispatchService)
 	} else {
 		backtestHandler = backtesthttpapi.NewBacktestAPI(backtesthttpapi.NewBacktestHandler(nil, nil, nil), backtesthttpapi.NewBacktestResultsHandler(nil), nil, nil)
 		finalTestReportHandler = experimenthttpapi.NewFinalTestReportHandler(nil)
@@ -179,8 +190,9 @@ func run() error {
 		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(nil)
 		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(nil)
 		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(nil)
+		sensitivityCandidateDispatchHandler = experimenthttpapi.NewSensitivityCandidateDispatchHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler, sensitivityCandidateDispatchHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)

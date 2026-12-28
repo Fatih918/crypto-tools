@@ -61,3 +61,16 @@ Retryable failure requeues the same job and retains the same M13 run. Permanent/
 - Lease reclaim reuses the exact run.
 - Retry, permanent failure, cancellation, and success finalize queue/run/evidence atomically.
 - No final-test execution path.
+
+
+## HTTP dispatch entry point (follow-up)
+
+The candidate execution lifecycle is submitted through:
+
+`POST /api/v1/experiments/{experiment_id}/parameter-sensitivity/{sensitivity_fingerprint}/candidates/{candidate_id}/dispatch`
+
+The request body is empty or contains only `max_attempts` (bounded to 100). Experiment, sensitivity, and candidate identities are path references. The handler does not accept M13 input, strategy parameters, evaluation ranges, metrics, or queue priority. The application service rebuilds the candidate manifest from the immutable persisted parent plan and sensitivity artifact before queue admission.
+
+A newly admitted job returns HTTP 202; an identical accepted replay returns HTTP 200 with the original queue job reference. Queue saturation returns HTTP 429. Responses are marked `private, no-store`.
+
+This endpoint does not establish end-to-end acceptance by itself. PostgreSQL tests must still prove queue idempotency and rollback behavior, and managed-worker acceptance must prove lease reclaim and every terminal lifecycle path before M15.2.3 is complete.

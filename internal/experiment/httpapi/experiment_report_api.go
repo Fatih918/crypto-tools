@@ -7,9 +7,10 @@ import (
 
 // NewExperimentReportAPI dispatches experiment report and assembly paths to their
 // dedicated handlers without registering overlapping ServeMux patterns.
-// comparisonReports optionally supplies JSON, XLSX, assembly, and validation submission handlers.
+// comparisonReports optionally supplies JSON, XLSX, assembly, validation submission,
+// and sensitivity candidate dispatch handlers, in that order.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
-	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission http.Handler
+	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission, sensitivityDispatch http.Handler
 	if len(comparisonReports) > 0 {
 		comparisonReport = comparisonReports[0]
 	}
@@ -22,7 +23,18 @@ func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwar
 	if len(comparisonReports) > 3 {
 		validationSubmission = comparisonReports[3]
 	}
+	if len(comparisonReports) > 4 {
+		sensitivityDispatch = comparisonReports[4]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/parameter-sensitivity/") {
+			if sensitivityDispatch == nil {
+				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "sensitivity_candidate_dispatch_unavailable"})
+				return
+			}
+			sensitivityDispatch.ServeHTTP(w, r)
+			return
+		}
 		if strings.Contains(r.URL.Path, "/validation-protocols") {
 			if validationSubmission == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "validation_submission_unavailable"})
