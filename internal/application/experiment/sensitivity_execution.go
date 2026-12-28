@@ -163,3 +163,67 @@ func(s *SensitivityCandidateStartService)Start(ctx context.Context,req Sensitivi
  if err:=tx.Commit(ctx);err!=nil{return SensitivityCandidateStart{},err}
  return SensitivityCandidateStart{ExperimentID:req.ExperimentID,SensitivityFingerprint:req.SensitivityFingerprint,CandidateID:req.CandidateID,JobID:req.JobID,BacktestRunID:runID,InputFingerprint:inputFP,QueueAttempt:req.QueueAttempt,ReusedExistingRun:!created},nil
 }
+
+type SensitivityCandidateSuccessRequest struct{ExperimentID,SensitivityFingerprint,CandidateID,ExecutionID,JobID,BacktestRunID,WorkerID string;QueueAttempt int;FinishedAt time.Time;Simulation domainBacktest.PortfolioSimulationResult;Metrics domainBacktest.PerformanceMetrics}
+type SensitivityCandidateFailureRequest struct{ExperimentID,SensitivityFingerprint,CandidateID,ExecutionID,JobID,BacktestRunID,WorkerID string;QueueAttempt int;OccurredAt time.Time;Failure jobs.JobError;RetryDelay time.Duration}
+type SensitivityCandidateFinalizationService struct{
+ pool *pgxpool.Pool
+ results interface{StoreInTx(context.Context,pgx.Tx,domainBacktest.PortfolioSimulationResult,domainBacktest.PerformanceMetrics)error;ResultFingerprintInTx(context.Context,pgx.Tx,string)(string,error)}
+ runs interface{AppendStatusInTx(context.Context,pgx.Tx,string,domainBacktest.BacktestRunStatus,time.Time)error}
+ queue interface{AssertLeaseInTx(context.Context,pgx.Tx,string,string)error;CompleteInTx(context.Context,pgx.Tx,string,string,map[string]any)error;FailInTx(context.Context,pgx.Tx,string,string,jobs.JobError,time.Duration)(string,error)}
+}
+func NewSensitivityCandidateFinalizationService(pool *pgxpool.Pool)(*SensitivityCandidateFinalizationService,error){
+ if pool==nil{return nil,errors.New("PostgreSQL pool is required")}
+ results,err:=database.NewBacktestResultRepository(pool);if err!=nil{return nil,err}
+ runs,err:=database.NewBacktestRunRepository(pool);if err!=nil{return nil,err}
+ queue,err:=jobs.NewRepository(pool);if err!=nil{return nil,err}
+ return &SensitivityCandidateFinalizationService{pool:pool,results:results,runs:runs,queue:queue},nil
+}
+func(s *SensitivityCandidateFinalizationService)FinalizeSuccess(ctx context.Context,req SensitivityCandidateSuccessRequest)error{
+ if s==nil||s.pool==nil||s.results==nil||s.runs==nil||s.queue==nil{return errors.New("sensitivity candidate finalizer is not initialized")}
+ if !validSensitivityFinalizationRequest(req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID,req.WorkerID,req.QueueAttempt,req.FinishedAt)||req.Simulation.RunID!=req.BacktestRunID{return ErrInvalidSensitivityExecution}
+ tx,err:=s.pool.Begin(ctx);if err!=nil{return err};defer func(){_=tx.Rollback(context.Background())}()
+ if err:=s.queue.AssertLeaseInTx(ctx,tx,req.JobID,req.WorkerID);err!=nil{return err}
+ if err:=lockSensitivityCandidateRun(ctx,tx,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID);err!=nil{return err}
+ if err:=s.results.StoreInTx(ctx,tx,req.Simulation,req.Metrics);err!=nil{return err}
+ resultFP,err:=s.results.ResultFingerprintInTx(ctx,tx,req.BacktestRunID);if err!=nil{return err}
+ if err:=s.runs.AppendStatusInTx(ctx,tx,req.BacktestRunID,domainBacktest.BacktestRunSucceeded,req.FinishedAt);err!=nil{return err}
+ if _,err:=tx.Exec(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_events(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,queue_attempt,event_type,occurred_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,'succeeded',$8)`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID,req.QueueAttempt,req.FinishedAt);err!=nil{return err}
+ if err:=s.queue.CompleteInTx(ctx,tx,req.JobID,req.WorkerID,map[string]any{"experiment_id":req.ExperimentID,"sensitivity_fingerprint":req.SensitivityFingerprint,"candidate_id":req.CandidateID,"run_id":req.BacktestRunID,"result_fingerprint":resultFP,"status":"succeeded"});err!=nil{return err}
+ return tx.Commit(ctx)
+}
+func(s *SensitivityCandidateFinalizationService)FinalizeFailure(ctx context.Context,req SensitivityCandidateFailureRequest)(string,error){
+ if s==nil||s.pool==nil||s.runs==nil||s.queue==nil{return "",errors.New("sensitivity candidate finalizer is not initialized")}
+ if !validSensitivityFinalizationRequest(req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID,req.WorkerID,req.QueueAttempt,req.OccurredAt)||req.Failure.Code==""||req.Failure.Message==""||req.RetryDelay<0{return "",ErrInvalidSensitivityExecution}
+ tx,err:=s.pool.Begin(ctx);if err!=nil{return "",err};defer func(){_=tx.Rollback(context.Background())}()
+ next,err:=s.queue.FailInTx(ctx,tx,req.JobID,req.WorkerID,req.Failure,req.RetryDelay);if err!=nil{return "",err}
+ if err:=lockSensitivityCandidateRun(ctx,tx,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID);err!=nil{return "",err}
+ event,code:="retry_scheduled",req.Failure.Code
+ if next=="failed"||next=="cancelled"{
+  status:=domainBacktest.BacktestRunFailed;event="failed"
+  if next=="cancelled"{status=domainBacktest.BacktestRunCancelled;event="cancelled";code=""}
+  if err:=s.runs.AppendStatusInTx(ctx,tx,req.BacktestRunID,status,req.OccurredAt);err!=nil{return "",err}
+ }else if next!="queued"{return "",fmt.Errorf("%w: unexpected queue transition %q",ErrInvalidSensitivityExecution,next)}
+ if event=="failed"||event=="retry_scheduled"{
+  _,err=tx.Exec(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_events(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,queue_attempt,event_type,error_code,occurred_at)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID,req.QueueAttempt,event,code,req.OccurredAt)
+ }else{
+  _,err=tx.Exec(ctx,`INSERT INTO cip.experiment_parameter_sensitivity_execution_events(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,job_id,run_id,queue_attempt,event_type,occurred_at)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,req.ExperimentID,req.SensitivityFingerprint,req.CandidateID,req.ExecutionID,req.JobID,req.BacktestRunID,req.QueueAttempt,event,req.OccurredAt)
+ }
+ if err!=nil{return "",err}
+ if err:=tx.Commit(ctx);err!=nil{return "",err}
+ return next,nil
+}
+func lockSensitivityCandidateRun(ctx context.Context,tx pgx.Tx,experimentID,sensitivityFingerprint,candidateID,executionID,jobID,runID string)error{
+ var persistedExecution,persistedJob,persistedRun string
+ err:=tx.QueryRow(ctx,`SELECT execution_id,job_id::text,run_id::text FROM cip.experiment_parameter_sensitivity_execution_runs WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 FOR UPDATE`,experimentID,sensitivityFingerprint,candidateID).Scan(&persistedExecution,&persistedJob,&persistedRun)
+ if errors.Is(err,pgx.ErrNoRows){return fmt.Errorf("%w: candidate has no run binding",ErrInvalidSensitivityExecution)}
+ if err!=nil{return err}
+ if persistedExecution!=executionID||persistedJob!=jobID||persistedRun!=runID{return fmt.Errorf("%w: immutable candidate run binding mismatch",ErrInvalidSensitivityExecution)}
+ return nil
+}
+func validSensitivityFinalizationRequest(exp,fp,candidate,execution,job,run,worker string,attempt int,at time.Time)bool{
+ return exp!=""&&len(fp)==64&&candidate!=""&&execution!=""&&job!=""&&run!=""&&worker!=""&&attempt>=1&&attempt<=100&&!at.IsZero()&&at.Location()==time.UTC
+}
