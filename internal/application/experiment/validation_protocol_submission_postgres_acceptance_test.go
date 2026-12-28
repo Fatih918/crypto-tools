@@ -3,9 +3,9 @@ package experiment
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
-	"strings"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
