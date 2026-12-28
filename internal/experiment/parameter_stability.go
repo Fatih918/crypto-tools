@@ -347,7 +347,7 @@ func validateStabilityMetrics(metrics backtest.PerformanceMetrics) error {
 
 func stabilityEvidenceCoverage(evidence SensitivityStabilityEvidence, policy SensitivityStabilityPolicy) (*big.Rat, bool) {
 	total := evidence.AcceptedSamples + evidence.RejectedSamples
-	if evidence.AcceptedSamples < policy.MinimumAcceptedSamples || total <= 0 {
+	if total <= 0 {
 		return nil, false
 	}
 	coverage := new(big.Rat).Quo(
@@ -355,7 +355,8 @@ func stabilityEvidenceCoverage(evidence SensitivityStabilityEvidence, policy Sen
 		big.NewRat(int64(total), 1),
 	)
 	minimum, _ := new(big.Rat).SetString(policy.MinimumCoveragePercent)
-	return coverage, coverage.Cmp(minimum) >= 0
+	sufficient := evidence.AcceptedSamples >= policy.MinimumAcceptedSamples && coverage.Cmp(minimum) >= 0
+	return coverage, sufficient
 }
 
 func classifyStabilityMetrics(baseline, candidate backtest.PerformanceMetrics, policy SensitivityStabilityPolicy) (ParameterStabilityClassification, *big.Rat, *big.Rat, error) {
