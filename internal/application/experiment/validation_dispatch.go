@@ -120,6 +120,10 @@ func (s *ValidationEvaluationDispatchService) Submit(ctx context.Context, reques
 	if err := validateValidationEvaluationDispatchRequest(request); err != nil {
 		return ValidationEvaluationDispatch{}, err
 	}
+	// PostgreSQL timestamptz stores microsecond precision. Canonicalize before
+	// constructing the immutable JSONB attempt payload so its timestamp exactly
+	// matches the normalized occurred_at column on integrity-verified reads.
+	request.CreatedAt = request.CreatedAt.UTC().Truncate(time.Microsecond)
 	manifest, err := s.manifests.GetManifest(ctx, request.ExperimentID, request.EvaluationID)
 	if err != nil {
 		return ValidationEvaluationDispatch{}, fmt.Errorf("resolve persisted validation evaluation manifest: %w", err)
