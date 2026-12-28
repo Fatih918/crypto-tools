@@ -53,10 +53,22 @@ func TestValidationProtocolSubmissionPostgresAcceptance(t *testing.T) {
 		t.Fatalf("protocol replay=(created:%v,err:%v), want identical immutable record", replayCreated, err)
 	}
 
-	submissionRequest := ValidationEvaluationSubmissionRequest{
+	manifestRequest := ValidationManifestCreateRequest{
 		ExperimentID: experimentID, ProtocolFingerprint: protocol.Fingerprint,
 		Role: domain.ValidationRoleWalkForwardTest, WindowID: "wf-01",
-		MaxAttempts: 4,
+	}
+	manifest, manifestCreated, err := service.CreateManifest(ctx, manifestRequest)
+	if err != nil || !manifestCreated {
+		t.Fatalf("create derived validation manifest=(%+v,created:%v,err:%v)", manifest, manifestCreated, err)
+	}
+	replayedManifest, manifestReplayCreated, err := service.CreateManifest(ctx, manifestRequest)
+	if err != nil || manifestReplayCreated || replayedManifest.Fingerprint != manifest.Fingerprint {
+		t.Fatalf("manifest replay=(%+v,created:%v,err:%v)", replayedManifest, manifestReplayCreated, err)
+	}
+
+	submissionRequest := ValidationEvaluationSubmissionRequest{
+		ExperimentID: experimentID, ProtocolFingerprint: protocol.Fingerprint,
+		EvaluationID: manifest.EvaluationID, MaxAttempts: 4,
 	}
 	first, err := service.SubmitEvaluation(ctx, submissionRequest)
 	if err != nil {
