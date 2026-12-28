@@ -28,44 +28,44 @@ func stabilityFixture(t *testing.T) (Plan, SelectionArtifact, ParameterSensitivi
 		t.Fatal("fixture baseline validation reference missing")
 	}
 	baselineMetrics := backtest.PerformanceMetrics{
-		Policy: backtest.DefaultPerformancePolicy(),
+		Policy:             backtest.DefaultPerformancePolicy(),
 		TotalReturnPercent: "10",
 		MaxDrawdownPercent: "5",
 	}
 	baseline := SensitivityStabilityEvidence{
-		RunID: baselineReference.RunID,
-		ResultFingerprint: baselineReference.ResultFingerprint,
-		InputFingerprint: baselineReference.InputFingerprint,
+		RunID:                       baselineReference.RunID,
+		ResultFingerprint:           baselineReference.ResultFingerprint,
+		InputFingerprint:            baselineReference.InputFingerprint,
 		SampleValidationFingerprint: baselineReference.SampleValidationFingerprint,
-		AcceptedSamples: baselineReference.AcceptedSamples,
-		RejectedSamples: baselineReference.RejectedSamples,
-		Metrics: baselineMetrics,
+		AcceptedSamples:             baselineReference.AcceptedSamples,
+		RejectedSamples:             baselineReference.RejectedSamples,
+		Metrics:                     baselineMetrics,
 	}
 	outcomes := make([]SensitivityCandidateOutcome, 0, len(sensitivity.Candidates))
 	for _, candidate := range sensitivity.Candidates {
 		metrics := baselineMetrics
 		evidence := &SensitivityStabilityEvidence{
-			RunID: "candidate-run-" + candidate.ID,
-			ResultFingerprint: strings.Repeat("c", 64),
-			InputFingerprint: candidate.InputFingerprint,
+			RunID:                       "candidate-run-" + candidate.ID,
+			ResultFingerprint:           strings.Repeat("c", 64),
+			InputFingerprint:            candidate.InputFingerprint,
 			SampleValidationFingerprint: strings.Repeat("d", 64),
-			AcceptedSamples: 8,
-			RejectedSamples: 2,
-			Metrics: metrics,
+			AcceptedSamples:             8,
+			RejectedSamples:             2,
+			Metrics:                     metrics,
 		}
 		outcomes = append(outcomes, SensitivityCandidateOutcome{
 			CandidateID: candidate.ID, Status: TrialSucceeded, Evidence: evidence,
 		})
 	}
 	policy := SensitivityStabilityPolicy{
-		Version: ParameterStabilityPolicyVersion,
-		MinimumAcceptedSamples: 5,
-		MinimumCoveragePercent: "75",
+		Version:                       ParameterStabilityPolicyVersion,
+		MinimumAcceptedSamples:        5,
+		MinimumCoveragePercent:        "75",
 		PlateauReturnTolerancePercent: "1",
-		PlateauDrawdownTolerancePct: "1",
-		CliffReturnDropPercent: "5",
-		CliffDrawdownIncreasePercent: "3",
-		InstabilityReturnGainPercent: "5",
+		PlateauDrawdownTolerancePct:   "1",
+		CliffReturnDropPercent:        "5",
+		CliffDrawdownIncreasePercent:  "3",
+		InstabilityReturnGainPercent:  "5",
 	}
 	return parent, artifact, sensitivity, baseline, outcomes, policy
 }

@@ -17,11 +17,11 @@ const ParameterStabilityPolicyVersion = 1
 type ParameterStabilityClassification string
 
 const (
-	StabilityStablePlateau       ParameterStabilityClassification = "stable_plateau"
+	StabilityStablePlateau        ParameterStabilityClassification = "stable_plateau"
 	StabilityCliff                ParameterStabilityClassification = "cliff"
 	StabilitySelectionInstability ParameterStabilityClassification = "selection_instability"
-	StabilitySensitive             ParameterStabilityClassification = "sensitive"
-	StabilityInsufficientEvidence  ParameterStabilityClassification = "insufficient_evidence"
+	StabilitySensitive            ParameterStabilityClassification = "sensitive"
+	StabilityInsufficientEvidence ParameterStabilityClassification = "insufficient_evidence"
 )
 
 type SensitivityStabilityPolicy struct {
@@ -76,19 +76,19 @@ func (p SensitivityStabilityPolicy) Validate() error {
 // The application layer must load the referenced M13 result and sample evidence
 // from their authoritative repositories before supplying this value.
 type SensitivityStabilityEvidence struct {
-	RunID                       string                    `json:"run_id"`
-	ResultFingerprint           string                    `json:"result_fingerprint"`
-	InputFingerprint            string                    `json:"input_fingerprint"`
-	SampleValidationFingerprint string                    `json:"sample_validation_fingerprint"`
-	AcceptedSamples             int                       `json:"accepted_samples"`
-	RejectedSamples             int                       `json:"rejected_samples"`
+	RunID                       string                      `json:"run_id"`
+	ResultFingerprint           string                      `json:"result_fingerprint"`
+	InputFingerprint            string                      `json:"input_fingerprint"`
+	SampleValidationFingerprint string                      `json:"sample_validation_fingerprint"`
+	AcceptedSamples             int                         `json:"accepted_samples"`
+	RejectedSamples             int                         `json:"rejected_samples"`
 	Metrics                     backtest.PerformanceMetrics `json:"metrics"`
 }
 
 type SensitivityCandidateOutcome struct {
-	CandidateID   string                       `json:"candidate_id"`
+	CandidateID   string                        `json:"candidate_id"`
 	Status        TrialTerminalStatus           `json:"status"`
-	FailureReason string                       `json:"failure_reason,omitempty"`
+	FailureReason string                        `json:"failure_reason,omitempty"`
 	Evidence      *SensitivityStabilityEvidence `json:"evidence,omitempty"`
 }
 
@@ -108,27 +108,27 @@ type ParameterStabilityCandidateResult struct {
 }
 
 type ParameterStabilityReport struct {
-	SchemaVersion                int                                `json:"schema_version"`
-	Policy                       SensitivityStabilityPolicy         `json:"policy"`
-	SourceSensitivityFingerprint string                             `json:"source_sensitivity_fingerprint"`
-	SelectionArtifactFingerprint string                             `json:"selection_artifact_fingerprint"`
-	DatasetFingerprint           string                             `json:"dataset_fingerprint"`
-	BaselineRunID                string                             `json:"baseline_run_id"`
-	BaselineResultFingerprint    string                             `json:"baseline_result_fingerprint"`
-	BaselineInputFingerprint     string                             `json:"baseline_input_fingerprint"`
-	BaselineAcceptedSamples      int                                `json:"baseline_accepted_samples"`
-	BaselineRejectedSamples      int                                `json:"baseline_rejected_samples"`
-	BaselineCoveragePercent      string                             `json:"baseline_coverage_percent,omitempty"`
-	Classification               ParameterStabilityClassification  `json:"classification"`
-	CandidateCount               int                                `json:"candidate_count"`
-	EvaluatedCount               int                                `json:"evaluated_count"`
-	InsufficientCount            int                                `json:"insufficient_count"`
-	PlateauCount                 int                                `json:"plateau_count"`
-	CliffCount                   int                                `json:"cliff_count"`
-	SelectionInstabilityCount    int                                `json:"selection_instability_count"`
-	SensitiveCount               int                                `json:"sensitive_count"`
+	SchemaVersion                int                                 `json:"schema_version"`
+	Policy                       SensitivityStabilityPolicy          `json:"policy"`
+	SourceSensitivityFingerprint string                              `json:"source_sensitivity_fingerprint"`
+	SelectionArtifactFingerprint string                              `json:"selection_artifact_fingerprint"`
+	DatasetFingerprint           string                              `json:"dataset_fingerprint"`
+	BaselineRunID                string                              `json:"baseline_run_id"`
+	BaselineResultFingerprint    string                              `json:"baseline_result_fingerprint"`
+	BaselineInputFingerprint     string                              `json:"baseline_input_fingerprint"`
+	BaselineAcceptedSamples      int                                 `json:"baseline_accepted_samples"`
+	BaselineRejectedSamples      int                                 `json:"baseline_rejected_samples"`
+	BaselineCoveragePercent      string                              `json:"baseline_coverage_percent,omitempty"`
+	Classification               ParameterStabilityClassification    `json:"classification"`
+	CandidateCount               int                                 `json:"candidate_count"`
+	EvaluatedCount               int                                 `json:"evaluated_count"`
+	InsufficientCount            int                                 `json:"insufficient_count"`
+	PlateauCount                 int                                 `json:"plateau_count"`
+	CliffCount                   int                                 `json:"cliff_count"`
+	SelectionInstabilityCount    int                                 `json:"selection_instability_count"`
+	SensitiveCount               int                                 `json:"sensitive_count"`
 	Candidates                   []ParameterStabilityCandidateResult `json:"candidates"`
-	Fingerprint                  string                             `json:"fingerprint"`
+	Fingerprint                  string                              `json:"fingerprint"`
 }
 
 // BuildParameterStabilityReport compares every one-factor candidate with the
@@ -173,12 +173,12 @@ func BuildParameterStabilityReport(
 		SchemaVersion: ParameterStabilityPolicyVersion, Policy: policy,
 		SourceSensitivityFingerprint: sensitivity.Fingerprint,
 		SelectionArtifactFingerprint: artifact.Fingerprint,
-		DatasetFingerprint: sensitivity.DatasetFingerprint,
-		BaselineRunID: baseline.RunID, BaselineResultFingerprint: baseline.ResultFingerprint,
+		DatasetFingerprint:           sensitivity.DatasetFingerprint,
+		BaselineRunID:                baseline.RunID, BaselineResultFingerprint: baseline.ResultFingerprint,
 		BaselineInputFingerprint: baseline.InputFingerprint,
-		BaselineAcceptedSamples: baseline.AcceptedSamples, BaselineRejectedSamples: baseline.RejectedSamples,
+		BaselineAcceptedSamples:  baseline.AcceptedSamples, BaselineRejectedSamples: baseline.RejectedSamples,
 		CandidateCount: len(sensitivity.Candidates),
-		Candidates: make([]ParameterStabilityCandidateResult, 0, len(sensitivity.Candidates)),
+		Candidates:     make([]ParameterStabilityCandidateResult, 0, len(sensitivity.Candidates)),
 	}
 	baselineCoverage, baselineCovered := stabilityEvidenceCoverage(baseline, policy)
 	if baselineCovered {
@@ -304,8 +304,8 @@ func validateStabilityEvidence(evidence SensitivityStabilityEvidence, expectedIn
 		return fmt.Errorf("evidence identity or sample counts are invalid")
 	}
 	for name, digest := range map[string]string{
-		"result": evidence.ResultFingerprint,
-		"input": evidence.InputFingerprint,
+		"result":            evidence.ResultFingerprint,
+		"input":             evidence.InputFingerprint,
 		"sample validation": evidence.SampleValidationFingerprint,
 	} {
 		if err := validateSelectionFingerprint(digest); err != nil {
@@ -331,7 +331,7 @@ func validateStabilityMetrics(metrics backtest.PerformanceMetrics) error {
 		return fmt.Errorf("performance policy: %v", err)
 	}
 	for name, value := range map[string]string{
-		"total return": metrics.TotalReturnPercent,
+		"total return":     metrics.TotalReturnPercent,
 		"maximum drawdown": metrics.MaxDrawdownPercent,
 	} {
 		rat, ok := new(big.Rat).SetString(value)
@@ -425,4 +425,3 @@ func fingerprintParameterStabilityReport(report ParameterStabilityReport) (strin
 	sum := sha256.Sum256(payload)
 	return hex.EncodeToString(sum[:]), nil
 }
-
