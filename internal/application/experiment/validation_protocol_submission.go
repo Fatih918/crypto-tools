@@ -34,7 +34,6 @@ type ValidationEvaluationSubmissionRequest struct {
 	ProtocolFingerprint string
 	Role                domain.ValidationWindowRole
 	WindowID            string
-	Priority            int16
 	MaxAttempts         int
 }
 
@@ -135,7 +134,7 @@ func (s *ValidationProtocolSubmissionService) SubmitEvaluation(ctx context.Conte
 	}
 	dispatch, err := s.dispatch.Submit(ctx, ValidationEvaluationDispatchRequest{
 		ExperimentID: request.ExperimentID, EvaluationID: manifest.EvaluationID,
-		CreatedAt: s.now().UTC(), Priority: request.Priority, MaxAttempts: request.MaxAttempts,
+		CreatedAt: s.now().UTC(), MaxAttempts: request.MaxAttempts,
 	})
 	if err != nil {
 		return ValidationEvaluationSubmission{}, fmt.Errorf("dispatch validation evaluation: %w", err)
