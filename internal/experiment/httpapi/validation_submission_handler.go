@@ -35,16 +35,16 @@ type createValidationProtocolRequest struct {
 }
 
 type createValidationProtocolResponse struct {
-	ExperimentID         string                                `json:"experiment_id"`
-	SchemaVersion        int                                   `json:"schema_version"`
-	Version              string                                `json:"version"`
-	BaseInputFingerprint string                                `json:"base_input_fingerprint"`
-	Development          domain.EvaluationWindow               `json:"development"`
-	Validation           domain.EvaluationWindow               `json:"validation"`
-	WalkForward          []domain.WalkForwardEvaluationWindow  `json:"walk_forward"`
-	FinalTest            domain.EvaluationWindow               `json:"final_test"`
-	ProtocolFingerprint  string                                `json:"protocol_fingerprint"`
-	Created              bool                                  `json:"created"`
+	ExperimentID         string                               `json:"experiment_id"`
+	SchemaVersion        int                                  `json:"schema_version"`
+	Version              string                               `json:"version"`
+	BaseInputFingerprint string                               `json:"base_input_fingerprint"`
+	Development          domain.EvaluationWindow              `json:"development"`
+	Validation           domain.EvaluationWindow              `json:"validation"`
+	WalkForward          []domain.WalkForwardEvaluationWindow `json:"walk_forward"`
+	FinalTest            domain.EvaluationWindow              `json:"final_test"`
+	ProtocolFingerprint  string                               `json:"protocol_fingerprint"`
+	Created              bool                                 `json:"created"`
 }
 
 type submitValidationEvaluationRequest struct {
@@ -59,7 +59,7 @@ type submitValidationEvaluationResponse struct {
 	ProtocolFingerprint  string                      `json:"protocol_fingerprint"`
 	ManifestFingerprint  string                      `json:"manifest_fingerprint"`
 	InputFingerprint     string                      `json:"input_fingerprint"`
-	ParameterFingerprint string                     `json:"parameter_fingerprint"`
+	ParameterFingerprint string                      `json:"parameter_fingerprint"`
 	Role                 domain.ValidationWindowRole `json:"role"`
 	WindowID             string                      `json:"window_id"`
 	QueueJobID           string                      `json:"queue_job_id"`
