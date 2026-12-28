@@ -1,0 +1,4 @@
+DROP TRIGGER IF EXISTS experiment_validation_execution_events_append_only ON cip.experiment_validation_execution_events;
+DROP TRIGGER IF EXISTS experiment_validation_execution_runs_immutable ON cip.experiment_validation_evaluation_runs;
+DROP TABLE IF EXISTS cip.experiment_validation_execution_events;
+DROP TABLE IF EXISTS cip.experiment_validation_evaluation_runs;
