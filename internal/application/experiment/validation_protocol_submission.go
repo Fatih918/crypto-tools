@@ -30,7 +30,7 @@ type ValidationProtocolCreateRequest struct {
 }
 
 type ValidationEvaluationSubmissionRequest struct {
-	ExperimentID       string
+	ExperimentID        string
 	ProtocolFingerprint string
 	Role                domain.ValidationWindowRole
 	WindowID            string
@@ -39,9 +39,9 @@ type ValidationEvaluationSubmissionRequest struct {
 }
 
 type ValidationEvaluationSubmission struct {
-	Manifest  domain.ValidationEvaluationManifest
-	Dispatch  ValidationEvaluationDispatch
-	Created   bool
+	Manifest domain.ValidationEvaluationManifest
+	Dispatch ValidationEvaluationDispatch
+	Created  bool
 }
 
 type ValidationProtocolSubmissionService struct {
