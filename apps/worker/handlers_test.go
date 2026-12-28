@@ -44,7 +44,7 @@ func TestBuildManagedJobHandlersRegistersEveryDomainHandler(t *testing.T) {
 		appExperiment.PartitionExecuteJobType:             partitionHandler,
 		appExperiment.TestPartitionExecuteJobType:         finalTestHandler,
 		appExperiment.WalkForwardWindowTestExecuteJobType: walkForwardWindowTestHandler,
-		appExperiment.ValidationEvaluationExecuteJobType: validationEvaluationHandler,
+		appExperiment.ValidationEvaluationExecuteJobType:  validationEvaluationHandler,
 		backtestExport.XLSXExportJobType:                  exportHandler,
 	}
 	if len(handlers) != len(expected) {
