@@ -142,12 +142,12 @@ func validationDispatchPlan(t *testing.T) domain.Plan {
 	minimum, maximum := 1.0, 10.0
 	definition := strategy.Definition{
 		Identity: backtest.StrategyIdentity{ID: "cip.test.validation-dispatch", Version: 1},
-		Name: "Validation Dispatch Test", Hypothesis: "Exercise immutable evaluation admission only.",
+		Name:     "Validation Dispatch Test", Hypothesis: "Exercise immutable evaluation admission only.",
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
 		},
-		RequiredData: []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
+		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
 		SignalAvailability: "After confirmation.", EntrySemantics: "Next open.",
 		StopSemantics: "Structural.", InvalidationSemantics: "Structure invalidation.",
 		ExitSemantics: "Fixed risk multiple.", UnsupportedBehavior: "Reject unsupported inputs.",
@@ -165,7 +165,7 @@ func validationDispatchPlan(t *testing.T) domain.Plan {
 		Scopes: []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
 		Range: backtest.EvaluationRange{
 			Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			End: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
 		},
 		UniversePolicy: "fixed-universe-v1", Execution: backtest.DefaultExecutionPolicy(),
 		Portfolio: backtest.PortfolioConfig{
@@ -210,4 +210,3 @@ func validationDispatchProtocol(t *testing.T, input backtest.BacktestReproducibi
 	}
 	return protocol
 }
-
