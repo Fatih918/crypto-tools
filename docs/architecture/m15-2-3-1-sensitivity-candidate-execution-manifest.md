@@ -1,41 +1,63 @@
-# M15.2.3.1 — Sensitivity candidate execution manifest domain
+# M15.2.3 — Sensitivity candidate execution lifecycle
 
-## Purpose
+## Scope
 
-Define the immutable, deterministic execution identity for one generated sensitivity candidate. This is the boundary between the persisted M15.2.2 sensitivity artifact and later queue admission / M13 execution.
+This is one end-to-end milestone, not three independently merged sub-PRs. It connects M15.2.2 immutable sensitivity persistence to the existing M13 execution pipeline.
 
-## Canonical source of truth
+## Canonical candidate execution identity
 
-The builder accepts only the complete sensitivity plan, its immutable parent experiment plan, and a candidate ordinal. It delegates candidate reconstruction to `ParameterSensitivityPlan.InputForCandidate`, which verifies the sensitivity fingerprint, baseline trial/evidence binding, candidate ID, canonical parameter JSON, parameter fingerprint, and exact M13 input fingerprint.
+Each candidate receives a deterministic manifest derived from the persisted sensitivity plan and immutable parent experiment plan. It binds:
+- candidate ID and ordinal;
+- sensitivity, selection-artifact, source-plan, and dataset fingerprints;
+- exact validation usable range;
+- complete M13 reproducibility input and input fingerprint;
+- stable execution ID and manifest fingerprint.
 
-The resulting manifest binds:
+The worker does not accept caller-supplied M13 inputs or ranges. It integrity-reads the stored sensitivity plan and manifest and reconstructs the manifest from canonical source artifacts on every lease.
 
-- stable execution ID derived from sensitivity fingerprint, candidate ID, and input fingerprint;
-- sensitivity fingerprint and candidate ID/ordinal;
-- source experiment-plan, selection-artifact, and dataset fingerprints;
-- exact validation range;
-- complete M13 reproducibility input and its fingerprint;
-- manifest schema version and manifest fingerprint.
+## Dispatch contract
 
-Queue delivery attempts are intentionally not part of execution identity. They belong to the later dispatch/worker lifecycle and must not create a new candidate execution.
+A candidate dispatch creates one bounded queue job with only four references: experiment ID, sensitivity fingerprint, candidate ID, and manifest schema version. The payload contains no parameters, ranges, strategy configuration, metrics, or M13 input.
 
-## Validation
+The immutable execution manifest is persisted before queue admission. The candidate manifest row is locked while dispatch history is checked and updated. Queue admission and the accepted/failed dispatch attempt are committed in one transaction. A queue-capacity failure is recorded as a failed attempt after rolling back the queue savepoint. Replaying an accepted dispatch returns the exact existing job; it must not create duplicate work.
 
-`ValidateSensitivityCandidateExecutionManifest` rebuilds the expected manifest from the supplied canonical sensitivity and parent plan. It does not trust the embedded input, execution ID, candidate reference, range, or digest.
+## Worker and M13 run binding
 
-The validation range is copied from the sensitivity plan, which is itself bound to the leakage-safe M14 validation selection artifact. No development or final-test range is accepted as an override.
+The worker validates the exact reference envelope and resolves the immutable parent plan, strategy definition, sensitivity plan, and execution manifest. It verifies the manifest digest and canonical reconstruction before creating work.
 
-## Explicit non-goals
+The first active lease atomically:
+1. asserts queue lease ownership;
+2. inserts one immutable candidate-to-M13-run binding;
+3. creates the M13 run using the exact candidate input;
+4. verifies the persisted input fingerprint;
+5. moves the M13 run to running;
+6. appends a start event.
 
-- No PostgreSQL persistence or migration.
-- No queue admission, dispatch attempt, or worker registration.
-- No M13 run creation or execution.
-- No result metrics or robustness classification.
-- No baseline rerun.
-- No pairwise interaction or adaptive search.
-- No final-test data access.
+The unique candidate binding ensures lease reclaim reuses the same M13 run and rejects a different job or input. Queue attempt number is event metadata, not execution identity.
 
-## Next increments
+## Finalization
 
-- M15.2.3.2: atomic reference-only dispatch with immutable job binding and queue-capacity rollback.
-- M15.2.3.3: lease-bound candidate-to-M13-run lifecycle, retry/reclaim reuse, and atomic result finalization.
+Success stores M13 result records, reads the persisted result fingerprint, appends the M13 succeeded status, appends candidate execution evidence, and completes the queue job in one PostgreSQL transaction.
+
+Retryable failure requeues the same job and retains the same M13 run. Permanent/exhausted failure and cancellation atomically transition both queue and M13 run. Execution events are append-only and unique by job, queue attempt, and event type.
+
+## Data isolation and non-goals
+
+- Candidate input is always narrowed to the sensitivity plan's validation usable range.
+- The selected baseline is referenced as evidence and is never rerun.
+- Final-test windows and final-test artifacts are never queried or executed.
+- No pairwise interactions, full Cartesian grid, adaptive search, or stability classification.
+- No new queue backend; use the existing PostgreSQL-backed compute queue.
+- No live trading or exchange execution.
+
+## Acceptance requirements
+
+- Deterministic manifest and tamper rejection.
+- PostgreSQL persistence, digest verification, normalized-column checks, and append-only mutation rejection.
+- Strict reference-only queue payload and idempotent accepted dispatch.
+- Queue-full rollback with durable failed dispatch attempt.
+- Missing/tampered source artifact rejection before M13 run creation.
+- Lease ownership enforcement and one candidate-to-run binding.
+- Lease reclaim reuses the exact run.
+- Retry, permanent failure, cancellation, and success finalize queue/run/evidence atomically.
+- No final-test execution path.
