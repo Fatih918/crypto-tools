@@ -11,7 +11,6 @@ import (
 	appBacktest "github.com/Fatih918/crypto-tools/internal/application/backtest"
 	domainExperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/Fatih918/crypto-tools/internal/jobs"
-	"github.com/Fatih918/crypto-tools/internal/workersupervisor"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -208,7 +207,7 @@ func parseValidationEvaluationJob(job jobs.Job) (validationEvaluationJobReferenc
 	if !ok || strings.TrimSpace(evaluationID) != evaluationID || !strings.HasPrefix(evaluationID, "evaluation_") {
 		return validationEvaluationJobReference{}, errors.New("evaluation_id must be a canonical persisted reference")
 	}
-	version, ok := integerPayload(job.Payload["manifest_schema_version"])
+	version, ok := validationIntegerPayload(job.Payload["manifest_schema_version"])
 	if !ok || version != domainExperiment.ValidationEvaluationSchemaVersion {
 		return validationEvaluationJobReference{}, errors.New("unsupported validation manifest schema version")
 	}
@@ -216,4 +215,20 @@ func parseValidationEvaluationJob(job jobs.Job) (validationEvaluationJobReferenc
 		return validationEvaluationJobReference{}, errors.New("queue correlation ID differs from experiment reference")
 	}
 	return validationEvaluationJobReference{experimentID: experimentID, evaluationID: evaluationID}, nil
+}
+
+func validationIntegerPayload(value any) (int, bool) {
+	switch number := value.(type) {
+	case int:
+		return number, true
+	case int32:
+		return int(number), true
+	case int64:
+		return int(number), int64(int(number)) == number
+	case float64:
+		converted := int(number)
+		return converted, float64(converted) == number
+	default:
+		return 0, false
+	}
 }
