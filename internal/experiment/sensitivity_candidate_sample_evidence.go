@@ -58,6 +58,25 @@ func BuildSensitivityCandidateSampleEvidence(
 		manifest.ValidationRange != sensitivity.ValidationRange {
 		return SensitivityCandidateSampleEvidence{}, fmt.Errorf("%w: candidate manifest identity or validation range mismatch", ErrInvalidExperiment)
 	}
+	manifestFingerprint, err := fingerprintSensitivityCandidateExecutionManifest(manifest)
+	if err != nil || manifestFingerprint != manifest.Fingerprint {
+		return SensitivityCandidateSampleEvidence{}, fmt.Errorf("%w: candidate execution manifest fingerprint mismatch", ErrInvalidExperiment)
+	}
+	inputFingerprint, err := backtest.FingerprintBacktestInput(manifest.Input)
+	if err != nil || inputFingerprint != manifest.InputFingerprint {
+		return SensitivityCandidateSampleEvidence{}, fmt.Errorf("%w: candidate execution input fingerprint mismatch", ErrInvalidExperiment)
+	}
+	candidateFound := false
+	for _, candidate := range sensitivity.Candidates {
+		if candidate.ID == manifest.CandidateID &&
+			candidate.InputFingerprint == manifest.InputFingerprint {
+			candidateFound = true
+			break
+		}
+	}
+	if !candidateFound {
+		return SensitivityCandidateSampleEvidence{}, fmt.Errorf("%w: candidate manifest is not a member of the immutable sensitivity plan", ErrInvalidExperiment)
+	}
 	if err := validateLeakageSafeSplit(split); err != nil {
 		return SensitivityCandidateSampleEvidence{}, fmt.Errorf("%w: leakage-safe split: %v", ErrInvalidExperiment, err)
 	}
