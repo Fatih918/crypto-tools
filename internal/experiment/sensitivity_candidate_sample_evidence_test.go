@@ -69,16 +69,24 @@ func TestBuildSensitivityCandidateSampleEvidenceRejectsForeignPartitionAndMismat
 	foreign := partitionEvidenceSimulationFixture(split.DatasetFingerprint,
 		partitionEvidenceTradeFixture("foreign-candidate", available, available.Add(time.Hour), available.Add(2*time.Hour)))
 	tests := []struct {
-		name string
-		sensitivity ParameterSensitivityPlan
-		manifest SensitivityCandidateExecutionManifest
-		split LeakageSafeSplit
-		simulation backtest.PortfolioSimulationResult
+		name              string
+		sensitivity       ParameterSensitivityPlan
+		manifest          SensitivityCandidateExecutionManifest
+		split             LeakageSafeSplit
+		simulation        backtest.PortfolioSimulationResult
 		resultFingerprint string
 	}{
 		{name: "foreign partition trade", sensitivity: sensitivity, manifest: manifest, split: split, simulation: foreign, resultFingerprint: strings.Repeat("c", 64)},
-		{name: "manifest sensitivity mismatch", sensitivity: sensitivity, manifest: func() SensitivityCandidateExecutionManifest { v := manifest; v.SensitivityFingerprint = strings.Repeat("d", 64); return v }(), split: split, simulation: simulation, resultFingerprint: strings.Repeat("c", 64)},
-		{name: "manifest input mismatch", sensitivity: sensitivity, manifest: func() SensitivityCandidateExecutionManifest { v := manifest; v.InputFingerprint = strings.Repeat("d", 64); return v }(), split: split, simulation: simulation, resultFingerprint: strings.Repeat("c", 64)},
+		{name: "manifest sensitivity mismatch", sensitivity: sensitivity, manifest: func() SensitivityCandidateExecutionManifest {
+			v := manifest
+			v.SensitivityFingerprint = strings.Repeat("d", 64)
+			return v
+		}(), split: split, simulation: simulation, resultFingerprint: strings.Repeat("c", 64)},
+		{name: "manifest input mismatch", sensitivity: sensitivity, manifest: func() SensitivityCandidateExecutionManifest {
+			v := manifest
+			v.InputFingerprint = strings.Repeat("d", 64)
+			return v
+		}(), split: split, simulation: simulation, resultFingerprint: strings.Repeat("c", 64)},
 		{name: "invalid result fingerprint", sensitivity: sensitivity, manifest: manifest, split: split, simulation: simulation, resultFingerprint: "not-a-digest"},
 		{name: "dataset mismatch", sensitivity: sensitivity, manifest: manifest, split: func() LeakageSafeSplit { v := split; v.DatasetFingerprint = strings.Repeat("d", 64); return v }(), simulation: simulation, resultFingerprint: strings.Repeat("c", 64)},
 	}
