@@ -140,8 +140,29 @@ func (r *ExperimentParameterSensitivityExecutionRepository) GetManifest(
 		manifest.SensitivityFingerprint != sensitivityFingerprint || manifest.CandidateID != candidateID {
 		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: normalized execution manifest columns differ from payload", ErrInvalidSensitivityRecord)
 	}
-	if err := experiment.ValidateSensitivityCandidateExecutionManifest(manifest, sensitivity, parent); err != nil {
-		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: execution manifest reconstruction failed: %v", ErrInvalidSensitivityRecord, err)
+	expected, err := experiment.BuildSensitivityCandidateExecutionManifest(sensitivity, parent, manifest.CandidateOrdinal)
+	if err != nil {
+		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: rebuild canonical execution manifest: %v", ErrInvalidSensitivityRecord, err)
 	}
-	return manifest, nil
+	if expected.ExecutionID != executionID || expected.Fingerprint != manifestFingerprint ||
+		expected.InputFingerprint != inputFingerprint || expected.SchemaVersion != schema ||
+		expected.SensitivityFingerprint != sensitivityFingerprint || expected.CandidateID != candidateID {
+		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: execution manifest columns differ from canonical source", ErrInvalidSensitivityRecord)
+	}
+	expectedPayload, err := json.Marshal(expected)
+	if err != nil {
+		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: encode canonical execution manifest: %v", ErrInvalidSensitivityRecord, err)
+	}
+	expectedCanonical, err := canonicalSensitivityJSON(ctx, r.db, expectedPayload)
+	if err != nil {
+		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: canonicalize rebuilt execution manifest: %v", ErrInvalidSensitivityRecord, err)
+	}
+	if payload != expectedCanonical {
+		return experiment.SensitivityCandidateExecutionManifest{}, fmt.Errorf("%w: stored execution manifest payload differs from canonical source", ErrInvalidSensitivityRecord)
+	}
+	// Return the source-rebuilt value rather than the JSONB-decoded value.
+	// PostgreSQL JSONB normalizes numeric spellings inside embedded raw JSON;
+	// the manifest fingerprint was computed over the original canonical M13
+	// input and must not be recomputed from that normalized representation.
+	return expected, nil
 }
