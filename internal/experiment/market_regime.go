@@ -120,7 +120,8 @@ func BuildMarketRegime(datasetFingerprint string, evaluatedAt time.Time, observa
 	if _, err := hex.DecodeString(datasetFingerprint); err != nil {
 		return MarketRegimeClassification{}, fmt.Errorf("%w: dataset fingerprint must be hexadecimal", ErrInvalidExperiment)
 	}
-	if evaluatedAt.IsZero() || evaluatedAt.Location() != time.UTC {
+	_, evaluationOffset := evaluatedAt.Zone()
+	if evaluatedAt.IsZero() || evaluationOffset != 0 {
 		return MarketRegimeClassification{}, fmt.Errorf("%w: evaluation timestamp must be UTC", ErrInvalidExperiment)
 	}
 	if len(observations) == 0 || len(observations) > policy.LookbackBars {
@@ -128,7 +129,8 @@ func BuildMarketRegime(datasetFingerprint string, evaluatedAt time.Time, observa
 	}
 	window := append([]MarketRegimeObservation(nil), observations...)
 	for i, o := range window {
-		if o.ClosedAt.IsZero() || o.ClosedAt.Location() != time.UTC || o.ClosedAt.After(evaluatedAt) {
+		_, observationOffset := o.ClosedAt.Zone()
+		if o.ClosedAt.IsZero() || observationOffset != 0 || o.ClosedAt.After(evaluatedAt) {
 			return MarketRegimeClassification{}, fmt.Errorf("%w: observation %d is invalid or occurs after evaluation time", ErrInvalidExperiment, i)
 		}
 		if i > 0 && o.ClosedAt.Sub(window[i-1].ClosedAt) != time.Duration(policy.BarIntervalSeconds)*time.Second {
@@ -146,9 +148,6 @@ func BuildMarketRegime(datasetFingerprint string, evaluatedAt time.Time, observa
 			return MarketRegimeClassification{}, fmt.Errorf("%w: observation %d has invalid OHLC/quote-volume decimals", ErrInvalidExperiment, i)
 		}
 	}
-	start := 0
-	if len(window) > policy.LookbackBars { start = len(window)-policy.LookbackBars }
-	window = window[start:]
 	result := MarketRegimeClassification{
 		SchemaVersion: MarketRegimePolicyVersion, Policy: policy, DatasetFingerprint: strings.ToLower(datasetFingerprint),
 		EvaluatedAt: evaluatedAt, WindowStart: window[0].ClosedAt, WindowEnd: window[len(window)-1].ClosedAt,
