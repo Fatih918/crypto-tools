@@ -17,19 +17,19 @@ const SensitivityCandidateSampleEvidenceSchemaVersion = 1
 // It deliberately reuses the M14 leakage-safe split contract; it does not
 // create a second sample-validation policy.
 type SensitivityCandidateSampleEvidence struct {
-	SchemaVersion                int                    `json:"schema_version"`
-	ExperimentID                 string                 `json:"experiment_id"`
-	SensitivityFingerprint       string                 `json:"sensitivity_fingerprint"`
-	CandidateID                  string                 `json:"candidate_id"`
-	ExecutionID                  string                 `json:"execution_id"`
-	RunID                        string                 `json:"run_id"`
-	InputFingerprint             string                 `json:"input_fingerprint"`
-	ResultFingerprint            string                 `json:"result_fingerprint"`
-	DatasetFingerprint           string                 `json:"dataset_fingerprint"`
-	LeakageSafeSplitFingerprint  string                 `json:"leakage_safe_split_fingerprint"`
-	Windows                      []SampleWindow         `json:"sample_windows"`
-	Validation                   SampleWindowValidation `json:"validation"`
-	Fingerprint                  string                 `json:"fingerprint"`
+	SchemaVersion               int                    `json:"schema_version"`
+	ExperimentID                string                 `json:"experiment_id"`
+	SensitivityFingerprint      string                 `json:"sensitivity_fingerprint"`
+	CandidateID                 string                 `json:"candidate_id"`
+	ExecutionID                 string                 `json:"execution_id"`
+	RunID                       string                 `json:"run_id"`
+	InputFingerprint            string                 `json:"input_fingerprint"`
+	ResultFingerprint           string                 `json:"result_fingerprint"`
+	DatasetFingerprint          string                 `json:"dataset_fingerprint"`
+	LeakageSafeSplitFingerprint string                 `json:"leakage_safe_split_fingerprint"`
+	Windows                     []SampleWindow         `json:"sample_windows"`
+	Validation                  SampleWindowValidation `json:"validation"`
+	Fingerprint                 string                 `json:"fingerprint"`
 }
 
 // BuildSensitivityCandidateSampleEvidence derives all sample windows from the
@@ -114,7 +114,7 @@ func BuildSensitivityCandidateSampleEvidence(
 	}
 	artifact := SensitivityCandidateSampleEvidence{
 		SchemaVersion: SensitivityCandidateSampleEvidenceSchemaVersion,
-		ExperimentID: experimentID, SensitivityFingerprint: sensitivity.Fingerprint,
+		ExperimentID:  experimentID, SensitivityFingerprint: sensitivity.Fingerprint,
 		CandidateID: manifest.CandidateID, ExecutionID: manifest.ExecutionID,
 		RunID: simulation.RunID, InputFingerprint: manifest.InputFingerprint,
 		ResultFingerprint: resultFingerprint, DatasetFingerprint: manifest.DatasetFingerprint,
