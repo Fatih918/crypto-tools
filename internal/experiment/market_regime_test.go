@@ -15,7 +15,7 @@ func marketRegimeFixture() (string, time.Time, []MarketRegimeObservation, Market
 	}
 	policy := MarketRegimePolicy{
 		Version: MarketRegimePolicyVersion, LookbackBars: 3, MinimumBars: 3, BarIntervalSeconds: 3600,
-		TrendThresholdPercent: "1", LowVolatilityMaximumPct: "1", HighVolatilityMinimumPct: "3",
+		TrendThresholdPercent: "1", LowVolatilityMaximumPct: "2", HighVolatilityMinimumPct: "3",
 		LowLiquidityMaximumQuote: "500", HighLiquidityMinimumQuote: "1000",
 	}
 	return strings.Repeat("a", 64), start.Add(2 * time.Hour), observations, policy
@@ -42,6 +42,7 @@ func TestBuildMarketRegimeUsesOnlyCompletedTrailingObservations(t *testing.T) {
 
 func TestBuildMarketRegimeReturnsUnknownForInsufficientSamples(t *testing.T) {
 	dataset, evaluatedAt, observations, policy := marketRegimeFixture()
+	policy.LookbackBars = 4
 	policy.MinimumBars = 4
 	got, err := BuildMarketRegime(dataset, evaluatedAt, observations, policy)
 	if err != nil {
@@ -64,7 +65,7 @@ func TestBuildMarketRegimeRejectsFutureGapAndInvalidOHLC(t *testing.T) {
 		observations []MarketRegimeObservation
 	}{
 		{name: "future observation", at: evaluatedAt.Add(-time.Hour), observations: observations},
-		{name: "timestamp gap", at: evaluatedAt, observations: func() []MarketRegimeObservation {
+		{name: "timestamp gap", at: evaluatedAt.Add(time.Hour), observations: func() []MarketRegimeObservation {
 			v := append([]MarketRegimeObservation(nil), observations...)
 			v[2].ClosedAt = v[2].ClosedAt.Add(time.Hour)
 			return v
