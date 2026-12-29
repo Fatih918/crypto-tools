@@ -18,6 +18,8 @@ Construction requires the candidate execution manifest to match the sensitivity 
 
 ## Boundaries
 
-This is a pure domain increment. It does not persist evidence, resolve database records, create queue jobs, rerun M13, or expose an API. A later application/repository increment must load the immutable sensitivity manifest, successful candidate-to-run binding, verified M13 result, and persisted selection artifact/split before calling this constructor. It must not accept sample counts or fingerprints supplied by an HTTP caller.
+The migration creates `cip.experiment_parameter_sensitivity_sample_evidence`, keyed by experiment, sensitivity fingerprint, and candidate. It binds execution/run/input/result/evidence fingerprints and sample count, retains the complete evidence payload, and rejects UPDATE/DELETE through the database immutability trigger.
+
+The domain builder is paired in this PR with PostgreSQL persistence. The repository resolves the immutable sensitivity plan and candidate manifest, successful candidate-to-run binding, latest successful lifecycle event, integrity-verified M13 result, and persisted selection artifact/split before constructing evidence. It persists an immutable JSONB envelope with a SHA-256 digest and verifies reads by rebuilding the artifact from those authoritative sources. Identical writes are idempotent; conflicting evidence is rejected. No sample counts or fingerprints are accepted from an HTTP caller.
 
 The artifact covers realized trades only, matching the existing M14 sample policy. It does not reinterpret portfolio-rejected signals as zero-return samples.
