@@ -168,6 +168,32 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 	}
 	finalizeSensitivityCandidateSuccess(t, ctx, pool, finalizer, secondStart, secondLease, "sensitivity-worker-two")
 
+	// Candidate sample evidence must be reconstructed from the immutable
+	// successful run and M13 result, then persisted and integrity-read.
+	sampleEvidence, err := database.NewExperimentParameterSensitivitySampleEvidenceRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, created, err := sampleEvidence.Store(ctx, experimentID, sensitivity.Fingerprint,
+		request.CandidateID, definition, time.Now().UTC().Truncate(time.Microsecond))
+	if err != nil || !created {
+		t.Fatalf("persist candidate sample evidence=(created:%v, err:%v), want (true,nil)", created, err)
+	}
+	if evidence.RunID != secondStart.BacktestRunID ||
+		evidence.InputFingerprint != secondStart.InputFingerprint ||
+		evidence.CandidateID != request.CandidateID {
+		t.Fatalf("candidate sample evidence is not bound to successful execution: %+v", evidence)
+	}
+	loadedEvidence, err := sampleEvidence.Get(ctx, experimentID, sensitivity.Fingerprint, request.CandidateID, definition)
+	if err != nil || loadedEvidence.Fingerprint != evidence.Fingerprint {
+		t.Fatalf("integrity-read candidate sample evidence=(%+v,%v)", loadedEvidence, err)
+	}
+	replayedEvidence, created, err := sampleEvidence.Store(ctx, experimentID, sensitivity.Fingerprint,
+		request.CandidateID, definition, time.Now().UTC().Truncate(time.Microsecond))
+	if err != nil || created || replayedEvidence.Fingerprint != evidence.Fingerprint {
+		t.Fatalf("idempotent candidate sample evidence replay=(created:%v, err:%v)", created, err)
+	}
+
 	// A separate candidate exercises permanent failure without sharing a run.
 	permanentCandidate := sensitivity.Candidates[1]
 	permanentDispatch := dispatchSensitivityCandidate(t, ctx, dispatch, experimentID, sensitivity, permanentCandidate.ID)

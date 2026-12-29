@@ -10,8 +10,8 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 31 {
-		t.Fatalf("got %d migrations, want 31", len(migrations))
+	if len(migrations) != 32 {
+		t.Fatalf("got %d migrations, want 32", len(migrations))
 	}
 
 	want := []struct {
@@ -50,6 +50,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 29, name: "create_experiment_validation_execution_lifecycle", filename: "000029_create_experiment_validation_execution_lifecycle.up.sql"},
 		{version: 30, name: "create_experiment_parameter_sensitivity_plans", filename: "000030_create_experiment_parameter_sensitivity_plans.up.sql"},
 		{version: 31, name: "create_experiment_parameter_sensitivity_execution_lifecycle", filename: "000031_create_experiment_parameter_sensitivity_execution_lifecycle.up.sql"},
+		{version: 32, name: "create_experiment_parameter_sensitivity_sample_evidence", filename: "000032_create_experiment_parameter_sensitivity_sample_evidence.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]
