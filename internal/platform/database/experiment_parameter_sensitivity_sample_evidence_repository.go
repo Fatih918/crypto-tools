@@ -86,7 +86,12 @@ func (r *ExperimentParameterSensitivitySampleEvidenceRepository) Store(
 		return experiment.SensitivityCandidateSampleEvidence{}, false, err
 	}
 	digest := sensitivityDigest(canonical)
-	tag, err := r.db.Exec(ctx, `INSERT INTO cip.experiment_parameter_sensitivity_sample_evidence
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return experiment.SensitivityCandidateSampleEvidence{}, false, fmt.Errorf("begin immutable sensitivity sample evidence store: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_parameter_sensitivity_sample_evidence
 		(experiment_id,sensitivity_fingerprint,candidate_id,execution_id,backtest_run_id,input_fingerprint,
 		 result_fingerprint,evidence_fingerprint,evidence_schema_version,sample_count,evidence_payload,evidence_sha256,created_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) ON CONFLICT DO NOTHING`,
@@ -97,7 +102,13 @@ func (r *ExperimentParameterSensitivitySampleEvidenceRepository) Store(
 		return experiment.SensitivityCandidateSampleEvidence{}, false, fmt.Errorf("insert immutable sensitivity sample evidence: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
+		if err := tx.Commit(ctx); err != nil {
+			return experiment.SensitivityCandidateSampleEvidence{}, false, fmt.Errorf("commit immutable sensitivity sample evidence: %w", err)
+		}
 		return artifact, true, nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.SensitivityCandidateSampleEvidence{}, false, fmt.Errorf("commit sensitivity sample evidence replay: %w", err)
 	}
 	existing, err := r.Get(ctx, experimentID, sensitivityFingerprint, candidateID, definition)
 	if err != nil {
