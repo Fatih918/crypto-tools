@@ -60,8 +60,8 @@ func TestBuildMarketRegimeReturnsUnknownForInsufficientSamples(t *testing.T) {
 func TestBuildMarketRegimeRejectsFutureGapAndInvalidOHLC(t *testing.T) {
 	dataset, evaluatedAt, observations, policy := marketRegimeFixture()
 	tests := []struct {
-		name string
-		at time.Time
+		name         string
+		at           time.Time
 		observations []MarketRegimeObservation
 	}{
 		{name: "future observation", at: evaluatedAt.Add(-time.Hour), observations: observations},
