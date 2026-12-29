@@ -4,12 +4,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 func sensitivityCandidateSampleEvidenceFixture(t *testing.T) (ParameterSensitivityPlan, SensitivityCandidateExecutionManifest, LeakageSafeSplit, backtest.PortfolioSimulationResult) {
 	t.Helper()
 	parent, artifact, definition := parameterSensitivityFixture(t)
-	sensitivity, err := BuildParameterSensitivityPlan(parent, artifact, definition, []ParameterSensitivityDimension{{Name: "lookback", Step: "1"}})
+	sensitivity, err := BuildParameterSensitivityPlan(parent, artifact, definition, []ParameterSensitivityDimension{{Name: "threshold", Step: "0.25"}})
 	if err != nil {
 		t.Fatalf("build sensitivity plan: %v", err)
 	}
