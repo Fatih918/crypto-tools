@@ -61,7 +61,7 @@ type marketRegimeDatasetCandle struct {
 	SourcePayloadHash string `json:"source_payload_hash"`
 }
 
-func isUTCInstant(value time.Time) bool {
+func isMarketRegimeUTCInstant(value time.Time) bool {
 	_, offset := value.Zone()
 	return offset == 0
 }
@@ -83,7 +83,7 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime resolution exceeds %d bars", ErrInvalidExperiment, MaxMarketRegimeResolutionBars)
 	}
 	if request.From.IsZero() || request.To.IsZero() || request.EvaluatedAt.IsZero() ||
-		!isUTCInstant(request.From) || !isUTCInstant(request.To) || !isUTCInstant(request.EvaluatedAt) ||
+		!isMarketRegimeUTCInstant(request.From) || !isMarketRegimeUTCInstant(request.To) || !isMarketRegimeUTCInstant(request.EvaluatedAt) ||
 		!request.To.After(request.From) {
 		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution timestamps must be UTC and form a valid window", ErrInvalidExperiment)
 	}
