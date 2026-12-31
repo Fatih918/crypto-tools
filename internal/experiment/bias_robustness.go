@@ -81,6 +81,7 @@ type BiasRobustnessRequest struct {
 	Universe          UniverseSelectionEvidence          `json:"universe"`
 	MultipleTesting   MultipleTestingEvidence            `json:"multiple_testing"`
 	StressScenarios   []ExecutionStressScenario          `json:"stress_scenarios"`
+	StressEvidenceFingerprint string                       `json:"stress_evidence_fingerprint,omitempty"`
 	Policy            BiasRobustnessPolicy               `json:"policy"`
 }
 
@@ -100,6 +101,7 @@ type BiasRobustnessReport struct {
 	UniverseEvidence         UniverseSelectionEvidence `json:"universe_evidence"`
 	MultipleTestingEvidence  MultipleTestingEvidence   `json:"multiple_testing_evidence"`
 	StressScenarios          []ExecutionStressScenario `json:"stress_scenarios"`
+	StressEvidenceFingerprint string                    `json:"stress_evidence_fingerprint,omitempty"`
 	Checks                   []BiasRobustnessCheck     `json:"checks"`
 	TradeCount               int                       `json:"trade_count"`
 	MissingFeatureProvenance int                       `json:"missing_feature_provenance"`
@@ -123,6 +125,12 @@ func BuildBiasRobustnessReport(req BiasRobustnessRequest) (BiasRobustnessReport,
 	if err := req.Manifest.Validate(); err != nil {
 		return BiasRobustnessReport{}, fmt.Errorf("%w: run manifest: %v", ErrInvalidExperiment, err)
 	}
+	if len(req.StressScenarios) == 0 && req.StressEvidenceFingerprint != "" {
+		return BiasRobustnessReport{}, fmt.Errorf("%w: stress source fingerprint supplied without scenarios", ErrInvalidExperiment)
+	}
+	if len(req.StressScenarios) > 0 && !validSensitivityDigest(req.StressEvidenceFingerprint) {
+		return BiasRobustnessReport{}, fmt.Errorf("%w: persisted stress evidence fingerprint is required", ErrInvalidExperiment)
+	}
 	if !validSensitivityDigest(req.ResultFingerprint) {
 		return BiasRobustnessReport{}, fmt.Errorf("%w: verified result fingerprint is required", ErrInvalidExperiment)
 	}
@@ -140,6 +148,7 @@ func BuildBiasRobustnessReport(req BiasRobustnessRequest) (BiasRobustnessReport,
 		InputFingerprint: req.Manifest.InputFingerprint, ResultFingerprint: req.ResultFingerprint,
 		DatasetFingerprint: req.Manifest.Input.Dataset.Fingerprint, UniverseEvidence: req.Universe,
 		MultipleTestingEvidence: req.MultipleTesting, StressScenarios: append([]ExecutionStressScenario(nil), req.StressScenarios...),
+		StressEvidenceFingerprint: req.StressEvidenceFingerprint,
 		Policy: req.Policy, TradeCount: len(req.Simulation.Trades),
 		BaselineNetPnL: sumTradeNetPnL(req.Simulation.Trades),
 	}
