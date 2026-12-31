@@ -19,23 +19,41 @@ var (
 	ErrInvalidValidationReport  = errors.New("invalid validation report artifact")
 )
 
-type ExperimentValidationReportRepository struct{ db experimentDB }
+type ExperimentValidationReportRepository struct {
+	db            experimentDB
+	uncertainties *ExperimentValidationUncertaintyRepository
+}
 
-func NewExperimentValidationReportRepository(db experimentDB) (*ExperimentValidationReportRepository, error) {
+func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValidationReportRepository, error) {
 	if db == nil {
 		return nil, errors.New("PostgreSQL database is required")
 	}
-	return &ExperimentValidationReportRepository{db: db}, nil
+	uncertainties, err := NewExperimentValidationUncertaintyRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	return &ExperimentValidationReportRepository{db: db, uncertainties: uncertainties}, nil
 }
 
 // Store persists a report only when its protocol exactly matches the
 // integrity-verified immutable protocol record. Identical replays are idempotent.
 func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experimentID string, artifact experiment.ValidationReportArtifact, createdAt time.Time) (bool, error) {
-	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
+	if r == nil || r.db == nil || r.uncertainties == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: canonical experiment ID and UTC timestamp are required", ErrInvalidValidationReport)
 	}
 	if artifact.ExperimentID != experimentID {
 		return false, fmt.Errorf("%w: artifact experiment identity mismatch", ErrInvalidValidationReport)
+	}
+	if artifact.Uncertainty.Status == "available" {
+		verified, err := r.uncertainties.Get(ctx, experimentID, artifact.Protocol.Fingerprint)
+		if err != nil {
+			return false, fmt.Errorf("%w: resolve persisted uncertainty evidence: %v", ErrInvalidValidationReport, err)
+		}
+		if artifact.Uncertainty.SourceID != verified.RunID || artifact.Uncertainty.SourceFingerprint != verified.SourceFingerprint ||
+			artifact.Uncertainty.Method != verified.Method || artifact.Uncertainty.LowerBound != verified.LowerBound ||
+			artifact.Uncertainty.UpperBound != verified.UpperBound {
+			return false, fmt.Errorf("%w: report uncertainty differs from verified final-test artifact", ErrInvalidValidationReport)
+		}
 	}
 	if err := artifact.Validate(); err != nil {
 		return false, fmt.Errorf("%w: %v", ErrInvalidValidationReport, err)
@@ -111,7 +129,7 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 // Get verifies the JSONB digest, normalized columns, embedded protocol and
 // every derived promotion decision before returning the report.
 func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experimentID, protocolFingerprint string) (experiment.ValidationReportArtifact, error) {
-	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || !validValidationRecordKey(experimentID, protocolFingerprint) {
+	if r == nil || r.db == nil || r.uncertainties == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || !validValidationRecordKey(experimentID, protocolFingerprint) {
 		return experiment.ValidationReportArtifact{}, ErrInvalidValidationReport
 	}
 	var payload, digest, fingerprint string
@@ -140,6 +158,17 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 	}
 	if err := artifact.Validate(); err != nil {
 		return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: artifact validation: %v", ErrInvalidValidationReport, err)
+	}
+	if artifact.Uncertainty.Status == "available" {
+		verified, err := r.uncertainties.Get(ctx, experimentID, protocolFingerprint)
+		if err != nil {
+			return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: integrity-read uncertainty source: %v", ErrInvalidValidationReport, err)
+		}
+		if artifact.Uncertainty.SourceID != verified.RunID || artifact.Uncertainty.SourceFingerprint != verified.SourceFingerprint ||
+			artifact.Uncertainty.Method != verified.Method || artifact.Uncertainty.LowerBound != verified.LowerBound ||
+			artifact.Uncertainty.UpperBound != verified.UpperBound {
+			return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: report uncertainty differs from verified final-test artifact", ErrInvalidValidationReport)
+		}
 	}
 	var protocolPayload, protocolDigest string
 	err = r.db.QueryRow(ctx, `SELECT protocol_payload::text,protocol_sha256 FROM cip.experiment_validation_protocols
