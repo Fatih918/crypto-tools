@@ -71,7 +71,7 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 			NetPnL: []string{"-12", "-20"}[i], Adverse: true, AmbiguousOHLCRule: "stop_first",
 		})
 	}
-	artifact, err := experiment.BuildExecutionStressEvidenceArtifact(experimentID, stressPlan, strings.Repeat("8", 64), strings.Repeat("9", 64), "100", scenarios)
+	artifact, err := experiment.BuildExecutionStressEvidenceArtifact(experimentID, stressPlan, strings.Repeat("8", 64), strings.Repeat("9", 64), strings.Repeat("3", 64), strings.Repeat("4", 64), "100", scenarios)
 	if err != nil {
 		t.Fatalf("build artifact: %v", err)
 	}
