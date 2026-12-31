@@ -256,8 +256,10 @@ func (r *ExperimentSelectionRepository) GetForPlan(
 		}
 	}
 	if err := rows.Err(); err != nil {
+		rows.Close()
 		return experiment.SelectionArtifact{}, fmt.Errorf("iterate selection artifacts for plan: %w", err)
 	}
+	rows.Close()
 	if len(fingerprints) == 0 {
 		return experiment.SelectionArtifact{}, ErrSelectionArtifactNotFound
 	}
