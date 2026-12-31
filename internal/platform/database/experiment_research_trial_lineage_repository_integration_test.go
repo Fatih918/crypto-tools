@@ -46,6 +46,33 @@ func TestExperimentResearchTrialLineageRepositoryPostgresIntegration(t *testing.
 	if created, err := selections.Store(ctx, experimentID, selection, createdAt.Add(time.Minute)); err != nil || !created {
 		t.Fatalf("persist selection artifact=(%v,%v)", created, err)
 	}
+	for index, candidate := range selection.Candidates {
+		eventType, errorCode, resultFingerprint, runID := "", "", "", ""
+		if candidate.Validation != nil {
+			runID = candidate.Validation.RunID
+			resultFingerprint = candidate.Validation.ResultFingerprint
+		}
+		switch candidate.Status {
+		case experiment.TrialSucceeded:
+			eventType = "succeeded"
+		case experiment.TrialFailed:
+			eventType, errorCode = "failed", "fixture_failed"
+		case experiment.TrialCancelled:
+			eventType = "cancelled"
+		default:
+			t.Fatalf("unexpected non-terminal fixture candidate status %q", candidate.Status)
+		}
+		if eventType == "succeeded" && (runID == "" || resultFingerprint == "") {
+			t.Fatalf("successful fixture candidate %s has no M13 validation reference", candidate.TrialID)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO cip.experiment_trial_events
+			(trial_id,attempt_number,event_type,occurred_at,error_code,backtest_run_id,result_fingerprint)
+			VALUES ($1,1,$2,$3,NULLIF($4,''),NULLIF($5,''),NULLIF($6,''))`,
+			candidate.TrialID, eventType, createdAt.Add(time.Duration(index+2)*time.Minute),
+			errorCode, runID, resultFingerprint); err != nil {
+			t.Fatalf("persist terminal fixture event for %s: %v", candidate.TrialID, err)
+		}
+	}
 	protocol, _ := validationReportPersistenceFixture(t, experimentID, plan)
 	repository, err := NewExperimentResearchTrialLineageRepository(pool)
 	if err != nil {
