@@ -363,9 +363,13 @@ Implemented in PR #243:
 - **Exit:** negative fixtures prove invalid or incomplete evidence cannot be marked promotion-eligible. This domain increment does not add persistence/API; M15.5 owns the reproducible report and promotion workflow.
 
 #### M15.5 — Validation report and promotion gate
-- Produce a reproducible report that includes all trials, failed attempts, parameter choices, windows, costs, benchmarks, uncertainty, and limitations.
-- Define objective promotion gates; a positive historical return alone is insufficient.
-- Exit: report generation is deterministic and every claim links to persisted evidence.
+**Status: in progress.** M15.5.1 implements immutable validation-report assembly and a fail-closed promotion decision; it does not yet satisfy the complete M15.5 exit.
+- **M15.5.1 — Evidence-linked validation report (implemented in PR #268):** assemble the immutable validation protocol, every declared evaluation manifest, all submission attempts, immutable M13 run bindings, integrity-verified M13 result metrics, benchmark availability, limitations, and objective checks. Persist an append-only JSONB artifact with SHA-256 verification and expose POST assembly / GET integrity-verified read endpoints.
+- Default gate requires all protocol evaluations succeeded, minimum 30 final-test trades, maximum drawdown at most 20%, excess return at least 0%, benchmark availability, persisted M15.4 diagnostics, and persisted uncertainty evidence. These are versioned defaults requiring review, not universal promotion advice.
+- **Fail-closed limitation:** M15.4 report persistence/source resolution and statistically defensible uncertainty evidence are not yet available; therefore the current assembler reports those checks as incomplete and does not promote any strategy.
+- **M15.5.2 — Robustness and uncertainty evidence integration:** persist and integrity-resolve M15.4 evidence and add a defensible uncertainty artifact with explicit method, assumptions, sample limits, and source references.
+- **M15.5.3 — Complete research lineage:** include sensitivity/interaction trials, walk-forward attempts, benchmark provenance, parameter/cost lineage, and all failed attempts in one reconciled report.
+- **Exit:** report generation is deterministic; every claim links to persisted evidence; PostgreSQL acceptance proves integrity and lifecycle reconciliation; promotion remains impossible when required evidence is missing, failed, or inconsistent.
 
 ### M16 — Paper trading
 **Status: planned.** Paper trading is the first execution-like workflow; it is not live trading.

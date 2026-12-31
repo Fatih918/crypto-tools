@@ -10,7 +10,7 @@ import (
 // comparisonReports optionally supplies JSON, XLSX, assembly, validation submission,
 // and sensitivity candidate dispatch handlers, in that order.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
-	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission, sensitivityDispatch http.Handler
+	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission, sensitivityDispatch, validationReport http.Handler
 	if len(comparisonReports) > 0 {
 		comparisonReport = comparisonReports[0]
 	}
@@ -26,6 +26,9 @@ func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwar
 	if len(comparisonReports) > 4 {
 		sensitivityDispatch = comparisonReports[4]
 	}
+	if len(comparisonReports) > 5 {
+		validationReport = comparisonReports[5]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/parameter-sensitivity/") {
 			if sensitivityDispatch == nil {
@@ -36,6 +39,14 @@ func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwar
 			return
 		}
 		if strings.Contains(r.URL.Path, "/validation-protocols") {
+			if strings.HasSuffix(r.URL.Path, "/report") || strings.HasSuffix(r.URL.Path, "/report/assemble") {
+				if validationReport == nil {
+					writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "validation_report_unavailable"})
+					return
+				}
+				validationReport.ServeHTTP(w, r)
+				return
+			}
 			if validationSubmission == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "validation_submission_unavailable"})
 				return

@@ -22,6 +22,7 @@ var (
 	ErrValidationRecordConflict   = errors.New("validation record conflicts with immutable persisted record")
 	ErrInvalidValidationRecord    = errors.New("invalid validation record")
 	ErrValidationAttemptSequence  = errors.New("validation attempt number is not the next expected attempt")
+	ErrValidationEvaluationRunNotFound = errors.New("validation evaluation run binding not found")
 )
 
 type ExperimentValidationRepository struct{ db experimentDB }
@@ -463,6 +464,51 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 		return nil, fmt.Errorf("iterate validation attempts: %w", err)
 	}
 	return attempts, nil
+}
+
+
+type ValidationEvaluationRunBinding struct {
+	RunID string
+	InputFingerprint string
+}
+
+// ListManifests enumerates all manifests for one persisted protocol and
+// integrity-reads each immutable payload before returning it.
+func (r *ExperimentValidationRepository) ListManifests(ctx context.Context, experimentID, protocolFingerprint string) ([]experiment.ValidationEvaluationManifest, error) {
+	if r == nil || r.db == nil || !validValidationRecordKey(experimentID, protocolFingerprint) {
+		return nil, ErrInvalidValidationRecord
+	}
+	queryDB, ok := r.db.(interface { Query(context.Context, string, ...any) (pgx.Rows, error) })
+	if !ok { return nil, errors.New("validation repository database does not support row queries") }
+	rows, err := queryDB.Query(ctx, `SELECT evaluation_id FROM cip.experiment_validation_evaluation_manifests
+		WHERE experiment_id=$1 AND protocol_fingerprint=$2 ORDER BY evaluation_id`, experimentID, protocolFingerprint)
+	if err != nil { return nil, fmt.Errorf("list validation manifests: %w", err) }
+	defer rows.Close()
+	ids:=make([]string,0)
+	for rows.Next() { var id string; if err:=rows.Scan(&id);err!=nil{return nil,fmt.Errorf("scan validation evaluation ID: %w",err)};ids=append(ids,id) }
+	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate validation manifests: %w",err)}
+	out:=make([]experiment.ValidationEvaluationManifest,0,len(ids))
+	for _,id:=range ids {
+		manifest,err:=r.GetManifest(ctx,experimentID,id)
+		if err!=nil{return nil,fmt.Errorf("integrity-read validation manifest %s: %w",id,err)}
+		if manifest.ProtocolFingerprint!=protocolFingerprint{return nil,fmt.Errorf("%w: manifest protocol mismatch",ErrInvalidValidationRecord)}
+		out=append(out,manifest)
+	}
+	return out,nil
+}
+
+// GetRunBinding returns the immutable M13 run bound to an evaluation. Absence
+// means the evaluation has not entered its execution lifecycle yet.
+func (r *ExperimentValidationRepository) GetRunBinding(ctx context.Context, experimentID, evaluationID string) (ValidationEvaluationRunBinding,error) {
+	if r==nil||r.db==nil||strings.TrimSpace(experimentID)!=experimentID||experimentID==""||strings.TrimSpace(evaluationID)!=evaluationID||evaluationID=="" {
+		return ValidationEvaluationRunBinding{},ErrInvalidValidationRecord
+	}
+	var binding ValidationEvaluationRunBinding
+	err:=r.db.QueryRow(ctx,`SELECT run_id,input_fingerprint FROM cip.experiment_validation_evaluation_runs WHERE experiment_id=$1 AND evaluation_id=$2`,experimentID,evaluationID).Scan(&binding.RunID,&binding.InputFingerprint)
+	if errors.Is(err,pgx.ErrNoRows){return ValidationEvaluationRunBinding{},ErrValidationEvaluationRunNotFound}
+	if err!=nil{return ValidationEvaluationRunBinding{},fmt.Errorf("read validation evaluation run binding: %w",err)}
+	if binding.RunID==""||!isLowercaseSHA256(binding.InputFingerprint){return ValidationEvaluationRunBinding{},fmt.Errorf("%w: invalid run binding columns",ErrInvalidValidationRecord)}
+	return binding,nil
 }
 
 func (r *ExperimentValidationRepository) validateStoreIdentity(experimentID string, createdAt time.Time) error {

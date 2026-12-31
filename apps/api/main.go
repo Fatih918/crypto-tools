@@ -85,6 +85,7 @@ func run() error {
 	var researchComparisonAssemblyHandler http.Handler
 	var validationSubmissionHandler http.Handler
 	var sensitivityCandidateDispatchHandler http.Handler
+	var validationReportHandler http.Handler
 	var marketRegimePerformanceReportHandler http.Handler
 	if pool != nil {
 		check = pool.Ping
@@ -184,6 +185,21 @@ func run() error {
 			return fmt.Errorf("initialize validation submission service: %w", validationSubmissionErr)
 		}
 		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(validationSubmissionService)
+		validationRepository, validationRepositoryErr := database.NewExperimentValidationRepository(pool)
+		if validationRepositoryErr != nil {
+			return fmt.Errorf("initialize validation report source repository: %w", validationRepositoryErr)
+		}
+		validationReportRepository, validationReportRepositoryErr := database.NewExperimentValidationReportRepository(pool)
+		if validationReportRepositoryErr != nil {
+			return fmt.Errorf("initialize validation report repository: %w", validationReportRepositoryErr)
+		}
+		validationReportAssembler, validationReportAssemblerErr := experimentapp.NewValidationReportAssembler(
+			validationRepository, validationRepository, backtestRunRepository, backtestResultRepository, validationReportRepository,
+		)
+		if validationReportAssemblerErr != nil {
+			return fmt.Errorf("initialize validation report assembler: %w", validationReportAssemblerErr)
+		}
+		validationReportHandler = experimenthttpapi.NewValidationReportHandler(validationReportAssembler, validationReportRepository)
 		sensitivityStrategyCatalog := strategy.NewCatalog()
 		if err := sensitivityStrategyCatalog.Register(backtestapp.InverseHeadShouldersV1Definition()); err != nil {
 			return fmt.Errorf("register sensitivity strategy definition: %w", err)
@@ -202,10 +218,11 @@ func run() error {
 		researchComparisonXLSXHandler = experimenthttpapi.NewResearchComparisonXLSXHandler(nil)
 		researchComparisonAssemblyHandler = experimenthttpapi.NewResearchComparisonAssemblyHandler(nil)
 		validationSubmissionHandler = experimenthttpapi.NewValidationSubmissionHandler(nil)
+		validationReportHandler = experimenthttpapi.NewValidationReportHandler(nil, nil)
 		sensitivityCandidateDispatchHandler = experimenthttpapi.NewSensitivityCandidateDispatchHandler(nil)
 		marketRegimePerformanceReportHandler = experimenthttpapi.NewMarketRegimePerformanceReportHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler, sensitivityCandidateDispatchHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler, sensitivityCandidateDispatchHandler, validationReportHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)
