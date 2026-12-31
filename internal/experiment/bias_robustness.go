@@ -51,18 +51,18 @@ type UniverseSelectionEvidence struct {
 }
 
 type MultipleTestingEvidence struct {
-	TrialsConsidered       int                      `json:"trials_considered"`
-	SuccessfulTrials       int                      `json:"successful_trials"`
-	FailedTrials           int                      `json:"failed_trials"`
-	SelectionMetric        string                   `json:"selection_metric"`
-	TrialLedgerFingerprint string                   `json:"trial_ledger_fingerprint"`
-	SelectionWindow        backtest.EvaluationRange `json:"selection_window"`
-	EvaluationWindow       backtest.EvaluationRange `json:"evaluation_window"`
-	FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
-	FinalTestUntouched     bool                     `json:"final_test_untouched"`
-	SourceFamilies         []string                 `json:"source_families"`
-	SourceFamilyFingerprints map[string]string     `json:"source_family_fingerprints"`
-	MissingSourceFamilies  []string                 `json:"missing_source_families,omitempty"`
+	TrialsConsidered         int                      `json:"trials_considered"`
+	SuccessfulTrials         int                      `json:"successful_trials"`
+	FailedTrials             int                      `json:"failed_trials"`
+	SelectionMetric          string                   `json:"selection_metric"`
+	TrialLedgerFingerprint   string                   `json:"trial_ledger_fingerprint"`
+	SelectionWindow          backtest.EvaluationRange `json:"selection_window"`
+	EvaluationWindow         backtest.EvaluationRange `json:"evaluation_window"`
+	FinalTestWindow          backtest.EvaluationRange `json:"final_test_window"`
+	FinalTestUntouched       bool                     `json:"final_test_untouched"`
+	SourceFamilies           []string                 `json:"source_families"`
+	SourceFamilyFingerprints map[string]string        `json:"source_family_fingerprints"`
+	MissingSourceFamilies    []string                 `json:"missing_source_families,omitempty"`
 }
 
 type ExecutionStressScenario struct {

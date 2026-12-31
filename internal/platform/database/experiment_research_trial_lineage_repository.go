@@ -74,9 +74,9 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		return experiment.MultipleTestingEvidence{}, errors.New("research trial lineage database does not support row queries")
 	}
 	type sensitivitySource struct {
-		Fingerprint string `json:"fingerprint"`
-		CandidateCount int `json:"candidate_count"`
-		PlanDigest string `json:"plan_digest"`
+		Fingerprint    string `json:"fingerprint"`
+		CandidateCount int    `json:"candidate_count"`
+		PlanDigest     string `json:"plan_digest"`
 	}
 	sensitivityRows, err := queryDB.Query(ctx, `SELECT sensitivity_fingerprint,candidate_count,plan_sha256
 		FROM cip.experiment_parameter_sensitivity_plans WHERE experiment_id=$1
@@ -104,9 +104,9 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	sensitivityRows.Close()
 
 	type walkForwardSource struct {
-		Fingerprint string `json:"fingerprint"`
-		WindowCount int `json:"window_count"`
-		SkippedWindowCount int `json:"skipped_window_count"`
+		Fingerprint        string `json:"fingerprint"`
+		WindowCount        int    `json:"window_count"`
+		SkippedWindowCount int    `json:"skipped_window_count"`
 	}
 	walkRows, err := queryDB.Query(ctx, `SELECT schedule_fingerprint,window_count,skipped_window_count
 		FROM cip.experiment_walk_forward_schedules WHERE experiment_id=$1
@@ -143,7 +143,7 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	}
 	sourceFingerprints := map[string]string{
 		"parameter_sensitivity_inventory": sensitivityDigest,
-		"walk_forward_inventory": walkDigest,
+		"walk_forward_inventory":          walkDigest,
 	}
 	missing := []string{"parameter_interactions"}
 	if selectionPtr != nil {

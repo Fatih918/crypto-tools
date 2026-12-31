@@ -13,10 +13,10 @@ func TestBuildMultipleTestingEvidenceBindsPersistedSelectionAndMissingFamilies(t
 	sensitivityInventory := strings.Repeat("b", 64)
 	walkForwardInventory := strings.Repeat("c", 64)
 	artifact := SelectionArtifact{
-		Fingerprint: selectionFingerprint,
-		PlanFingerprint: strings.Repeat("d", 64),
+		Fingerprint:        selectionFingerprint,
+		PlanFingerprint:    strings.Repeat("d", 64),
 		DatasetFingerprint: protocol.BaseInput.Dataset.Fingerprint,
-		Policy: SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
+		Policy:             SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
 		Candidates: []SelectionCandidateReference{
 			{TrialID: "trial-1", Status: TrialSucceeded},
 			{TrialID: "trial-2", Status: TrialFailed},
@@ -26,9 +26,9 @@ func TestBuildMultipleTestingEvidenceBindsPersistedSelectionAndMissingFamilies(t
 	evidence, err := BuildMultipleTestingEvidence("experiment-1", protocol, &artifact,
 		[]string{"parameter_interactions"},
 		map[string]string{
-			"base_experiment_trials": selectionFingerprint,
+			"base_experiment_trials":          selectionFingerprint,
 			"parameter_sensitivity_inventory": sensitivityInventory,
-			"walk_forward_inventory": walkForwardInventory,
+			"walk_forward_inventory":          walkForwardInventory,
 		})
 	if err != nil {
 		t.Fatalf("BuildMultipleTestingEvidence() error = %v", err)
@@ -56,7 +56,7 @@ func TestBuildMultipleTestingEvidenceRejectsUnknownOrDuplicateFamilies(t *testin
 	artifact := SelectionArtifact{
 		Fingerprint: strings.Repeat("a", 64), PlanFingerprint: strings.Repeat("d", 64),
 		DatasetFingerprint: protocol.BaseInput.Dataset.Fingerprint,
-		Policy: SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
+		Policy:     SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
 		Candidates: []SelectionCandidateReference{{TrialID: "trial-1", Status: TrialSucceeded}},
 	}
 	sources := map[string]string{"base_experiment_trials": strings.Repeat("a", 64)}
@@ -75,9 +75,9 @@ func TestCheckMultipleTestingFailsClosedWhenResearchFamilyIsMissing(t *testing.T
 	evidence := MultipleTestingEvidence{
 		TrialsConsidered: 2, SuccessfulTrials: 1, FailedTrials: 1,
 		SelectionMetric: "net_return", TrialLedgerFingerprint: strings.Repeat("a", 64),
-		SourceFamilies: []string{"base_experiment_trials"},
+		SourceFamilies:           []string{"base_experiment_trials"},
 		SourceFamilyFingerprints: map[string]string{"base_experiment_trials": strings.Repeat("b", 64)},
-		MissingSourceFamilies: []string{"parameter_interactions"},
+		MissingSourceFamilies:    []string{"parameter_interactions"},
 	}
 	check := checkMultipleTesting(backtest.BacktestRunManifest{}, evidence, DefaultBiasRobustnessPolicy())
 	if check.Status != "incomplete" {
@@ -91,7 +91,7 @@ func TestBuildMultipleTestingEvidenceKeepsMissingBaseFamilyIncomplete(t *testing
 		[]string{"parameter_interactions"},
 		map[string]string{
 			"parameter_sensitivity_inventory": strings.Repeat("b", 64),
-			"walk_forward_inventory": strings.Repeat("c", 64),
+			"walk_forward_inventory":          strings.Repeat("c", 64),
 		})
 	if err != nil {
 		t.Fatalf("BuildMultipleTestingEvidence() error = %v", err)

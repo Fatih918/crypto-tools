@@ -102,16 +102,16 @@ func BuildMultipleTestingEvidence(
 		SourceFamilyFingerprints     map[string]string `json:"source_family_fingerprints"`
 		MissingSourceFamilies        []string          `json:"missing_source_families"`
 	}{
-		SchemaVersion: ResearchTrialLedgerSchemaVersion,
-		ExperimentID: experimentID,
-		ProtocolFingerprint: protocol.Fingerprint,
+		SchemaVersion:                 ResearchTrialLedgerSchemaVersion,
+		ExperimentID:                  experimentID,
+		ProtocolFingerprint:           protocol.Fingerprint,
 		SelectionArtifactFingerprint: selectionFingerprint,
-		SelectionMetric: metric,
-		CandidateCount: candidateCount,
-		SuccessfulTrials: successful,
-		FailedTrials: failed,
-		SourceFamilyFingerprints: familyFingerprints,
-		MissingSourceFamilies: missing,
+		SelectionMetric:              metric,
+		CandidateCount:               candidateCount,
+		SuccessfulTrials:             successful,
+		FailedTrials:                 failed,
+		SourceFamilyFingerprints:     familyFingerprints,
+		MissingSourceFamilies:        missing,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -119,17 +119,17 @@ func BuildMultipleTestingEvidence(
 	}
 	sum := sha256.Sum256(encoded)
 	return MultipleTestingEvidence{
-		TrialsConsidered: candidateCount,
-		SuccessfulTrials: successful,
-		FailedTrials: failed,
-		SelectionMetric: metric,
-		TrialLedgerFingerprint: hex.EncodeToString(sum[:]),
-		SelectionWindow: protocol.Development.Range,
-		EvaluationWindow: protocol.Validation.Range,
-		FinalTestWindow: protocol.FinalTest.Range,
-		FinalTestUntouched: true,
-		SourceFamilies: sourceFamilies,
+		TrialsConsidered:         candidateCount,
+		SuccessfulTrials:         successful,
+		FailedTrials:             failed,
+		SelectionMetric:          metric,
+		TrialLedgerFingerprint:   hex.EncodeToString(sum[:]),
+		SelectionWindow:          protocol.Development.Range,
+		EvaluationWindow:         protocol.Validation.Range,
+		FinalTestWindow:          protocol.FinalTest.Range,
+		FinalTestUntouched:       true,
+		SourceFamilies:           sourceFamilies,
 		SourceFamilyFingerprints: familyFingerprints,
-		MissingSourceFamilies: missing,
+		MissingSourceFamilies:    missing,
 	}, nil
 }
