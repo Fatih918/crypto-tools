@@ -67,7 +67,9 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 	}
 	if !isStressSHA256(baselineResultFingerprint) || baselineSimulation.Validate() != nil ||
 		baselineSimulation.RunID != baseline.RunID ||
-		baselineSimulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint {
+		baselineSimulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint ||
+		!reflect.DeepEqual(baselineSimulation.TradingCosts, baseline.Input.TradingCosts) ||
+		!reflect.DeepEqual(baselineSimulation.CarryCosts, baseline.Input.CarryCosts) {
 		return "", nil, fmt.Errorf("%w: baseline result identity mismatch", ErrInvalidExecutionStressSources)
 	}
 	nonCostFingerprint, err := domain.FingerprintNonCostBacktestInputs(baseline.Input)
@@ -112,7 +114,9 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: integrity-read stress result %s: %v", ErrInvalidExecutionStressSources, runID, err)
 		}
-		if simulation.Validate() != nil || simulation.RunID != run.RunID || simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint {
+		if simulation.Validate() != nil || simulation.RunID != run.RunID || simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint ||
+			!reflect.DeepEqual(simulation.TradingCosts, run.Input.TradingCosts) ||
+			!reflect.DeepEqual(simulation.CarryCosts, run.Input.CarryCosts) {
 			return "", nil, fmt.Errorf("%w: stress result %s identity mismatch", ErrInvalidExecutionStressSources, runID)
 		}
 		if !isStressSHA256(resultFingerprint) {
@@ -200,7 +204,9 @@ func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
 	}
 	simulation, _, resultFingerprint, err := r.results.GetWithFingerprint(ctx, plan.BaselineRunID)
 	if err != nil || !isStressSHA256(resultFingerprint) || simulation.Validate() != nil ||
-		simulation.RunID != baseline.RunID || simulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint {
+		simulation.RunID != baseline.RunID || simulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint ||
+		!reflect.DeepEqual(simulation.TradingCosts, baseline.Input.TradingCosts) ||
+		!reflect.DeepEqual(simulation.CarryCosts, baseline.Input.CarryCosts) {
 		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: integrity-read baseline result", ErrInvalidExecutionStressSources)
 	}
 	nonCostFingerprint, err := domain.FingerprintNonCostBacktestInputs(baseline.Input)
