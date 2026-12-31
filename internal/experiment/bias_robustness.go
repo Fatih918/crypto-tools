@@ -421,7 +421,6 @@ func fingerprintBiasRobustnessReport(report BiasRobustnessReport) (string, error
 	return fingerprintJSON(report)
 }
 
- 
 // FingerprintLegacyBiasRobustnessReportV2 preserves integrity reads for
 // immutable M15.5.2 report artifacts created before M15.5.3 added source-family
 // lineage fields to MultipleTestingEvidence.
@@ -466,27 +465,27 @@ func FingerprintLegacyBiasRobustnessReportV2(report BiasRobustnessReport) (strin
 		DatasetFingerprint: report.DatasetFingerprint, Policy: report.Policy,
 		UniverseEvidence: report.UniverseEvidence,
 		MultipleTestingEvidence: legacyMultipleTestingEvidence{
-			TrialsConsidered: report.MultipleTestingEvidence.TrialsConsidered,
-			SuccessfulTrials: report.MultipleTestingEvidence.SuccessfulTrials,
-			FailedTrials: report.MultipleTestingEvidence.FailedTrials,
-			SelectionMetric: report.MultipleTestingEvidence.SelectionMetric,
+			TrialsConsidered:       report.MultipleTestingEvidence.TrialsConsidered,
+			SuccessfulTrials:       report.MultipleTestingEvidence.SuccessfulTrials,
+			FailedTrials:           report.MultipleTestingEvidence.FailedTrials,
+			SelectionMetric:        report.MultipleTestingEvidence.SelectionMetric,
 			TrialLedgerFingerprint: report.MultipleTestingEvidence.TrialLedgerFingerprint,
-			SelectionWindow: report.MultipleTestingEvidence.SelectionWindow,
-			EvaluationWindow: report.MultipleTestingEvidence.EvaluationWindow,
-			FinalTestWindow: report.MultipleTestingEvidence.FinalTestWindow,
-			FinalTestUntouched: report.MultipleTestingEvidence.FinalTestUntouched,
+			SelectionWindow:        report.MultipleTestingEvidence.SelectionWindow,
+			EvaluationWindow:       report.MultipleTestingEvidence.EvaluationWindow,
+			FinalTestWindow:        report.MultipleTestingEvidence.FinalTestWindow,
+			FinalTestUntouched:     report.MultipleTestingEvidence.FinalTestUntouched,
 		},
-		StressScenarios: report.StressScenarios,
+		StressScenarios:           report.StressScenarios,
 		StressEvidenceFingerprint: report.StressEvidenceFingerprint,
-		Checks: report.Checks, TradeCount: report.TradeCount,
+		Checks:                    report.Checks, TradeCount: report.TradeCount,
 		MissingFeatureProvenance: report.MissingFeatureProvenance,
-		LookAheadViolations: report.LookAheadViolations,
-		OverlappingTradePairs: report.OverlappingTradePairs,
-		MaximumConcurrentTrades: report.MaximumConcurrentTrades,
-		TrialsConsidered: report.TrialsConsidered,
-		AdverseScenarioCount: report.AdverseScenarioCount,
-		BaselineNetPnL: report.BaselineNetPnL,
-		PromotionEligible: report.PromotionEligible,
+		LookAheadViolations:      report.LookAheadViolations,
+		OverlappingTradePairs:    report.OverlappingTradePairs,
+		MaximumConcurrentTrades:  report.MaximumConcurrentTrades,
+		TrialsConsidered:         report.TrialsConsidered,
+		AdverseScenarioCount:     report.AdverseScenarioCount,
+		BaselineNetPnL:           report.BaselineNetPnL,
+		PromotionEligible:        report.PromotionEligible,
 	}
 	legacy.Fingerprint = ""
 	encoded, err := json.Marshal(legacy)
