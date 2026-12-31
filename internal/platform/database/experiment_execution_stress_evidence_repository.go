@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -72,6 +73,10 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 		return false, ErrExecutionStressEvidenceConflict
 	}
 	if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit stress evidence replay: %w", err) }
+	verified, err := r.Get(ctx, artifact.ExperimentID, artifact.Plan.Fingerprint)
+	if err != nil || !reflect.DeepEqual(verified, artifact) {
+		return false, ErrExecutionStressEvidenceConflict
+	}
 	return false, nil
 }
 
