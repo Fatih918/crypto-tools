@@ -164,6 +164,19 @@ func BuildValidationReportArtifact(
 		if err != nil || !isValidationSHA256(robustness.Fingerprint) || fingerprint != robustness.Fingerprint {
 			return ValidationReportArtifact{}, fmt.Errorf("%w: robustness report fingerprint is invalid", ErrInvalidExperiment)
 		}
+		var finalTest *ValidationReportEvaluation
+		for i := range ordered {
+			if ordered[i].Manifest.Role == ValidationRoleFinalTest {
+				finalTest = &ordered[i]
+				break
+			}
+		}
+		if finalTest == nil || finalTest.RunStatus != "succeeded" ||
+			robustness.RunID != finalTest.RunID || robustness.InputFingerprint != finalTest.Manifest.InputFingerprint ||
+			robustness.ResultFingerprint != finalTest.ResultFingerprint ||
+			robustness.DatasetFingerprint != finalTest.Manifest.Input.Dataset.Fingerprint {
+			return ValidationReportArtifact{}, fmt.Errorf("%w: robustness report is not bound to the protocol final-test evaluation", ErrInvalidExperiment)
+		}
 	}
 	if err := validateValidationReportUncertainty(uncertainty); err != nil {
 		return ValidationReportArtifact{}, fmt.Errorf("%w: uncertainty evidence: %v", ErrInvalidExperiment, err)
@@ -390,8 +403,10 @@ func evaluateValidationPromotion(report ValidationReportArtifact) []ValidationRe
 	if report.Policy.RequireRobustnessDiagnostics {
 		if report.Robustness == nil {
 			checks = append(checks, ValidationReportCheck{"bias_robustness", "incomplete", "persisted M15.4 robustness evidence is unavailable"})
+		} else if biasRobustnessHasFailure(report.Robustness.Checks) {
+			checks = append(checks, ValidationReportCheck{"bias_robustness", "fail", "one or more bias/robustness diagnostics failed"})
 		} else if !report.Robustness.PromotionEligible || !biasRobustnessChecksEligible(report.Robustness.Checks) {
-			checks = append(checks, ValidationReportCheck{"bias_robustness", "fail", "one or more bias/robustness diagnostics did not pass"})
+			checks = append(checks, ValidationReportCheck{"bias_robustness", "incomplete", "one or more bias/robustness evidence sources are incomplete"})
 		} else {
 			checks = append(checks, ValidationReportCheck{"bias_robustness", "pass", "all bias and robustness diagnostics passed"})
 		}
@@ -404,6 +419,15 @@ func evaluateValidationPromotion(report ValidationReportArtifact) []ValidationRe
 		}
 	}
 	return checks
+}
+
+func biasRobustnessHasFailure(checks []BiasRobustnessCheck) bool {
+	for _, check := range checks {
+		if check.Status == "fail" {
+			return true
+		}
+	}
+	return false
 }
 
 func validationPromotionChecksPass(checks []ValidationReportCheck) bool {

@@ -213,6 +213,13 @@ func (m *memoryExecutionStressArtifactRepository) Get(_ context.Context, experim
 	return m.value, nil
 }
 
+func (m *memoryExecutionStressArtifactRepository) GetByBaselineRun(_ context.Context, experimentID, baselineRunID string) (domain.ExecutionStressEvidenceArtifact, error) {
+	if !m.exists || m.value.ExperimentID != experimentID || m.value.Plan.BaselineRunID != baselineRunID {
+		return domain.ExecutionStressEvidenceArtifact{}, errors.New("not found")
+	}
+	return m.value, nil
+}
+
 func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testing.T) {
 	baseline := stressManifest(t, "baseline-run", "0", 0, 0)
 	stressA := stressManifest(t, "stress-run-a", "0.001", 10, 10)
@@ -245,6 +252,10 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 	}
 	if verified.Fingerprint != artifact.Fingerprint {
 		t.Fatal("verified artifact fingerprint changed")
+	}
+	verifiedForProtocol, err := service.GetVerifiedForProtocol(context.Background(), artifact.ExperimentID, "protocol-fingerprint")
+	if err != nil || verifiedForProtocol.Fingerprint != artifact.Fingerprint {
+		t.Fatalf("GetVerifiedForProtocol=(%+v,%v)", verifiedForProtocol, err)
 	}
 
 	changed := stressManifest(t, "stress-run-a", "0.003", 30, 30)

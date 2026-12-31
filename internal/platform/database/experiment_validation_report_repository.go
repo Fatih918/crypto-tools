@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"reflect"
 	"strings"
 	"time"
 
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/experiment"
 	"github.com/jackc/pgx/v5"
 )
@@ -20,8 +22,12 @@ var (
 )
 
 type ExperimentValidationReportRepository struct {
-	db            experimentDB
-	uncertainties *ExperimentValidationUncertaintyRepository
+	db             experimentDB
+	uncertainties  *ExperimentValidationUncertaintyRepository
+	stressEvidence *ExperimentExecutionStressEvidenceRepository
+	validations    *ExperimentValidationRepository
+	runs           *BacktestRunRepository
+	results        *BacktestResultRepository
 }
 
 func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValidationReportRepository, error) {
@@ -32,13 +38,32 @@ func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValid
 	if err != nil {
 		return nil, err
 	}
-	return &ExperimentValidationReportRepository{db: db, uncertainties: uncertainties}, nil
+	stressEvidence, err := NewExperimentExecutionStressEvidenceRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	validations, err := NewExperimentValidationRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	runs, err := NewBacktestRunRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	results, err := NewBacktestResultRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	return &ExperimentValidationReportRepository{
+		db: db, uncertainties: uncertainties, stressEvidence: stressEvidence,
+		validations: validations, runs: runs, results: results,
+	}, nil
 }
 
 // Store persists a report only when its protocol exactly matches the
 // integrity-verified immutable protocol record. Identical replays are idempotent.
 func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experimentID string, artifact experiment.ValidationReportArtifact, createdAt time.Time) (bool, error) {
-	if r == nil || r.db == nil || r.uncertainties == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
+	if r == nil || r.db == nil || r.uncertainties == nil || r.stressEvidence == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: canonical experiment ID and UTC timestamp are required", ErrInvalidValidationReport)
 	}
 	if artifact.ExperimentID != experimentID {
@@ -54,6 +79,9 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 			artifact.Uncertainty.UpperBound != verified.UpperBound {
 			return false, fmt.Errorf("%w: report uncertainty differs from verified final-test artifact", ErrInvalidValidationReport)
 		}
+	}
+	if err := r.verifyRobustnessSource(ctx, experimentID, artifact.Protocol.Fingerprint, artifact.Robustness); err != nil {
+		return false, err
 	}
 	if err := artifact.Validate(); err != nil {
 		return false, fmt.Errorf("%w: %v", ErrInvalidValidationReport, err)
@@ -159,6 +187,9 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 	if err := artifact.Validate(); err != nil {
 		return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: artifact validation: %v", ErrInvalidValidationReport, err)
 	}
+	if err := r.verifyRobustnessSource(ctx, experimentID, protocolFingerprint, artifact.Robustness); err != nil {
+		return experiment.ValidationReportArtifact{}, err
+	}
 	if artifact.Uncertainty.Status == "available" {
 		verified, err := r.uncertainties.Get(ctx, experimentID, protocolFingerprint)
 		if err != nil {
@@ -190,4 +221,157 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 		return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: embedded protocol differs from persisted source", ErrInvalidValidationReport)
 	}
 	return artifact, nil
+}
+
+func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
+	ctx context.Context, experimentID, protocolFingerprint string, report *experiment.BiasRobustnessReport,
+) error {
+	if report == nil {
+		return nil
+	}
+	if r == nil || r.validations == nil || r.runs == nil || r.results == nil || r.stressEvidence == nil {
+		return fmt.Errorf("%w: robustness source readers are not initialized", ErrInvalidValidationReport)
+	}
+	finalTestRunID, finalTestInputFingerprint, err := r.validations.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return fmt.Errorf("%w: resolve protocol final-test binding: %v", ErrInvalidValidationReport, err)
+	}
+	if report.RunID != finalTestRunID || report.InputFingerprint != finalTestInputFingerprint {
+		return fmt.Errorf("%w: robustness report is not bound to protocol final-test run", ErrInvalidValidationReport)
+	}
+	run, err := r.runs.Get(ctx, finalTestRunID)
+	if err != nil {
+		return fmt.Errorf("%w: integrity-read final-test run: %v", ErrInvalidValidationReport, err)
+	}
+	simulation, _, resultFingerprint, err := r.results.GetWithFingerprint(ctx, finalTestRunID)
+	if err != nil {
+		return fmt.Errorf("%w: integrity-read final-test result: %v", ErrInvalidValidationReport, err)
+	}
+	if run.Status != backtest.BacktestRunSucceeded || run.InputFingerprint != finalTestInputFingerprint ||
+		simulation.Validate() != nil || simulation.RunID != finalTestRunID ||
+		simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint ||
+		report.ResultFingerprint != resultFingerprint || report.DatasetFingerprint != run.Input.Dataset.Fingerprint ||
+		report.BaselineNetPnL != validationReportNetPnL(simulation.Trades) {
+		return fmt.Errorf("%w: robustness report differs from integrity-verified final-test M13 sources", ErrInvalidValidationReport)
+	}
+
+	var scenarios []experiment.ExecutionStressScenario
+	if report.StressEvidenceFingerprint != "" {
+		stress, err := r.stressEvidence.GetByArtifactFingerprint(ctx, experimentID, report.StressEvidenceFingerprint)
+		if err != nil {
+			return fmt.Errorf("%w: resolve immutable stress artifact: %v", ErrInvalidValidationReport, err)
+		}
+		if stress.Plan.BaselineRunID != finalTestRunID ||
+			stress.BaselineInputFingerprint != finalTestInputFingerprint ||
+			stress.BaselineResultFingerprint != resultFingerprint ||
+			stress.BaselineNetPnL != validationReportStressNetPnL(simulation.Trades) {
+			return fmt.Errorf("%w: stress artifact baseline differs from final-test sources", ErrInvalidValidationReport)
+		}
+		if err := r.verifyStressArtifactM13Sources(ctx, stress); err != nil {
+			return err
+		}
+		scenarios = stress.Scenarios
+	} else if len(report.StressScenarios) != 0 {
+		return fmt.Errorf("%w: robustness report has scenarios without persisted stress evidence", ErrInvalidValidationReport)
+	}
+
+	expected, err := experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
+		Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
+		Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: experiment.MultipleTestingEvidence{},
+		StressScenarios: scenarios, StressEvidenceFingerprint: report.StressEvidenceFingerprint,
+		Policy: report.Policy,
+	})
+	if err != nil || !reflect.DeepEqual(expected, *report) {
+		return fmt.Errorf("%w: robustness report cannot be reconstructed from persisted final-test and stress sources", ErrInvalidValidationReport)
+	}
+	return nil
+}
+
+func (r *ExperimentValidationReportRepository) verifyStressArtifactM13Sources(
+	ctx context.Context, artifact experiment.ExecutionStressEvidenceArtifact,
+) error {
+	baseline, err := r.runs.Get(ctx, artifact.Plan.BaselineRunID)
+	if err != nil {
+		return fmt.Errorf("%w: integrity-read stress baseline run: %v", ErrInvalidValidationReport, err)
+	}
+	baselineSimulation, _, baselineResultFingerprint, err := r.results.GetWithFingerprint(ctx, baseline.RunID)
+	if err != nil {
+		return fmt.Errorf("%w: integrity-read stress baseline result: %v", ErrInvalidValidationReport, err)
+	}
+	nonCostFingerprint, nonCostErr := experiment.FingerprintNonCostBacktestInputs(baseline.Input)
+	costFingerprint, costErr := experiment.FingerprintTradingCostPolicy(baseline.Input.TradingCosts)
+	if nonCostErr != nil || costErr != nil || baseline.Status != backtest.BacktestRunSucceeded ||
+		baseline.InputFingerprint != artifact.BaselineInputFingerprint ||
+		baselineResultFingerprint != artifact.BaselineResultFingerprint ||
+		nonCostFingerprint != artifact.BaselineNonCostInputFingerprint ||
+		costFingerprint != artifact.BaselineCostPolicyFingerprint ||
+		baselineSimulation.Validate() != nil || baselineSimulation.RunID != baseline.RunID ||
+		baselineSimulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint ||
+		!reflect.DeepEqual(baselineSimulation.TradingCosts, baseline.Input.TradingCosts) ||
+		!reflect.DeepEqual(baselineSimulation.CarryCosts, baseline.Input.CarryCosts) ||
+		validationReportStressNetPnL(baselineSimulation.Trades) != artifact.BaselineNetPnL {
+		return fmt.Errorf("%w: stress baseline no longer matches immutable M13 sources", ErrInvalidValidationReport)
+	}
+	for _, scenario := range artifact.Scenarios {
+		run, err := r.runs.Get(ctx, scenario.RunID)
+		if err != nil {
+			return fmt.Errorf("%w: integrity-read stress scenario run: %v", ErrInvalidValidationReport, err)
+		}
+		simulation, _, resultFingerprint, err := r.results.GetWithFingerprint(ctx, scenario.RunID)
+		if err != nil {
+			return fmt.Errorf("%w: integrity-read stress scenario result: %v", ErrInvalidValidationReport, err)
+		}
+		scenarioNonCostFingerprint, scenarioNonCostErr := experiment.FingerprintNonCostBacktestInputs(run.Input)
+		scenarioCostFingerprint, scenarioCostErr := experiment.FingerprintTradingCostPolicy(run.Input.TradingCosts)
+		if scenarioNonCostErr != nil || scenarioCostErr != nil || run.Status != backtest.BacktestRunSucceeded ||
+			run.InputFingerprint != scenario.InputFingerprint || resultFingerprint != scenario.ResultFingerprint ||
+			scenarioNonCostFingerprint != scenario.NonCostInputFingerprint ||
+			scenarioCostFingerprint != scenario.CostPolicyFingerprint ||
+			scenario.NonCostInputFingerprint != artifact.BaselineNonCostInputFingerprint ||
+			!scenario.Adverse || scenario.AmbiguousOHLCRule != "stop_first" ||
+			simulation.Validate() != nil || simulation.RunID != run.RunID ||
+			simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint ||
+			!reflect.DeepEqual(simulation.TradingCosts, run.Input.TradingCosts) ||
+			!reflect.DeepEqual(simulation.CarryCosts, run.Input.CarryCosts) ||
+			validationReportStressNetPnL(simulation.Trades) != scenario.NetPnL {
+			return fmt.Errorf("%w: stress scenario %s no longer matches immutable M13 sources", ErrInvalidValidationReport, scenario.ID)
+		}
+	}
+	return nil
+}
+
+func validationReportNetPnL(trades []backtest.TradeRecord) string {
+	total := new(big.Rat)
+	for _, trade := range trades {
+		value, ok := new(big.Rat).SetString(trade.NetPnL)
+		if !ok {
+			return ""
+		}
+		total.Add(total, value)
+	}
+	return total.FloatString(18)
+}
+
+func validationReportStressNetPnL(trades []backtest.TradeRecord) string {
+	value := validationReportNetPnL(trades)
+	value = strings.TrimRight(strings.TrimRight(value, "0"), ".")
+	if value == "" || value == "-0" {
+		return "0"
+	}
+	return value
+}
+
+func validationReportStrictlyMoreAdverse(candidate, baseline backtest.TradingCostPolicy) bool {
+	if candidate.Validate() != nil || baseline.Validate() != nil {
+		return false
+	}
+	candidateFee, okCandidate := new(big.Rat).SetString(candidate.FeeRate)
+	baselineFee, okBaseline := new(big.Rat).SetString(baseline.FeeRate)
+	if !okCandidate || !okBaseline || candidateFee.Cmp(baselineFee) < 0 ||
+		candidate.SpreadBPS < baseline.SpreadBPS || candidate.SlippageBPS < baseline.SlippageBPS {
+		return false
+	}
+	return candidateFee.Cmp(baselineFee) > 0 ||
+		candidate.SpreadBPS > baseline.SpreadBPS ||
+		candidate.SlippageBPS > baseline.SlippageBPS
 }

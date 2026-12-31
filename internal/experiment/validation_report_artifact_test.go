@@ -158,3 +158,61 @@ func TestValidationReportRejectsManifestSetMismatchAndAttemptGaps(t *testing.T) 
 		t.Fatal("attempt history with a gap must be rejected")
 	}
 }
+
+func TestValidationReportRobustnessIsBoundToFinalTestAndMissingEvidenceStaysIncomplete(t *testing.T) {
+	protocol, evaluations := validationReportFixture(t, true)
+	var final *ValidationReportEvaluation
+	for i := range evaluations {
+		if evaluations[i].Manifest.Role == ValidationRoleFinalTest {
+			final = &evaluations[i]
+			break
+		}
+	}
+	if final == nil {
+		t.Fatal("final-test evaluation fixture missing")
+	}
+	robustness := &BiasRobustnessReport{
+		SchemaVersion:      BiasRobustnessSchemaVersion,
+		RunID:              final.RunID,
+		InputFingerprint:   final.Manifest.InputFingerprint,
+		ResultFingerprint:  final.ResultFingerprint,
+		DatasetFingerprint: final.Manifest.Input.Dataset.Fingerprint,
+		Checks:             []BiasRobustnessCheck{{Code: "survivorship", Status: "incomplete", Reason: "point-in-time universe evidence unavailable"}},
+		PromotionEligible:  false,
+	}
+	fingerprint, err := fingerprintBiasRobustnessReport(*robustness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	robustness.Fingerprint = fingerprint
+	policy := DefaultValidationPromotionPolicy()
+	policy.RequireUncertaintyAssessment = false
+	report, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, robustness, ValidationReportUncertainty{
+		Status: "unavailable", Limitations: []string{"uncertainty unavailable"},
+	}, policy)
+	if err != nil {
+		t.Fatalf("build report with incomplete robustness evidence: %v", err)
+	}
+	foundIncomplete := false
+	for _, check := range report.Checks {
+		if check.Code == "bias_robustness" && check.Status == "incomplete" {
+			foundIncomplete = true
+		}
+		if check.Code == "bias_robustness" && check.Status == "fail" {
+			t.Fatalf("missing evidence was incorrectly represented as a confirmed failure: %+v", check)
+		}
+	}
+	if !foundIncomplete || report.PromotionEligible {
+		t.Fatalf("missing robustness evidence must remain incomplete and block promotion: %+v", report.Checks)
+	}
+	robustness.RunID = "unrelated-run"
+	robustness.Fingerprint, err = fingerprintBiasRobustnessReport(*robustness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, robustness, ValidationReportUncertainty{
+		Status: "unavailable", Limitations: []string{"uncertainty unavailable"},
+	}, policy); err == nil {
+		t.Fatal("robustness report from an unrelated run must be rejected")
+	}
+}

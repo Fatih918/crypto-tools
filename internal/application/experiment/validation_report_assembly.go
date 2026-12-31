@@ -31,14 +31,18 @@ type validationReportWriter interface {
 type validationReportUncertaintyReader interface {
 	GetOrBuild(context.Context, string, string, domain.ValidationUncertaintyPolicy, time.Time) (domain.ValidationUncertaintyArtifact, bool, error)
 }
+type validationReportStressEvidenceReader interface {
+	GetVerifiedForProtocol(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
+}
 
 type ValidationReportAssembler struct {
-	protocols     validationReportProtocolReader
-	evaluations   validationReportEvaluationReader
-	runs          validationReportRunReader
-	results       validationReportResultReader
-	uncertainties validationReportUncertaintyReader
-	reports       validationReportWriter
+	protocols      validationReportProtocolReader
+	evaluations    validationReportEvaluationReader
+	runs           validationReportRunReader
+	results        validationReportResultReader
+	uncertainties  validationReportUncertaintyReader
+	stressEvidence validationReportStressEvidenceReader
+	reports        validationReportWriter
 }
 
 type AssembleValidationReportResult struct {
@@ -52,20 +56,22 @@ func NewValidationReportAssembler(
 	runs validationReportRunReader,
 	results validationReportResultReader,
 	uncertainties validationReportUncertaintyReader,
+	stressEvidence validationReportStressEvidenceReader,
 	reports validationReportWriter,
 ) (*ValidationReportAssembler, error) {
-	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || reports == nil {
-		return nil, errors.New("validation protocol, evaluation, run, result, and report repositories are required")
+	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || stressEvidence == nil || reports == nil {
+		return nil, errors.New("validation protocol, evaluation, run, result, uncertainty, stress-evidence, and report repositories are required")
 	}
-	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, reports: reports}, nil
+	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, stressEvidence: stressEvidence, reports: reports}, nil
 }
 
 // Assemble reconstructs the report from immutable protocol/evaluation records
 // and integrity-verifying M13 sources. Uncertainty is exposed only after its
-// final-test artifact is persisted and re-resolved; robustness remains
-// incomplete until authoritative universe and stress-run sources exist.
+// final-test artifact is persisted and re-resolved. Robustness is assembled
+// from the protocol final-test run and verified stress evidence; unavailable
+// universe/trial lineage remains explicitly incomplete.
 func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, protocolFingerprint string) (AssembleValidationReportResult, error) {
-	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.reports == nil {
+	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.stressEvidence == nil || a.reports == nil {
 		return AssembleValidationReportResult{}, errors.New("validation report assembler is not initialized")
 	}
 	protocol, err := a.protocols.GetProtocol(ctx, experimentID, protocolFingerprint)
@@ -188,7 +194,7 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 		Status: "unavailable",
 		Limitations: []string{
 			"No succeeded protocol-declared final-test result with at least 30 verified trades is currently available.",
-			"M15.4 robustness evidence remains incomplete because point-in-time universe snapshots and independently persisted adverse execution scenarios are not yet available as authoritative sources.",
+			"M15.4 robustness evidence remains incomplete until point-in-time universe history and complete research-wide trial lineage are resolved from authoritative sources. Persisted execution-stress evidence is attached separately when uniquely bound to the final-test run.",
 			"Benchmark availability is reported from the verified M13 metric result; unavailable benchmark data is never imputed.",
 		},
 	}
@@ -209,7 +215,46 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 		!errors.Is(uncertaintyErr, database.ErrValidationUncertaintyNotFound) {
 		return AssembleValidationReportResult{}, fmt.Errorf("resolve verified final-test uncertainty: %w", uncertaintyErr)
 	}
-	artifact, err := domain.BuildValidationReportArtifact(experimentID, protocol, items, nil, uncertainty, domain.DefaultValidationPromotionPolicy())
+	var robustness *domain.BiasRobustnessReport
+	for i := range items {
+		item := &items[i]
+		if item.Manifest.Role != domain.ValidationRoleFinalTest || item.RunStatus != string(backtest.BacktestRunSucceeded) {
+			continue
+		}
+		run, err := a.runs.Get(ctx, item.RunID)
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read final-test M13 manifest for robustness: %w", err)
+		}
+		simulation, _, resultFingerprint, err := a.results.GetWithFingerprint(ctx, item.RunID)
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read final-test M13 result for robustness: %w", err)
+		}
+		if run.InputFingerprint != item.Manifest.InputFingerprint || resultFingerprint != item.ResultFingerprint ||
+			simulation.RunID != item.RunID || simulation.DatasetFingerprint != item.Manifest.Input.Dataset.Fingerprint {
+			return AssembleValidationReportResult{}, fmt.Errorf("%w: final-test M13 sources changed during robustness assembly", database.ErrInvalidValidationRecord)
+		}
+		stressEvidence, stressErr := a.stressEvidence.GetVerifiedForProtocol(ctx, experimentID, protocolFingerprint)
+		var stressScenarios []domain.ExecutionStressScenario
+		stressFingerprint := ""
+		if stressErr == nil {
+			stressScenarios = stressEvidence.Scenarios
+			stressFingerprint = stressEvidence.Fingerprint
+		} else if !errors.Is(stressErr, database.ErrExecutionStressEvidenceNotFound) {
+			return AssembleValidationReportResult{}, fmt.Errorf("resolve verified final-test stress evidence: %w", stressErr)
+		}
+		report, err := domain.BuildBiasRobustnessReport(domain.BiasRobustnessRequest{
+			Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
+			Universe: domain.UniverseSelectionEvidence{}, MultipleTesting: domain.MultipleTestingEvidence{},
+			StressScenarios: stressScenarios, StressEvidenceFingerprint: stressFingerprint,
+			Policy: domain.DefaultBiasRobustnessPolicy(),
+		})
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("build final-test bias/robustness diagnostics: %w", err)
+		}
+		robustness = &report
+		break
+	}
+	artifact, err := domain.BuildValidationReportArtifact(experimentID, protocol, items, robustness, uncertainty, domain.DefaultValidationPromotionPolicy())
 	if err != nil {
 		return AssembleValidationReportResult{}, fmt.Errorf("build validation report: %w", err)
 	}
