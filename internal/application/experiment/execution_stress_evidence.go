@@ -56,14 +56,15 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: resolve baseline run: %v", ErrInvalidExecutionStressSources, err)
 	}
-	if baseline.Status != backtest.BacktestRunSucceeded {
+	if baseline.RunID != baselineRunID || baseline.Validate() != nil || baseline.Status != backtest.BacktestRunSucceeded {
 		return "", nil, fmt.Errorf("%w: baseline run is not succeeded", ErrInvalidExecutionStressSources)
 	}
-	baselineSimulation, _, _, err := r.results.GetWithFingerprint(ctx, baselineRunID)
+	baselineSimulation, _, baselineResultFingerprint, err := r.results.GetWithFingerprint(ctx, baselineRunID)
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: integrity-read baseline result: %v", ErrInvalidExecutionStressSources, err)
 	}
-	if baselineSimulation.RunID != baseline.RunID ||
+	if !isStressSHA256(baselineResultFingerprint) || baselineSimulation.Validate() != nil ||
+		baselineSimulation.RunID != baseline.RunID ||
 		baselineSimulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint {
 		return "", nil, fmt.Errorf("%w: baseline result identity mismatch", ErrInvalidExecutionStressSources)
 	}
@@ -92,7 +93,7 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: resolve stress run %s: %v", ErrInvalidExecutionStressSources, runID, err)
 		}
-		if run.Status != backtest.BacktestRunSucceeded {
+		if run.RunID != runID || run.Validate() != nil || run.Status != backtest.BacktestRunSucceeded {
 			return "", nil, fmt.Errorf("%w: stress run %s is not succeeded", ErrInvalidExecutionStressSources, runID)
 		}
 		candidateNonCost, err := domain.FingerprintNonCostBacktestInputs(run.Input)
@@ -109,11 +110,15 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: integrity-read stress result %s: %v", ErrInvalidExecutionStressSources, runID, err)
 		}
-		if simulation.RunID != run.RunID || simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint {
+		if simulation.Validate() != nil || simulation.RunID != run.RunID || simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint {
 			return "", nil, fmt.Errorf("%w: stress result %s identity mismatch", ErrInvalidExecutionStressSources, runID)
 		}
 		if !isStressSHA256(resultFingerprint) {
 			return "", nil, fmt.Errorf("%w: stress result %s has invalid verified fingerprint", ErrInvalidExecutionStressSources, runID)
+		}
+		scenarioPnL := stressNetPnL(simulation.Trades)
+		if scenarioPnL == "" {
+			return "", nil, fmt.Errorf("%w: stress run %s contains invalid realized net PnL", ErrInvalidExecutionStressSources, runID)
 		}
 		costFingerprint, err := domain.FingerprintTradingCostPolicy(run.Input.TradingCosts)
 		if err != nil {
@@ -122,11 +127,15 @@ func (r *ExecutionStressEvidenceResolver) Resolve(
 		scenarios = append(scenarios, domain.ExecutionStressScenario{
 			ID: runID, RunID: runID, InputFingerprint: run.InputFingerprint,
 			ResultFingerprint: resultFingerprint, NonCostInputFingerprint: nonCostFingerprint,
-			CostPolicyFingerprint: costFingerprint, NetPnL: stressNetPnL(simulation.Trades),
+			CostPolicyFingerprint: costFingerprint, NetPnL: scenarioPnL,
 			Adverse: true, AmbiguousOHLCRule: run.Input.Execution.IntrabarCollisionRule,
 		})
 	}
-	return stressNetPnL(baselineSimulation.Trades), scenarios, nil
+	baselinePnL := stressNetPnL(baselineSimulation.Trades)
+	if baselinePnL == "" {
+		return "", nil, fmt.Errorf("%w: baseline run contains invalid realized net PnL", ErrInvalidExecutionStressSources)
+	}
+	return baselinePnL, scenarios, nil
 }
 
 func strictlyMoreAdverseTradingCosts(candidate, baseline backtest.TradingCostPolicy) bool {
