@@ -21,8 +21,13 @@ func validationReportPersistenceFixture(t *testing.T, experimentID string, paren
 		parentPlan.BaseInput,
 		window("development", start, start.Add(14*24*time.Hour)),
 		window("validation", start.Add(14*24*time.Hour), start.Add(31*24*time.Hour)),
-		nil,
-		window("final_test", start.Add(31*24*time.Hour), end),
+		[]experiment.WalkForwardEvaluationWindow{{
+			ID: "wf-01",
+			TrainingRange: backtest.EvaluationRange{Start: start.Add(31*24*time.Hour), End: start.Add(36*24*time.Hour)},
+			ValidationRange: backtest.EvaluationRange{Start: start.Add(36*24*time.Hour), End: start.Add(39*24*time.Hour)},
+			TestRange: backtest.EvaluationRange{Start: start.Add(39*24*time.Hour), End: start.Add(44*24*time.Hour)},
+		}},
+		window("final_test", start.Add(44*24*time.Hour), end),
 	)
 	if err != nil {
 		t.Fatalf("build validation protocol: %v", err)
@@ -34,6 +39,9 @@ func validationReportPersistenceFixture(t *testing.T, experimentID string, paren
 	}{
 		{experiment.ValidationRoleDevelopment, "development"},
 		{experiment.ValidationRoleValidation, "validation"},
+		{experiment.ValidationRoleWalkForwardTrain, "wf-01"},
+		{experiment.ValidationRoleWalkForwardValidation, "wf-01"},
+		{experiment.ValidationRoleWalkForwardTest, "wf-01"},
 		{experiment.ValidationRoleFinalTest, "final_test"},
 	} {
 		manifest, err := experiment.BuildValidationEvaluationManifest(protocol, item.role, item.id)

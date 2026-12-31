@@ -67,7 +67,7 @@ func TestValidationReportHandlerRejectsMutationAndUnexpectedInput(t *testing.T) 
 		method, path, body string
 		want               int
 	}{
-		{http.MethodGet, "/api/v1/experiments/" + experimentID + "/validation-protocols/" + fingerprint + "/report", "", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/experiments/" + experimentID + "/validation-protocols/" + fingerprint + "/report/extra", "", http.StatusNotFound},
 		{http.MethodPost, "/api/v1/experiments/" + experimentID + "/validation-protocols/" + fingerprint + "/report/assemble", "{\"metrics\":{}}", http.StatusBadRequest},
 		{http.MethodPost, "/api/v1/experiments/" + experimentID + "/validation-protocols/" + fingerprint + "/report/assemble?x=1", "", http.StatusBadRequest},
 		{http.MethodPut, "/api/v1/experiments/" + experimentID + "/validation-protocols/" + fingerprint + "/report", "", http.StatusMethodNotAllowed},

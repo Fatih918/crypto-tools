@@ -115,12 +115,23 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			})
 			seen[manifest.EvaluationID] = struct{}{}
 		}
-		attempts, err := a.evaluations.ListAttempts(ctx, experimentID, manifest.EvaluationID)
-		if err != nil {
-			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read attempts for %s: %w", manifest.EvaluationID, err)
+		persistedManifest := false
+		if _, ok := persistedByID[manifest.EvaluationID]; ok {
+			persistedManifest = true
+		}
+		attempts := []domain.ValidationEvaluationAttempt(nil)
+		if persistedManifest {
+			attempts, err = a.evaluations.ListAttempts(ctx, experimentID, manifest.EvaluationID)
+			if err != nil {
+				return AssembleValidationReportResult{}, fmt.Errorf("integrity-read attempts for %s: %w", manifest.EvaluationID, err)
+			}
 		}
 		item := domain.ValidationReportEvaluation{
 			Manifest: manifest, Attempts: attempts, RunStatus: "not_started", Sources: sources,
+		}
+		if !persistedManifest {
+			items = append(items, item)
+			continue
 		}
 		for _, attempt := range attempts {
 			item.Sources = append(item.Sources, domain.ValidationReportSourceReference{
@@ -137,9 +148,6 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			}
 			items = append(items, item)
 			continue
-		}
-		if _, persisted := persistedByID[manifest.EvaluationID]; !persisted {
-			return AssembleValidationReportResult{}, fmt.Errorf("%w: run binding exists without a persisted evaluation manifest", database.ErrInvalidValidationRecord)
 		}
 		if binding.InputFingerprint != manifest.InputFingerprint {
 			return AssembleValidationReportResult{}, fmt.Errorf("%w: evaluation run input differs from manifest", database.ErrInvalidValidationRecord)
