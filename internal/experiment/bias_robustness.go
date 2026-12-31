@@ -16,12 +16,12 @@ import (
 const BiasRobustnessSchemaVersion = 1
 
 type BiasRobustnessPolicy struct {
-	Version                    int    `json:"version"`
-	MinimumUniverseInstruments int    `json:"minimum_universe_instruments"`
-	RequireDelistedCoverage    bool   `json:"require_delisted_coverage"`
-	MinimumTrialsConsidered    int    `json:"minimum_trials_considered"`
-	MaximumOverlapPairs        int    `json:"maximum_overlap_pairs"`
-	MinimumAdverseScenarios    int    `json:"minimum_adverse_scenarios"`
+	Version                    int  `json:"version"`
+	MinimumUniverseInstruments int  `json:"minimum_universe_instruments"`
+	RequireDelistedCoverage    bool `json:"require_delisted_coverage"`
+	MinimumTrialsConsidered    int  `json:"minimum_trials_considered"`
+	MaximumOverlapPairs        int  `json:"maximum_overlap_pairs"`
+	MinimumAdverseScenarios    int  `json:"minimum_adverse_scenarios"`
 }
 
 func DefaultBiasRobustnessPolicy() BiasRobustnessPolicy {
@@ -37,27 +37,27 @@ func (p BiasRobustnessPolicy) Validate() error {
 }
 
 type UniverseSelectionEvidence struct {
-	PolicyID                    string    `json:"policy_id"`
-	SnapshotFingerprint         string    `json:"snapshot_fingerprint"`
-	SnapshotAt                  time.Time `json:"snapshot_at"`
-	EligibleInstrumentCount     int       `json:"eligible_instrument_count"`
-	IncludedInstrumentCount     int       `json:"included_instrument_count"`
-	DelistedInstrumentCount     int       `json:"delisted_instrument_count"`
-	DelistedHistoryIncluded     bool      `json:"delisted_history_included"`
-	DelistedCoverageVerified    bool      `json:"delisted_coverage_verified"`
-	PointInTimeMembership       bool      `json:"point_in_time_membership"`
-	ExclusionRulesPredeclared   bool      `json:"exclusion_rules_predeclared"`
+	PolicyID                  string    `json:"policy_id"`
+	SnapshotFingerprint       string    `json:"snapshot_fingerprint"`
+	SnapshotAt                time.Time `json:"snapshot_at"`
+	EligibleInstrumentCount   int       `json:"eligible_instrument_count"`
+	IncludedInstrumentCount   int       `json:"included_instrument_count"`
+	DelistedInstrumentCount   int       `json:"delisted_instrument_count"`
+	DelistedHistoryIncluded   bool      `json:"delisted_history_included"`
+	DelistedCoverageVerified  bool      `json:"delisted_coverage_verified"`
+	PointInTimeMembership     bool      `json:"point_in_time_membership"`
+	ExclusionRulesPredeclared bool      `json:"exclusion_rules_predeclared"`
 }
 
 type MultipleTestingEvidence struct {
-	TrialsConsidered       int       `json:"trials_considered"`
-	SuccessfulTrials       int       `json:"successful_trials"`
-	FailedTrials           int       `json:"failed_trials"`
-	SelectionMetric        string    `json:"selection_metric"`
-	SelectionWindow        backtest.EvaluationRange `json:"selection_window"`
-	EvaluationWindow       backtest.EvaluationRange `json:"evaluation_window"`
-	FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
-	FinalTestUntouched     bool      `json:"final_test_untouched"`
+	TrialsConsidered   int                      `json:"trials_considered"`
+	SuccessfulTrials   int                      `json:"successful_trials"`
+	FailedTrials       int                      `json:"failed_trials"`
+	SelectionMetric    string                   `json:"selection_metric"`
+	SelectionWindow    backtest.EvaluationRange `json:"selection_window"`
+	EvaluationWindow   backtest.EvaluationRange `json:"evaluation_window"`
+	FinalTestWindow    backtest.EvaluationRange `json:"final_test_window"`
+	FinalTestUntouched bool                     `json:"final_test_untouched"`
 }
 
 type ExecutionStressScenario struct {
@@ -73,12 +73,12 @@ type ExecutionStressScenario struct {
 }
 
 type BiasRobustnessRequest struct {
-	Manifest          backtest.BacktestRunManifest `json:"manifest"`
-	Simulation        backtest.PortfolioSimulationResult `json:"simulation"`
-	Universe          UniverseSelectionEvidence `json:"universe"`
-	MultipleTesting   MultipleTestingEvidence `json:"multiple_testing"`
-	StressScenarios   []ExecutionStressScenario `json:"stress_scenarios"`
-	Policy            BiasRobustnessPolicy `json:"policy"`
+	Manifest        backtest.BacktestRunManifest       `json:"manifest"`
+	Simulation      backtest.PortfolioSimulationResult `json:"simulation"`
+	Universe        UniverseSelectionEvidence          `json:"universe"`
+	MultipleTesting MultipleTestingEvidence            `json:"multiple_testing"`
+	StressScenarios []ExecutionStressScenario          `json:"stress_scenarios"`
+	Policy          BiasRobustnessPolicy               `json:"policy"`
 }
 
 type BiasRobustnessCheck struct {
@@ -88,22 +88,22 @@ type BiasRobustnessCheck struct {
 }
 
 type BiasRobustnessReport struct {
-	SchemaVersion             int                    `json:"schema_version"`
-	RunID                     string                 `json:"run_id"`
-	InputFingerprint          string                 `json:"input_fingerprint"`
-	DatasetFingerprint        string                 `json:"dataset_fingerprint"`
-	Policy                    BiasRobustnessPolicy   `json:"policy"`
-	Checks                    []BiasRobustnessCheck  `json:"checks"`
-	TradeCount                int                    `json:"trade_count"`
-	MissingFeatureProvenance  int                    `json:"missing_feature_provenance"`
-	LookAheadViolations       int                    `json:"look_ahead_violations"`
-	OverlappingTradePairs     int                    `json:"overlapping_trade_pairs"`
-	MaximumConcurrentTrades   int                    `json:"maximum_concurrent_trades"`
-	TrialsConsidered          int                    `json:"trials_considered"`
-	AdverseScenarioCount      int                    `json:"adverse_scenario_count"`
-	BaselineNetPnL             string                 `json:"baseline_net_pnl"`
-	PromotionEligible         bool                   `json:"promotion_eligible"`
-	Fingerprint               string                 `json:"fingerprint"`
+	SchemaVersion            int                   `json:"schema_version"`
+	RunID                    string                `json:"run_id"`
+	InputFingerprint         string                `json:"input_fingerprint"`
+	DatasetFingerprint       string                `json:"dataset_fingerprint"`
+	Policy                   BiasRobustnessPolicy  `json:"policy"`
+	Checks                   []BiasRobustnessCheck `json:"checks"`
+	TradeCount               int                   `json:"trade_count"`
+	MissingFeatureProvenance int                   `json:"missing_feature_provenance"`
+	LookAheadViolations      int                   `json:"look_ahead_violations"`
+	OverlappingTradePairs    int                   `json:"overlapping_trade_pairs"`
+	MaximumConcurrentTrades  int                   `json:"maximum_concurrent_trades"`
+	TrialsConsidered         int                   `json:"trials_considered"`
+	AdverseScenarioCount     int                   `json:"adverse_scenario_count"`
+	BaselineNetPnL           string                `json:"baseline_net_pnl"`
+	PromotionEligible        bool                  `json:"promotion_eligible"`
+	Fingerprint              string                `json:"fingerprint"`
 }
 
 // BuildBiasRobustnessReport consumes the immutable run/result plus evidence
@@ -171,25 +171,34 @@ func inspectTradeFeatureAvailability(trades []backtest.TradeRecord) (violations,
 }
 
 func inspectTradeOverlap(trades []backtest.TradeRecord) (pairs, maximum int) {
-	type interval struct { start, end time.Time; key string }
+	type interval struct {
+		start, end time.Time
+		key        string
+	}
 	items := make([]interval, 0, len(trades))
 	for _, trade := range trades {
-		items = append(items, interval{trade.EntryAt, trade.ExitAt, trade.InstrumentID+"\\x00"+trade.Timeframe})
+		items = append(items, interval{trade.EntryAt, trade.ExitAt, trade.InstrumentID + "\\x00" + trade.Timeframe})
 	}
 	sort.Slice(items, func(i, j int) bool {
-		if items[i].start.Equal(items[j].start) { return items[i].end.Before(items[j].end) }
+		if items[i].start.Equal(items[j].start) {
+			return items[i].end.Before(items[j].end)
+		}
 		return items[i].start.Before(items[j].start)
 	})
 	active := make([]interval, 0, len(items))
 	for _, item := range items {
 		kept := active[:0]
 		for _, previous := range active {
-			if previous.end.After(item.start) && previous.key == item.key { kept = append(kept, previous) }
+			if previous.end.After(item.start) && previous.key == item.key {
+				kept = append(kept, previous)
+			}
 		}
 		active = kept
 		pairs += len(active)
 		active = append(active, item)
-		if len(active) > maximum { maximum = len(active) }
+		if len(active) > maximum {
+			maximum = len(active)
+		}
 	}
 	return pairs, maximum
 }
@@ -238,9 +247,15 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "complete trial accounting and selection metric are required"}
 	}
-	if err := e.SelectionWindow.Validate(); err != nil { return BiasRobustnessCheck{"data_snooping", "incomplete", "selection window is invalid"} }
-	if err := e.EvaluationWindow.Validate(); err != nil { return BiasRobustnessCheck{"data_snooping", "incomplete", "evaluation window is invalid"} }
-	if err := e.FinalTestWindow.Validate(); err != nil { return BiasRobustnessCheck{"data_snooping", "incomplete", "final-test window is invalid"} }
+	if err := e.SelectionWindow.Validate(); err != nil {
+		return BiasRobustnessCheck{"data_snooping", "incomplete", "selection window is invalid"}
+	}
+	if err := e.EvaluationWindow.Validate(); err != nil {
+		return BiasRobustnessCheck{"data_snooping", "incomplete", "evaluation window is invalid"}
+	}
+	if err := e.FinalTestWindow.Validate(); err != nil {
+		return BiasRobustnessCheck{"data_snooping", "incomplete", "final-test window is invalid"}
+	}
 	source := manifest.Input.Range
 	if e.SelectionWindow.Start.Before(source.Start) || e.SelectionWindow.End.After(source.End) ||
 		e.EvaluationWindow.Start.Before(source.Start) || e.EvaluationWindow.End.After(source.End) ||
@@ -263,12 +278,18 @@ func checkExecutionStress(manifest backtest.BacktestRunManifest, scenarios []Exe
 		return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "insufficient adverse execution/cost scenarios"}
 	}
 	nonCostFingerprint, err := fingerprintNonCostInputs(manifest.Input)
-	if err != nil { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "cannot fingerprint comparable non-cost assumptions"} }
+	if err != nil {
+		return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "cannot fingerprint comparable non-cost assumptions"}
+	}
 	baseline, baselineOK := new(big.Rat).SetString(baselineNetPnL)
-	if !baselineOK { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "baseline net PnL is invalid"} }
+	if !baselineOK {
+		return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "baseline net PnL is invalid"}
+	}
 	seenIDs, seenCosts := map[string]struct{}{}, map[string]struct{}{}
 	baselineCosts, err := fingerprintJSON(manifest.Input.TradingCosts)
-	if err != nil { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "cannot fingerprint baseline cost assumptions"} }
+	if err != nil {
+		return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "cannot fingerprint baseline cost assumptions"}
+	}
 	adverseCount := 0
 	for _, scenario := range scenarios {
 		if strings.TrimSpace(scenario.ID) == "" || strings.TrimSpace(scenario.RunID) == "" || !validSensitivityDigest(scenario.InputFingerprint) || !validSensitivityDigest(scenario.ResultFingerprint) ||
@@ -276,52 +297,73 @@ func checkExecutionStress(manifest backtest.BacktestRunManifest, scenarios []Exe
 			scenario.AmbiguousOHLCRule != "stop_first" {
 			return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "stress scenario is missing verified identity or conservative execution assumptions"}
 		}
-		if _, ok := seenIDs[scenario.ID]; ok { return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "duplicate stress scenario ID"} }
-		if _, ok := seenCosts[scenario.CostPolicyFingerprint]; ok { return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "duplicate stress cost policy"} }
+		if _, ok := seenIDs[scenario.ID]; ok {
+			return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "duplicate stress scenario ID"}
+		}
+		if _, ok := seenCosts[scenario.CostPolicyFingerprint]; ok {
+			return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "duplicate stress cost policy"}
+		}
 		seenIDs[scenario.ID], seenCosts[scenario.CostPolicyFingerprint] = struct{}{}, struct{}{}
 		if scenario.NonCostInputFingerprint != nonCostFingerprint || scenario.CostPolicyFingerprint == baselineCosts {
 			return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "stress scenario changes non-cost assumptions or reuses baseline costs"}
 		}
 		value, ok := new(big.Rat).SetString(scenario.NetPnL)
-		if !ok || canonicalSensitivityDecimal(value) != scenario.NetPnL { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "stress scenario net PnL is not a canonical exact decimal"} }
+		if !ok || canonicalSensitivityDecimal(value) != scenario.NetPnL {
+			return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "stress scenario net PnL is not a canonical exact decimal"}
+		}
 		if scenario.Adverse {
 			adverseCount++
-			if value.Cmp(baseline) > 0 { return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "adverse scenario net PnL is better than the baseline"} }
+			if value.Cmp(baseline) > 0 {
+				return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "adverse scenario net PnL is better than the baseline"}
+			}
 		}
 	}
-	if adverseCount < policy.MinimumAdverseScenarios { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "insufficient adverse scenarios"} }
+	if adverseCount < policy.MinimumAdverseScenarios {
+		return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "insufficient adverse scenarios"}
+	}
 	return BiasRobustnessCheck{"execution_cost_sensitivity", "pass", "distinct adverse cost scenarios preserve identical non-cost assumptions"}
 }
 
 func checkAmbiguousOHLC(rule string) BiasRobustnessCheck {
-	if rule != "stop_first" { return BiasRobustnessCheck{"ambiguous_ohlc", "fail", "ambiguous OHLC outcomes are not resolved conservatively"} }
+	if rule != "stop_first" {
+		return BiasRobustnessCheck{"ambiguous_ohlc", "fail", "ambiguous OHLC outcomes are not resolved conservatively"}
+	}
 	return BiasRobustnessCheck{"ambiguous_ohlc", "pass", "ambiguous OHLC collisions use stop-first handling"}
 }
 
 func fingerprintNonCostInputs(input backtest.BacktestReproducibilityInput) (string, error) {
 	payload := struct {
-		Strategy backtest.StrategyConfiguration `json:"strategy"`
-		Dataset backtest.DatasetIdentity `json:"dataset"`
-		Scopes []backtest.InstrumentScope `json:"scopes"`
-		Range backtest.EvaluationRange `json:"range"`
-		UniversePolicy string `json:"universe_policy"`
-		Execution backtest.ExecutionPolicy `json:"execution"`
-		Portfolio backtest.PortfolioConfig `json:"portfolio"`
-		CarryCosts backtest.CarryCostPolicy `json:"carry_costs"`
-		EngineVersion string `json:"engine_version"`
-		Performance backtest.PerformancePolicy `json:"performance"`
-	}{input.Strategy,input.Dataset,input.Scopes,input.Range,input.UniversePolicy,input.Execution,input.Portfolio,input.CarryCosts,input.EngineVersion,input.Performance}
+		Strategy       backtest.StrategyConfiguration `json:"strategy"`
+		Dataset        backtest.DatasetIdentity       `json:"dataset"`
+		Scopes         []backtest.InstrumentScope     `json:"scopes"`
+		Range          backtest.EvaluationRange       `json:"range"`
+		UniversePolicy string                         `json:"universe_policy"`
+		Execution      backtest.ExecutionPolicy       `json:"execution"`
+		Portfolio      backtest.PortfolioConfig       `json:"portfolio"`
+		CarryCosts     backtest.CarryCostPolicy       `json:"carry_costs"`
+		EngineVersion  string                         `json:"engine_version"`
+		Performance    backtest.PerformancePolicy     `json:"performance"`
+	}{input.Strategy, input.Dataset, input.Scopes, input.Range, input.UniversePolicy, input.Execution, input.Portfolio, input.CarryCosts, input.EngineVersion, input.Performance}
 	return fingerprintJSON(payload)
 }
 
 func fingerprintJSON(value any) (string, error) {
-	encoded, err := json.Marshal(value); if err != nil { return "", err }
-	sum := sha256.Sum256(encoded); return hex.EncodeToString(sum[:]), nil
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 func sumTradeNetPnL(trades []backtest.TradeRecord) string {
 	total := new(big.Rat)
-	for _, trade := range trades { value, ok := new(big.Rat).SetString(trade.NetPnL); if ok { total.Add(total, value) } }
+	for _, trade := range trades {
+		value, ok := new(big.Rat).SetString(trade.NetPnL)
+		if ok {
+			total.Add(total, value)
+		}
+	}
 	return total.FloatString(18)
 }
 
