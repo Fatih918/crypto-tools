@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"errors"
 	"os"
 	"testing"
 	"time"
@@ -73,11 +72,12 @@ func TestExperimentResearchTrialLineageRepositoryPostgresIntegration(t *testing.
 	// An experiment without an M14 selection artifact must remain incomplete;
 	// the resolver must not manufacture trial counts from the plan's declared
 	// candidates alone.
+	withoutSelectionPlan, _, _, _ := selectionRepositoryFixture(t)
 	withoutSelectionID := integrationExperimentUUID(t)
-	if err := plans.Create(ctx, withoutSelectionID, plan, createdAt.Add(2*time.Minute)); err != nil {
+	if err := plans.Create(ctx, withoutSelectionID, withoutSelectionPlan, createdAt.Add(2*time.Minute)); err != nil {
 		t.Fatalf("persist experiment without selection artifact: %v", err)
 	}
-	withoutSelectionProtocol, _ := validationReportPersistenceFixture(t, withoutSelectionID, plan)
+	withoutSelectionProtocol, _ := validationReportPersistenceFixture(t, withoutSelectionID, withoutSelectionPlan)
 	missing, err := repository.GetForProtocol(ctx, withoutSelectionID, withoutSelectionProtocol)
 	if err != nil {
 		t.Fatalf("resolve missing selection lineage: %v", err)
@@ -87,8 +87,5 @@ func TestExperimentResearchTrialLineageRepositoryPostgresIntegration(t *testing.
 	}
 	if len(missing.MissingSourceFamilies) != 2 {
 		t.Fatalf("missing selection and interaction families not explicit: %+v", missing.MissingSourceFamilies)
-	}
-	if !errors.Is(ErrSelectionArtifactNotFound, ErrSelectionArtifactNotFound) {
-		t.Fatal("unreachable sentinel assertion")
 	}
 }
