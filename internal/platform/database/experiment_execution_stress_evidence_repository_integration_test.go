@@ -67,7 +67,7 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 		scenarios = append(scenarios, experiment.ExecutionStressScenario{
 			ID: runID, RunID: runID,
 			InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64),
-			NonCostInputFingerprint: strings.Repeat("3", 64), CostPolicyFingerprint: strings.Repeat("4", 64),
+			NonCostInputFingerprint: strings.Repeat("3", 64), CostPolicyFingerprint: strings.Repeat([]string{"5", "6"}[i], 64),
 			NetPnL: []string{"-12", "-20"}[i], Adverse: true, AmbiguousOHLCRule: "stop_first",
 		})
 	}

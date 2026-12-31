@@ -80,6 +80,7 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 	if !ok || canonicalSensitivityDecimal(baselinePnL) != a.BaselineNetPnL {
 		return fmt.Errorf("%w: invalid baseline net PnL", ErrInvalidExperiment)
 	}
+	seenCostPolicies := make(map[string]struct{}, len(a.Scenarios))
 	for i, scenario := range a.Scenarios {
 		if scenario.ID != a.Plan.StressRunIDs[i] || scenario.RunID != scenario.ID ||
 			!validSensitivityDigest(scenario.InputFingerprint) ||
@@ -87,6 +88,7 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 			!validSensitivityDigest(scenario.NonCostInputFingerprint) ||
 			!validSensitivityDigest(scenario.CostPolicyFingerprint) ||
 			scenario.NonCostInputFingerprint != a.BaselineNonCostInputFingerprint ||
+			scenario.CostPolicyFingerprint == a.BaselineCostPolicyFingerprint ||
 			!scenario.Adverse || scenario.AmbiguousOHLCRule != "stop_first" {
 			return fmt.Errorf("%w: invalid or unbound stress scenario at index %d", ErrInvalidExperiment, i)
 		}
