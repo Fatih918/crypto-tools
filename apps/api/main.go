@@ -197,9 +197,23 @@ func run() error {
 		if validationUncertaintyRepositoryErr != nil {
 			return fmt.Errorf("initialize validation uncertainty repository: %w", validationUncertaintyRepositoryErr)
 		}
+		executionStressEvidenceRepository, executionStressEvidenceRepositoryErr := database.NewExperimentExecutionStressEvidenceRepository(pool)
+		if executionStressEvidenceRepositoryErr != nil {
+			return fmt.Errorf("initialize execution stress evidence repository: %w", executionStressEvidenceRepositoryErr)
+		}
+		executionStressEvidenceResolver, executionStressEvidenceResolverErr := experimentapp.NewExecutionStressEvidenceResolver(backtestRunRepository, backtestResultRepository)
+		if executionStressEvidenceResolverErr != nil {
+			return fmt.Errorf("initialize execution stress evidence resolver: %w", executionStressEvidenceResolverErr)
+		}
+		executionStressEvidenceService, executionStressEvidenceServiceErr := experimentapp.NewExecutionStressEvidenceService(
+			executionStressEvidenceResolver, executionStressEvidenceRepository, validationRepository,
+		)
+		if executionStressEvidenceServiceErr != nil {
+			return fmt.Errorf("initialize execution stress evidence service: %w", executionStressEvidenceServiceErr)
+		}
 		validationReportAssembler, validationReportAssemblerErr := experimentapp.NewValidationReportAssembler(
 			validationRepository, validationRepository, backtestRunRepository, backtestResultRepository,
-			validationUncertaintyRepository, validationReportRepository,
+			validationUncertaintyRepository, executionStressEvidenceService, validationReportRepository,
 		)
 		if validationReportAssemblerErr != nil {
 			return fmt.Errorf("initialize validation report assembler: %w", validationReportAssemblerErr)
