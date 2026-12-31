@@ -28,6 +28,7 @@ type ExperimentValidationReportRepository struct {
 	validations    *ExperimentValidationRepository
 	runs           *BacktestRunRepository
 	results        *BacktestResultRepository
+	trialLineage   *ExperimentResearchTrialLineageRepository
 }
 
 func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValidationReportRepository, error) {
@@ -54,9 +55,13 @@ func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValid
 	if err != nil {
 		return nil, err
 	}
+	trialLineage, err := NewExperimentResearchTrialLineageRepository(db)
+	if err != nil {
+		return nil, err
+	}
 	return &ExperimentValidationReportRepository{
 		db: db, uncertainties: uncertainties, stressEvidence: stressEvidence,
-		validations: validations, runs: runs, results: results,
+		validations: validations, runs: runs, results: results, trialLineage: trialLineage,
 	}, nil
 }
 
@@ -229,8 +234,16 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 	if report == nil {
 		return nil
 	}
-	if r == nil || r.validations == nil || r.runs == nil || r.results == nil || r.stressEvidence == nil {
+	if r == nil || r.validations == nil || r.runs == nil || r.results == nil || r.stressEvidence == nil || r.trialLineage == nil {
 		return fmt.Errorf("%w: robustness source readers are not initialized", ErrInvalidValidationReport)
+	}
+	protocol, err := r.validations.GetProtocol(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return fmt.Errorf("%w: resolve validation protocol for robustness: %v", ErrInvalidValidationReport, err)
+	}
+	multipleTesting, err := r.trialLineage.GetForProtocol(ctx, experimentID, protocol)
+	if err != nil {
+		return fmt.Errorf("%w: resolve research trial lineage: %v", ErrInvalidValidationReport, err)
 	}
 	finalTestRunID, finalTestInputFingerprint, err := r.validations.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
 	if err != nil {
@@ -277,7 +290,7 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 
 	expected, err := experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
 		Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
-		Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: experiment.MultipleTestingEvidence{},
+		Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: multipleTesting,
 		StressScenarios: scenarios, StressEvidenceFingerprint: report.StressEvidenceFingerprint,
 		Policy: report.Policy,
 	})
