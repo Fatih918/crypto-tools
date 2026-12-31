@@ -92,3 +92,25 @@ func TestMarketRegimePolicyRejectsOverlappingBands(t *testing.T) {
 		t.Fatal("overlapping volatility thresholds must be rejected")
 	}
 }
+
+
+func TestBuildMarketRegimeSerializesRepeatingDerivedDecimals(t *testing.T) {
+	dataset, evaluatedAt, observations, policy := marketRegimeFixture()
+	first, err := BuildMarketRegime(dataset, evaluatedAt, observations, policy)
+	if err != nil {
+		t.Fatalf("BuildMarketRegime: %v", err)
+	}
+	second, err := BuildMarketRegime(dataset, evaluatedAt, observations, policy)
+	if err != nil {
+		t.Fatalf("replay BuildMarketRegime: %v", err)
+	}
+	if first.TrendReturnPercent == "" || first.AverageRangePercent == "" || first.AverageQuoteVolume == "" {
+		t.Fatalf("sufficient classification omitted a derived metric: %+v", first)
+	}
+	if first.Fingerprint != second.Fingerprint ||
+		first.TrendReturnPercent != second.TrendReturnPercent ||
+		first.AverageRangePercent != second.AverageRangePercent ||
+		first.AverageQuoteVolume != second.AverageQuoteVolume {
+		t.Fatalf("derived metric serialization is not deterministic: first=%+v second=%+v", first, second)
+	}
+}
