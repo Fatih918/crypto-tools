@@ -39,7 +39,11 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 	if err != nil {
 		return experiment.SensitivityTrialLineage{}, fmt.Errorf("query sensitivity plan inventory: %w", err)
 	}
-	type source struct { fingerprint string; count int; digest string }
+	type source struct {
+		fingerprint string
+		count       int
+		digest      string
+	}
 	sources := make([]source, 0)
 	for rows.Next() {
 		var item source
@@ -62,18 +66,28 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 		return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: sensitivity lineage requires exactly one immutable plan; found %d", ErrInvalidSensitivityRecord, len(sources))
 	}
 	sensitivityRepo, err := NewExperimentParameterSensitivityRepository(r.db)
-	if err != nil { return experiment.SensitivityTrialLineage{}, err }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, err
+	}
 	sensitivity, err := sensitivityRepo.Get(ctx, experimentID, sources[0].fingerprint, definition)
-	if err != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("integrity-verify sensitivity plan and candidates: %w", err) }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, fmt.Errorf("integrity-verify sensitivity plan and candidates: %w", err)
+	}
 	if len(sensitivity.Candidates) != sources[0].count {
 		return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: verified candidate count differs from plan inventory", ErrInvalidSensitivityRecord)
 	}
 	executions, err := NewExperimentParameterSensitivityExecutionRepository(r.db)
-	if err != nil { return experiment.SensitivityTrialLineage{}, err }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, err
+	}
 	results, err := NewBacktestResultRepository(r.db)
-	if err != nil { return experiment.SensitivityTrialLineage{}, err }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, err
+	}
 	runs, err := NewBacktestRunRepository(r.db)
-	if err != nil { return experiment.SensitivityTrialLineage{}, err }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, err
+	}
 
 	candidates := make([]experiment.SensitivityTrialCandidateEvidence, 0, len(sensitivity.Candidates))
 	for _, candidate := range sensitivity.Candidates {
@@ -87,16 +101,22 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify candidate %s execution manifest: %w", candidate.ID, manifestErr)
 		}
 		attempts, attemptErr := readSensitivityDispatchAttempts(ctx, queryDB, experimentID, sensitivity.Fingerprint, candidate.ID)
-		if attemptErr != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify candidate %s dispatch history: %w", candidate.ID, attemptErr) }
+		if attemptErr != nil {
+			return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify candidate %s dispatch history: %w", candidate.ID, attemptErr)
+		}
 		events, eventErr := readSensitivityExecutionEvents(ctx, queryDB, experimentID, sensitivity.Fingerprint, candidate.ID, manifest.ExecutionID)
-		if eventErr != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify candidate %s execution history: %w", candidate.ID, eventErr) }
+		if eventErr != nil {
+			return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify candidate %s execution history: %w", candidate.ID, eventErr)
+		}
 		if len(events) == 0 {
 			if len(attempts) > 0 {
 				evidence.LifecycleFingerprint, err = researchLineageDigest(struct {
 					Manifest string `json:"manifest"`
-					Attempts any `json:"attempts"`
+					Attempts any    `json:"attempts"`
 				}{manifest.Fingerprint, attempts})
-				if err != nil { return experiment.SensitivityTrialLineage{}, err }
+				if err != nil {
+					return experiment.SensitivityTrialLineage{}, err
+				}
 			}
 			candidates = append(candidates, evidence)
 			continue
@@ -104,7 +124,10 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 		for _, event := range events {
 			matched := false
 			for _, attempt := range attempts {
-				if attempt.jobID == event.JobID && attempt.outcome == "accepted" { matched = true; break }
+				if attempt.jobID == event.JobID && attempt.outcome == "accepted" {
+					matched = true
+					break
+				}
 			}
 			if !matched {
 				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate %s event references no accepted dispatch attempt", ErrInvalidSensitivityRecord, candidate.ID)
@@ -117,32 +140,42 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 		if errors.Is(err, pgx.ErrNoRows) {
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: execution events exist without immutable M13 run binding", ErrInvalidSensitivityRecord)
 		}
-		if err != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("read candidate run binding: %w", err) }
+		if err != nil {
+			return experiment.SensitivityTrialLineage{}, fmt.Errorf("read candidate run binding: %w", err)
+		}
 		if runID == "" || inputFingerprint != manifest.InputFingerprint {
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate run binding differs from immutable manifest", ErrInvalidSensitivityRecord)
 		}
 		for _, event := range events {
-			if event.RunID != runID { return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate event run differs from immutable binding", ErrInvalidSensitivityRecord) }
+			if event.RunID != runID {
+				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate event run differs from immutable binding", ErrInvalidSensitivityRecord)
+			}
 		}
 		lifecycle, err := researchLineageDigest(struct {
-			Manifest string `json:"manifest"`
-			Attempts any `json:"attempts"`
-			Events any `json:"events"`
-			RunID string `json:"run_id"`
+			Manifest         string `json:"manifest"`
+			Attempts         any    `json:"attempts"`
+			Events           any    `json:"events"`
+			RunID            string `json:"run_id"`
 			InputFingerprint string `json:"input_fingerprint"`
 		}{manifest.Fingerprint, attempts, events, runID, inputFingerprint})
-		if err != nil { return experiment.SensitivityTrialLineage{}, err }
+		if err != nil {
+			return experiment.SensitivityTrialLineage{}, err
+		}
 		evidence.LifecycleFingerprint = lifecycle
 		latest := events[len(events)-1]
 		switch latest.EventType {
 		case "succeeded":
 			run, runErr := runs.Get(ctx, runID)
-			if runErr != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify successful candidate M13 run: %w", runErr) }
+			if runErr != nil {
+				return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify successful candidate M13 run: %w", runErr)
+			}
 			if run.Status != backtest.BacktestRunSucceeded || run.InputFingerprint != manifest.InputFingerprint {
 				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: successful candidate run is not bound to the expected successful M13 input", ErrInvalidSensitivityRecord)
 			}
 			simulation, _, resultFingerprint, resultErr := results.GetWithFingerprint(ctx, runID)
-			if resultErr != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("integrity-verify candidate M13 result: %w", resultErr) }
+			if resultErr != nil {
+				return experiment.SensitivityTrialLineage{}, fmt.Errorf("integrity-verify candidate M13 result: %w", resultErr)
+			}
 			if simulation.RunID != runID || simulation.DatasetFingerprint != sensitivity.DatasetFingerprint {
 				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate M13 result identity mismatch", ErrInvalidSensitivityRecord)
 			}
@@ -150,9 +183,13 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 			evidence.ResultFingerprint = resultFingerprint
 		case "failed", "cancelled":
 			run, runErr := runs.Get(ctx, runID)
-			if runErr != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify terminal failed candidate M13 run: %w", runErr) }
+			if runErr != nil {
+				return experiment.SensitivityTrialLineage{}, fmt.Errorf("verify terminal failed candidate M13 run: %w", runErr)
+			}
 			expectedStatus := backtest.BacktestRunFailed
-			if latest.EventType == "cancelled" { expectedStatus = backtest.BacktestRunCancelled }
+			if latest.EventType == "cancelled" {
+				expectedStatus = backtest.BacktestRunCancelled
+			}
 			if run.Status != expectedStatus || run.InputFingerprint != manifest.InputFingerprint {
 				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: terminal candidate lifecycle differs from M13 run state", ErrInvalidSensitivityRecord)
 			}
@@ -163,78 +200,102 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 		candidates = append(candidates, evidence)
 	}
 	lineage, err := experiment.BuildSensitivityTrialLineage(sensitivity.Fingerprint, candidates)
-	if err != nil { return experiment.SensitivityTrialLineage{}, fmt.Errorf("build verified sensitivity trial lineage: %w", err) }
+	if err != nil {
+		return experiment.SensitivityTrialLineage{}, fmt.Errorf("build verified sensitivity trial lineage: %w", err)
+	}
 	return lineage, nil
 }
 
 type sensitivityDispatchAttemptEvidence struct {
-	Number int `json:"number"`
-	Outcome string `json:"outcome"`
-	JobID string `json:"job_id,omitempty"`
-	ErrorCode string `json:"error_code,omitempty"`
+	Number     int    `json:"number"`
+	Outcome    string `json:"outcome"`
+	JobID      string `json:"job_id,omitempty"`
+	ErrorCode  string `json:"error_code,omitempty"`
 	OccurredAt string `json:"occurred_at"`
-	jobID string
-	outcome string
+	jobID      string
+	outcome    string
 }
 
-func readSensitivityDispatchAttempts(ctx context.Context, db interface { Query(context.Context,string,...any)(pgx.Rows,error) }, experimentID, fingerprint, candidateID string) ([]sensitivityDispatchAttemptEvidence, error) {
+func readSensitivityDispatchAttempts(ctx context.Context, db interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, experimentID, fingerprint, candidateID string) ([]sensitivityDispatchAttemptEvidence, error) {
 	rows, err := db.Query(ctx, `SELECT attempt_number,outcome,COALESCE(job_id::text,''),COALESCE(error_code,''),occurred_at,attempt_payload::text,attempt_sha256
 		FROM cip.experiment_parameter_sensitivity_execution_attempts
 		WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 ORDER BY attempt_number`, experimentID, fingerprint, candidateID)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
-	out := make([]sensitivityDispatchAttemptEvidence,0)
+	out := make([]sensitivityDispatchAttemptEvidence, 0)
 	for rows.Next() {
 		var item sensitivityDispatchAttemptEvidence
 		var occurredAt, payload, digest string
-		if err := rows.Scan(&item.Number,&item.Outcome,&item.JobID,&item.ErrorCode,&occurredAt,&payload,&digest); err != nil { return nil, err }
-		if item.Number != len(out)+1 || (item.Outcome != "accepted" && item.Outcome != "failed") { return nil, fmt.Errorf("%w: non-contiguous or invalid dispatch attempt",ErrInvalidSensitivityRecord) }
-		if sensitivityDigest(payload) != digest { return nil, fmt.Errorf("%w: dispatch attempt digest mismatch",ErrInvalidSensitivityRecord) }
+		if err := rows.Scan(&item.Number, &item.Outcome, &item.JobID, &item.ErrorCode, &occurredAt, &payload, &digest); err != nil {
+			return nil, err
+		}
+		if item.Number != len(out)+1 || (item.Outcome != "accepted" && item.Outcome != "failed") {
+			return nil, fmt.Errorf("%w: non-contiguous or invalid dispatch attempt", ErrInvalidSensitivityRecord)
+		}
+		if sensitivityDigest(payload) != digest {
+			return nil, fmt.Errorf("%w: dispatch attempt digest mismatch", ErrInvalidSensitivityRecord)
+		}
 		var decoded map[string]any
-		if err := json.Unmarshal([]byte(payload), &decoded); err != nil { return nil, err }
+		if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
+			return nil, err
+		}
 		if decoded["attempt_number"] != float64(item.Number) || decoded["outcome"] != item.Outcome || decoded["job_id"] != item.JobID || decoded["error_code"] != item.ErrorCode {
-			return nil, fmt.Errorf("%w: dispatch attempt columns differ from payload",ErrInvalidSensitivityRecord)
+			return nil, fmt.Errorf("%w: dispatch attempt columns differ from payload", ErrInvalidSensitivityRecord)
 		}
 		if (item.Outcome == "accepted" && item.JobID == "") || (item.Outcome == "failed" && (item.JobID != "" || item.ErrorCode == "")) {
-			return nil, fmt.Errorf("%w: dispatch attempt job/error binding is invalid",ErrInvalidSensitivityRecord)
+			return nil, fmt.Errorf("%w: dispatch attempt job/error binding is invalid", ErrInvalidSensitivityRecord)
 		}
 		item.jobID, item.outcome = item.JobID, item.Outcome
 		item.OccurredAt = occurredAt
-		out = append(out,item)
+		out = append(out, item)
 	}
-	if err := rows.Err(); err != nil { return nil, err }
-	return out,nil
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type sensitivityExecutionEventEvidence struct {
-	EventID int64 `json:"event_id"`
-	ExecutionID string `json:"execution_id"`
-	JobID string `json:"job_id"`
-	RunID string `json:"run_id"`
-	QueueAttempt int `json:"queue_attempt"`
-	EventType string `json:"event_type"`
-	ErrorCode string `json:"error_code,omitempty"`
-	OccurredAt string `json:"occurred_at"`
+	EventID      int64  `json:"event_id"`
+	ExecutionID  string `json:"execution_id"`
+	JobID        string `json:"job_id"`
+	RunID        string `json:"run_id"`
+	QueueAttempt int    `json:"queue_attempt"`
+	EventType    string `json:"event_type"`
+	ErrorCode    string `json:"error_code,omitempty"`
+	OccurredAt   string `json:"occurred_at"`
 }
 
-func readSensitivityExecutionEvents(ctx context.Context, db interface { Query(context.Context,string,...any)(pgx.Rows,error) }, experimentID, fingerprint, candidateID, executionID string) ([]sensitivityExecutionEventEvidence,error) {
-	rows,err:=db.Query(ctx,`SELECT event_id,execution_id,job_id::text,run_id,queue_attempt,event_type,COALESCE(error_code,''),occurred_at
+func readSensitivityExecutionEvents(ctx context.Context, db interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, experimentID, fingerprint, candidateID, executionID string) ([]sensitivityExecutionEventEvidence, error) {
+	rows, err := db.Query(ctx, `SELECT event_id,execution_id,job_id::text,run_id,queue_attempt,event_type,COALESCE(error_code,''),occurred_at
 		FROM cip.experiment_parameter_sensitivity_execution_events
-		WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 ORDER BY event_id`,experimentID,fingerprint,candidateID)
-	if err!=nil{return nil,err}
+		WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 ORDER BY event_id`, experimentID, fingerprint, candidateID)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
-	out:=make([]sensitivityExecutionEventEvidence,0)
-	for rows.Next(){
+	out := make([]sensitivityExecutionEventEvidence, 0)
+	for rows.Next() {
 		var item sensitivityExecutionEventEvidence
 		var occurredAt string
-		if err:=rows.Scan(&item.EventID,&item.ExecutionID,&item.JobID,&item.RunID,&item.QueueAttempt,&item.EventType,&item.ErrorCode,&occurredAt);err!=nil{return nil,err}
-		if item.EventID<=0 || item.ExecutionID!=executionID || item.JobID=="" || item.RunID=="" || item.QueueAttempt<1 ||
-			(item.EventType!="started"&&item.EventType!="retry_scheduled"&&item.EventType!="succeeded"&&item.EventType!="failed"&&item.EventType!="cancelled") {
-			return nil,fmt.Errorf("%w: invalid execution event",ErrInvalidSensitivityRecord)
+		if err := rows.Scan(&item.EventID, &item.ExecutionID, &item.JobID, &item.RunID, &item.QueueAttempt, &item.EventType, &item.ErrorCode, &occurredAt); err != nil {
+			return nil, err
 		}
-		item.OccurredAt=occurredAt
-		out=append(out,item)
+		if item.EventID <= 0 || item.ExecutionID != executionID || item.JobID == "" || item.RunID == "" || item.QueueAttempt < 1 ||
+			(item.EventType != "started" && item.EventType != "retry_scheduled" && item.EventType != "succeeded" && item.EventType != "failed" && item.EventType != "cancelled") {
+			return nil, fmt.Errorf("%w: invalid execution event", ErrInvalidSensitivityRecord)
+		}
+		item.OccurredAt = occurredAt
+		out = append(out, item)
 	}
-	if err:=rows.Err();err!=nil{return nil,err}
-	return out,nil
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
