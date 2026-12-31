@@ -60,7 +60,7 @@ func NewValidationReportAssembler(
 	reports validationReportWriter,
 ) (*ValidationReportAssembler, error) {
 	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || stressEvidence == nil || reports == nil {
-		return nil, errors.New("validation protocol, evaluation, run, result, and report repositories are required")
+		return nil, errors.New("validation protocol, evaluation, run, result, uncertainty, stress-evidence, and report repositories are required")
 	}
 	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, stressEvidence: stressEvidence, reports: reports}, nil
 }
@@ -194,7 +194,7 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 		Status: "unavailable",
 		Limitations: []string{
 			"No succeeded protocol-declared final-test result with at least 30 verified trades is currently available.",
-			"M15.4 robustness evidence remains incomplete because point-in-time universe snapshots and independently persisted adverse execution scenarios are not yet available as authoritative sources.",
+			"M15.4 robustness evidence remains incomplete until point-in-time universe history and complete research-wide trial lineage are resolved from authoritative sources. Persisted execution-stress evidence is attached separately when uniquely bound to the final-test run.",
 			"Benchmark availability is reported from the verified M13 metric result; unavailable benchmark data is never imputed.",
 		},
 	}
