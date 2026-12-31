@@ -488,6 +488,7 @@ func FingerprintLegacyBiasRobustnessReportV2(report BiasRobustnessReport) (strin
 		BaselineNetPnL: report.BaselineNetPnL,
 		PromotionEligible: report.PromotionEligible,
 	}
+	legacy.Fingerprint = ""
 	encoded, err := json.Marshal(legacy)
 	if err != nil {
 		return "", fmt.Errorf("encode legacy M15.5.2 robustness report: %w", err)
