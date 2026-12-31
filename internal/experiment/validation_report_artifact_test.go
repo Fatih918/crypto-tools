@@ -172,13 +172,13 @@ func TestValidationReportRobustnessIsBoundToFinalTestAndMissingEvidenceStaysInco
 		t.Fatal("final-test evaluation fixture missing")
 	}
 	robustness := &BiasRobustnessReport{
-		SchemaVersion: BiasRobustnessSchemaVersion,
-		RunID: final.RunID,
-		InputFingerprint: final.Manifest.InputFingerprint,
-		ResultFingerprint: final.ResultFingerprint,
+		SchemaVersion:      BiasRobustnessSchemaVersion,
+		RunID:              final.RunID,
+		InputFingerprint:   final.Manifest.InputFingerprint,
+		ResultFingerprint:  final.ResultFingerprint,
 		DatasetFingerprint: final.Manifest.Input.Dataset.Fingerprint,
-		Checks: []BiasRobustnessCheck{{Code: "survivorship", Status: "incomplete", Reason: "point-in-time universe evidence unavailable"}},
-		PromotionEligible: false,
+		Checks:             []BiasRobustnessCheck{{Code: "survivorship", Status: "incomplete", Reason: "point-in-time universe evidence unavailable"}},
+		PromotionEligible:  false,
 	}
 	fingerprint, err := fingerprintBiasRobustnessReport(*robustness)
 	if err != nil {

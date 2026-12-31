@@ -36,13 +36,13 @@ type validationReportStressEvidenceReader interface {
 }
 
 type ValidationReportAssembler struct {
-	protocols     validationReportProtocolReader
-	evaluations   validationReportEvaluationReader
-	runs          validationReportRunReader
-	results       validationReportResultReader
-	uncertainties validationReportUncertaintyReader
+	protocols      validationReportProtocolReader
+	evaluations    validationReportEvaluationReader
+	runs           validationReportRunReader
+	results        validationReportResultReader
+	uncertainties  validationReportUncertaintyReader
 	stressEvidence validationReportStressEvidenceReader
-	reports       validationReportWriter
+	reports        validationReportWriter
 }
 
 type AssembleValidationReportResult struct {
