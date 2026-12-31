@@ -37,10 +37,11 @@ func TestTradeOverlapCountsOnlySameInstrumentTimeframe(t *testing.T) {
 		{InstrumentID: "BTCUSDT", Timeframe: "1h", EntryAt: start, ExitAt: start.Add(3 * time.Hour)},
 		{InstrumentID: "BTCUSDT", Timeframe: "1h", EntryAt: start.Add(time.Hour), ExitAt: start.Add(2 * time.Hour)},
 		{InstrumentID: "ETHUSDT", Timeframe: "1h", EntryAt: start.Add(time.Hour), ExitAt: start.Add(2 * time.Hour)},
+		{InstrumentID: "BTCUSDT", Timeframe: "1h", EntryAt: start.Add(2 * time.Hour), ExitAt: start.Add(4 * time.Hour)},
 	}
 	pairs, maximum := inspectTradeOverlap(trades)
-	if pairs != 1 || maximum != 2 {
-		t.Fatalf("got pairs=%d maximum=%d, want 1 and 2", pairs, maximum)
+	if pairs != 2 || maximum != 2 {
+		t.Fatalf("got pairs=%d maximum=%d, want 2 and 2", pairs, maximum)
 	}
 	if got := checkOverlap(pairs, DefaultBiasRobustnessPolicy()); got.Status != "fail" {
 		t.Fatalf("overlap gate: %+v", got)

@@ -185,19 +185,20 @@ func inspectTradeOverlap(trades []backtest.TradeRecord) (pairs, maximum int) {
 		}
 		return items[i].start.Before(items[j].start)
 	})
-	active := make([]interval, 0, len(items))
+	activeBySeries := make(map[string][]time.Time)
 	for _, item := range items {
+		active := activeBySeries[item.key]
 		kept := active[:0]
-		for _, previous := range active {
-			if previous.end.After(item.start) && previous.key == item.key {
-				kept = append(kept, previous)
+		for _, end := range active {
+			if end.After(item.start) {
+				kept = append(kept, end)
 			}
 		}
-		active = kept
-		pairs += len(active)
-		active = append(active, item)
-		if len(active) > maximum {
-			maximum = len(active)
+		pairs += len(kept)
+		kept = append(kept, item.end)
+		activeBySeries[item.key] = kept
+		if len(kept) > maximum {
+			maximum = len(kept)
 		}
 	}
 	return pairs, maximum
