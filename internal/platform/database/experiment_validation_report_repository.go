@@ -24,7 +24,7 @@ type ExperimentValidationReportRepository struct {
 	uncertainties *ExperimentValidationUncertaintyRepository
 }
 
-func NewExperimentValidationReportRepository(db experimentDB) (*ExperimentValidationReportRepository, error) {
+func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValidationReportRepository, error) {
 	if db == nil {
 		return nil, errors.New("PostgreSQL database is required")
 	}
