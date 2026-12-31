@@ -372,6 +372,15 @@ func fingerprintNonCostInputs(input backtest.BacktestReproducibilityInput) (stri
 	return fingerprintJSON(payload)
 }
 
+// FingerprintTradingCostPolicy returns a stable SHA-256 identity for an
+// immutable M13 trading-cost policy.
+func FingerprintTradingCostPolicy(policy backtest.TradingCostPolicy) (string, error) {
+	if err := policy.Validate(); err != nil {
+		return "", fmt.Errorf("%w: invalid trading-cost policy: %v", ErrInvalidExperiment, err)
+	}
+	return fingerprintJSON(policy)
+}
+
 func fingerprintJSON(value any) (string, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
