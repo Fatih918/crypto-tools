@@ -137,22 +137,22 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate %s event references no accepted dispatch attempt", ErrInvalidSensitivityRecord, candidate.ID)
 			}
 		}
-		var runID, inputFingerprint string
-		err = r.db.QueryRow(ctx, `SELECT run_id,input_fingerprint FROM cip.experiment_parameter_sensitivity_execution_runs
+		var boundJobID, runID, inputFingerprint string
+		err = r.db.QueryRow(ctx, `SELECT job_id::text,run_id,input_fingerprint FROM cip.experiment_parameter_sensitivity_execution_runs
 			WHERE experiment_id=$1 AND sensitivity_fingerprint=$2 AND candidate_id=$3 AND execution_id=$4`,
-			experimentID, sensitivity.Fingerprint, candidate.ID, manifest.ExecutionID).Scan(&runID, &inputFingerprint)
+			experimentID, sensitivity.Fingerprint, candidate.ID, manifest.ExecutionID).Scan(&boundJobID, &runID, &inputFingerprint)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: execution events exist without immutable M13 run binding", ErrInvalidSensitivityRecord)
 		}
 		if err != nil {
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("read candidate run binding: %w", err)
 		}
-		if runID == "" || inputFingerprint != manifest.InputFingerprint {
+		if boundJobID == "" || runID == "" || inputFingerprint != manifest.InputFingerprint {
 			return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate run binding differs from immutable manifest", ErrInvalidSensitivityRecord)
 		}
 		for _, event := range events {
-			if event.RunID != runID {
-				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate event run differs from immutable binding", ErrInvalidSensitivityRecord)
+			if event.JobID != boundJobID || event.RunID != runID {
+				return experiment.SensitivityTrialLineage{}, fmt.Errorf("%w: candidate event job/run differs from immutable binding", ErrInvalidSensitivityRecord)
 			}
 		}
 		lifecycle, err := researchLineageDigest(struct {
