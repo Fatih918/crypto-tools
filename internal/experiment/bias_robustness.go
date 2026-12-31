@@ -13,7 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
-const BiasRobustnessSchemaVersion = 2
+const BiasRobustnessSchemaVersion = 3
 
 type BiasRobustnessPolicy struct {
 	Version                    int  `json:"version"`
@@ -51,15 +51,18 @@ type UniverseSelectionEvidence struct {
 }
 
 type MultipleTestingEvidence struct {
-	TrialsConsidered       int                      `json:"trials_considered"`
-	SuccessfulTrials       int                      `json:"successful_trials"`
-	FailedTrials           int                      `json:"failed_trials"`
-	SelectionMetric        string                   `json:"selection_metric"`
-	TrialLedgerFingerprint string                   `json:"trial_ledger_fingerprint"`
-	SelectionWindow        backtest.EvaluationRange `json:"selection_window"`
-	EvaluationWindow       backtest.EvaluationRange `json:"evaluation_window"`
-	FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
-	FinalTestUntouched     bool                     `json:"final_test_untouched"`
+	TrialsConsidered         int                      `json:"trials_considered"`
+	SuccessfulTrials         int                      `json:"successful_trials"`
+	FailedTrials             int                      `json:"failed_trials"`
+	SelectionMetric          string                   `json:"selection_metric"`
+	TrialLedgerFingerprint   string                   `json:"trial_ledger_fingerprint"`
+	SelectionWindow          backtest.EvaluationRange `json:"selection_window"`
+	EvaluationWindow         backtest.EvaluationRange `json:"evaluation_window"`
+	FinalTestWindow          backtest.EvaluationRange `json:"final_test_window"`
+	FinalTestUntouched       bool                     `json:"final_test_untouched"`
+	SourceFamilies           []string                 `json:"source_families,omitempty"`
+	SourceFamilyFingerprints map[string]string        `json:"source_family_fingerprints,omitempty"`
+	MissingSourceFamilies    []string                 `json:"missing_source_families,omitempty"`
 }
 
 type ExecutionStressScenario struct {
@@ -271,6 +274,27 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" || !validSensitivityDigest(e.TrialLedgerFingerprint) {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "complete trial accounting and selection metric are required"}
 	}
+	requiredFamilies := []string{
+		"base_experiment_trials",
+		"base_trial_attempt_events",
+		"parameter_interactions",
+		"parameter_sensitivity_inventory",
+		"walk_forward_inventory",
+	}
+	if len(e.SourceFamilies) == 0 || len(e.SourceFamilyFingerprints) != len(e.SourceFamilies) || len(e.MissingSourceFamilies) > 0 {
+		return BiasRobustnessCheck{"data_snooping", "incomplete", "one or more research candidate families have no authoritative persisted lineage"}
+	}
+	for _, family := range requiredFamilies {
+		fingerprint, ok := e.SourceFamilyFingerprints[family]
+		if !ok || !validSensitivityDigest(fingerprint) {
+			return BiasRobustnessCheck{"data_snooping", "incomplete", "required research trial source-family fingerprint is missing or invalid"}
+		}
+	}
+	for _, family := range e.SourceFamilies {
+		if _, ok := e.SourceFamilyFingerprints[family]; !ok {
+			return BiasRobustnessCheck{"data_snooping", "incomplete", "source-family names do not match the fingerprint inventory"}
+		}
+	}
 	if err := e.SelectionWindow.Validate(); err != nil {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "selection window is invalid"}
 	}
@@ -413,4 +437,79 @@ func sumTradeNetPnL(trades []backtest.TradeRecord) string {
 func fingerprintBiasRobustnessReport(report BiasRobustnessReport) (string, error) {
 	report.Fingerprint = ""
 	return fingerprintJSON(report)
+}
+
+// FingerprintLegacyBiasRobustnessReportV2 preserves integrity reads for
+// immutable M15.5.2 report artifacts created before M15.5.3 added source-family
+// lineage fields to MultipleTestingEvidence.
+func FingerprintLegacyBiasRobustnessReportV2(report BiasRobustnessReport) (string, error) {
+	type legacyMultipleTestingEvidence struct {
+		TrialsConsidered       int                      `json:"trials_considered"`
+		SuccessfulTrials       int                      `json:"successful_trials"`
+		FailedTrials           int                      `json:"failed_trials"`
+		SelectionMetric        string                   `json:"selection_metric"`
+		TrialLedgerFingerprint string                   `json:"trial_ledger_fingerprint"`
+		SelectionWindow        backtest.EvaluationRange `json:"selection_window"`
+		EvaluationWindow       backtest.EvaluationRange `json:"evaluation_window"`
+		FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
+		FinalTestUntouched     bool                     `json:"final_test_untouched"`
+	}
+	type legacyBiasRobustnessReport struct {
+		SchemaVersion             int                           `json:"schema_version"`
+		RunID                     string                        `json:"run_id"`
+		InputFingerprint          string                        `json:"input_fingerprint"`
+		ResultFingerprint         string                        `json:"result_fingerprint"`
+		DatasetFingerprint        string                        `json:"dataset_fingerprint"`
+		Policy                    BiasRobustnessPolicy          `json:"policy"`
+		UniverseEvidence          UniverseSelectionEvidence     `json:"universe_evidence"`
+		MultipleTestingEvidence   legacyMultipleTestingEvidence `json:"multiple_testing_evidence"`
+		StressScenarios           []ExecutionStressScenario     `json:"stress_scenarios"`
+		StressEvidenceFingerprint string                        `json:"stress_evidence_fingerprint,omitempty"`
+		Checks                    []BiasRobustnessCheck         `json:"checks"`
+		TradeCount                int                           `json:"trade_count"`
+		MissingFeatureProvenance  int                           `json:"missing_feature_provenance"`
+		LookAheadViolations       int                           `json:"look_ahead_violations"`
+		OverlappingTradePairs     int                           `json:"overlapping_trade_pairs"`
+		MaximumConcurrentTrades   int                           `json:"maximum_concurrent_trades"`
+		TrialsConsidered          int                           `json:"trials_considered"`
+		AdverseScenarioCount      int                           `json:"adverse_scenario_count"`
+		BaselineNetPnL            string                        `json:"baseline_net_pnl"`
+		PromotionEligible         bool                          `json:"promotion_eligible"`
+		Fingerprint               string                        `json:"fingerprint"`
+	}
+	legacy := legacyBiasRobustnessReport{
+		SchemaVersion: report.SchemaVersion, RunID: report.RunID,
+		InputFingerprint: report.InputFingerprint, ResultFingerprint: report.ResultFingerprint,
+		DatasetFingerprint: report.DatasetFingerprint, Policy: report.Policy,
+		UniverseEvidence: report.UniverseEvidence,
+		MultipleTestingEvidence: legacyMultipleTestingEvidence{
+			TrialsConsidered:       report.MultipleTestingEvidence.TrialsConsidered,
+			SuccessfulTrials:       report.MultipleTestingEvidence.SuccessfulTrials,
+			FailedTrials:           report.MultipleTestingEvidence.FailedTrials,
+			SelectionMetric:        report.MultipleTestingEvidence.SelectionMetric,
+			TrialLedgerFingerprint: report.MultipleTestingEvidence.TrialLedgerFingerprint,
+			SelectionWindow:        report.MultipleTestingEvidence.SelectionWindow,
+			EvaluationWindow:       report.MultipleTestingEvidence.EvaluationWindow,
+			FinalTestWindow:        report.MultipleTestingEvidence.FinalTestWindow,
+			FinalTestUntouched:     report.MultipleTestingEvidence.FinalTestUntouched,
+		},
+		StressScenarios:           report.StressScenarios,
+		StressEvidenceFingerprint: report.StressEvidenceFingerprint,
+		Checks:                    report.Checks, TradeCount: report.TradeCount,
+		MissingFeatureProvenance: report.MissingFeatureProvenance,
+		LookAheadViolations:      report.LookAheadViolations,
+		OverlappingTradePairs:    report.OverlappingTradePairs,
+		MaximumConcurrentTrades:  report.MaximumConcurrentTrades,
+		TrialsConsidered:         report.TrialsConsidered,
+		AdverseScenarioCount:     report.AdverseScenarioCount,
+		BaselineNetPnL:           report.BaselineNetPnL,
+		PromotionEligible:        report.PromotionEligible,
+	}
+	legacy.Fingerprint = ""
+	encoded, err := json.Marshal(legacy)
+	if err != nil {
+		return "", fmt.Errorf("encode legacy M15.5.2 robustness report: %w", err)
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
 }

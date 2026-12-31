@@ -220,3 +220,47 @@ func artifactPartitionRange(split experiment.LeakageSafeSplit, partition experim
 	}
 	return backtest.EvaluationRange{}
 }
+
+// GetForPlan resolves the sole immutable M14 selection artifact for an
+// experiment plan. Multiple artifacts are ambiguous for research-wide trial
+// accounting and therefore fail closed.
+func (r *ExperimentSelectionRepository) GetForPlan(
+	ctx context.Context, experimentID, planFingerprint string,
+) (experiment.SelectionArtifact, error) {
+	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID ||
+		experimentID == "" || !isLowercaseSHA256(planFingerprint) {
+		return experiment.SelectionArtifact{}, ErrInvalidExperimentRecord
+	}
+	queryDB, ok := r.db.(interface {
+		Query(context.Context, string, ...any) (pgx.Rows, error)
+	})
+	if !ok {
+		return experiment.SelectionArtifact{}, errors.New("selection repository database does not support row queries")
+	}
+	rows, err := queryDB.Query(ctx, `SELECT artifact_fingerprint FROM cip.experiment_selection_artifacts
+		WHERE experiment_id=$1 AND plan_fingerprint=$2 ORDER BY artifact_fingerprint`, experimentID, planFingerprint)
+	if err != nil {
+		return experiment.SelectionArtifact{}, fmt.Errorf("list selection artifacts for plan: %w", err)
+	}
+	defer rows.Close()
+	fingerprints := make([]string, 0, 2)
+	for rows.Next() {
+		var fingerprint string
+		if err := rows.Scan(&fingerprint); err != nil {
+			return experiment.SelectionArtifact{}, fmt.Errorf("scan selection artifact fingerprint: %w", err)
+		}
+		fingerprints = append(fingerprints, fingerprint)
+		if len(fingerprints) > 1 {
+			return experiment.SelectionArtifact{}, fmt.Errorf("%w: multiple selection artifacts exist for the same experiment plan", ErrInvalidExperimentRecord)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return experiment.SelectionArtifact{}, fmt.Errorf("iterate selection artifacts for plan: %w", err)
+	}
+	rows.Close()
+	if len(fingerprints) == 0 {
+		return experiment.SelectionArtifact{}, ErrSelectionArtifactNotFound
+	}
+	return r.Get(ctx, experimentID, fingerprints[0])
+}

@@ -211,9 +211,13 @@ func run() error {
 		if executionStressEvidenceServiceErr != nil {
 			return fmt.Errorf("initialize execution stress evidence service: %w", executionStressEvidenceServiceErr)
 		}
+		researchTrialLineageRepository, researchTrialLineageRepositoryErr := database.NewExperimentResearchTrialLineageRepository(pool)
+		if researchTrialLineageRepositoryErr != nil {
+			return fmt.Errorf("initialize research trial lineage repository: %w", researchTrialLineageRepositoryErr)
+		}
 		validationReportAssembler, validationReportAssemblerErr := experimentapp.NewValidationReportAssembler(
 			validationRepository, validationRepository, backtestRunRepository, backtestResultRepository,
-			validationUncertaintyRepository, executionStressEvidenceService, validationReportRepository,
+			validationUncertaintyRepository, executionStressEvidenceService, researchTrialLineageRepository, validationReportRepository,
 		)
 		if validationReportAssemblerErr != nil {
 			return fmt.Errorf("initialize validation report assembler: %w", validationReportAssemblerErr)

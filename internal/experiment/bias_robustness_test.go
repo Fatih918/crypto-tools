@@ -83,6 +83,17 @@ func TestMultipleTestingDiagnosticRejectsWindowLeakageAndMissingTrials(t *testin
 	evidence := MultipleTestingEvidence{
 		TrialsConsidered: 12, SuccessfulTrials: 10, FailedTrials: 2, SelectionMetric: "net_return", TrialLedgerFingerprint: strings.Repeat("a", 64),
 		SelectionWindow: window(0, 40), EvaluationWindow: window(40, 70), FinalTestWindow: window(70, 100), FinalTestUntouched: true,
+		SourceFamilies: []string{
+			"base_experiment_trials", "base_trial_attempt_events",
+			"parameter_interactions", "parameter_sensitivity_inventory", "walk_forward_inventory",
+		},
+		SourceFamilyFingerprints: map[string]string{
+			"base_experiment_trials":          strings.Repeat("b", 64),
+			"base_trial_attempt_events":       strings.Repeat("c", 64),
+			"parameter_interactions":          strings.Repeat("d", 64),
+			"parameter_sensitivity_inventory": strings.Repeat("e", 64),
+			"walk_forward_inventory":          strings.Repeat("f", 64),
+		},
 	}
 	if got := checkMultipleTesting(manifest, evidence, DefaultBiasRobustnessPolicy()); got.Status != "pass" {
 		t.Fatalf("valid trial evidence: %+v", got)
@@ -168,5 +179,28 @@ func TestAmbiguousOHLCMustBeConservative(t *testing.T) {
 	}
 	if got := checkAmbiguousOHLC("stop_first"); got.Status != "pass" {
 		t.Fatalf("conservative collision policy: %+v", got)
+	}
+}
+
+func TestLegacyBiasRobustnessV2FingerprintRemainsStable(t *testing.T) {
+	report := BiasRobustnessReport{
+		SchemaVersion: 2, RunID: "run-legacy", InputFingerprint: strings.Repeat("a", 64),
+		ResultFingerprint: strings.Repeat("b", 64), DatasetFingerprint: strings.Repeat("c", 64),
+		Policy: DefaultBiasRobustnessPolicy(), Checks: []BiasRobustnessCheck{
+			{Code: "data_snooping", Status: "incomplete", Reason: "legacy report had no verified trial lineage"},
+		},
+		StressScenarios: []ExecutionStressScenario{}, BaselineNetPnL: "0",
+		MultipleTestingEvidence: MultipleTestingEvidence{},
+	}
+	currentFingerprint, err := fingerprintBiasRobustnessReport(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyFingerprint, err := FingerprintLegacyBiasRobustnessReportV2(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if currentFingerprint != legacyFingerprint {
+		t.Fatalf("legacy v2 fingerprint changed: current=%s legacy=%s", currentFingerprint, legacyFingerprint)
 	}
 }

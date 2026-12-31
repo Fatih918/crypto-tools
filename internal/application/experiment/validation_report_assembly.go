@@ -34,15 +34,19 @@ type validationReportUncertaintyReader interface {
 type validationReportStressEvidenceReader interface {
 	GetVerifiedForProtocol(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
 }
+type validationReportMultipleTestingReader interface {
+	GetForProtocol(context.Context, string, domain.ValidationProtocol) (domain.MultipleTestingEvidence, error)
+}
 
 type ValidationReportAssembler struct {
-	protocols      validationReportProtocolReader
-	evaluations    validationReportEvaluationReader
-	runs           validationReportRunReader
-	results        validationReportResultReader
-	uncertainties  validationReportUncertaintyReader
-	stressEvidence validationReportStressEvidenceReader
-	reports        validationReportWriter
+	protocols       validationReportProtocolReader
+	evaluations     validationReportEvaluationReader
+	runs            validationReportRunReader
+	results         validationReportResultReader
+	uncertainties   validationReportUncertaintyReader
+	stressEvidence  validationReportStressEvidenceReader
+	multipleTesting validationReportMultipleTestingReader
+	reports         validationReportWriter
 }
 
 type AssembleValidationReportResult struct {
@@ -57,12 +61,13 @@ func NewValidationReportAssembler(
 	results validationReportResultReader,
 	uncertainties validationReportUncertaintyReader,
 	stressEvidence validationReportStressEvidenceReader,
+	multipleTesting validationReportMultipleTestingReader,
 	reports validationReportWriter,
 ) (*ValidationReportAssembler, error) {
-	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || stressEvidence == nil || reports == nil {
-		return nil, errors.New("validation protocol, evaluation, run, result, uncertainty, stress-evidence, and report repositories are required")
+	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || stressEvidence == nil || multipleTesting == nil || reports == nil {
+		return nil, errors.New("validation protocol, evaluation, run, result, uncertainty, stress-evidence, trial-lineage, and report repositories are required")
 	}
-	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, stressEvidence: stressEvidence, reports: reports}, nil
+	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, stressEvidence: stressEvidence, multipleTesting: multipleTesting, reports: reports}, nil
 }
 
 // Assemble reconstructs the report from immutable protocol/evaluation records
@@ -71,7 +76,7 @@ func NewValidationReportAssembler(
 // from the protocol final-test run and verified stress evidence; unavailable
 // universe/trial lineage remains explicitly incomplete.
 func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, protocolFingerprint string) (AssembleValidationReportResult, error) {
-	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.stressEvidence == nil || a.reports == nil {
+	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.stressEvidence == nil || a.multipleTesting == nil || a.reports == nil {
 		return AssembleValidationReportResult{}, errors.New("validation report assembler is not initialized")
 	}
 	protocol, err := a.protocols.GetProtocol(ctx, experimentID, protocolFingerprint)
@@ -233,6 +238,10 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			simulation.RunID != item.RunID || simulation.DatasetFingerprint != item.Manifest.Input.Dataset.Fingerprint {
 			return AssembleValidationReportResult{}, fmt.Errorf("%w: final-test M13 sources changed during robustness assembly", database.ErrInvalidValidationRecord)
 		}
+		multipleTesting, multipleTestingErr := a.multipleTesting.GetForProtocol(ctx, experimentID, protocol)
+		if multipleTestingErr != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("resolve authoritative research trial lineage: %w", multipleTestingErr)
+		}
 		stressEvidence, stressErr := a.stressEvidence.GetVerifiedForProtocol(ctx, experimentID, protocolFingerprint)
 		var stressScenarios []domain.ExecutionStressScenario
 		stressFingerprint := ""
@@ -244,7 +253,7 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 		}
 		report, err := domain.BuildBiasRobustnessReport(domain.BiasRobustnessRequest{
 			Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
-			Universe: domain.UniverseSelectionEvidence{}, MultipleTesting: domain.MultipleTestingEvidence{},
+			Universe: domain.UniverseSelectionEvidence{}, MultipleTesting: multipleTesting,
 			StressScenarios: stressScenarios, StressEvidenceFingerprint: stressFingerprint,
 			Policy: domain.DefaultBiasRobustnessPolicy(),
 		})
