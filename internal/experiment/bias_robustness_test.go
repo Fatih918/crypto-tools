@@ -85,13 +85,14 @@ func TestMultipleTestingDiagnosticRejectsWindowLeakageAndMissingTrials(t *testin
 		SelectionWindow: window(0, 40), EvaluationWindow: window(40, 70), FinalTestWindow: window(70, 100), FinalTestUntouched: true,
 		SourceFamilies: []string{
 			"base_experiment_trials", "base_trial_attempt_events",
-			"parameter_sensitivity_inventory", "walk_forward_inventory",
+			"parameter_interactions", "parameter_sensitivity_inventory", "walk_forward_inventory",
 		},
 		SourceFamilyFingerprints: map[string]string{
 			"base_experiment_trials":          strings.Repeat("b", 64),
 			"base_trial_attempt_events":       strings.Repeat("c", 64),
-			"parameter_sensitivity_inventory": strings.Repeat("d", 64),
-			"walk_forward_inventory":          strings.Repeat("e", 64),
+			"parameter_interactions":          strings.Repeat("d", 64),
+			"parameter_sensitivity_inventory": strings.Repeat("e", 64),
+			"walk_forward_inventory":          strings.Repeat("f", 64),
 		},
 	}
 	if got := checkMultipleTesting(manifest, evidence, DefaultBiasRobustnessPolicy()); got.Status != "pass" {

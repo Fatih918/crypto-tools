@@ -277,6 +277,7 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 	requiredFamilies := []string{
 		"base_experiment_trials",
 		"base_trial_attempt_events",
+		"parameter_interactions",
 		"parameter_sensitivity_inventory",
 		"walk_forward_inventory",
 	}
