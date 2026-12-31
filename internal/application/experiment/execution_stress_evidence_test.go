@@ -253,6 +253,10 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 	if verified.Fingerprint != artifact.Fingerprint {
 		t.Fatal("verified artifact fingerprint changed")
 	}
+	verifiedForProtocol, err := service.GetVerifiedForProtocol(context.Background(), artifact.ExperimentID, "protocol-fingerprint")
+	if err != nil || verifiedForProtocol.Fingerprint != artifact.Fingerprint {
+		t.Fatalf("GetVerifiedForProtocol=(%+v,%v)", verifiedForProtocol, err)
+	}
 
 	changed := stressManifest(t, "stress-run-a", "0.003", 30, 30)
 	runs[changed.RunID] = changed
