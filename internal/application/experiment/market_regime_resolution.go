@@ -22,43 +22,43 @@ type MarketRegimeCandleReader interface {
 }
 
 type MarketRegimeResolutionRequest struct {
-	ProviderID string
+	ProviderID   string
 	InstrumentID string
-	Timeframe string
-	From time.Time
-	To time.Time
-	EvaluatedAt time.Time
-	Policy MarketRegimePolicy
+	Timeframe    string
+	From         time.Time
+	To           time.Time
+	EvaluatedAt  time.Time
+	Policy       MarketRegimePolicy
 }
 
 type MarketRegimeResolution struct {
-	ProviderID string
-	InstrumentID string
-	Timeframe string
+	ProviderID         string
+	InstrumentID       string
+	Timeframe          string
 	DatasetFingerprint string
-	Classification MarketRegimeClassification
+	Classification     MarketRegimeClassification
 }
 
 type marketRegimeDatasetIdentity struct {
-	SchemaVersion int `json:"schema_version"`
-	ProviderID string `json:"provider_id"`
-	InstrumentID string `json:"instrument_id"`
-	Timeframe string `json:"timeframe"`
-	IntervalSeconds int64 `json:"interval_seconds"`
-	From time.Time `json:"from"`
-	To time.Time `json:"to"`
-	Candles []marketRegimeDatasetCandle `json:"candles"`
+	SchemaVersion   int                         `json:"schema_version"`
+	ProviderID      string                      `json:"provider_id"`
+	InstrumentID    string                      `json:"instrument_id"`
+	Timeframe       string                      `json:"timeframe"`
+	IntervalSeconds int64                       `json:"interval_seconds"`
+	From            time.Time                   `json:"from"`
+	To              time.Time                   `json:"to"`
+	Candles         []marketRegimeDatasetCandle `json:"candles"`
 }
 
 type marketRegimeDatasetCandle struct {
-	OpenTime time.Time `json:"open_time"`
-	Open string `json:"open"`
-	High string `json:"high"`
-	Low string `json:"low"`
-	Close string `json:"close"`
-	Volume string `json:"volume"`
-	QuoteVolume string `json:"quote_volume"`
-	SourcePayloadHash string `json:"source_payload_hash"`
+	OpenTime          time.Time `json:"open_time"`
+	Open              string    `json:"open"`
+	High              string    `json:"high"`
+	Low               string    `json:"low"`
+	Close             string    `json:"close"`
+	Volume            string    `json:"volume"`
+	QuoteVolume       string    `json:"quote_volume"`
+	SourcePayloadHash string    `json:"source_payload_hash"`
 }
 
 func isMarketRegimeUTCInstant(value time.Time) bool {

@@ -11,8 +11,8 @@ import (
 
 type marketRegimeCandleReaderStub struct {
 	candles []marketdata.Candle
-	query marketdata.CandleQuery
-	err error
+	query   marketdata.CandleQuery
+	err     error
 }
 
 func (s *marketRegimeCandleReaderStub) ListCandles(_ context.Context, query marketdata.CandleQuery) ([]marketdata.Candle, error) {
@@ -32,9 +32,9 @@ func marketRegimeResolutionFixture() (MarketRegimeResolutionRequest, []marketdat
 		},
 	}
 	candles := []marketdata.Candle{
-		{ID:"1", ProviderID:"binance", InstrumentID:"instrument-1", Timeframe:"1h", IntervalSeconds:3600, OpenTime:from, Open:"99", High:"101", Low:"99", Close:"100", Volume:"10", QuoteVolume:stringPointer("1000"), IsFinal:true, QualityStatus:"valid"},
-		{ID:"2", ProviderID:"binance", InstrumentID:"instrument-1", Timeframe:"1h", IntervalSeconds:3600, OpenTime:from.Add(time.Hour), Open:"100", High:"102", Low:"100", Close:"101", Volume:"10", QuoteVolume:stringPointer("1200"), IsFinal:true, QualityStatus:"valid"},
-		{ID:"3", ProviderID:"binance", InstrumentID:"instrument-1", Timeframe:"1h", IntervalSeconds:3600, OpenTime:from.Add(2*time.Hour), Open:"101", High:"103", Low:"101", Close:"102", Volume:"10", QuoteVolume:stringPointer("1400"), IsFinal:true, QualityStatus:"valid"},
+		{ID: "1", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from, Open: "99", High: "101", Low: "99", Close: "100", Volume: "10", QuoteVolume: stringPointer("1000"), IsFinal: true, QualityStatus: "valid"},
+		{ID: "2", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(time.Hour), Open: "100", High: "102", Low: "100", Close: "101", Volume: "10", QuoteVolume: stringPointer("1200"), IsFinal: true, QualityStatus: "valid"},
+		{ID: "3", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(2 * time.Hour), Open: "101", High: "103", Low: "101", Close: "102", Volume: "10", QuoteVolume: stringPointer("1400"), IsFinal: true, QualityStatus: "valid"},
 	}
 	return request, candles
 }
@@ -43,9 +43,11 @@ func stringPointer(value string) *string { return &value }
 
 func TestResolveMarketRegimeUsesFinalProviderScopedCompleteWindow(t *testing.T) {
 	request, candles := marketRegimeResolutionFixture()
-	reader := &marketRegimeCandleReaderStub{candles:candles}
+	reader := &marketRegimeCandleReaderStub{candles: candles}
 	got, err := ResolveMarketRegime(context.Background(), reader, request)
-	if err != nil { t.Fatalf("ResolveMarketRegime() error = %v", err) }
+	if err != nil {
+		t.Fatalf("ResolveMarketRegime() error = %v", err)
+	}
 	if got.DatasetFingerprint == "" || got.Classification.DatasetFingerprint != got.DatasetFingerprint ||
 		got.Classification.Status != MarketRegimeSufficient || got.Classification.Trend != MarketRegimeUp {
 		t.Fatalf("unexpected resolution: %+v", got)
@@ -62,18 +64,24 @@ func TestResolveMarketRegimeUsesFinalProviderScopedCompleteWindow(t *testing.T) 
 
 func TestResolveMarketRegimeRejectsIncompleteOrUntrustedCandles(t *testing.T) {
 	request, candles := marketRegimeResolutionFixture()
-	tests := []struct{name string; mutate func([]marketdata.Candle) []marketdata.Candle}{
+	tests := []struct {
+		name   string
+		mutate func([]marketdata.Candle) []marketdata.Candle
+	}{
 		{"missing candle", func(v []marketdata.Candle) []marketdata.Candle { return v[:2] }},
 		{"foreign provider", func(v []marketdata.Candle) []marketdata.Candle { v[1].ProviderID = "other"; return v }},
 		{"provisional candle", func(v []marketdata.Candle) []marketdata.Candle { v[1].IsFinal = false; return v }},
 		{"suspect candle", func(v []marketdata.Candle) []marketdata.Candle { v[1].QualityStatus = "suspect"; return v }},
 		{"missing quote volume", func(v []marketdata.Candle) []marketdata.Candle { v[1].QuoteVolume = nil; return v }},
-		{"timestamp gap", func(v []marketdata.Candle) []marketdata.Candle { v[1].OpenTime = v[1].OpenTime.Add(time.Minute); return v }},
+		{"timestamp gap", func(v []marketdata.Candle) []marketdata.Candle {
+			v[1].OpenTime = v[1].OpenTime.Add(time.Minute)
+			return v
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			copyCandles := append([]marketdata.Candle(nil), candles...)
-			reader := &marketRegimeCandleReaderStub{candles:test.mutate(copyCandles)}
+			reader := &marketRegimeCandleReaderStub{candles: test.mutate(copyCandles)}
 			if _, err := ResolveMarketRegime(context.Background(), reader, request); err == nil {
 				t.Fatal("expected fail-closed resolution error")
 			}
@@ -83,7 +91,7 @@ func TestResolveMarketRegimeRejectsIncompleteOrUntrustedCandles(t *testing.T) {
 
 func TestResolveMarketRegimePropagatesReaderFailure(t *testing.T) {
 	request, _ := marketRegimeResolutionFixture()
-	reader := &marketRegimeCandleReaderStub{err:errors.New("database unavailable")}
+	reader := &marketRegimeCandleReaderStub{err: errors.New("database unavailable")}
 	if _, err := ResolveMarketRegime(context.Background(), reader, request); err == nil {
 		t.Fatal("expected persisted market-data error")
 	}
@@ -92,7 +100,7 @@ func TestResolveMarketRegimePropagatesReaderFailure(t *testing.T) {
 func TestResolveMarketRegimeRejectsWindowAfterEvaluation(t *testing.T) {
 	request, candles := marketRegimeResolutionFixture()
 	request.EvaluatedAt = request.EvaluatedAt.Add(-time.Second)
-	reader := &marketRegimeCandleReaderStub{candles:candles}
+	reader := &marketRegimeCandleReaderStub{candles: candles}
 	if _, err := ResolveMarketRegime(context.Background(), reader, request); err == nil {
 		t.Fatal("expected future-window rejection")
 	}
