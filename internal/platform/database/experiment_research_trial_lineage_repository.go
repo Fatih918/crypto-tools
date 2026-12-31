@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/experiment"
@@ -72,6 +73,60 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	})
 	if !ok {
 		return experiment.MultipleTestingEvidence{}, errors.New("research trial lineage database does not support row queries")
+	}
+	type baseTrialEventSource struct {
+		EventID           int64     `json:"event_id"`
+		TrialID           string    `json:"trial_id"`
+		AttemptNumber     int       `json:"attempt_number"`
+		EventType         string    `json:"event_type"`
+		OccurredAt        time.Time `json:"occurred_at"`
+		ErrorCode         string    `json:"error_code"`
+		BacktestRunID     string    `json:"backtest_run_id"`
+		ResultFingerprint string    `json:"result_fingerprint"`
+	}
+	eventRows, err := queryDB.Query(ctx, `SELECT e.event_id,t.trial_id,e.attempt_number,e.event_type,e.occurred_at,
+		COALESCE(e.error_code,''),COALESCE(e.backtest_run_id,''),COALESCE(e.result_fingerprint,'')
+		FROM cip.experiment_trials t
+		JOIN cip.experiment_trial_events e ON e.trial_id=t.trial_id
+		WHERE t.experiment_id=$1 ORDER BY t.ordinal,e.event_id`, experimentID)
+	if err != nil {
+		return experiment.MultipleTestingEvidence{}, fmt.Errorf("query base trial attempt history: %w", err)
+	}
+	baseTrialEvents := make([]baseTrialEventSource, 0)
+	eventsByTrial := make(map[string]int)
+	for eventRows.Next() {
+		var event baseTrialEventSource
+		if err := eventRows.Scan(&event.EventID, &event.TrialID, &event.AttemptNumber, &event.EventType, &event.OccurredAt,
+			&event.ErrorCode, &event.BacktestRunID, &event.ResultFingerprint); err != nil {
+			eventRows.Close()
+			return experiment.MultipleTestingEvidence{}, fmt.Errorf("scan base trial attempt history: %w", err)
+		}
+		event.OccurredAt = event.OccurredAt.UTC()
+		if event.EventID <= 0 || event.TrialID == "" || event.AttemptNumber < 0 ||
+			(event.EventType != "queued" && event.EventType != "running" && event.EventType != "succeeded" &&
+				event.EventType != "failed" && event.EventType != "rejected" && event.EventType != "cancelled") ||
+			event.OccurredAt.IsZero() {
+			eventRows.Close()
+			return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial event has invalid normalized fields", ErrInvalidExperimentRecord)
+		}
+		baseTrialEvents = append(baseTrialEvents, event)
+		eventsByTrial[event.TrialID]++
+	}
+	if err := eventRows.Err(); err != nil {
+		eventRows.Close()
+		return experiment.MultipleTestingEvidence{}, fmt.Errorf("iterate base trial attempt history: %w", err)
+	}
+	eventRows.Close()
+	if selectionPtr != nil {
+		for _, candidate := range selectionPtr.Candidates {
+			if eventsByTrial[candidate.TrialID] == 0 {
+				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no persisted lifecycle events", ErrInvalidExperimentRecord, candidate.TrialID)
+			}
+		}
+	}
+	baseEventDigest, err := researchLineageDigest(baseTrialEvents)
+	if err != nil {
+		return experiment.MultipleTestingEvidence{}, err
 	}
 	type sensitivitySource struct {
 		Fingerprint    string `json:"fingerprint"`
@@ -142,6 +197,7 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		return experiment.MultipleTestingEvidence{}, err
 	}
 	sourceFingerprints := map[string]string{
+		"base_trial_attempt_events":       baseEventDigest,
 		"parameter_sensitivity_inventory": sensitivityDigest,
 		"walk_forward_inventory":          walkDigest,
 	}
