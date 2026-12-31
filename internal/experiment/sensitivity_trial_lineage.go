@@ -14,9 +14,9 @@ const SensitivityTrialLineageSchemaVersion = 1
 type SensitivityTrialOutcome string
 
 const (
-	SensitivityTrialSuccessful  SensitivityTrialOutcome = "successful"
-	SensitivityTrialFailed      SensitivityTrialOutcome = "failed"
-	SensitivityTrialUnresolved  SensitivityTrialOutcome = "unresolved"
+	SensitivityTrialSuccessful SensitivityTrialOutcome = "successful"
+	SensitivityTrialFailed     SensitivityTrialOutcome = "failed"
+	SensitivityTrialUnresolved SensitivityTrialOutcome = "unresolved"
 )
 
 type SensitivityTrialCandidateEvidence struct {
@@ -27,14 +27,14 @@ type SensitivityTrialCandidateEvidence struct {
 }
 
 type SensitivityTrialLineage struct {
-	SchemaVersion     int    `json:"schema_version"`
+	SchemaVersion          int    `json:"schema_version"`
 	SensitivityFingerprint string `json:"sensitivity_fingerprint"`
-	TrialsConsidered  int    `json:"trials_considered"`
-	SuccessfulTrials  int    `json:"successful_trials"`
-	FailedTrials      int    `json:"failed_trials"`
-	UnresolvedTrials  int    `json:"unresolved_trials"`
-	Complete          bool   `json:"complete"`
-	Fingerprint       string `json:"fingerprint"`
+	TrialsConsidered       int    `json:"trials_considered"`
+	SuccessfulTrials       int    `json:"successful_trials"`
+	FailedTrials           int    `json:"failed_trials"`
+	UnresolvedTrials       int    `json:"unresolved_trials"`
+	Complete               bool   `json:"complete"`
+	Fingerprint            string `json:"fingerprint"`
 }
 
 // BuildSensitivityTrialLineage accounts for every immutable sensitivity
@@ -92,13 +92,13 @@ func BuildSensitivityTrialLineage(
 	}
 
 	payload := struct {
-		SchemaVersion          int                             `json:"schema_version"`
-		SensitivityFingerprint string                          `json:"sensitivity_fingerprint"`
+		SchemaVersion          int                                 `json:"schema_version"`
+		SensitivityFingerprint string                              `json:"sensitivity_fingerprint"`
 		Candidates             []SensitivityTrialCandidateEvidence `json:"candidates"`
 	}{
-		SchemaVersion: SensitivityTrialLineageSchemaVersion,
+		SchemaVersion:          SensitivityTrialLineageSchemaVersion,
 		SensitivityFingerprint: sensitivityFingerprint,
-		Candidates: ordered,
+		Candidates:             ordered,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -106,13 +106,13 @@ func BuildSensitivityTrialLineage(
 	}
 	sum := sha256.Sum256(encoded)
 	return SensitivityTrialLineage{
-		SchemaVersion: SensitivityTrialLineageSchemaVersion,
+		SchemaVersion:          SensitivityTrialLineageSchemaVersion,
 		SensitivityFingerprint: sensitivityFingerprint,
-		TrialsConsidered: len(ordered),
-		SuccessfulTrials: successful,
-		FailedTrials: failed,
-		UnresolvedTrials: unresolved,
-		Complete: unresolved == 0,
-		Fingerprint: hex.EncodeToString(sum[:]),
+		TrialsConsidered:       len(ordered),
+		SuccessfulTrials:       successful,
+		FailedTrials:           failed,
+		UnresolvedTrials:       unresolved,
+		Complete:               unresolved == 0,
+		Fingerprint:            hex.EncodeToString(sum[:]),
 	}, nil
 }
