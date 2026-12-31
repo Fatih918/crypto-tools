@@ -184,7 +184,6 @@ func isStressSHA256(value string) bool {
 	return true
 }
 
-
 // ResolveArtifact reconstructs a complete stress artifact from the immutable
 // run selection and integrity-verifying M13 repositories.
 func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
@@ -226,7 +225,7 @@ type executionStressArtifactRepository interface {
 // The repository's digest protects stored bytes; source re-resolution protects
 // the claim that those bytes still match immutable M13 records.
 type ExecutionStressEvidenceService struct {
-	resolver *ExecutionStressEvidenceResolver
+	resolver  *ExecutionStressEvidenceResolver
 	artifacts executionStressArtifactRepository
 }
 
