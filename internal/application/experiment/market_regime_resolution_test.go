@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	domainexperiment "github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
 )
 
 type marketRegimeCandleReaderStub struct {
@@ -33,14 +33,14 @@ func marketRegimeResolutionFixture() (MarketRegimeResolutionRequest, []marketdat
 		},
 	}
 	candles := []marketdata.Candle{
-		{ID: "1", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from, Open: "99", High: "101", Low: "99", Close: "100", Volume: "10", QuoteVolume: stringPointer("1000"), IsFinal: true, QualityStatus: "valid"},
-		{ID: "2", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(time.Hour), Open: "100", High: "102", Low: "100", Close: "101", Volume: "10", QuoteVolume: stringPointer("1200"), IsFinal: true, QualityStatus: "valid"},
-		{ID: "3", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(2 * time.Hour), Open: "101", High: "103", Low: "101", Close: "102", Volume: "10", QuoteVolume: stringPointer("1400"), IsFinal: true, QualityStatus: "valid"},
+		{ID: "1", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from, Open: "99", High: "101", Low: "99", Close: "100", Volume: "10", QuoteVolume: marketRegimeStringPointer("1000"), IsFinal: true, QualityStatus: "valid"},
+		{ID: "2", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(time.Hour), Open: "100", High: "102", Low: "100", Close: "101", Volume: "10", QuoteVolume: marketRegimeStringPointer("1200"), IsFinal: true, QualityStatus: "valid"},
+		{ID: "3", ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h", IntervalSeconds: 3600, OpenTime: from.Add(2 * time.Hour), Open: "101", High: "103", Low: "101", Close: "102", Volume: "10", QuoteVolume: marketRegimeStringPointer("1400"), IsFinal: true, QualityStatus: "valid"},
 	}
 	return request, candles
 }
 
-func stringPointer(value string) *string { return &value }
+func marketRegimeStringPointer(value string) *string { return &value }
 
 func TestResolveMarketRegimeUsesFinalProviderScopedCompleteWindow(t *testing.T) {
 	request, candles := marketRegimeResolutionFixture()
