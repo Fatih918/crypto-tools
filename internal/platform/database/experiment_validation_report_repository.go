@@ -22,6 +22,7 @@ var (
 type ExperimentValidationReportRepository struct {
 	db            experimentDB
 	uncertainties *ExperimentValidationUncertaintyRepository
+	stressEvidence *ExperimentExecutionStressEvidenceRepository
 }
 
 func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValidationReportRepository, error) {
@@ -32,13 +33,17 @@ func NewExperimentValidationReportRepository(db backtestRunDB) (*ExperimentValid
 	if err != nil {
 		return nil, err
 	}
-	return &ExperimentValidationReportRepository{db: db, uncertainties: uncertainties}, nil
+	stressEvidence, err := NewExperimentExecutionStressEvidenceRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	return &ExperimentValidationReportRepository{db: db, uncertainties: uncertainties, stressEvidence: stressEvidence}, nil
 }
 
 // Store persists a report only when its protocol exactly matches the
 // integrity-verified immutable protocol record. Identical replays are idempotent.
 func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experimentID string, artifact experiment.ValidationReportArtifact, createdAt time.Time) (bool, error) {
-	if r == nil || r.db == nil || r.uncertainties == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
+	if r == nil || r.db == nil || r.uncertainties == nil || r.stressEvidence == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: canonical experiment ID and UTC timestamp are required", ErrInvalidValidationReport)
 	}
 	if artifact.ExperimentID != experimentID {
@@ -54,6 +59,9 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 			artifact.Uncertainty.UpperBound != verified.UpperBound {
 			return false, fmt.Errorf("%w: report uncertainty differs from verified final-test artifact", ErrInvalidValidationReport)
 		}
+	}
+	if err := r.verifyRobustnessSource(ctx, experimentID, artifact.Robustness); err != nil {
+		return false, err
 	}
 	if err := artifact.Validate(); err != nil {
 		return false, fmt.Errorf("%w: %v", ErrInvalidValidationReport, err)
@@ -159,6 +167,9 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 	if err := artifact.Validate(); err != nil {
 		return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: artifact validation: %v", ErrInvalidValidationReport, err)
 	}
+	if err := r.verifyRobustnessSource(ctx, experimentID, artifact.Robustness); err != nil {
+		return experiment.ValidationReportArtifact{}, err
+	}
 	if artifact.Uncertainty.Status == "available" {
 		verified, err := r.uncertainties.Get(ctx, experimentID, protocolFingerprint)
 		if err != nil {
@@ -190,4 +201,30 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 		return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: embedded protocol differs from persisted source", ErrInvalidValidationReport)
 	}
 	return artifact, nil
+}
+
+func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
+	ctx context.Context, experimentID string, report *experiment.BiasRobustnessReport,
+) error {
+	if report == nil {
+		return nil
+	}
+	if report.StressEvidenceFingerprint == "" {
+		if len(report.StressScenarios) != 0 {
+			return fmt.Errorf("%w: robustness report has scenarios without a persisted stress source fingerprint", ErrInvalidValidationReport)
+		}
+		return nil
+	}
+	verified, err := r.stressEvidence.GetByArtifactFingerprint(ctx, experimentID, report.StressEvidenceFingerprint)
+	if err != nil {
+		return fmt.Errorf("%w: resolve immutable stress evidence source: %v", ErrInvalidValidationReport, err)
+	}
+	if verified.Plan.BaselineRunID != report.RunID ||
+		verified.BaselineInputFingerprint != report.InputFingerprint ||
+		verified.BaselineResultFingerprint != report.ResultFingerprint ||
+		verified.BaselineNetPnL != report.BaselineNetPnL ||
+		!reflect.DeepEqual(verified.Scenarios, report.StressScenarios) {
+		return fmt.Errorf("%w: robustness report differs from persisted execution-stress evidence", ErrInvalidValidationReport)
+	}
+	return nil
 }
