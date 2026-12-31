@@ -98,6 +98,57 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 	return false, nil
 }
 
+// GetByBaselineRun resolves a stress artifact only when the protocol final-test
+// baseline has exactly one persisted stress plan. Multiple plans are ambiguous;
+// callers must not silently choose whichever artifact was written last.
+func (r *ExperimentExecutionStressEvidenceRepository) GetByBaselineRun(
+	ctx context.Context, experimentID, baselineRunID string,
+) (experiment.ExecutionStressEvidenceArtifact, error) {
+	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
+		strings.TrimSpace(baselineRunID) != baselineRunID || baselineRunID == "" {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressEvidence
+	}
+	var count int
+	var planFingerprint string
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*), COALESCE(MIN(plan_fingerprint)::text, '')
+		FROM cip.experiment_execution_stress_evidence
+		WHERE experiment_id=$1 AND baseline_run_id=$2`, experimentID, baselineRunID).Scan(&count, &planFingerprint); err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("resolve stress plan for final-test baseline: %w", err)
+	}
+	if count == 0 {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrExecutionStressEvidenceNotFound
+	}
+	if count != 1 || planFingerprint == "" {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: multiple stress plans reference the same final-test baseline", ErrInvalidExecutionStressEvidence)
+	}
+	return r.Get(ctx, experimentID, planFingerprint)
+}
+
+// GetByArtifactFingerprint resolves the exact immutable artifact referenced by
+// a report; it never chooses a plan based on creation time.
+func (r *ExperimentExecutionStressEvidenceRepository) GetByArtifactFingerprint(
+	ctx context.Context, experimentID, artifactFingerprint string,
+) (experiment.ExecutionStressEvidenceArtifact, error) {
+	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" ||
+		!validValidationRecordKey(experimentID, artifactFingerprint) {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressEvidence
+	}
+	var count int
+	var planFingerprint string
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*), COALESCE(MIN(plan_fingerprint)::text, '')
+		FROM cip.experiment_execution_stress_evidence
+		WHERE experiment_id=$1 AND artifact_fingerprint=$2`, experimentID, artifactFingerprint).Scan(&count, &planFingerprint); err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("resolve stress artifact fingerprint: %w", err)
+	}
+	if count == 0 {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrExecutionStressEvidenceNotFound
+	}
+	if count != 1 || planFingerprint == "" {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressEvidence
+	}
+	return r.Get(ctx, experimentID, planFingerprint)
+}
+
 func (r *ExperimentExecutionStressEvidenceRepository) Get(
 	ctx context.Context, experimentID, planFingerprint string,
 ) (experiment.ExecutionStressEvidenceArtifact, error) {

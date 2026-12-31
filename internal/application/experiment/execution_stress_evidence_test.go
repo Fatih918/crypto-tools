@@ -213,6 +213,13 @@ func (m *memoryExecutionStressArtifactRepository) Get(_ context.Context, experim
 	return m.value, nil
 }
 
+func (m *memoryExecutionStressArtifactRepository) GetByBaselineRun(_ context.Context, experimentID, baselineRunID string) (domain.ExecutionStressEvidenceArtifact, error) {
+	if !m.exists || m.value.ExperimentID != experimentID || m.value.Plan.BaselineRunID != baselineRunID {
+		return domain.ExecutionStressEvidenceArtifact{}, errors.New("not found")
+	}
+	return m.value, nil
+}
+
 func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testing.T) {
 	baseline := stressManifest(t, "baseline-run", "0", 0, 0)
 	stressA := stressManifest(t, "stress-run-a", "0.001", 10, 10)

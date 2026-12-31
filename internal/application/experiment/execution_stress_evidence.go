@@ -236,6 +236,7 @@ func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
 type executionStressArtifactRepository interface {
 	Store(context.Context, domain.ExecutionStressEvidenceArtifact, time.Time) (bool, error)
 	Get(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
+	GetByBaselineRun(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
 }
 
 type executionStressFinalTestBindingReader interface {
@@ -288,6 +289,28 @@ func (s *ExecutionStressEvidenceService) Store(
 		return domain.ExecutionStressEvidenceArtifact{}, false, err
 	}
 	return artifact, created, nil
+}
+
+// GetVerifiedForProtocol returns the unique stress artifact bound to the
+// persisted final-test run, then re-resolves every M13 source before exposing it.
+func (s *ExecutionStressEvidenceService) GetVerifiedForProtocol(
+	ctx context.Context, experimentID, protocolFingerprint string,
+) (domain.ExecutionStressEvidenceArtifact, error) {
+	if s == nil || s.resolver == nil || s.artifacts == nil || s.finalTests == nil {
+		return domain.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressSources
+	}
+	baselineRunID, inputFingerprint, err := s.finalTests.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: resolve protocol final-test run: %v", ErrInvalidExecutionStressSources, err)
+	}
+	stored, err := s.artifacts.GetByBaselineRun(ctx, experimentID, baselineRunID)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, err
+	}
+	if stored.Plan.BaselineRunID != baselineRunID || stored.BaselineInputFingerprint != inputFingerprint {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: stress artifact baseline differs from protocol final-test binding", ErrInvalidExecutionStressSources)
+	}
+	return s.GetVerified(ctx, experimentID, protocolFingerprint, stored.Plan.Fingerprint)
 }
 
 func (s *ExecutionStressEvidenceService) GetVerified(
