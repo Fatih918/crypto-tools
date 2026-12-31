@@ -61,6 +61,7 @@ type MultipleTestingEvidence struct {
 	FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
 	FinalTestUntouched     bool                     `json:"final_test_untouched"`
 	SourceFamilies         []string                 `json:"source_families"`
+	SourceFamilyFingerprints map[string]string     `json:"source_family_fingerprints"`
 	MissingSourceFamilies  []string                 `json:"missing_source_families,omitempty"`
 }
 
@@ -273,7 +274,7 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" || !validSensitivityDigest(e.TrialLedgerFingerprint) {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "complete trial accounting and selection metric are required"}
 	}
-	if len(e.SourceFamilies) == 0 || len(e.MissingSourceFamilies) > 0 {
+	if len(e.SourceFamilies) == 0 || len(e.SourceFamilyFingerprints) != len(e.SourceFamilies) || len(e.MissingSourceFamilies) > 0 {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "one or more research candidate families have no authoritative persisted lineage"}
 	}
 	if err := e.SelectionWindow.Validate(); err != nil {

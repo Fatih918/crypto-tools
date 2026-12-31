@@ -22,6 +22,7 @@ func BuildMultipleTestingEvidence(
 	protocol ValidationProtocol,
 	artifact SelectionArtifact,
 	missingSourceFamilies []string,
+	sourceFamilyFingerprints map[string]string,
 ) (MultipleTestingEvidence, error) {
 	if strings.TrimSpace(experimentID) != experimentID || experimentID == "" {
 		return MultipleTestingEvidence{}, fmt.Errorf("%w: experiment ID is required", ErrInvalidExperiment)
@@ -63,21 +64,36 @@ func BuildMultipleTestingEvidence(
 	if strings.TrimSpace(metric) == "" {
 		return MultipleTestingEvidence{}, fmt.Errorf("%w: selection metric is required", ErrInvalidExperiment)
 	}
+	if len(sourceFamilyFingerprints) == 0 || sourceFamilyFingerprints["base_experiment_trials"] != artifact.Fingerprint {
+		return MultipleTestingEvidence{}, fmt.Errorf("%w: source-family fingerprints must include the verified base trial artifact", ErrInvalidExperiment)
+	}
+	familyFingerprints := make(map[string]string, len(sourceFamilyFingerprints))
+	sourceFamilies := make([]string, 0, len(sourceFamilyFingerprints))
+	for family, fingerprint := range sourceFamilyFingerprints {
+		if strings.TrimSpace(family) != family || family == "" || !isValidationSHA256(fingerprint) {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: invalid source-family fingerprint for %q", ErrInvalidExperiment, family)
+		}
+		familyFingerprints[family] = fingerprint
+		sourceFamilies = append(sourceFamilies, family)
+	}
+	sort.Strings(sourceFamilies)
 	payload := struct {
-		SchemaVersion              int      `json:"schema_version"`
-		ExperimentID               string   `json:"experiment_id"`
-		ProtocolFingerprint        string   `json:"protocol_fingerprint"`
-		SelectionArtifactFingerprint string  `json:"selection_artifact_fingerprint"`
-		SelectionMetric            string   `json:"selection_metric"`
-		CandidateCount              int      `json:"candidate_count"`
-		SuccessfulTrials            int      `json:"successful_trials"`
-		FailedTrials                int      `json:"failed_trials"`
-		MissingSourceFamilies       []string `json:"missing_source_families"`
+		SchemaVersion               int               `json:"schema_version"`
+		ExperimentID                string            `json:"experiment_id"`
+		ProtocolFingerprint         string            `json:"protocol_fingerprint"`
+		SelectionArtifactFingerprint string           `json:"selection_artifact_fingerprint"`
+		SelectionMetric             string            `json:"selection_metric"`
+		CandidateCount               int               `json:"candidate_count"`
+		SuccessfulTrials             int               `json:"successful_trials"`
+		FailedTrials                 int               `json:"failed_trials"`
+		SourceFamilyFingerprints     map[string]string `json:"source_family_fingerprints"`
+		MissingSourceFamilies        []string          `json:"missing_source_families"`
 	}{
 		SchemaVersion: ResearchTrialLedgerSchemaVersion, ExperimentID: experimentID,
 		ProtocolFingerprint: protocol.Fingerprint, SelectionArtifactFingerprint: artifact.Fingerprint,
 		SelectionMetric: metric, CandidateCount: len(artifact.Candidates),
-		SuccessfulTrials: successful, FailedTrials: failed, MissingSourceFamilies: missing,
+		SuccessfulTrials: successful, FailedTrials: failed,
+		SourceFamilyFingerprints: familyFingerprints, MissingSourceFamilies: missing,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -89,7 +105,7 @@ func BuildMultipleTestingEvidence(
 		SelectionMetric: metric, TrialLedgerFingerprint: hex.EncodeToString(sum[:]),
 		SelectionWindow: protocol.Development.Range, EvaluationWindow: protocol.Validation.Range,
 		FinalTestWindow: protocol.FinalTest.Range, FinalTestUntouched: true,
-		SourceFamilies: []string{"base_experiment_trials"},
+		SourceFamilies: sourceFamilies, SourceFamilyFingerprints: familyFingerprints,
 		MissingSourceFamilies: missing,
 	}, nil
 }
