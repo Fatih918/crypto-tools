@@ -71,18 +71,56 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 	if err != nil {
 		return AssembleValidationReportResult{}, fmt.Errorf("integrity-read validation manifests: %w", err)
 	}
-	items := make([]domain.ValidationReportEvaluation, 0, len(manifests))
-	for _, manifest := range manifests {
-		if err := manifest.Validate(protocol); err != nil {
-			return AssembleValidationReportResult{}, fmt.Errorf("validate evaluation manifest %s: %w", manifest.EvaluationID, err)
+	persistedByID := make(map[string]domain.ValidationEvaluationManifest, len(manifests))
+	for _, persisted := range manifests {
+		if err := persisted.Validate(protocol); err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("validate evaluation manifest %s: %w", persisted.EvaluationID, err)
+		}
+		if _, exists := persistedByID[persisted.EvaluationID]; exists {
+			return AssembleValidationReportResult{}, fmt.Errorf("%w: duplicate persisted evaluation manifest", database.ErrInvalidValidationRecord)
+		}
+		persistedByID[persisted.EvaluationID] = persisted
+	}
+
+	type declaration struct {
+		role domain.ValidationWindowRole
+		id   string
+	}
+	declarations := []declaration{
+		{role: domain.ValidationRoleDevelopment, id: protocol.Development.ID},
+		{role: domain.ValidationRoleValidation, id: protocol.Validation.ID},
+	}
+	for _, window := range protocol.WalkForward {
+		declarations = append(declarations,
+			declaration{role: domain.ValidationRoleWalkForwardTrain, id: window.ID},
+			declaration{role: domain.ValidationRoleWalkForwardValidation, id: window.ID},
+			declaration{role: domain.ValidationRoleWalkForwardTest, id: window.ID},
+		)
+	}
+	declarations = append(declarations, declaration{role: domain.ValidationRoleFinalTest, id: protocol.FinalTest.ID})
+
+	items := make([]domain.ValidationReportEvaluation, 0, len(declarations))
+	seen := make(map[string]struct{}, len(declarations))
+	for _, declared := range declarations {
+		expected, err := domain.BuildValidationEvaluationManifest(protocol, declared.role, declared.id)
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("derive protocol evaluation %s/%s: %w", declared.role, declared.id, err)
+		}
+		manifest := expected
+		sources := []domain.ValidationReportSourceReference(nil)
+		if persisted, ok := persistedByID[expected.EvaluationID]; ok {
+			manifest = persisted
+			sources = append(sources, domain.ValidationReportSourceReference{
+				Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint,
+			})
+			seen[manifest.EvaluationID] = struct{}{}
 		}
 		attempts, err := a.evaluations.ListAttempts(ctx, experimentID, manifest.EvaluationID)
 		if err != nil {
 			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read attempts for %s: %w", manifest.EvaluationID, err)
 		}
 		item := domain.ValidationReportEvaluation{
-			Manifest: manifest, Attempts: attempts, RunStatus: "not_started",
-			Sources: []domain.ValidationReportSourceReference{{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint}},
+			Manifest: manifest, Attempts: attempts, RunStatus: "not_started", Sources: sources,
 		}
 		for _, attempt := range attempts {
 			item.Sources = append(item.Sources, domain.ValidationReportSourceReference{
@@ -99,6 +137,9 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			}
 			items = append(items, item)
 			continue
+		}
+		if _, persisted := persistedByID[manifest.EvaluationID]; !persisted {
+			return AssembleValidationReportResult{}, fmt.Errorf("%w: run binding exists without a persisted evaluation manifest", database.ErrInvalidValidationRecord)
 		}
 		if binding.InputFingerprint != manifest.InputFingerprint {
 			return AssembleValidationReportResult{}, fmt.Errorf("%w: evaluation run input differs from manifest", database.ErrInvalidValidationRecord)
@@ -126,6 +167,9 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			item.Sources = append(item.Sources, domain.ValidationReportSourceReference{Kind: "m13_result", ID: run.RunID, Fingerprint: resultFingerprint})
 		}
 		items = append(items, item)
+	}
+	if len(seen) != len(persistedByID) {
+		return AssembleValidationReportResult{}, fmt.Errorf("%w: persisted manifest is not declared by protocol", database.ErrInvalidValidationRecord)
 	}
 	uncertainty := domain.ValidationReportUncertainty{
 		Status: "unavailable",
