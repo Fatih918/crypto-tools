@@ -127,7 +127,7 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 			}
 		}
 		item := domain.ValidationReportEvaluation{
-			Manifest: manifest, Attempts: attempts, RunStatus: "not_started", Sources: sources,
+			Manifest: manifest, ManifestPersisted: persistedManifest, Attempts: attempts, RunStatus: "not_started", Sources: sources,
 		}
 		if !persistedManifest {
 			items = append(items, item)

@@ -24,6 +24,7 @@ type ValidationReportSourceReference struct {
 
 type ValidationReportEvaluation struct {
 	Manifest          ValidationEvaluationManifest      `json:"manifest"`
+	ManifestPersisted bool                             `json:"manifest_persisted"`
 	Attempts          []ValidationEvaluationAttempt     `json:"attempts"`
 	RunID             string                            `json:"run_id,omitempty"`
 	RunStatus         string                            `json:"run_status"`
@@ -38,6 +39,7 @@ type ValidationReportUncertainty struct {
 	ConfidenceLevel   string   `json:"confidence_level,omitempty"`
 	LowerBound        string   `json:"lower_bound,omitempty"`
 	UpperBound        string   `json:"upper_bound,omitempty"`
+	SourceID          string   `json:"source_id,omitempty"`
 	SourceFingerprint string   `json:"source_fingerprint,omitempty"`
 	Limitations       []string `json:"limitations"`
 }
@@ -143,6 +145,9 @@ func BuildValidationReportArtifact(
 			return ValidationReportArtifact{}, fmt.Errorf("%w: robustness report fingerprint is invalid", ErrInvalidExperiment)
 		}
 	}
+	if err := validateValidationReportUncertainty(uncertainty); err != nil {
+		return ValidationReportArtifact{}, fmt.Errorf("%w: uncertainty evidence: %v", ErrInvalidExperiment, err)
+	}
 	uncertainty = cloneValidationUncertainty(uncertainty)
 	report := ValidationReportArtifact{
 		SchemaVersion: ValidationReportArtifactSchemaVersion, ExperimentID: experimentID,
@@ -195,6 +200,9 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 		if err := attempt.Validate(); err != nil {
 			return err
 		}
+		if attempt.EvaluationID != e.Manifest.EvaluationID {
+			return errors.New("attempt belongs to another evaluation")
+		}
 		if i > 0 && attempt.AttemptNumber != attempts[i-1].AttemptNumber+1 {
 			return errors.New("attempt history contains a gap")
 		}
@@ -221,11 +229,23 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 		if !accepted {
 			return errors.New("succeeded evaluation requires an accepted queue attempt")
 		}
-	} else if e.RunID != "" || e.ResultFingerprint != "" || e.Metrics != nil {
-		return errors.New("non-succeeded evaluation cannot expose successful result metrics")
+	} else {
+		if e.ResultFingerprint != "" || e.Metrics != nil {
+			return errors.New("non-succeeded evaluation cannot expose successful result metrics")
+		}
+		if (e.RunStatus == "not_started" || e.RunStatus == "queued") && e.RunID != "" {
+			return errors.New("not-started or queued evaluation cannot have an M13 run binding")
+		}
+		if (e.RunStatus == "running" || e.RunStatus == "failed" || e.RunStatus == "cancelled") && e.RunID == "" {
+			return errors.New("started evaluation lifecycle requires an M13 run binding")
+		}
 	}
 	seen := make(map[string]struct{}, len(e.Sources))
-	runSource, resultSource := false, false
+	runSource, resultSource, manifestSource := false, false, false
+	attemptSources := make(map[string]string, len(attempts))
+	for _, attempt := range attempts {
+		attemptSources[fmt.Sprintf("%s:%d", attempt.EvaluationID, attempt.AttemptNumber)] = attempt.Fingerprint
+	}
 	for _, source := range e.Sources {
 		if source.Kind == "" || source.ID == "" || !isValidationSHA256(source.Fingerprint) {
 			return errors.New("source references require kind, ID, and SHA-256 fingerprint")
@@ -235,15 +255,64 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 			return errors.New("duplicate source reference")
 		}
 		seen[key] = struct{}{}
-		if source.Kind == "m13_run" && source.ID == e.RunID && source.Fingerprint == e.Manifest.InputFingerprint {
-			runSource = true
-		}
-		if source.Kind == "m13_result" && source.ID == e.RunID && source.Fingerprint == e.ResultFingerprint {
-			resultSource = true
+		switch source.Kind {
+		case "validation_manifest":
+			manifestSource = source.ID == e.Manifest.EvaluationID && source.Fingerprint == e.Manifest.Fingerprint
+		case "validation_attempt":
+			if expected, ok := attemptSources[source.ID]; ok && expected == source.Fingerprint {
+				delete(attemptSources, source.ID)
+			}
+		case "m13_run":
+			runSource = source.ID == e.RunID && source.Fingerprint == e.Manifest.InputFingerprint
+		case "m13_result":
+			resultSource = source.ID == e.RunID && source.Fingerprint == e.ResultFingerprint
+		default:
+			return errors.New("unsupported validation report source reference kind")
 		}
 	}
-	if e.RunStatus == "succeeded" && (!runSource || !resultSource) {
-		return errors.New("succeeded evaluation requires matching persisted run and result source references")
+	if e.ManifestPersisted != manifestSource {
+		return errors.New("manifest persistence flag does not match its source reference")
+	}
+	if len(attemptSources) != 0 {
+		return errors.New("every persisted submission attempt requires a matching source reference")
+	}
+	if e.RunID != "" && !runSource {
+		return errors.New("bound evaluation run requires a matching persisted run source reference")
+	}
+	if e.RunStatus == "succeeded" && !resultSource {
+		return errors.New("succeeded evaluation requires a matching persisted result source reference")
+	}
+	return nil
+}
+
+
+func validateValidationReportUncertainty(u ValidationReportUncertainty) error {
+	switch u.Status {
+	case "unavailable":
+		if u.Method != "" || u.ConfidenceLevel != "" || u.LowerBound != "" || u.UpperBound != "" || u.SourceID != "" || u.SourceFingerprint != "" {
+			return errors.New("unavailable uncertainty cannot contain unverified statistical values")
+		}
+		if len(u.Limitations) == 0 {
+			return errors.New("unavailable uncertainty must disclose its limitation")
+		}
+	case "available":
+		if strings.TrimSpace(u.Method) == "" || strings.TrimSpace(u.SourceID) == "" || !isValidationSHA256(u.SourceFingerprint) {
+			return errors.New("available uncertainty requires method and persisted source identity")
+		}
+		confidence, ok := new(big.Rat).SetString(u.ConfidenceLevel)
+		if !ok || confidence.Sign() <= 0 || confidence.Cmp(big.NewRat(100, 1)) >= 0 {
+			return errors.New("uncertainty confidence level must be greater than zero and less than 100 percent")
+		}
+		lower, ok := new(big.Rat).SetString(u.LowerBound)
+		if !ok {
+			return errors.New("uncertainty lower bound must be a decimal")
+		}
+		upper, ok := new(big.Rat).SetString(u.UpperBound)
+		if !ok || lower.Cmp(upper) > 0 {
+			return errors.New("uncertainty upper bound must be a decimal not below lower bound")
+		}
+	default:
+		return errors.New("uncertainty status must be available or unavailable")
 	}
 	return nil
 }

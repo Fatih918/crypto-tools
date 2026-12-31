@@ -53,8 +53,7 @@ func validationReportPersistenceFixture(t *testing.T, experimentID string, paren
 	evaluations := make([]experiment.ValidationReportEvaluation, 0, len(manifests))
 	for _, manifest := range manifests {
 		evaluations = append(evaluations, experiment.ValidationReportEvaluation{
-			Manifest: manifest, RunStatus: "not_started",
-			Sources: []experiment.ValidationReportSourceReference{{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint}},
+			Manifest: manifest, RunStatus: "not_started", ManifestPersisted: false,
 		})
 	}
 	policy := experiment.DefaultValidationPromotionPolicy()

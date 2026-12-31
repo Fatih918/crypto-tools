@@ -56,7 +56,7 @@ func TestBuildValidationReportArtifactIsDeterministicAndEvidenceLinked(t *testin
 	policy := DefaultValidationPromotionPolicy()
 	policy.RequireRobustnessDiagnostics = false
 	policy.RequireUncertaintyAssessment = false
-	first, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, policy)
+	first, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestBuildValidationReportArtifactIsDeterministicAndEvidenceLinked(t *testin
 	for i, j := 0, len(reversed)-1; i < j; i, j = i+1, j-1 {
 		reversed[i], reversed[j] = reversed[j], reversed[i]
 	}
-	second, err := BuildValidationReportArtifact("experiment-1", protocol, reversed, nil, ValidationReportUncertainty{Status: "unavailable"}, policy)
+	second, err := BuildValidationReportArtifact("experiment-1", protocol, reversed, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestBuildValidationReportArtifactIsDeterministicAndEvidenceLinked(t *testin
 
 func TestValidationReportFailsClosedForMissingRunsRobustnessAndUncertainty(t *testing.T) {
 	protocol, evaluations := validationReportFixture(t, false)
-	report, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, DefaultValidationPromotionPolicy())
+	report, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, DefaultValidationPromotionPolicy())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestValidationReportFailsClosedForMissingRunsRobustnessAndUncertainty(t *te
 func TestValidationReportRequiresPersistedRunAndResultReferences(t *testing.T) {
 	protocol, evaluations := validationReportFixture(t, true)
 	evaluations[0].Sources = evaluations[0].Sources[:1]
-	_, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, ValidationPromotionPolicy{Version: 1, MinimumFinalTestTrades: 1, MaximumFinalTestDrawdownPct: "20", MinimumFinalTestExcessReturn: "0"})
+	_, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, ValidationPromotionPolicy{Version: 1, MinimumFinalTestTrades: 1, MaximumFinalTestDrawdownPct: "20", MinimumFinalTestExcessReturn: "0"})
 	if err == nil {
 		t.Fatal("missing result reference must be rejected")
 	}
@@ -113,7 +113,7 @@ func TestValidationReportRequiresPersistedRunAndResultReferences(t *testing.T) {
 func TestValidationReportPromotionThresholdsAreObjective(t *testing.T) {
 	protocol, evaluations := validationReportFixture(t, true)
 	policy := ValidationPromotionPolicy{Version: 1, MinimumFinalTestTrades: 100, MaximumFinalTestDrawdownPct: "4", MinimumFinalTestExcessReturn: "3"}
-	report, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, policy)
+	report, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,14 +125,14 @@ func TestValidationReportPromotionThresholdsAreObjective(t *testing.T) {
 func TestValidationReportRejectsManifestSetMismatchAndAttemptGaps(t *testing.T) {
 	protocol, evaluations := validationReportFixture(t, false)
 	evaluations = evaluations[:len(evaluations)-1]
-	if _, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, DefaultValidationPromotionPolicy()); err == nil {
+	if _, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, DefaultValidationPromotionPolicy()); err == nil {
 		t.Fatal("missing protocol-declared evaluation must be rejected")
 	}
 	protocol, evaluations = validationReportFixture(t, false)
 	evaluations[0].Attempts = []ValidationEvaluationAttempt{
 		{EvaluationID: evaluations[0].Manifest.EvaluationID, AttemptNumber: 2, Outcome: ValidationAttemptFailed, ErrorCode: "failed", OccurredAt: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
 	}
-	if _, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable"}, DefaultValidationPromotionPolicy()); err == nil {
+	if _, err := BuildValidationReportArtifact("experiment-1", protocol, evaluations, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, DefaultValidationPromotionPolicy()); err == nil {
 		t.Fatal("attempt history with a gap must be rejected")
 	}
 }
