@@ -157,6 +157,7 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 	if err := rows.Err(); err != nil {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("iterate normalized stress scenarios: %w", err)
 	}
+	rows.Close()
 	if ordinal != len(artifact.Scenarios) {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized scenario row count differs from payload", ErrInvalidExecutionStressEvidence)
 	}
