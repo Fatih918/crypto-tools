@@ -17,20 +17,24 @@ import (
 var (
 	ErrMarketRegimeArtifactNotFound = errors.New("market-regime artifact not found")
 	ErrMarketRegimeArtifactConflict = errors.New("market-regime artifact conflicts with persisted identity")
-	ErrInvalidMarketRegimeArtifact = errors.New("invalid market-regime artifact")
+	ErrInvalidMarketRegimeArtifact  = errors.New("invalid market-regime artifact")
 )
 
 type ExperimentMarketRegimeArtifactRepository struct{ db experimentDB }
 
 func NewExperimentMarketRegimeArtifactRepository(db experimentDB) (*ExperimentMarketRegimeArtifactRepository, error) {
-	if db == nil { return nil, errors.New("PostgreSQL database is required") }
+	if db == nil {
+		return nil, errors.New("PostgreSQL database is required")
+	}
 	return &ExperimentMarketRegimeArtifactRepository{db: db}, nil
 }
 
 // Store persists a validated immutable classification. Exact replay is
 // idempotent; a different dataset for the same evaluation/policy identity conflicts.
 func (r *ExperimentMarketRegimeArtifactRepository) Store(ctx context.Context, artifact experiment.MarketRegimeArtifact, createdAt time.Time) (bool, error) {
-	if r == nil || r.db == nil { return false, errors.New("market-regime artifact repository is not initialized") }
+	if r == nil || r.db == nil {
+		return false, errors.New("market-regime artifact repository is not initialized")
+	}
 	if createdAt.IsZero() || createdAt.Location() != time.UTC {
 		return false, fmt.Errorf("%w: explicit UTC creation timestamp is required", ErrInvalidMarketRegimeArtifact)
 	}
@@ -38,9 +42,13 @@ func (r *ExperimentMarketRegimeArtifactRepository) Store(ctx context.Context, ar
 		return false, fmt.Errorf("%w: %v", ErrInvalidMarketRegimeArtifact, err)
 	}
 	payload, err := json.Marshal(artifact)
-	if err != nil { return false, fmt.Errorf("encode market-regime artifact: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("encode market-regime artifact: %w", err)
+	}
 	tx, err := r.db.Begin(ctx)
-	if err != nil { return false, fmt.Errorf("begin market-regime artifact persistence: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("begin market-regime artifact persistence: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var canonical string
 	if err := tx.QueryRow(ctx, "SELECT $1::jsonb::text", string(payload)).Scan(&canonical); err != nil {
@@ -57,9 +65,13 @@ func (r *ExperimentMarketRegimeArtifactRepository) Store(ctx context.Context, ar
 		artifact.PolicyFingerprint, artifact.DatasetFingerprint, artifact.Fingerprint,
 		artifact.SchemaVersion, string(artifact.Classification.Status), artifact.Classification.SampleCount,
 		canonical, digest, createdAt)
-	if err != nil { return false, fmt.Errorf("insert immutable market-regime artifact: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("insert immutable market-regime artifact: %w", err)
+	}
 	if tag.RowsAffected() == 1 {
-		if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit market-regime artifact: %w", err) }
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit market-regime artifact: %w", err)
+		}
 		return true, nil
 	}
 	var existingPayload, existingDigest string
@@ -69,18 +81,26 @@ func (r *ExperimentMarketRegimeArtifactRepository) Store(ctx context.Context, ar
 		FOR SHARE`,
 		artifact.ProviderID, artifact.InstrumentID, artifact.Timeframe, artifact.EvaluatedAt, artifact.PolicyFingerprint).
 		Scan(&existingPayload, &existingDigest)
-	if errors.Is(err, pgx.ErrNoRows) { return false, ErrMarketRegimeArtifactConflict }
-	if err != nil { return false, fmt.Errorf("read conflicting market-regime artifact: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrMarketRegimeArtifactConflict
+	}
+	if err != nil {
+		return false, fmt.Errorf("read conflicting market-regime artifact: %w", err)
+	}
 	existingSum := sha256.Sum256([]byte(existingPayload))
 	if hex.EncodeToString(existingSum[:]) != existingDigest || existingDigest != digest || existingPayload != canonical {
 		return false, ErrMarketRegimeArtifactConflict
 	}
-	if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit market-regime artifact replay: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit market-regime artifact replay: %w", err)
+	}
 	return false, nil
 }
 
 func (r *ExperimentMarketRegimeArtifactRepository) Get(ctx context.Context, providerID, instrumentID, timeframe, fingerprint string) (experiment.MarketRegimeArtifact, error) {
-	if r == nil || r.db == nil { return experiment.MarketRegimeArtifact{}, errors.New("market-regime artifact repository is not initialized") }
+	if r == nil || r.db == nil {
+		return experiment.MarketRegimeArtifact{}, errors.New("market-regime artifact repository is not initialized")
+	}
 	if strings.TrimSpace(providerID) != providerID || providerID == "" ||
 		strings.TrimSpace(instrumentID) != instrumentID || instrumentID == "" ||
 		strings.TrimSpace(timeframe) != timeframe || timeframe == "" || !validMarketRegimeDigest(fingerprint) {
@@ -95,8 +115,12 @@ func (r *ExperimentMarketRegimeArtifactRepository) Get(ctx context.Context, prov
 		WHERE provider_id=$1 AND instrument_id=$2 AND timeframe=$3 AND artifact_fingerprint=$4`,
 		providerID, instrumentID, timeframe, fingerprint).
 		Scan(&payload, &digest, &policyFP, &datasetFP, &artifactFP, &evaluatedAt, &schema, &status, &sampleCount)
-	if errors.Is(err, pgx.ErrNoRows) { return experiment.MarketRegimeArtifact{}, ErrMarketRegimeArtifactNotFound }
-	if err != nil { return experiment.MarketRegimeArtifact{}, fmt.Errorf("read immutable market-regime artifact: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.MarketRegimeArtifact{}, ErrMarketRegimeArtifactNotFound
+	}
+	if err != nil {
+		return experiment.MarketRegimeArtifact{}, fmt.Errorf("read immutable market-regime artifact: %w", err)
+	}
 	sum := sha256.Sum256([]byte(payload))
 	if hex.EncodeToString(sum[:]) != digest {
 		return experiment.MarketRegimeArtifact{}, fmt.Errorf("%w: JSONB digest mismatch", ErrInvalidMarketRegimeArtifact)

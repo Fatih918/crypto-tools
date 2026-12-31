@@ -12,15 +12,15 @@ import (
 const MarketRegimeArtifactSchemaVersion = 1
 
 type MarketRegimeArtifact struct {
-	SchemaVersion int `json:"schema_version"`
-	ProviderID string `json:"provider_id"`
-	InstrumentID string `json:"instrument_id"`
-	Timeframe string `json:"timeframe"`
-	DatasetFingerprint string `json:"dataset_fingerprint"`
-	PolicyFingerprint string `json:"policy_fingerprint"`
-	EvaluatedAt time.Time `json:"evaluated_at"`
-	Classification MarketRegimeClassification `json:"classification"`
-	Fingerprint string `json:"fingerprint"`
+	SchemaVersion      int                        `json:"schema_version"`
+	ProviderID         string                     `json:"provider_id"`
+	InstrumentID       string                     `json:"instrument_id"`
+	Timeframe          string                     `json:"timeframe"`
+	DatasetFingerprint string                     `json:"dataset_fingerprint"`
+	PolicyFingerprint  string                     `json:"policy_fingerprint"`
+	EvaluatedAt        time.Time                  `json:"evaluated_at"`
+	Classification     MarketRegimeClassification `json:"classification"`
+	Fingerprint        string                     `json:"fingerprint"`
 }
 
 func BuildMarketRegimeArtifact(providerID, instrumentID, timeframe string, classification MarketRegimeClassification) (MarketRegimeArtifact, error) {
@@ -33,16 +33,20 @@ func BuildMarketRegimeArtifact(providerID, instrumentID, timeframe string, class
 		return MarketRegimeArtifact{}, err
 	}
 	policyPayload, err := json.Marshal(classification.Policy)
-	if err != nil { return MarketRegimeArtifact{}, err }
+	if err != nil {
+		return MarketRegimeArtifact{}, err
+	}
 	policyDigest := sha256.Sum256(policyPayload)
 	artifact := MarketRegimeArtifact{
 		SchemaVersion: MarketRegimeArtifactSchemaVersion,
-		ProviderID: providerID, InstrumentID: instrumentID, Timeframe: timeframe,
+		ProviderID:    providerID, InstrumentID: instrumentID, Timeframe: timeframe,
 		DatasetFingerprint: classification.DatasetFingerprint,
-		PolicyFingerprint: hex.EncodeToString(policyDigest[:]),
-		EvaluatedAt: classification.EvaluatedAt, Classification: classification,
+		PolicyFingerprint:  hex.EncodeToString(policyDigest[:]),
+		EvaluatedAt:        classification.EvaluatedAt, Classification: classification,
 	}
-	if err := artifact.seal(); err != nil { return MarketRegimeArtifact{}, err }
+	if err := artifact.seal(); err != nil {
+		return MarketRegimeArtifact{}, err
+	}
 	return artifact, nil
 }
 
@@ -77,7 +81,9 @@ func (c MarketRegimeClassification) Validate() error {
 	expected := c
 	expected.Fingerprint = ""
 	payload, err := json.Marshal(expected)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	sum := sha256.Sum256(payload)
 	if c.Fingerprint != hex.EncodeToString(sum[:]) {
 		return fmt.Errorf("%w: market-regime classification fingerprint mismatch", ErrInvalidExperiment)
@@ -88,7 +94,9 @@ func (c MarketRegimeClassification) Validate() error {
 func (a *MarketRegimeArtifact) seal() error {
 	a.Fingerprint = ""
 	payload, err := json.Marshal(a)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	sum := sha256.Sum256(payload)
 	a.Fingerprint = hex.EncodeToString(sum[:])
 	return nil
@@ -103,13 +111,17 @@ func (a MarketRegimeArtifact) Validate() error {
 		!validMarketRegimeDigest(a.PolicyFingerprint) || a.EvaluatedAt.IsZero() {
 		return fmt.Errorf("%w: invalid market-regime artifact identity", ErrInvalidExperiment)
 	}
-	if err := a.Classification.Validate(); err != nil { return err }
+	if err := a.Classification.Validate(); err != nil {
+		return err
+	}
 	if a.DatasetFingerprint != a.Classification.DatasetFingerprint ||
 		!a.EvaluatedAt.Equal(a.Classification.EvaluatedAt) {
 		return fmt.Errorf("%w: artifact identity differs from classification", ErrInvalidExperiment)
 	}
 	policyPayload, err := json.Marshal(a.Classification.Policy)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	policyDigest := sha256.Sum256(policyPayload)
 	if a.PolicyFingerprint != hex.EncodeToString(policyDigest[:]) {
 		return fmt.Errorf("%w: regime policy fingerprint mismatch", ErrInvalidExperiment)
@@ -117,7 +129,9 @@ func (a MarketRegimeArtifact) Validate() error {
 	expected := a
 	expected.Fingerprint = ""
 	payload, err := json.Marshal(expected)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	sum := sha256.Sum256(payload)
 	if a.Fingerprint != hex.EncodeToString(sum[:]) {
 		return fmt.Errorf("%w: market-regime artifact fingerprint mismatch", ErrInvalidExperiment)
@@ -126,7 +140,9 @@ func (a MarketRegimeArtifact) Validate() error {
 }
 
 func validMarketRegimeDigest(value string) bool {
-	if len(value) != sha256.Size*2 || strings.ToLower(value) != value { return false }
+	if len(value) != sha256.Size*2 || strings.ToLower(value) != value {
+		return false
+	}
 	_, err := hex.DecodeString(value)
 	return err == nil
 }
