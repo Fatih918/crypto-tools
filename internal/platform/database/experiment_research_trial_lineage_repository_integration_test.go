@@ -97,6 +97,17 @@ func TestExperimentResearchTrialLineageRepositoryPostgresIntegration(t *testing.
 	if err != nil || replayed.TrialLedgerFingerprint != evidence.TrialLedgerFingerprint {
 		t.Fatalf("research lineage replay=(%+v,%v), want deterministic fingerprint %s", replayed, err, evidence.TrialLedgerFingerprint)
 	}
+	if len(selection.Candidates) == 0 {
+		t.Fatal("selection fixture has no candidates")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO cip.experiment_trial_events
+		(trial_id,attempt_number,event_type,occurred_at)
+		VALUES ($1,2,'running',$2)`, selection.Candidates[0].TrialID, createdAt.Add(30*time.Minute)); err != nil {
+		t.Fatalf("persist pending retry event: %v", err)
+	}
+	if _, err := repository.GetForProtocol(ctx, experimentID, protocol); err == nil {
+		t.Fatal("research lineage accepted a candidate with a non-terminal latest attempt")
+	}
 
 	// An experiment without an M14 selection artifact must remain incomplete;
 	// the resolver must not manufacture trial counts from the plan's declared
