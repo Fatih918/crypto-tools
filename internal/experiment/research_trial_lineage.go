@@ -9,14 +9,11 @@ import (
 	"strings"
 )
 
-// ResearchTrialLedgerSchemaVersion versions the source-family accounting used
-// by the M15.4 data-snooping diagnostic.
 const ResearchTrialLedgerSchemaVersion = 1
 
 // BuildMultipleTestingEvidence derives the base candidate family from the
-// integrity-verified M14 selection artifact. Families that do not yet have a
-// durable, authoritative source are listed as missing; they are never inferred
-// to be empty from the absence of a repository implementation.
+// integrity-verified M14 selection artifact. Families without durable,
+// authoritative sources remain explicitly missing.
 func BuildMultipleTestingEvidence(
 	experimentID string,
 	protocol ValidationProtocol,
@@ -30,53 +27,55 @@ func BuildMultipleTestingEvidence(
 	if err := protocol.Validate(); err != nil {
 		return MultipleTestingEvidence{}, fmt.Errorf("%w: validation protocol: %v", ErrInvalidExperiment, err)
 	}
-	if !isValidationSHA256(artifact.Fingerprint) ||
-		artifact.DatasetFingerprint != protocol.BaseInput.Dataset.Fingerprint ||
-		artifact.PlanFingerprint == "" || len(artifact.Candidates) == 0 {
-		return MultipleTestingEvidence{}, fmt.Errorf("%w: selection artifact is missing or does not match protocol dataset", ErrInvalidExperiment)
-	}
+
 	missing := append([]string(nil), missingSourceFamilies...)
 	sort.Strings(missing)
 	for i, family := range missing {
 		if family == "" || strings.TrimSpace(family) != family ||
-			(family != "base_experiment_trials" && family != "parameter_sensitivity" && family != "parameter_interactions" && family != "walk_forward") {
+			(family != "base_experiment_trials" && family != "parameter_sensitivity" &&
+				family != "parameter_interactions" && family != "walk_forward") {
 			return MultipleTestingEvidence{}, fmt.Errorf("%w: unknown or invalid missing trial source family %q", ErrInvalidExperiment, family)
 		}
 		if i > 0 && missing[i-1] == family {
 			return MultipleTestingEvidence{}, fmt.Errorf("%w: duplicate missing trial source family %q", ErrInvalidExperiment, family)
 		}
 	}
-	successful, failed := 0, 0
-	for _, candidate := range artifact.Candidates {
-		switch candidate.Status {
-		case TrialSucceeded:
-			successful++
-		case TrialFailed, TrialCancelled:
-			failed++
-		default:
-			return MultipleTestingEvidence{}, fmt.Errorf("%w: candidate %q has non-terminal status %q", ErrInvalidExperiment, candidate.TrialID, candidate.Status)
-		}
-	}
-	if successful+failed != len(artifact.Candidates) {
-		return MultipleTestingEvidence{}, fmt.Errorf("%w: candidate outcome accounting is incomplete", ErrInvalidExperiment)
-	}
-	}
-	metric := ""
-	selectionFingerprint := ""
+
+	candidateCount, successful, failed := 0, 0, 0
+	metric, selectionFingerprint := "", ""
 	if artifact != nil {
-		metric = string(artifact.Policy.PrimaryMetric)
+		if !isValidationSHA256(artifact.Fingerprint) ||
+			artifact.DatasetFingerprint != protocol.BaseInput.Dataset.Fingerprint ||
+			artifact.PlanFingerprint == "" || len(artifact.Candidates) == 0 {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: selection artifact does not match protocol dataset", ErrInvalidExperiment)
+		}
+		candidateCount = len(artifact.Candidates)
 		selectionFingerprint = artifact.Fingerprint
-	}
-	if artifact != nil && strings.TrimSpace(metric) == "" {
-		return MultipleTestingEvidence{}, fmt.Errorf("%w: selection metric is required", ErrInvalidExperiment)
-	}
-	if artifact == nil {
+		metric = string(artifact.Policy.PrimaryMetric)
+		if strings.TrimSpace(metric) == "" {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: selection metric is required", ErrInvalidExperiment)
+		}
+		for _, candidate := range artifact.Candidates {
+			switch candidate.Status {
+			case TrialSucceeded:
+				successful++
+			case TrialFailed, TrialCancelled:
+				failed++
+			default:
+				return MultipleTestingEvidence{}, fmt.Errorf("%w: candidate %q has non-terminal status %q", ErrInvalidExperiment, candidate.TrialID, candidate.Status)
+			}
+		}
+		if successful+failed != candidateCount {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: candidate outcome accounting is incomplete", ErrInvalidExperiment)
+		}
+		if sourceFamilyFingerprints["base_experiment_trials"] != artifact.Fingerprint {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: source-family fingerprints must include the verified base trial artifact", ErrInvalidExperiment)
+		}
+	} else {
 		missing = append(missing, "base_experiment_trials")
 		sort.Strings(missing)
 	}
-	if artifact != nil && sourceFamilyFingerprints["base_experiment_trials"] != artifact.Fingerprint {
-		return MultipleTestingEvidence{}, fmt.Errorf("%w: source-family fingerprints must include the verified base trial artifact", ErrInvalidExperiment)
-	}
+
 	if len(sourceFamilyFingerprints) == 0 {
 		return MultipleTestingEvidence{}, fmt.Errorf("%w: at least one source-family inventory fingerprint is required", ErrInvalidExperiment)
 	}
@@ -90,23 +89,29 @@ func BuildMultipleTestingEvidence(
 		sourceFamilies = append(sourceFamilies, family)
 	}
 	sort.Strings(sourceFamilies)
+
 	payload := struct {
-		SchemaVersion               int               `json:"schema_version"`
-		ExperimentID                string            `json:"experiment_id"`
-		ProtocolFingerprint         string            `json:"protocol_fingerprint"`
-		SelectionArtifactFingerprint string           `json:"selection_artifact_fingerprint,omitempty"`
-		SelectionMetric             string            `json:"selection_metric"`
+		SchemaVersion                int               `json:"schema_version"`
+		ExperimentID                 string            `json:"experiment_id"`
+		ProtocolFingerprint          string            `json:"protocol_fingerprint"`
+		SelectionArtifactFingerprint string            `json:"selection_artifact_fingerprint,omitempty"`
+		SelectionMetric              string            `json:"selection_metric"`
 		CandidateCount               int               `json:"candidate_count"`
 		SuccessfulTrials             int               `json:"successful_trials"`
 		FailedTrials                 int               `json:"failed_trials"`
 		SourceFamilyFingerprints     map[string]string `json:"source_family_fingerprints"`
 		MissingSourceFamilies        []string          `json:"missing_source_families"`
 	}{
-		SchemaVersion: ResearchTrialLedgerSchemaVersion, ExperimentID: experimentID,
-		ProtocolFingerprint: protocol.Fingerprint, SelectionArtifactFingerprint: selectionFingerprint,
-		SelectionMetric: metric, CandidateCount: candidateCount,
-		SuccessfulTrials: successful, FailedTrials: failed,
-		SourceFamilyFingerprints: familyFingerprints, MissingSourceFamilies: missing,
+		SchemaVersion: ResearchTrialLedgerSchemaVersion,
+		ExperimentID: experimentID,
+		ProtocolFingerprint: protocol.Fingerprint,
+		SelectionArtifactFingerprint: selectionFingerprint,
+		SelectionMetric: metric,
+		CandidateCount: candidateCount,
+		SuccessfulTrials: successful,
+		FailedTrials: failed,
+		SourceFamilyFingerprints: familyFingerprints,
+		MissingSourceFamilies: missing,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -114,11 +119,17 @@ func BuildMultipleTestingEvidence(
 	}
 	sum := sha256.Sum256(encoded)
 	return MultipleTestingEvidence{
-		TrialsConsidered: candidateCount, SuccessfulTrials: successful, FailedTrials: failed,
-		SelectionMetric: metric, TrialLedgerFingerprint: hex.EncodeToString(sum[:]),
-		SelectionWindow: protocol.Development.Range, EvaluationWindow: protocol.Validation.Range,
-		FinalTestWindow: protocol.FinalTest.Range, FinalTestUntouched: true,
-		SourceFamilies: sourceFamilies, SourceFamilyFingerprints: familyFingerprints,
+		TrialsConsidered: candidateCount,
+		SuccessfulTrials: successful,
+		FailedTrials: failed,
+		SelectionMetric: metric,
+		TrialLedgerFingerprint: hex.EncodeToString(sum[:]),
+		SelectionWindow: protocol.Development.Range,
+		EvaluationWindow: protocol.Validation.Range,
+		FinalTestWindow: protocol.FinalTest.Range,
+		FinalTestUntouched: true,
+		SourceFamilies: sourceFamilies,
+		SourceFamilyFingerprints: familyFingerprints,
 		MissingSourceFamilies: missing,
 	}, nil
 }
