@@ -42,9 +42,14 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 	}
 	stressPlan, err := experiment.BuildExecutionStressPlan(runIDs[0], runIDs[1:])
 	if err != nil { t.Fatal(err) }
-	scenarios := []experiment.ExecutionStressScenario{
-		{ID:runIDs[1], RunID:runIDs[1], InputFingerprint:strings.Repeat("1",64), ResultFingerprint:strings.Repeat("2",64), NonCostInputFingerprint:strings.Repeat("3",64), CostPolicyFingerprint:strings.Repeat("4",64), NetPnL:"-12", Adverse:true, AmbiguousOHLCRule:"stop_first"},
-		{ID:runIDs[2], RunID:runIDs[2], InputFingerprint:strings.Repeat("5",64), ResultFingerprint:strings.Repeat("6",64), NonCostInputFingerprint:strings.Repeat("3",64), CostPolicyFingerprint:strings.Repeat("7",64), NetPnL:"-20", Adverse:true, AmbiguousOHLCRule:"stop_first"},
+	scenarios := make([]experiment.ExecutionStressScenario, 0, len(stressPlan.StressRunIDs))
+	for i, runID := range stressPlan.StressRunIDs {
+		scenarios = append(scenarios, experiment.ExecutionStressScenario{
+			ID: runID, RunID: runID,
+			InputFingerprint: strings.Repeat("1", 64), ResultFingerprint: strings.Repeat("2", 64),
+			NonCostInputFingerprint: strings.Repeat("3", 64), CostPolicyFingerprint: strings.Repeat("4", 64),
+			NetPnL: []string{"-12", "-20"}[i], Adverse: true, AmbiguousOHLCRule: "stop_first",
+		})
 	}
 	artifact, err := experiment.BuildExecutionStressEvidenceArtifact(experimentID, stressPlan, strings.Repeat("8",64), strings.Repeat("9",64), "100", scenarios)
 	if err != nil { t.Fatalf("build artifact: %v", err) }
