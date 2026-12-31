@@ -29,6 +29,9 @@ func BuildMultipleTestingEvidence(
 	}
 
 	missing := append([]string(nil), missingSourceFamilies...)
+	if artifact == nil {
+		missing = append(missing, "base_experiment_trials")
+	}
 	sort.Strings(missing)
 	for i, family := range missing {
 		if family == "" || strings.TrimSpace(family) != family ||
@@ -48,6 +51,9 @@ func BuildMultipleTestingEvidence(
 			artifact.DatasetFingerprint != protocol.BaseInput.Dataset.Fingerprint ||
 			artifact.PlanFingerprint == "" || len(artifact.Candidates) == 0 {
 			return MultipleTestingEvidence{}, fmt.Errorf("%w: selection artifact does not match protocol dataset", ErrInvalidExperiment)
+		}
+		if containsString(missing, "base_experiment_trials") {
+			return MultipleTestingEvidence{}, fmt.Errorf("%w: base trial family cannot be both present and missing", ErrInvalidExperiment)
 		}
 		candidateCount = len(artifact.Candidates)
 		selectionFingerprint = artifact.Fingerprint
@@ -71,9 +77,8 @@ func BuildMultipleTestingEvidence(
 		if sourceFamilyFingerprints["base_experiment_trials"] != artifact.Fingerprint {
 			return MultipleTestingEvidence{}, fmt.Errorf("%w: source-family fingerprints must include the verified base trial artifact", ErrInvalidExperiment)
 		}
-	} else {
-		missing = append(missing, "base_experiment_trials")
-		sort.Strings(missing)
+	} else if _, exists := sourceFamilyFingerprints["base_experiment_trials"]; exists {
+		return MultipleTestingEvidence{}, fmt.Errorf("%w: base trial fingerprint supplied without a verified selection artifact", ErrInvalidExperiment)
 	}
 
 	if len(sourceFamilyFingerprints) == 0 {
@@ -132,4 +137,13 @@ func BuildMultipleTestingEvidence(
 		SourceFamilyFingerprints: familyFingerprints,
 		MissingSourceFamilies:    missing,
 	}, nil
+}
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
