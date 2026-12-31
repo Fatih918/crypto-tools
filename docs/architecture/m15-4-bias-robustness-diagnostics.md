@@ -17,7 +17,7 @@ The output is a diagnostic report, not a statistical proof of future performance
 
 ## Determinism and trust
 
-The policy is versioned. The report fingerprint covers the policy, immutable run/dataset identity, diagnostic outcomes, counts, and baseline net PnL. Monetary aggregation uses exact rational arithmetic. Stress-run result fingerprints and universe/trial evidence must be verified by the application layer against persisted records before this domain API is called; the pure domain cannot independently prove a fingerprint's repository provenance.
+The policy is versioned. The report requires the integrity-verified M13 result fingerprint and trial-ledger fingerprint, and retains the complete universe, multiple-testing, and stress-scenario evidence in canonical order. Its fingerprint therefore covers source evidence values as well as policy, immutable run/dataset identity, diagnostic outcomes, counts, and baseline net PnL. Monetary aggregation uses exact rational arithmetic. Stress-run result fingerprints and universe/trial evidence must be verified by the application layer against persisted records before this domain API is called; the pure domain cannot independently prove a fingerprint's repository provenance.
 
 ## Fail-closed behavior
 

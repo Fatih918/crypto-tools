@@ -80,7 +80,7 @@ func TestMultipleTestingDiagnosticRejectsWindowLeakageAndMissingTrials(t *testin
 	}
 	manifest := backtest.BacktestRunManifest{Input: backtest.BacktestReproducibilityInput{Range: window(0, 100)}}
 	evidence := MultipleTestingEvidence{
-		TrialsConsidered: 12, SuccessfulTrials: 10, FailedTrials: 2, SelectionMetric: "net_return",
+		TrialsConsidered: 12, SuccessfulTrials: 10, FailedTrials: 2, SelectionMetric: "net_return", TrialLedgerFingerprint: strings.Repeat("a", 64),
 		SelectionWindow: window(0, 40), EvaluationWindow: window(40, 70), FinalTestWindow: window(70, 100), FinalTestUntouched: true,
 	}
 	if got := checkMultipleTesting(manifest, evidence, DefaultBiasRobustnessPolicy()); got.Status != "pass" {
@@ -138,6 +138,21 @@ func TestIncompleteOrFailedDiagnosticsNeverPassPromotionGate(t *testing.T) {
 	if got := checkLookAhead(0, 0, 0); got.Status != "incomplete" {
 		t.Fatalf("zero-trade evidence: %+v", got)
 	}
+}
+
+func TestBiasRobustnessFingerprintBindsSourceEvidence(t *testing.T) {
+	report := BiasRobustnessReport{
+		RunID: "run-1", InputFingerprint: strings.Repeat("a", 64), ResultFingerprint: strings.Repeat("b", 64),
+		UniverseEvidence: UniverseSelectionEvidence{SnapshotFingerprint: strings.Repeat("c", 64)},
+		MultipleTestingEvidence: MultipleTestingEvidence{TrialLedgerFingerprint: strings.Repeat("d", 64)},
+		StressScenarios: []ExecutionStressScenario{{ID:"fees",ResultFingerprint:strings.Repeat("e",64),NetPnL:"8"}},
+	}
+	first, err := fingerprintBiasRobustnessReport(report)
+	if err != nil { t.Fatal(err) }
+	report.StressScenarios[0].NetPnL = "7"
+	second, err := fingerprintBiasRobustnessReport(report)
+	if err != nil { t.Fatal(err) }
+	if first == second { t.Fatal("source stress evidence must contribute to the report fingerprint") }
 }
 
 func TestAmbiguousOHLCMustBeConservative(t *testing.T) {

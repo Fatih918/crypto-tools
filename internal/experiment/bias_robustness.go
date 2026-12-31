@@ -54,6 +54,7 @@ type MultipleTestingEvidence struct {
 	SuccessfulTrials   int                      `json:"successful_trials"`
 	FailedTrials       int                      `json:"failed_trials"`
 	SelectionMetric    string                   `json:"selection_metric"`
+	TrialLedgerFingerprint string                `json:"trial_ledger_fingerprint"`
 	SelectionWindow    backtest.EvaluationRange `json:"selection_window"`
 	EvaluationWindow   backtest.EvaluationRange `json:"evaluation_window"`
 	FinalTestWindow    backtest.EvaluationRange `json:"final_test_window"`
@@ -74,6 +75,7 @@ type ExecutionStressScenario struct {
 
 type BiasRobustnessRequest struct {
 	Manifest        backtest.BacktestRunManifest       `json:"manifest"`
+	ResultFingerprint string                            `json:"result_fingerprint"`
 	Simulation      backtest.PortfolioSimulationResult `json:"simulation"`
 	Universe        UniverseSelectionEvidence          `json:"universe"`
 	MultipleTesting MultipleTestingEvidence            `json:"multiple_testing"`
@@ -91,8 +93,12 @@ type BiasRobustnessReport struct {
 	SchemaVersion            int                   `json:"schema_version"`
 	RunID                    string                `json:"run_id"`
 	InputFingerprint         string                `json:"input_fingerprint"`
+	ResultFingerprint        string                `json:"result_fingerprint"`
 	DatasetFingerprint       string                `json:"dataset_fingerprint"`
 	Policy                   BiasRobustnessPolicy  `json:"policy"`
+	UniverseEvidence         UniverseSelectionEvidence `json:"universe_evidence"`
+	MultipleTestingEvidence  MultipleTestingEvidence `json:"multiple_testing_evidence"`
+	StressScenarios          []ExecutionStressScenario `json:"stress_scenarios"`
 	Checks                   []BiasRobustnessCheck `json:"checks"`
 	TradeCount               int                   `json:"trade_count"`
 	MissingFeatureProvenance int                   `json:"missing_feature_provenance"`
@@ -116,6 +122,9 @@ func BuildBiasRobustnessReport(req BiasRobustnessRequest) (BiasRobustnessReport,
 	if err := req.Manifest.Validate(); err != nil {
 		return BiasRobustnessReport{}, fmt.Errorf("%w: run manifest: %v", ErrInvalidExperiment, err)
 	}
+	if !validSensitivityDigest(req.ResultFingerprint) {
+		return BiasRobustnessReport{}, fmt.Errorf("%w: verified result fingerprint is required", ErrInvalidExperiment)
+	}
 	if req.Manifest.Status != backtest.BacktestRunSucceeded {
 		return BiasRobustnessReport{}, fmt.Errorf("%w: only succeeded runs can be assessed", ErrInvalidExperiment)
 	}
@@ -127,13 +136,16 @@ func BuildBiasRobustnessReport(req BiasRobustnessRequest) (BiasRobustnessReport,
 	}
 	report := BiasRobustnessReport{
 		SchemaVersion: BiasRobustnessSchemaVersion, RunID: req.Manifest.RunID,
-		InputFingerprint: req.Manifest.InputFingerprint, DatasetFingerprint: req.Manifest.Input.Dataset.Fingerprint,
+		InputFingerprint: req.Manifest.InputFingerprint, ResultFingerprint: req.ResultFingerprint,
+		DatasetFingerprint: req.Manifest.Input.Dataset.Fingerprint, UniverseEvidence: req.Universe,
+		MultipleTestingEvidence: req.MultipleTesting, StressScenarios: append([]ExecutionStressScenario(nil), req.StressScenarios...),
 		Policy: req.Policy, TradeCount: len(req.Simulation.Trades),
 		BaselineNetPnL: sumTradeNetPnL(req.Simulation.Trades),
 	}
 	report.LookAheadViolations, report.MissingFeatureProvenance = inspectTradeFeatureAvailability(req.Simulation.Trades)
 	report.OverlappingTradePairs, report.MaximumConcurrentTrades = inspectTradeOverlap(req.Simulation.Trades)
 	report.TrialsConsidered = req.MultipleTesting.TrialsConsidered
+	sort.Slice(report.StressScenarios, func(i, j int) bool { return report.StressScenarios[i].ID < report.StressScenarios[j].ID })
 	for _, scenario := range req.StressScenarios {
 		if scenario.Adverse {
 			report.AdverseScenarioCount++
@@ -245,7 +257,7 @@ func checkUniverse(manifest backtest.BacktestRunManifest, evidence UniverseSelec
 
 func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTestingEvidence, policy BiasRobustnessPolicy) BiasRobustnessCheck {
 	if e.TrialsConsidered < policy.MinimumTrialsConsidered || e.SuccessfulTrials < 0 || e.FailedTrials < 0 ||
-		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" {
+		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" || !validSensitivityDigest(e.TrialLedgerFingerprint) {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "complete trial accounting and selection metric are required"}
 	}
 	if err := e.SelectionWindow.Validate(); err != nil {
