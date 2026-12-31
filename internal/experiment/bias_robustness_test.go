@@ -88,10 +88,10 @@ func TestMultipleTestingDiagnosticRejectsWindowLeakageAndMissingTrials(t *testin
 			"parameter_sensitivity_inventory", "walk_forward_inventory",
 		},
 		SourceFamilyFingerprints: map[string]string{
-			"base_experiment_trials": strings.Repeat("b", 64),
-			"base_trial_attempt_events": strings.Repeat("c", 64),
+			"base_experiment_trials":          strings.Repeat("b", 64),
+			"base_trial_attempt_events":       strings.Repeat("c", 64),
 			"parameter_sensitivity_inventory": strings.Repeat("d", 64),
-			"walk_forward_inventory": strings.Repeat("e", 64),
+			"walk_forward_inventory":          strings.Repeat("e", 64),
 		},
 	}
 	if got := checkMultipleTesting(manifest, evidence, DefaultBiasRobustnessPolicy()); got.Status != "pass" {
@@ -181,7 +181,6 @@ func TestAmbiguousOHLCMustBeConservative(t *testing.T) {
 	}
 }
 
- 
 func TestLegacyBiasRobustnessV2FingerprintRemainsStable(t *testing.T) {
 	report := BiasRobustnessReport{
 		SchemaVersion: 2, RunID: "run-legacy", InputFingerprint: strings.Repeat("a", 64),
