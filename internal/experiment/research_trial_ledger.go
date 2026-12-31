@@ -32,13 +32,13 @@ var requiredResearchTrialFamilies = []ResearchTrialFamily{
 type ResearchTrialOutcome string
 
 const (
-	ResearchTrialAccepted      ResearchTrialOutcome = "accepted"
-	ResearchTrialStarted       ResearchTrialOutcome = "started"
-	ResearchTrialRetryScheduledResearchTrialOutcome = "retry_scheduled"
-	ResearchTrialSucceeded     ResearchTrialOutcome = "succeeded"
-	ResearchTrialFailed        ResearchTrialOutcome = "failed"
-	ResearchTrialRejected      ResearchTrialOutcome = "rejected"
-	ResearchTrialCancelled     ResearchTrialOutcome = "cancelled"
+	ResearchTrialAccepted       ResearchTrialOutcome = "accepted"
+	ResearchTrialStarted        ResearchTrialOutcome = "started"
+	ResearchTrialRetryScheduled ResearchTrialOutcome = "retry_scheduled"
+	ResearchTrialSucceeded      ResearchTrialOutcome = "succeeded"
+	ResearchTrialFailed         ResearchTrialOutcome = "failed"
+	ResearchTrialRejected       ResearchTrialOutcome = "rejected"
+	ResearchTrialCancelled      ResearchTrialOutcome = "cancelled"
 )
 
 type ResearchTrialAttempt struct {
