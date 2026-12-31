@@ -536,6 +536,55 @@ func (r *ExperimentValidationRepository) GetRunBinding(ctx context.Context, expe
 	return binding, nil
 }
 
+// GetFinalTestRunBinding resolves only the protocol-declared final-test execution.
+// The binding is accepted only when its queue job has a persisted accepted attempt.
+func (r *ExperimentValidationRepository) GetFinalTestRunBinding(
+	ctx context.Context, experimentID, protocolFingerprint string,
+) (string, string, error) {
+	protocol, err := r.GetProtocol(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return "", "", err
+	}
+	expected, err := experiment.BuildValidationEvaluationManifest(
+		protocol, experiment.ValidationRoleFinalTest, protocol.FinalTest.ID,
+	)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: derive final-test manifest: %v", ErrInvalidValidationRecord, err)
+	}
+	manifest, err := r.GetManifest(ctx, experimentID, expected.EvaluationID)
+	if err != nil {
+		return "", "", err
+	}
+	if manifest.Role != experiment.ValidationRoleFinalTest ||
+		manifest.ProtocolFingerprint != protocolFingerprint ||
+		manifest.Fingerprint != expected.Fingerprint {
+		return "", "", fmt.Errorf("%w: persisted manifest is not the declared final-test source", ErrInvalidValidationRecord)
+	}
+	binding, err := r.GetRunBinding(ctx, experimentID, manifest.EvaluationID)
+	if err != nil {
+		return "", "", err
+	}
+	if binding.EvaluationRole != string(experiment.ValidationRoleFinalTest) ||
+		binding.InputFingerprint != manifest.InputFingerprint {
+		return "", "", fmt.Errorf("%w: final-test run binding differs from persisted manifest", ErrInvalidValidationRecord)
+	}
+	attempts, err := r.ListAttempts(ctx, experimentID, manifest.EvaluationID)
+	if err != nil {
+		return "", "", err
+	}
+	accepted := false
+	for _, attempt := range attempts {
+		if attempt.Outcome == experiment.ValidationAttemptAccepted && attempt.JobID == binding.JobID {
+			accepted = true
+			break
+		}
+	}
+	if !accepted {
+		return "", "", fmt.Errorf("%w: final-test binding has no matching accepted queue attempt", ErrInvalidValidationRecord)
+	}
+	return binding.RunID, binding.InputFingerprint, nil
+}
+
 func (r *ExperimentValidationRepository) validateStoreIdentity(experimentID string, createdAt time.Time) error {
 	if r == nil || r.db == nil {
 		return errors.New("validation repository is not initialized")
