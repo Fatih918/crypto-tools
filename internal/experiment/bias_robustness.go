@@ -232,7 +232,9 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 	if err := e.EvaluationWindow.Validate(); err != nil { return BiasRobustnessCheck{"data_snooping", "incomplete", "evaluation window is invalid"} }
 	if err := e.FinalTestWindow.Validate(); err != nil { return BiasRobustnessCheck{"data_snooping", "incomplete", "final-test window is invalid"} }
 	source := manifest.Input.Range
-	if e.SelectionWindow.Start.Before(source.Start) || e.SelectionWindow.End.After(source.End) ||\n\t\te.EvaluationWindow.Start.Before(source.Start) || e.EvaluationWindow.End.After(source.End) ||\n\t\te.FinalTestWindow.Start.Before(source.Start) || e.FinalTestWindow.End.After(source.End) ||
+	if e.SelectionWindow.Start.Before(source.Start) || e.SelectionWindow.End.After(source.End) ||
+		e.EvaluationWindow.Start.Before(source.Start) || e.EvaluationWindow.End.After(source.End) ||
+		e.FinalTestWindow.Start.Before(source.Start) || e.FinalTestWindow.End.After(source.End) ||
 		e.SelectionWindow.End.After(e.EvaluationWindow.Start) || e.EvaluationWindow.End.After(e.FinalTestWindow.Start) || !e.FinalTestUntouched {
 		return BiasRobustnessCheck{"data_snooping", "fail", "selection, evaluation, and untouched final-test windows are not strictly isolated"}
 	}
