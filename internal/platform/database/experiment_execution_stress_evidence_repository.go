@@ -16,7 +16,7 @@ import (
 var (
 	ErrExecutionStressEvidenceNotFound = errors.New("execution stress evidence not found")
 	ErrExecutionStressEvidenceConflict = errors.New("execution stress evidence conflicts with immutable artifact")
-	ErrInvalidExecutionStressEvidence = errors.New("invalid execution stress evidence")
+	ErrInvalidExecutionStressEvidence  = errors.New("invalid execution stress evidence")
 )
 
 type ExperimentExecutionStressEvidenceRepository struct{ db experimentDB }
