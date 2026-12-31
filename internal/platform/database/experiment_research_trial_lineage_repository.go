@@ -55,12 +55,16 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	if err != nil || baseFingerprint != protocol.BaseInputFingerprint {
 		return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: protocol base input differs from immutable experiment plan", ErrInvalidValidationRecord)
 	}
-	selection, err := r.selections.GetForPlan(ctx, experimentID, plan.Fingerprint)
-	if err != nil {
-		return experiment.MultipleTestingEvidence{}, fmt.Errorf("resolve unique integrity-verified base selection artifact: %w", err)
+	selection, selectionErr := r.selections.GetForPlan(ctx, experimentID, plan.Fingerprint)
+	if selectionErr != nil && !errors.Is(selectionErr, ErrSelectionArtifactNotFound) {
+		return experiment.MultipleTestingEvidence{}, fmt.Errorf("resolve unique integrity-verified base selection artifact: %w", selectionErr)
 	}
-	if selection.DatasetFingerprint != protocol.BaseInput.Dataset.Fingerprint {
-		return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: selection artifact dataset differs from validation protocol", ErrInvalidValidationRecord)
+	var selectionPtr *experiment.SelectionArtifact
+	if selectionErr == nil {
+		if selection.DatasetFingerprint != protocol.BaseInput.Dataset.Fingerprint {
+			return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: selection artifact dataset differs from validation protocol", ErrInvalidValidationRecord)
+		}
+		selectionPtr = &selection
 	}
 
 	queryDB, ok := r.db.(interface {
@@ -138,18 +142,22 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		return experiment.MultipleTestingEvidence{}, err
 	}
 	sourceFingerprints := map[string]string{
-		"base_experiment_trials": selection.Fingerprint,
 		"parameter_sensitivity_inventory": sensitivityDigest,
 		"walk_forward_inventory": walkDigest,
 	}
 	missing := []string{"parameter_interactions"}
+	if selectionPtr == nil {
+		missing = append(missing, "base_experiment_trials")
+	} else {
+		sourceFingerprints["base_experiment_trials"] = selectionPtr.Fingerprint
+	}
 	if len(sensitivitySources) > 0 {
 		missing = append(missing, "parameter_sensitivity")
 	}
 	if len(walkSources) > 0 {
 		missing = append(missing, "walk_forward")
 	}
-	evidence, err := experiment.BuildMultipleTestingEvidence(experimentID, protocol, selection, missing, sourceFingerprints)
+	evidence, err := experiment.BuildMultipleTestingEvidence(experimentID, protocol, selectionPtr, missing, sourceFingerprints)
 	if err != nil {
 		return experiment.MultipleTestingEvidence{}, fmt.Errorf("build source-bound multiple-testing evidence: %w", err)
 	}
