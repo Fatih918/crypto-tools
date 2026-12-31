@@ -93,7 +93,6 @@ func TestMarketRegimePolicyRejectsOverlappingBands(t *testing.T) {
 	}
 }
 
-
 func TestBuildMarketRegimeSerializesRepeatingDerivedDecimals(t *testing.T) {
 	dataset, evaluatedAt, observations, policy := marketRegimeFixture()
 	first, err := BuildMarketRegime(dataset, evaluatedAt, observations, policy)
