@@ -219,7 +219,8 @@ func artifactPartitionRange(split experiment.LeakageSafeSplit, partition experim
 		}
 	}
 	return backtest.EvaluationRange{}
- 
+}
+
 // GetForPlan resolves the sole immutable M14 selection artifact for an
 // experiment plan. Multiple artifacts are ambiguous for research-wide trial
 // accounting and therefore fail closed.
