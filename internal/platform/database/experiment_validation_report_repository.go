@@ -20,7 +20,7 @@ var (
 )
 
 type ExperimentValidationReportRepository struct {
-	db experimentDB
+	db            experimentDB
 	uncertainties *ExperimentValidationUncertaintyRepository
 }
 
