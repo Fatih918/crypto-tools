@@ -19,10 +19,12 @@ var (
 	ErrInvalidExecutionStressEvidence = errors.New("invalid execution stress evidence")
 )
 
-type ExperimentExecutionStressEvidenceRepository struct { db experimentDB }
+type ExperimentExecutionStressEvidenceRepository struct{ db experimentDB }
 
 func NewExperimentExecutionStressEvidenceRepository(db experimentDB) (*ExperimentExecutionStressEvidenceRepository, error) {
-	if db == nil { return nil, errors.New("PostgreSQL database is required") }
+	if db == nil {
+		return nil, errors.New("PostgreSQL database is required")
+	}
 	return &ExperimentExecutionStressEvidenceRepository{db: db}, nil
 }
 
@@ -37,19 +39,27 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 		return false, fmt.Errorf("%w: %v", ErrInvalidExecutionStressEvidence, err)
 	}
 	payload, err := json.Marshal(artifact)
-	if err != nil { return false, fmt.Errorf("encode execution stress evidence: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("encode execution stress evidence: %w", err)
+	}
 	tx, err := r.db.Begin(ctx)
-	if err != nil { return false, fmt.Errorf("begin execution stress evidence store: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("begin execution stress evidence store: %w", err)
+	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	canonical, err := canonicalValidationJSON(ctx, tx, payload)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	digest := validationDigest(canonical)
 	tag, err := tx.Exec(ctx, `INSERT INTO cip.experiment_execution_stress_evidence
 		(experiment_id,plan_fingerprint,baseline_run_id,artifact_schema_version,artifact_fingerprint,artifact_payload,artifact_sha256,created_at)
 		VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8) ON CONFLICT DO NOTHING`,
 		artifact.ExperimentID, artifact.Plan.Fingerprint, artifact.Plan.BaselineRunID,
 		artifact.SchemaVersion, artifact.Fingerprint, canonical, digest, createdAt)
-	if err != nil { return false, fmt.Errorf("insert immutable execution stress evidence: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("insert immutable execution stress evidence: %w", err)
+	}
 	if tag.RowsAffected() == 1 {
 		for ordinal, scenario := range artifact.Scenarios {
 			if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_execution_stress_evidence_scenarios
@@ -58,7 +68,9 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 				return false, fmt.Errorf("insert normalized stress scenario %s: %w", scenario.ID, err)
 			}
 		}
-		if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit execution stress evidence: %w", err) }
+		if err := tx.Commit(ctx); err != nil {
+			return false, fmt.Errorf("commit execution stress evidence: %w", err)
+		}
 		return true, nil
 	}
 	var existing, existingDigest, fingerprint string
@@ -66,13 +78,19 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 	err = tx.QueryRow(ctx, `SELECT artifact_payload::text,artifact_sha256,artifact_fingerprint,artifact_schema_version
 		FROM cip.experiment_execution_stress_evidence WHERE experiment_id=$1 AND plan_fingerprint=$2 FOR SHARE`,
 		artifact.ExperimentID, artifact.Plan.Fingerprint).Scan(&existing, &existingDigest, &fingerprint, &schema)
-	if errors.Is(err, pgx.ErrNoRows) { return false, ErrExecutionStressEvidenceConflict }
-	if err != nil { return false, fmt.Errorf("read existing stress evidence: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrExecutionStressEvidenceConflict
+	}
+	if err != nil {
+		return false, fmt.Errorf("read existing stress evidence: %w", err)
+	}
 	if validationDigest(existing) != existingDigest || existingDigest != digest || existing != canonical ||
 		fingerprint != artifact.Fingerprint || schema != artifact.SchemaVersion {
 		return false, ErrExecutionStressEvidenceConflict
 	}
-	if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit stress evidence replay: %w", err) }
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit stress evidence replay: %w", err)
+	}
 	verified, err := r.Get(ctx, artifact.ExperimentID, artifact.Plan.Fingerprint)
 	if err != nil || !reflect.DeepEqual(verified, artifact) {
 		return false, ErrExecutionStressEvidenceConflict
@@ -92,21 +110,31 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 	err := r.db.QueryRow(ctx, `SELECT artifact_payload::text,artifact_sha256,baseline_run_id,artifact_fingerprint,artifact_schema_version
 		FROM cip.experiment_execution_stress_evidence WHERE experiment_id=$1 AND plan_fingerprint=$2`,
 		experimentID, planFingerprint).Scan(&payload, &digest, &baselineRunID, &fingerprint, &schema)
-	if errors.Is(err, pgx.ErrNoRows) { return experiment.ExecutionStressEvidenceArtifact{}, ErrExecutionStressEvidenceNotFound }
-	if err != nil { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read execution stress evidence: %w", err) }
-	if validationDigest(payload) != digest { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: JSONB digest mismatch", ErrInvalidExecutionStressEvidence) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return experiment.ExecutionStressEvidenceArtifact{}, ErrExecutionStressEvidenceNotFound
+	}
+	if err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read execution stress evidence: %w", err)
+	}
+	if validationDigest(payload) != digest {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: JSONB digest mismatch", ErrInvalidExecutionStressEvidence)
+	}
 	var artifact experiment.ExecutionStressEvidenceArtifact
 	if err := strictJSON([]byte(payload), &artifact); err != nil {
 		return artifact, fmt.Errorf("%w: decode payload: %v", ErrInvalidExecutionStressEvidence, err)
 	}
-	if err := artifact.Validate(); err != nil { return artifact, fmt.Errorf("%w: %v", ErrInvalidExecutionStressEvidence, err) }
+	if err := artifact.Validate(); err != nil {
+		return artifact, fmt.Errorf("%w: %v", ErrInvalidExecutionStressEvidence, err)
+	}
 	if artifact.ExperimentID != experimentID || artifact.Plan.Fingerprint != planFingerprint ||
 		artifact.Plan.BaselineRunID != baselineRunID || artifact.Fingerprint != fingerprint || artifact.SchemaVersion != schema {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized columns differ from payload", ErrInvalidExecutionStressEvidence)
 	}
 	rows, err := r.db.Query(ctx, `SELECT ordinal,scenario_id,run_id FROM cip.experiment_execution_stress_evidence_scenarios
 		WHERE experiment_id=$1 AND plan_fingerprint=$2 ORDER BY ordinal`, experimentID, planFingerprint)
-	if err != nil { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read normalized stress scenarios: %w", err) }
+	if err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read normalized stress scenarios: %w", err)
+	}
 	defer rows.Close()
 	ordinal := 0
 	for rows.Next() {
@@ -121,7 +149,9 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 		}
 		ordinal++
 	}
-	if err := rows.Err(); err != nil { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("iterate normalized stress scenarios: %w", err) }
+	if err := rows.Err(); err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("iterate normalized stress scenarios: %w", err)
+	}
 	if ordinal != len(artifact.Scenarios) {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized scenario row count differs from payload", ErrInvalidExecutionStressEvidence)
 	}
