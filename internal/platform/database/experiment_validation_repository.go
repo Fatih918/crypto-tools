@@ -469,6 +469,8 @@ func (r *ExperimentValidationRepository) ListAttempts(ctx context.Context, exper
 type ValidationEvaluationRunBinding struct {
 	RunID            string
 	InputFingerprint string
+	JobID            string
+	EvaluationRole   string
 }
 
 // ListManifests enumerates all manifests for one persisted protocol and
@@ -521,14 +523,14 @@ func (r *ExperimentValidationRepository) GetRunBinding(ctx context.Context, expe
 		return ValidationEvaluationRunBinding{}, ErrInvalidValidationRecord
 	}
 	var binding ValidationEvaluationRunBinding
-	err := r.db.QueryRow(ctx, `SELECT run_id,input_fingerprint FROM cip.experiment_validation_evaluation_runs WHERE experiment_id=$1 AND evaluation_id=$2`, experimentID, evaluationID).Scan(&binding.RunID, &binding.InputFingerprint)
+	err := r.db.QueryRow(ctx, `SELECT run_id,input_fingerprint,job_id::text,evaluation_role FROM cip.experiment_validation_evaluation_runs WHERE experiment_id=$1 AND evaluation_id=$2`, experimentID, evaluationID).Scan(&binding.RunID, &binding.InputFingerprint, &binding.JobID, &binding.EvaluationRole)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ValidationEvaluationRunBinding{}, ErrValidationEvaluationRunNotFound
 	}
 	if err != nil {
 		return ValidationEvaluationRunBinding{}, fmt.Errorf("read validation evaluation run binding: %w", err)
 	}
-	if binding.RunID == "" || !isLowercaseSHA256(binding.InputFingerprint) {
+	if binding.RunID == "" || binding.JobID == "" || binding.EvaluationRole == "" || !isLowercaseSHA256(binding.InputFingerprint) {
 		return ValidationEvaluationRunBinding{}, fmt.Errorf("%w: invalid run binding columns", ErrInvalidValidationRecord)
 	}
 	return binding, nil
