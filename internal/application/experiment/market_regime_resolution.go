@@ -61,6 +61,11 @@ type marketRegimeDatasetCandle struct {
 	SourcePayloadHash string `json:"source_payload_hash"`
 }
 
+func isUTCInstant(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
+}
+
 // ResolveMarketRegime loads a complete provider-scoped window of final,
 // quality-approved persisted candles, fingerprints the selected data, and
 // delegates classification to the pure domain builder.
@@ -78,9 +83,14 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime resolution exceeds %d bars", ErrInvalidExperiment, MaxMarketRegimeResolutionBars)
 	}
 	if request.From.IsZero() || request.To.IsZero() || request.EvaluatedAt.IsZero() ||
-		request.From.Location() != time.UTC || request.To.Location() != time.UTC || request.EvaluatedAt.Location() != time.UTC ||
-		!request.To.After(request.From) || request.To.Sub(request.From) != time.Duration(request.Policy.LookbackBars)*time.Duration(request.Policy.BarIntervalSeconds)*time.Second {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must be UTC and exactly match the policy lookback", ErrInvalidExperiment)
+		!isUTCInstant(request.From) || !isUTCInstant(request.To) || !isUTCInstant(request.EvaluatedAt) ||
+		!request.To.After(request.From) {
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution timestamps must be UTC and form a valid window", ErrInvalidExperiment)
+	}
+	maxIntervalSeconds := int64((time.Duration(1<<63-1) / time.Second) / time.Duration(request.Policy.LookbackBars))
+	if request.Policy.BarIntervalSeconds > maxIntervalSeconds ||
+		request.To.Sub(request.From) != time.Duration(request.Policy.LookbackBars)*time.Duration(request.Policy.BarIntervalSeconds)*time.Second {
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must exactly match the policy lookback within duration bounds", ErrInvalidExperiment)
 	}
 	interval := time.Duration(request.Policy.BarIntervalSeconds) * time.Second
 	if request.From.Unix()%request.Policy.BarIntervalSeconds != 0 || request.To.Unix()%request.Policy.BarIntervalSeconds != 0 {
