@@ -11,16 +11,16 @@ const ExecutionStressEvidenceSchemaVersion = 1
 // ExecutionStressEvidenceArtifact binds the canonical selection plan to
 // baseline and stress evidence derived from immutable M13 records.
 type ExecutionStressEvidenceArtifact struct {
-	SchemaVersion             int                       `json:"schema_version"`
-	ExperimentID              string                    `json:"experiment_id"`
-	Plan                      ExecutionStressPlan       `json:"plan"`
-	BaselineInputFingerprint  string                    `json:"baseline_input_fingerprint"`
-	BaselineResultFingerprint string                    `json:"baseline_result_fingerprint"`
-	BaselineNonCostInputFingerprint string               `json:"baseline_non_cost_input_fingerprint"`
-	BaselineCostPolicyFingerprint string                 `json:"baseline_cost_policy_fingerprint"`
-	BaselineNetPnL            string                    `json:"baseline_net_pnl"`
-	Scenarios                 []ExecutionStressScenario `json:"scenarios"`
-	Fingerprint               string                    `json:"fingerprint"`
+	SchemaVersion                   int                       `json:"schema_version"`
+	ExperimentID                    string                    `json:"experiment_id"`
+	Plan                            ExecutionStressPlan       `json:"plan"`
+	BaselineInputFingerprint        string                    `json:"baseline_input_fingerprint"`
+	BaselineResultFingerprint       string                    `json:"baseline_result_fingerprint"`
+	BaselineNonCostInputFingerprint string                    `json:"baseline_non_cost_input_fingerprint"`
+	BaselineCostPolicyFingerprint   string                    `json:"baseline_cost_policy_fingerprint"`
+	BaselineNetPnL                  string                    `json:"baseline_net_pnl"`
+	Scenarios                       []ExecutionStressScenario `json:"scenarios"`
+	Fingerprint                     string                    `json:"fingerprint"`
 }
 
 func BuildExecutionStressEvidenceArtifact(
