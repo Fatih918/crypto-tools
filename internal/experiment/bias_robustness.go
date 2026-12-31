@@ -274,8 +274,25 @@ func checkMultipleTesting(manifest backtest.BacktestRunManifest, e MultipleTesti
 		e.SuccessfulTrials+e.FailedTrials != e.TrialsConsidered || strings.TrimSpace(e.SelectionMetric) == "" || !validSensitivityDigest(e.TrialLedgerFingerprint) {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "complete trial accounting and selection metric are required"}
 	}
+	requiredFamilies := []string{
+		"base_experiment_trials",
+		"base_trial_attempt_events",
+		"parameter_sensitivity_inventory",
+		"walk_forward_inventory",
+	}
 	if len(e.SourceFamilies) == 0 || len(e.SourceFamilyFingerprints) != len(e.SourceFamilies) || len(e.MissingSourceFamilies) > 0 {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "one or more research candidate families have no authoritative persisted lineage"}
+	}
+	for _, family := range requiredFamilies {
+		fingerprint, ok := e.SourceFamilyFingerprints[family]
+		if !ok || !validSensitivityDigest(fingerprint) {
+			return BiasRobustnessCheck{"data_snooping", "incomplete", "required research trial source-family fingerprint is missing or invalid"}
+		}
+	}
+	for _, family := range e.SourceFamilies {
+		if _, ok := e.SourceFamilyFingerprints[family]; !ok {
+			return BiasRobustnessCheck{"data_snooping", "incomplete", "source-family names do not match the fingerprint inventory"}
+		}
 	}
 	if err := e.SelectionWindow.Validate(); err != nil {
 		return BiasRobustnessCheck{"data_snooping", "incomplete", "selection window is invalid"}
