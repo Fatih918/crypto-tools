@@ -46,7 +46,9 @@ func TestBuildResearchTrialLedgerDeterministicAndCountsTerminalCandidates(t *tes
 	if !first.Complete || first.TrialsConsidered != 2 || first.SuccessfulTrials != 2 || first.FailedTrials != 0 || first.UnresolvedTrials != 0 {
 		t.Fatalf("unexpected ledger counts: %+v", first)
 	}
-	if err := ValidateResearchTrialLedger(first); err != nil { t.Fatal(err) }
+	if err := ValidateResearchTrialLedger(first); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestBuildResearchTrialLedgerRequiresEveryFamilyAndVerifiedCoverage(t *testing.T) {
