@@ -21,9 +21,9 @@ func (s executionStressRunStub) Get(_ context.Context, id string) (backtest.Back
 }
 
 type executionStressResultValue struct {
-	simulation backtest.PortfolioSimulationResult
+	simulation  backtest.PortfolioSimulationResult
 	fingerprint string
-	err error
+	err         error
 }
 
 type executionStressResultStub map[string]executionStressResultValue
@@ -79,8 +79,8 @@ func TestExecutionStressEvidenceResolverDerivesOnlyVerifiedAdverseRuns(t *testin
 	}
 	results := executionStressResultStub{
 		baseline.RunID: {simulation: stressSimulation(baseline), fingerprint: strings.Repeat("a", 64)},
-		stressA.RunID: {simulation: stressSimulation(stressA), fingerprint: strings.Repeat("b", 64)},
-		stressB.RunID: {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
+		stressA.RunID:  {simulation: stressSimulation(stressA), fingerprint: strings.Repeat("b", 64)},
+		stressB.RunID:  {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
 	}
 	resolver, err := NewExecutionStressEvidenceResolver(runs, results)
 	if err != nil {
