@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	"github.com/Fatih918/crypto-tools/internal/experiment"
@@ -215,7 +216,7 @@ type sensitivityDispatchAttemptEvidence struct {
 	Outcome    string `json:"outcome"`
 	JobID      string `json:"job_id,omitempty"`
 	ErrorCode  string `json:"error_code,omitempty"`
-	OccurredAt string `json:"occurred_at"`
+	OccurredAt time.Time `json:"occurred_at"`
 	jobID      string
 	outcome    string
 }
@@ -233,8 +234,8 @@ func readSensitivityDispatchAttempts(ctx context.Context, db interface {
 	out := make([]sensitivityDispatchAttemptEvidence, 0)
 	for rows.Next() {
 		var item sensitivityDispatchAttemptEvidence
-		var occurredAt, payload, digest string
-		if err := rows.Scan(&item.Number, &item.Outcome, &item.JobID, &item.ErrorCode, &occurredAt, &payload, &digest); err != nil {
+		var payload, digest string
+		if err := rows.Scan(&item.Number, &item.Outcome, &item.JobID, &item.ErrorCode, &item.OccurredAt, &payload, &digest); err != nil {
 			return nil, err
 		}
 		if item.Number != len(out)+1 || (item.Outcome != "accepted" && item.Outcome != "failed") {
@@ -254,7 +255,7 @@ func readSensitivityDispatchAttempts(ctx context.Context, db interface {
 			return nil, fmt.Errorf("%w: dispatch attempt job/error binding is invalid", ErrInvalidSensitivityRecord)
 		}
 		item.jobID, item.outcome = item.JobID, item.Outcome
-		item.OccurredAt = occurredAt
+		item.OccurredAt = item.OccurredAt.UTC()
 		out = append(out, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -271,7 +272,7 @@ type sensitivityExecutionEventEvidence struct {
 	QueueAttempt int    `json:"queue_attempt"`
 	EventType    string `json:"event_type"`
 	ErrorCode    string `json:"error_code,omitempty"`
-	OccurredAt   string `json:"occurred_at"`
+	OccurredAt   time.Time `json:"occurred_at"`
 }
 
 func readSensitivityExecutionEvents(ctx context.Context, db interface {
@@ -287,15 +288,14 @@ func readSensitivityExecutionEvents(ctx context.Context, db interface {
 	out := make([]sensitivityExecutionEventEvidence, 0)
 	for rows.Next() {
 		var item sensitivityExecutionEventEvidence
-		var occurredAt string
-		if err := rows.Scan(&item.EventID, &item.ExecutionID, &item.JobID, &item.RunID, &item.QueueAttempt, &item.EventType, &item.ErrorCode, &occurredAt); err != nil {
+		if err := rows.Scan(&item.EventID, &item.ExecutionID, &item.JobID, &item.RunID, &item.QueueAttempt, &item.EventType, &item.ErrorCode, &item.OccurredAt); err != nil {
 			return nil, err
 		}
 		if item.EventID <= 0 || item.ExecutionID != executionID || item.JobID == "" || item.RunID == "" || item.QueueAttempt < 1 ||
 			(item.EventType != "started" && item.EventType != "retry_scheduled" && item.EventType != "succeeded" && item.EventType != "failed" && item.EventType != "cancelled") {
 			return nil, fmt.Errorf("%w: invalid execution event", ErrInvalidSensitivityRecord)
 		}
-		item.OccurredAt = occurredAt
+		item.OccurredAt = item.OccurredAt.UTC()
 		out = append(out, item)
 	}
 	if err := rows.Err(); err != nil {
