@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-const ResearchTrialLedgerSchemaVersion = 1
-
 // BuildMultipleTestingEvidence derives the base candidate family from the
 // integrity-verified M14 selection artifact. Families without durable,
 // authoritative sources remain explicitly missing.
