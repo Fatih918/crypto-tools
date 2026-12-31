@@ -21,7 +21,7 @@ func TestBuildMultipleTestingEvidenceBindsPersistedSelectionAndMissingFamilies(t
 			{TrialID: "trial-3", Status: TrialCancelled},
 		},
 	}
-	evidence, err := BuildMultipleTestingEvidence("experiment-1", protocol, artifact,
+	evidence, err := BuildMultipleTestingEvidence("experiment-1", protocol, &artifact,
 		[]string{"parameter_interactions"},
 		map[string]string{
 			"base_experiment_trials": selectionFingerprint,
@@ -59,11 +59,11 @@ func TestBuildMultipleTestingEvidenceRejectsUnknownOrDuplicateFamilies(t *testin
 	}
 	sources := map[string]string{"base_experiment_trials": strings.Repeat("a", 64)}
 	for _, missing := range [][]string{{"unknown-family"}, {"parameter_interactions", "parameter_interactions"}} {
-		if _, err := BuildMultipleTestingEvidence("experiment-1", protocol, artifact, missing, sources); err == nil {
+		if _, err := BuildMultipleTestingEvidence("experiment-1", protocol, &artifact, missing, sources); err == nil {
 			t.Fatalf("BuildMultipleTestingEvidence() accepted invalid missing families %v", missing)
 		}
 	}
-	if _, err := BuildMultipleTestingEvidence("experiment-1", protocol, artifact, nil,
+	if _, err := BuildMultipleTestingEvidence("experiment-1", protocol, &artifact, nil,
 		map[string]string{"base_experiment_trials": "not-a-digest"}); err == nil {
 		t.Fatal("BuildMultipleTestingEvidence() accepted an invalid source-family fingerprint")
 	}
