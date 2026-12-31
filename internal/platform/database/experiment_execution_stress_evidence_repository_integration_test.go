@@ -19,7 +19,7 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	pool, err := Open(ctx, PoolConfig{URL: databaseURL, MaxConns: 6, MinConns: 0, HealthTimeout: 5*time.Second})
+	pool, err := Open(ctx, PoolConfig{URL: databaseURL, MaxConns: 6, MinConns: 0, HealthTimeout: 5 * time.Second})
 	if err != nil {
 		t.Fatalf("open integration database: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 			NetPnL: []string{"-12", "-20"}[i], Adverse: true, AmbiguousOHLCRule: "stop_first",
 		})
 	}
-	artifact, err := experiment.BuildExecutionStressEvidenceArtifact(experimentID, stressPlan, strings.Repeat("8",64), strings.Repeat("9",64), "100", scenarios)
+	artifact, err := experiment.BuildExecutionStressEvidenceArtifact(experimentID, stressPlan, strings.Repeat("8", 64), strings.Repeat("9", 64), "100", scenarios)
 	if err != nil {
 		t.Fatalf("build artifact: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 	if loaded.Fingerprint != artifact.Fingerprint || len(loaded.Scenarios) != 2 {
 		t.Fatalf("loaded artifact differs: %+v", loaded)
 	}
-	if _, err := repository.Get(ctx, experimentID, strings.Repeat("a",64)); !errors.Is(err, ErrExecutionStressEvidenceNotFound) {
+	if _, err := repository.Get(ctx, experimentID, strings.Repeat("a", 64)); !errors.Is(err, ErrExecutionStressEvidenceNotFound) {
 		t.Fatalf("missing artifact error=%v", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_execution_stress_evidence SET created_at=$1
