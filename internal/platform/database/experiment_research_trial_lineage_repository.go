@@ -129,19 +129,10 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	}
 	if selectionPtr != nil {
 		for _, candidate := range selectionPtr.Candidates {
-			var terminalStatus experiment.TrialTerminalStatus
-			switch lastEventTypeByTrial[candidate.TrialID] {
-			case "succeeded":
-				terminalStatus = experiment.TrialSucceeded
-			case "failed", "rejected":
-				terminalStatus = experiment.TrialFailed
-			case "cancelled":
-				terminalStatus = experiment.TrialCancelled
-			default:
+			lastEventType := lastEventTypeByTrial[candidate.TrialID]
+			if lastEventType != "succeeded" && lastEventType != "failed" &&
+				lastEventType != "rejected" && lastEventType != "cancelled" {
 				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no terminal lifecycle event", ErrInvalidExperimentRecord, candidate.TrialID)
-			}
-			if terminalStatus != candidate.Status {
-				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s selection status differs from lifecycle terminal event", ErrInvalidExperimentRecord, candidate.TrialID)
 			}
 		}
 	}
