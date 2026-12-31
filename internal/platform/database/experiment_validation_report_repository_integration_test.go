@@ -23,9 +23,9 @@ func validationReportPersistenceFixture(t *testing.T, experimentID string, paren
 		window("validation", start.Add(14*24*time.Hour), start.Add(31*24*time.Hour)),
 		[]experiment.WalkForwardEvaluationWindow{{
 			ID: "wf-01",
-			TrainingRange: backtest.EvaluationRange{Start: start.Add(31*24*time.Hour), End: start.Add(36*24*time.Hour)},
-			ValidationRange: backtest.EvaluationRange{Start: start.Add(36*24*time.Hour), End: start.Add(39*24*time.Hour)},
-			TestRange: backtest.EvaluationRange{Start: start.Add(39*24*time.Hour), End: start.Add(44*24*time.Hour)},
+			TrainingRange:   backtest.EvaluationRange{Start: start.Add(31 * 24 * time.Hour), End: start.Add(36 * 24 * time.Hour)},
+			ValidationRange: backtest.EvaluationRange{Start: start.Add(36 * 24 * time.Hour), End: start.Add(39 * 24 * time.Hour)},
+			TestRange:       backtest.EvaluationRange{Start: start.Add(39 * 24 * time.Hour), End: start.Add(44 * 24 * time.Hour)},
 		}},
 		window("final_test", start.Add(44*24*time.Hour), end),
 	)
