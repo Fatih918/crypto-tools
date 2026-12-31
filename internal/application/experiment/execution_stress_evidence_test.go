@@ -114,11 +114,11 @@ func TestExecutionStressEvidenceResolverRejectsNonAdverseOrChangedInputs(t *test
 		t.Fatal(err)
 	}
 
-	lessAdverse := stressManifest(t, "less-adverse", "0.001", 0, 0)
+	lessAdverse := stressManifest(t, "unchanged-costs", "0", 0, 0)
 	runs[lessAdverse.RunID] = lessAdverse
 	results[lessAdverse.RunID] = executionStressResultValue{simulation: stressSimulation(lessAdverse), fingerprint: strings.Repeat("d", 64)}
 	if _, _, err := resolver.Resolve(context.Background(), baseline.RunID, []string{lessAdverse.RunID, stressB.RunID}); !errors.Is(err, ErrInvalidExecutionStressSources) {
-		t.Fatalf("less-adverse costs error=%v", err)
+		t.Fatalf("unchanged costs error=%v", err)
 	}
 
 	changed := stressManifest(t, "changed-inputs", "0.003", 30, 30)
