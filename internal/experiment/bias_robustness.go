@@ -38,7 +38,7 @@ func (p BiasRobustnessPolicy) Validate() error {
 
 type UniverseSelectionEvidence struct {
 	PolicyID                  string    `json:"policy_id"`
-	DatasetFingerprint         string    `json:"dataset_fingerprint"`
+	DatasetFingerprint        string    `json:"dataset_fingerprint"`
 	SnapshotFingerprint       string    `json:"snapshot_fingerprint"`
 	SnapshotAt                time.Time `json:"snapshot_at"`
 	EligibleInstrumentCount   int       `json:"eligible_instrument_count"`
@@ -51,15 +51,15 @@ type UniverseSelectionEvidence struct {
 }
 
 type MultipleTestingEvidence struct {
-	TrialsConsidered   int                      `json:"trials_considered"`
-	SuccessfulTrials   int                      `json:"successful_trials"`
-	FailedTrials       int                      `json:"failed_trials"`
-	SelectionMetric    string                   `json:"selection_metric"`
-	TrialLedgerFingerprint string                `json:"trial_ledger_fingerprint"`
-	SelectionWindow    backtest.EvaluationRange `json:"selection_window"`
-	EvaluationWindow   backtest.EvaluationRange `json:"evaluation_window"`
-	FinalTestWindow    backtest.EvaluationRange `json:"final_test_window"`
-	FinalTestUntouched bool                     `json:"final_test_untouched"`
+	TrialsConsidered       int                      `json:"trials_considered"`
+	SuccessfulTrials       int                      `json:"successful_trials"`
+	FailedTrials           int                      `json:"failed_trials"`
+	SelectionMetric        string                   `json:"selection_metric"`
+	TrialLedgerFingerprint string                   `json:"trial_ledger_fingerprint"`
+	SelectionWindow        backtest.EvaluationRange `json:"selection_window"`
+	EvaluationWindow       backtest.EvaluationRange `json:"evaluation_window"`
+	FinalTestWindow        backtest.EvaluationRange `json:"final_test_window"`
+	FinalTestUntouched     bool                     `json:"final_test_untouched"`
 }
 
 type ExecutionStressScenario struct {
@@ -75,13 +75,13 @@ type ExecutionStressScenario struct {
 }
 
 type BiasRobustnessRequest struct {
-	Manifest        backtest.BacktestRunManifest       `json:"manifest"`
-	ResultFingerprint string                            `json:"result_fingerprint"`
-	Simulation      backtest.PortfolioSimulationResult `json:"simulation"`
-	Universe        UniverseSelectionEvidence          `json:"universe"`
-	MultipleTesting MultipleTestingEvidence            `json:"multiple_testing"`
-	StressScenarios []ExecutionStressScenario          `json:"stress_scenarios"`
-	Policy          BiasRobustnessPolicy               `json:"policy"`
+	Manifest          backtest.BacktestRunManifest       `json:"manifest"`
+	ResultFingerprint string                             `json:"result_fingerprint"`
+	Simulation        backtest.PortfolioSimulationResult `json:"simulation"`
+	Universe          UniverseSelectionEvidence          `json:"universe"`
+	MultipleTesting   MultipleTestingEvidence            `json:"multiple_testing"`
+	StressScenarios   []ExecutionStressScenario          `json:"stress_scenarios"`
+	Policy            BiasRobustnessPolicy               `json:"policy"`
 }
 
 type BiasRobustnessCheck struct {
@@ -91,26 +91,26 @@ type BiasRobustnessCheck struct {
 }
 
 type BiasRobustnessReport struct {
-	SchemaVersion            int                   `json:"schema_version"`
-	RunID                    string                `json:"run_id"`
-	InputFingerprint         string                `json:"input_fingerprint"`
-	ResultFingerprint        string                `json:"result_fingerprint"`
-	DatasetFingerprint       string                `json:"dataset_fingerprint"`
-	Policy                   BiasRobustnessPolicy  `json:"policy"`
+	SchemaVersion            int                       `json:"schema_version"`
+	RunID                    string                    `json:"run_id"`
+	InputFingerprint         string                    `json:"input_fingerprint"`
+	ResultFingerprint        string                    `json:"result_fingerprint"`
+	DatasetFingerprint       string                    `json:"dataset_fingerprint"`
+	Policy                   BiasRobustnessPolicy      `json:"policy"`
 	UniverseEvidence         UniverseSelectionEvidence `json:"universe_evidence"`
-	MultipleTestingEvidence  MultipleTestingEvidence `json:"multiple_testing_evidence"`
+	MultipleTestingEvidence  MultipleTestingEvidence   `json:"multiple_testing_evidence"`
 	StressScenarios          []ExecutionStressScenario `json:"stress_scenarios"`
-	Checks                   []BiasRobustnessCheck `json:"checks"`
-	TradeCount               int                   `json:"trade_count"`
-	MissingFeatureProvenance int                   `json:"missing_feature_provenance"`
-	LookAheadViolations      int                   `json:"look_ahead_violations"`
-	OverlappingTradePairs    int                   `json:"overlapping_trade_pairs"`
-	MaximumConcurrentTrades  int                   `json:"maximum_concurrent_trades"`
-	TrialsConsidered         int                   `json:"trials_considered"`
-	AdverseScenarioCount     int                   `json:"adverse_scenario_count"`
-	BaselineNetPnL           string                `json:"baseline_net_pnl"`
-	PromotionEligible        bool                  `json:"promotion_eligible"`
-	Fingerprint              string                `json:"fingerprint"`
+	Checks                   []BiasRobustnessCheck     `json:"checks"`
+	TradeCount               int                       `json:"trade_count"`
+	MissingFeatureProvenance int                       `json:"missing_feature_provenance"`
+	LookAheadViolations      int                       `json:"look_ahead_violations"`
+	OverlappingTradePairs    int                       `json:"overlapping_trade_pairs"`
+	MaximumConcurrentTrades  int                       `json:"maximum_concurrent_trades"`
+	TrialsConsidered         int                       `json:"trials_considered"`
+	AdverseScenarioCount     int                       `json:"adverse_scenario_count"`
+	BaselineNetPnL           string                    `json:"baseline_net_pnl"`
+	PromotionEligible        bool                      `json:"promotion_eligible"`
+	Fingerprint              string                    `json:"fingerprint"`
 }
 
 // BuildBiasRobustnessReport consumes the immutable run/result plus evidence

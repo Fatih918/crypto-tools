@@ -143,16 +143,22 @@ func TestIncompleteOrFailedDiagnosticsNeverPassPromotionGate(t *testing.T) {
 func TestBiasRobustnessFingerprintBindsSourceEvidence(t *testing.T) {
 	report := BiasRobustnessReport{
 		RunID: "run-1", InputFingerprint: strings.Repeat("a", 64), ResultFingerprint: strings.Repeat("b", 64),
-		UniverseEvidence: UniverseSelectionEvidence{SnapshotFingerprint: strings.Repeat("c", 64)},
+		UniverseEvidence:        UniverseSelectionEvidence{SnapshotFingerprint: strings.Repeat("c", 64)},
 		MultipleTestingEvidence: MultipleTestingEvidence{TrialLedgerFingerprint: strings.Repeat("d", 64)},
-		StressScenarios: []ExecutionStressScenario{{ID:"fees",ResultFingerprint:strings.Repeat("e",64),NetPnL:"8"}},
+		StressScenarios:         []ExecutionStressScenario{{ID: "fees", ResultFingerprint: strings.Repeat("e", 64), NetPnL: "8"}},
 	}
 	first, err := fingerprintBiasRobustnessReport(report)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	report.StressScenarios[0].NetPnL = "7"
 	second, err := fingerprintBiasRobustnessReport(report)
-	if err != nil { t.Fatal(err) }
-	if first == second { t.Fatal("source stress evidence must contribute to the report fingerprint") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("source stress evidence must contribute to the report fingerprint")
+	}
 }
 
 func TestAmbiguousOHLCMustBeConservative(t *testing.T) {
