@@ -51,7 +51,7 @@ func TestTradeOverlapCountsOnlySameInstrumentTimeframe(t *testing.T) {
 func TestSurvivorshipDiagnosticRequiresPointInTimeAndDelistedEvidence(t *testing.T) {
 	manifest := backtest.BacktestRunManifest{Input: backtest.BacktestReproducibilityInput{
 		UniversePolicy: "historical-point-in-time-v1",
-		Dataset: backtest.DatasetIdentity{Fingerprint: strings.Repeat("b", 64)},
+		Dataset:        backtest.DatasetIdentity{Fingerprint: strings.Repeat("b", 64)},
 		Range:          backtest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
 	}}
 	evidence := UniverseSelectionEvidence{
