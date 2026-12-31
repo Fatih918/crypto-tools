@@ -71,6 +71,11 @@ func TestExperimentMarketRegimeArtifactRepositoryPostgresIntegration(t *testing.
 	if loaded.Fingerprint != artifact.Fingerprint || loaded.DatasetFingerprint != artifact.DatasetFingerprint {
 		t.Fatalf("loaded artifact differs from stored artifact: %+v", loaded)
 	}
+	listed, err := repository.ListForScope(ctx, artifact.ProviderID, artifact.InstrumentID, artifact.Timeframe,
+		artifact.PolicyFingerprint, artifact.EvaluatedAt.Add(-time.Hour), artifact.EvaluatedAt.Add(time.Hour), 5)
+	if err != nil || len(listed) != 1 || listed[0].Fingerprint != artifact.Fingerprint {
+		t.Fatalf("ListForScope = (%+v,%v), want the single integrity-verified artifact", listed, err)
+	}
 	conflict := marketRegimeArtifactIntegrationFixture(t, strings.Repeat("b", 64))
 	if _, err := repository.Store(ctx, conflict, createdAt.Add(2*time.Minute)); !errors.Is(err, ErrMarketRegimeArtifactConflict) {
 		t.Fatalf("conflicting logical identity error = %v, want ErrMarketRegimeArtifactConflict", err)

@@ -15,7 +15,8 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 	comparisonAssembly := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	validationSubmission := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
 	sensitivityDispatch := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
-	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly, validationSubmission, sensitivityDispatch)
+	marketRegimeReport := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	handler := NewExperimentReportAPI(finalTest, walkForward, schedule, comparison, comparisonXLSX, comparisonAssembly, validationSubmission, sensitivityDispatch, marketRegimeReport)
 	cases := []struct {
 		path string
 		want int
@@ -25,6 +26,7 @@ func TestExperimentReportAPIDispatchesDedicatedReportHandlers(t *testing.T) {
 		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/walk-forward-schedules/a/report", want: http.StatusNoContent},
 		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/comparisons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/report", want: http.StatusOK},
 		{path: "/api/v1/experiments/11111111-1111-4111-8111-111111111111/comparisons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/report.xlsx", want: http.StatusCreated},
+		{path: "/api/v1/backtests/11111111-1111-4111-8111-111111111111/market-regimes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/report", want: http.StatusOK},
 	}
 	for _, test := range cases {
 		recorder := httptest.NewRecorder()
