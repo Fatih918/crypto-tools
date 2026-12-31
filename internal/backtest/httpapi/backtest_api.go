@@ -5,16 +5,27 @@ import (
 	"strings"
 )
 
-// NewBacktestAPI composes run lifecycle, bounded result, and export resources.
+// NewBacktestAPI composes run lifecycle, bounded result, export, and market-regime report resources.
 func NewBacktestAPI(runs, results http.Handler, exportHandlers ...http.Handler) http.Handler {
-	var downloads, exports http.Handler
+	var downloads, exports, marketRegimeReport http.Handler
 	if len(exportHandlers) > 0 {
 		downloads = exportHandlers[0]
 	}
 	if len(exportHandlers) > 1 {
 		exports = exportHandlers[1]
 	}
+	if len(exportHandlers) > 2 {
+		marketRegimeReport = exportHandlers[2]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/market-regimes/") {
+			if marketRegimeReport == nil {
+				writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "market_regime_report_unavailable"})
+				return
+			}
+			marketRegimeReport.ServeHTTP(w, r)
+			return
+		}
 		if strings.Contains(r.URL.Path, "/exports/") && strings.HasSuffix(r.URL.Path, "/download") {
 			if downloads == nil {
 				writeBacktestJSON(w, http.StatusServiceUnavailable, backtestAPIError{Error: "backtest_export_download_unavailable"})
