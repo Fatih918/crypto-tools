@@ -60,10 +60,10 @@ func NewValidationReportAssembler(
 	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, reports: reports}, nil
 }
 
-// Assemble reconstructs the report exclusively from immutable protocol and
-// evaluation records plus integrity-verifying M13 run/result repositories.
-// Robustness and uncertainty remain explicitly incomplete until their
-// independently persisted evidence artifacts are available.
+// Assemble reconstructs the report from immutable protocol/evaluation records
+// and integrity-verifying M13 sources. Uncertainty is exposed only after its
+// final-test artifact is persisted and re-resolved; robustness remains
+// incomplete until authoritative universe and stress-run sources exist.
 func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, protocolFingerprint string) (AssembleValidationReportResult, error) {
 	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.reports == nil {
 		return AssembleValidationReportResult{}, errors.New("validation report assembler is not initialized")
