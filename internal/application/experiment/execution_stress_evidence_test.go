@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
@@ -178,3 +179,53 @@ func TestExecutionStressEvidenceResolverRejectsDuplicateAndMissingRunIDs(t *test
 }
 
 var _ = domain.ExecutionStressScenario{}
+
+type memoryExecutionStressArtifactRepository struct {
+	value domain.ExecutionStressEvidenceArtifact
+	exists bool
+}
+
+func (m *memoryExecutionStressArtifactRepository) Store(_ context.Context, artifact domain.ExecutionStressEvidenceArtifact, _ time.Time) (bool, error) {
+	if m.exists {
+		if m.value.Fingerprint != artifact.Fingerprint { return false, errors.New("immutable conflict") }
+		return false, nil
+	}
+	m.value, m.exists = artifact, true
+	return true, nil
+}
+
+func (m *memoryExecutionStressArtifactRepository) Get(_ context.Context, experimentID, planFingerprint string) (domain.ExecutionStressEvidenceArtifact, error) {
+	if !m.exists || m.value.ExperimentID != experimentID || m.value.Plan.Fingerprint != planFingerprint {
+		return domain.ExecutionStressEvidenceArtifact{}, errors.New("not found")
+	}
+	return m.value, nil
+}
+
+func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testing.T) {
+	baseline := stressManifest(t, "baseline-run", "0", 0, 0)
+	stressA := stressManifest(t, "stress-run-a", "0.001", 10, 10)
+	stressB := stressManifest(t, "stress-run-b", "0.002", 20, 20)
+	runs := executionStressRunStub{baseline.RunID: baseline, stressA.RunID: stressA, stressB.RunID: stressB}
+	results := executionStressResultStub{
+		baseline.RunID: {simulation: stressSimulation(baseline), fingerprint: strings.Repeat("a", 64)},
+		stressA.RunID: {simulation: stressSimulation(stressA), fingerprint: strings.Repeat("b", 64)},
+		stressB.RunID: {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
+	}
+	resolver, err := NewExecutionStressEvidenceResolver(runs, results)
+	if err != nil { t.Fatal(err) }
+	repository := &memoryExecutionStressArtifactRepository{}
+	service, err := NewExecutionStressEvidenceService(resolver, repository)
+	if err != nil { t.Fatal(err) }
+	createdAt := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	artifact, created, err := service.Store(context.Background(), "00000000-0000-4000-8000-000000000001", baseline.RunID, []string{stressB.RunID, stressA.RunID}, createdAt)
+	if err != nil || !created { t.Fatalf("Store=(created %v, err %v)", created, err) }
+	verified, err := service.GetVerified(context.Background(), artifact.ExperimentID, artifact.Plan.Fingerprint)
+	if err != nil { t.Fatalf("GetVerified: %v", err) }
+	if verified.Fingerprint != artifact.Fingerprint { t.Fatal("verified artifact fingerprint changed") }
+
+	changed := stressManifest(t, "stress-run-a", "0.003", 30, 30)
+	runs[changed.RunID] = changed
+	if _, err := service.GetVerified(context.Background(), artifact.ExperimentID, artifact.Plan.Fingerprint); err == nil {
+		t.Fatal("source drift must invalidate persisted evidence")
+	}
+}
