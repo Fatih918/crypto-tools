@@ -30,15 +30,15 @@ func BuildExecutionStressEvidenceArtifact(
 	scenarios []ExecutionStressScenario,
 ) (ExecutionStressEvidenceArtifact, error) {
 	artifact := ExecutionStressEvidenceArtifact{
-		SchemaVersion:             ExecutionStressEvidenceSchemaVersion,
-		ExperimentID:              experimentID,
-		Plan:                      plan,
-		BaselineInputFingerprint:  baselineInputFingerprint,
-		BaselineResultFingerprint: baselineResultFingerprint,
+		SchemaVersion:                   ExecutionStressEvidenceSchemaVersion,
+		ExperimentID:                    experimentID,
+		Plan:                            plan,
+		BaselineInputFingerprint:        baselineInputFingerprint,
+		BaselineResultFingerprint:       baselineResultFingerprint,
 		BaselineNonCostInputFingerprint: baselineNonCostInputFingerprint,
-		BaselineCostPolicyFingerprint: baselineCostPolicyFingerprint,
-		BaselineNetPnL:            baselineNetPnL,
-		Scenarios:                 append([]ExecutionStressScenario(nil), scenarios...),
+		BaselineCostPolicyFingerprint:   baselineCostPolicyFingerprint,
+		BaselineNetPnL:                  baselineNetPnL,
+		Scenarios:                       append([]ExecutionStressScenario(nil), scenarios...),
 	}
 	if err := artifact.validateContent(); err != nil {
 		return ExecutionStressEvidenceArtifact{}, err
