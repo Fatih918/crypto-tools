@@ -92,6 +92,14 @@ func TestExecutionStressEvidenceRepositoryPostgresAcceptance(t *testing.T) {
 	if loaded.Fingerprint != artifact.Fingerprint || len(loaded.Scenarios) != 2 {
 		t.Fatalf("loaded artifact differs: %+v", loaded)
 	}
+	byBaseline, err := repository.GetByBaselineRun(ctx, experimentID, stressPlan.BaselineRunID)
+	if err != nil || byBaseline.Fingerprint != artifact.Fingerprint {
+		t.Fatalf("GetByBaselineRun=(%+v,%v)", byBaseline, err)
+	}
+	byFingerprint, err := repository.GetByArtifactFingerprint(ctx, experimentID, artifact.Fingerprint)
+	if err != nil || byFingerprint.Fingerprint != artifact.Fingerprint {
+		t.Fatalf("GetByArtifactFingerprint=(%+v,%v)", byFingerprint, err)
+	}
 	if _, err := repository.Get(ctx, experimentID, strings.Repeat("a", 64)); !errors.Is(err, ErrExecutionStressEvidenceNotFound) {
 		t.Fatalf("missing artifact error=%v", err)
 	}
