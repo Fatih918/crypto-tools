@@ -264,7 +264,7 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 		if stress.Plan.BaselineRunID != finalTestRunID ||
 			stress.BaselineInputFingerprint != finalTestInputFingerprint ||
 			stress.BaselineResultFingerprint != resultFingerprint ||
-			stress.BaselineNetPnL != report.BaselineNetPnL {
+			stress.BaselineNetPnL != validationReportStressNetPnL(simulation.Trades) {
 			return fmt.Errorf("%w: stress artifact baseline differs from final-test sources", ErrInvalidValidationReport)
 		}
 		if err := r.verifyStressArtifactM13Sources(ctx, stress); err != nil {
@@ -309,7 +309,7 @@ func (r *ExperimentValidationReportRepository) verifyStressArtifactM13Sources(
 		baselineSimulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint ||
 		!reflect.DeepEqual(baselineSimulation.TradingCosts, baseline.Input.TradingCosts) ||
 		!reflect.DeepEqual(baselineSimulation.CarryCosts, baseline.Input.CarryCosts) ||
-		validationReportNetPnL(baselineSimulation.Trades) != artifact.BaselineNetPnL {
+		validationReportStressNetPnL(baselineSimulation.Trades) != artifact.BaselineNetPnL {
 		return fmt.Errorf("%w: stress baseline no longer matches immutable M13 sources", ErrInvalidValidationReport)
 	}
 	for _, scenario := range artifact.Scenarios {
@@ -333,7 +333,7 @@ func (r *ExperimentValidationReportRepository) verifyStressArtifactM13Sources(
 			simulation.DatasetFingerprint != run.Input.Dataset.Fingerprint ||
 			!reflect.DeepEqual(simulation.TradingCosts, run.Input.TradingCosts) ||
 			!reflect.DeepEqual(simulation.CarryCosts, run.Input.CarryCosts) ||
-			validationReportNetPnL(simulation.Trades) != scenario.NetPnL {
+			validationReportStressNetPnL(simulation.Trades) != scenario.NetPnL {
 			return fmt.Errorf("%w: stress scenario %s no longer matches immutable M13 sources", ErrInvalidValidationReport, scenario.ID)
 		}
 	}
@@ -349,10 +349,14 @@ func validationReportNetPnL(trades []backtest.TradeRecord) string {
 		}
 		total.Add(total, value)
 	}
-	formatted := total.FloatString(18)
-	formatted = strings.TrimRight(strings.TrimRight(formatted, "0"), ".")
-	if formatted == "" || formatted == "-0" {
+	return total.FloatString(18)
+}
+
+func validationReportStressNetPnL(trades []backtest.TradeRecord) string {
+	value := validationReportNetPnL(trades)
+	value = strings.TrimRight(strings.TrimRight(value, "0"), ".")
+	if value == "" || value == "-0" {
 		return "0"
 	}
-	return formatted
+	return value
 }
