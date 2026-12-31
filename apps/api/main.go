@@ -149,7 +149,7 @@ func run() error {
 		}
 		exportDownloadHandler := backtesthttpapi.NewBacktestExportDownloadHandler(exportRepository, exportStore)
 		exportResourceHandler := backtesthttpapi.NewBacktestExportHandler(exportSubmissionService, exportRepository)
-		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler, exportResourceHandler)
+		backtestHandler = backtesthttpapi.NewBacktestAPI(runHandler, resultHandler, exportDownloadHandler, exportResourceHandler, marketRegimePerformanceReportHandler)
 		finalTestEvidenceRepository, evidenceRepositoryErr := database.NewExperimentTestPartitionEvidenceRepository(pool)
 		if evidenceRepositoryErr != nil {
 			return fmt.Errorf("initialize final-test evidence report repository: %w", evidenceRepositoryErr)
@@ -205,7 +205,7 @@ func run() error {
 		sensitivityCandidateDispatchHandler = experimenthttpapi.NewSensitivityCandidateDispatchHandler(nil)
 		marketRegimePerformanceReportHandler = experimenthttpapi.NewMarketRegimePerformanceReportHandler(nil)
 	}
-	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler, sensitivityCandidateDispatchHandler, marketRegimePerformanceReportHandler)
+	experimentReportHandler := experimenthttpapi.NewExperimentReportAPI(finalTestReportHandler, walkForwardWindowReportHandler, walkForwardScheduleReportHandler, researchComparisonReportHandler, researchComparisonXLSXHandler, researchComparisonAssemblyHandler, validationSubmissionHandler, sensitivityCandidateDispatchHandler)
 	scannerHandler := marketdata.NewScannerHandler(scannerRepository)
 	server := httpserver.NewWithBacktestHandler(cfg.HTTPAddr, logger, check, scannerHandler, riskAssessmentHandler, backtestHandler, experimentReportHandler)
 	serverErrors := make(chan error, 1)

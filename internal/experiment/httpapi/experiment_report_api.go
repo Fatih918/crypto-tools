@@ -8,9 +8,9 @@ import (
 // NewExperimentReportAPI dispatches experiment report and assembly paths to their
 // dedicated handlers without registering overlapping ServeMux patterns.
 // comparisonReports optionally supplies JSON, XLSX, assembly, validation submission,
-// sensitivity candidate dispatch, and market-regime report handlers, in that order.
+// and sensitivity candidate dispatch handlers, in that order.
 func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwardScheduleReport http.Handler, comparisonReports ...http.Handler) http.Handler {
-	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission, sensitivityDispatch, marketRegimeReport http.Handler
+	var comparisonReport, comparisonXLSXReport, comparisonAssembly, validationSubmission, sensitivityDispatch http.Handler
 	if len(comparisonReports) > 0 {
 		comparisonReport = comparisonReports[0]
 	}
@@ -26,18 +26,7 @@ func NewExperimentReportAPI(finalTestReport, walkForwardWindowReport, walkForwar
 	if len(comparisonReports) > 4 {
 		sensitivityDispatch = comparisonReports[4]
 	}
-	if len(comparisonReports) > 5 {
-		marketRegimeReport = comparisonReports[5]
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/market-regimes/") {
-			if marketRegimeReport == nil {
-				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "market_regime_report_unavailable"})
-				return
-			}
-			marketRegimeReport.ServeHTTP(w, r)
-			return
-		}
 		if strings.Contains(r.URL.Path, "/parameter-sensitivity/") {
 			if sensitivityDispatch == nil {
 				writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "sensitivity_candidate_dispatch_unavailable"})
