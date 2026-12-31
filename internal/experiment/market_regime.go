@@ -119,6 +119,20 @@ type MarketRegimeClassification struct {
 	Fingerprint         string                     `json:"fingerprint"`
 }
 
+// canonicalMarketRegimeOutputDecimal serializes derived rational metrics with
+// deterministic 18-place decimal rounding. All classification comparisons
+// remain exact rational operations; rounding is only for persisted display values.
+func canonicalMarketRegimeOutputDecimal(value *big.Rat) string {
+	formatted := value.FloatString(18)
+	if strings.Contains(formatted, ".") {
+		formatted = strings.TrimRight(strings.TrimRight(formatted, "0"), ".")
+	}
+	if formatted == "-0" || formatted == "" {
+		return "0"
+	}
+	return formatted
+}
+
 // BuildMarketRegime classifies a trailing window ending no later than
 // evaluatedAt. Future observations are rejected, and insufficient windows
 // return explicit unknown labels instead of inferred market conditions.
@@ -170,7 +184,7 @@ func BuildMarketRegime(datasetFingerprint string, evaluatedAt time.Time, observa
 		first, _ := new(big.Rat).SetString(window[0].Close)
 		last, _ := new(big.Rat).SetString(window[len(window)-1].Close)
 		trendReturn := new(big.Rat).Mul(new(big.Rat).Quo(new(big.Rat).Sub(last, first), first), big.NewRat(100, 1))
-		result.TrendReturnPercent = canonicalSensitivityDecimal(trendReturn)
+		result.TrendReturnPercent = canonicalMarketRegimeOutputDecimal(trendReturn)
 		threshold, _ := new(big.Rat).SetString(policy.TrendThresholdPercent)
 		switch {
 		case trendReturn.Cmp(threshold) > 0:
@@ -194,8 +208,8 @@ func BuildMarketRegime(datasetFingerprint string, evaluatedAt time.Time, observa
 		count := big.NewRat(int64(len(window)), 1)
 		averageRange := new(big.Rat).Quo(rangeTotal, count)
 		averageVolume := new(big.Rat).Quo(volumeTotal, count)
-		result.AverageRangePercent = canonicalSensitivityDecimal(averageRange)
-		result.AverageQuoteVolume = canonicalSensitivityDecimal(averageVolume)
+		result.AverageRangePercent = canonicalMarketRegimeOutputDecimal(averageRange)
+		result.AverageQuoteVolume = canonicalMarketRegimeOutputDecimal(averageVolume)
 		lowVol, _ := new(big.Rat).SetString(policy.LowVolatilityMaximumPct)
 		highVol, _ := new(big.Rat).SetString(policy.HighVolatilityMinimumPct)
 		switch {

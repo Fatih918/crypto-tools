@@ -351,8 +351,9 @@ Implemented in PR #243:
 #### M15.3 — Regime and market-condition analysis
 **Status: in progress.**
 - **M15.3.1 — Deterministic market-regime domain (merged PR #263):** define a versioned policy and pure classifier for trailing trend, candle-range volatility, and quote-volume liquidity. Use exact decimal inputs, fixed contiguous bar intervals, UTC evaluation timestamps, and only observations available at or before evaluation time. Insufficient samples produce explicit unknown labels and no derived metrics.
-- **M15.3.2 — Integrity-backed market-data resolution (this PR):** resolve one bounded, provider/instrument/timeframe-scoped persisted candle window; request final candles only; require exact contiguous coverage, valid quality, and quote-volume evidence; fingerprint the exact selected candle payload and bind the resulting classification to that dataset identity. No persistence, performance aggregation, strategy selection, or final-test access.
-- **Remaining:** immutable regime artifact persistence, performance segmentation by regime/volatility/liquidity/direction, coverage and sample-quality reporting, and read-only report exposure.
+- **M15.3.2 — Integrity-backed market-data resolution (merged PR #264):** resolve one bounded, provider/instrument/timeframe-scoped persisted candle window; request final candles only; require exact contiguous coverage, valid quality, and quote-volume evidence; fingerprint the exact selected candle payload and bind the resulting classification to that dataset identity.
+- **M15.3.3 — Immutable regime artifact persistence (this PR):** bind provider/instrument/timeframe, evaluation time, policy and dataset fingerprints, and the complete classification into a versioned artifact. Persist normalized identity plus canonical JSONB and SHA-256 digest; exact replay is idempotent, conflicting data for the same policy/evaluation identity is rejected, and reads verify digest, domain fingerprints, and normalized columns.
+- **Remaining:** performance segmentation by regime/volatility/liquidity/direction, coverage and sample-quality reporting, and read-only report exposure.
 - **Exit:** each reported segment carries its definition, sample count, date coverage, and data-quality status.
 
 #### M15.4 — Bias and robustness diagnostics
