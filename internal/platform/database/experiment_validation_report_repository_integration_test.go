@@ -109,12 +109,23 @@ func TestExperimentValidationReportRepositoryPostgresIntegration(t *testing.T) {
 	if created, err := reports.Store(ctx, experimentID, artifact, createdAt.Add(3*time.Minute)); err != nil || created {
 		t.Fatalf("idempotent report replay=(%v,%v)", created, err)
 	}
+	nextUncertainty := artifact.Uncertainty
+	nextUncertainty.Limitations = append(append([]string(nil), nextUncertainty.Limitations...), "reassembled after additional evaluation activity")
+	nextArtifact, err := experiment.BuildValidationReportArtifact(
+		experimentID, protocol, artifact.Evaluations, nil, nextUncertainty, artifact.Policy,
+	)
+	if err != nil {
+		t.Fatalf("build later validation report snapshot: %v", err)
+	}
+	if created, err := reports.Store(ctx, experimentID, nextArtifact, createdAt.Add(4*time.Minute)); err != nil || !created {
+		t.Fatalf("store later report snapshot=(%v,%v)", created, err)
+	}
 	loaded, err := reports.Get(ctx, experimentID, protocol.Fingerprint)
 	if err != nil {
-		t.Fatalf("integrity-read validation report: %v", err)
+		t.Fatalf("integrity-read latest validation report: %v", err)
 	}
-	if loaded.Fingerprint != artifact.Fingerprint || loaded.Protocol.Fingerprint != protocol.Fingerprint || loaded.PromotionEligible {
-		t.Fatalf("loaded report differs from fail-closed artifact: %+v", loaded)
+	if loaded.Fingerprint != nextArtifact.Fingerprint || loaded.Protocol.Fingerprint != protocol.Fingerprint || loaded.PromotionEligible {
+		t.Fatalf("latest report snapshot differs from canonical artifact: %+v", loaded)
 	}
 	_, err = reports.Get(ctx, experimentID, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")
 	if err != ErrValidationReportNotFound {
