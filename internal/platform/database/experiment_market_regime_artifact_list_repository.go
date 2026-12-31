@@ -32,7 +32,9 @@ func (r *ExperimentMarketRegimeArtifactRepository) ListForScope(
 		!from.Before(to) || limit < 1 || limit > MaxMarketRegimeArtifactsPerScopeReport {
 		return nil, ErrInvalidMarketRegimeArtifact
 	}
-	queryDB, ok := r.db.(interface { Query(context.Context, string, ...any) (pgx.Rows, error) })
+	queryDB, ok := r.db.(interface {
+		Query(context.Context, string, ...any) (pgx.Rows, error)
+	})
 	if !ok {
 		return nil, errors.New("market-regime artifact repository database does not support row queries")
 	}
