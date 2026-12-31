@@ -54,7 +54,7 @@ func TestSurvivorshipDiagnosticRequiresPointInTimeAndDelistedEvidence(t *testing
 		Range:          backtest.EvaluationRange{Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
 	}}
 	evidence := UniverseSelectionEvidence{
-		PolicyID: manifest.Input.UniversePolicy, SnapshotFingerprint: strings.Repeat("a", 64),
+		PolicyID: manifest.Input.UniversePolicy, DatasetFingerprint: strings.Repeat("b", 64), SnapshotFingerprint: strings.Repeat("a", 64),
 		SnapshotAt: manifest.Input.Range.Start.Add(-time.Hour), EligibleInstrumentCount: 100,
 		IncludedInstrumentCount: 100, DelistedInstrumentCount: 4, DelistedHistoryIncluded: true,
 		DelistedCoverageVerified: true, PointInTimeMembership: true, ExclusionRulesPredeclared: true,

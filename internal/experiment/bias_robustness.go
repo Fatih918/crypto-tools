@@ -38,6 +38,7 @@ func (p BiasRobustnessPolicy) Validate() error {
 
 type UniverseSelectionEvidence struct {
 	PolicyID                  string    `json:"policy_id"`
+	DatasetFingerprint         string    `json:"dataset_fingerprint"`
 	SnapshotFingerprint       string    `json:"snapshot_fingerprint"`
 	SnapshotAt                time.Time `json:"snapshot_at"`
 	EligibleInstrumentCount   int       `json:"eligible_instrument_count"`
@@ -240,6 +241,7 @@ func biasRobustnessChecksEligible(checks []BiasRobustnessCheck) bool {
 
 func checkUniverse(manifest backtest.BacktestRunManifest, evidence UniverseSelectionEvidence, policy BiasRobustnessPolicy) BiasRobustnessCheck {
 	if evidence.PolicyID == "" || evidence.PolicyID != manifest.Input.UniversePolicy ||
+		!validSensitivityDigest(evidence.DatasetFingerprint) || evidence.DatasetFingerprint != manifest.Input.Dataset.Fingerprint ||
 		!validSensitivityDigest(evidence.SnapshotFingerprint) || evidence.SnapshotAt.IsZero() ||
 		evidence.EligibleInstrumentCount < policy.MinimumUniverseInstruments ||
 		evidence.IncludedInstrumentCount < 1 || evidence.IncludedInstrumentCount > evidence.EligibleInstrumentCount ||
