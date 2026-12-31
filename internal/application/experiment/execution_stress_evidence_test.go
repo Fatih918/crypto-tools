@@ -210,8 +210,8 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 	runs := executionStressRunStub{baseline.RunID: baseline, stressA.RunID: stressA, stressB.RunID: stressB}
 	results := executionStressResultStub{
 		baseline.RunID: {simulation: stressSimulation(baseline), fingerprint: strings.Repeat("a", 64)},
-		stressA.RunID: {simulation: stressSimulation(stressA), fingerprint: strings.Repeat("b", 64)},
-		stressB.RunID: {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
+		stressA.RunID:  {simulation: stressSimulation(stressA), fingerprint: strings.Repeat("b", 64)},
+		stressB.RunID:  {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
 	}
 	resolver, err := NewExecutionStressEvidenceResolver(runs, results)
 	if err != nil {
