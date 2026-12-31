@@ -3,6 +3,8 @@ package experiment
 import (
 	"strings"
 	"testing"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
 func TestBuildMultipleTestingEvidenceBindsPersistedSelectionAndMissingFamilies(t *testing.T) {
@@ -80,5 +82,30 @@ func TestCheckMultipleTestingFailsClosedWhenResearchFamilyIsMissing(t *testing.T
 	check := checkMultipleTesting(backtest.BacktestRunManifest{}, evidence, DefaultBiasRobustnessPolicy())
 	if check.Status != "incomplete" {
 		t.Fatalf("checkMultipleTesting() status = %q, want incomplete (%s)", check.Status, check.Reason)
+	}
+}
+
+func TestBuildMultipleTestingEvidenceKeepsMissingBaseFamilyIncomplete(t *testing.T) {
+	protocol := validValidationProtocol(t)
+	evidence, err := BuildMultipleTestingEvidence("experiment-1", protocol, nil,
+		[]string{"parameter_interactions"},
+		map[string]string{
+			"parameter_sensitivity_inventory": strings.Repeat("b", 64),
+			"walk_forward_inventory": strings.Repeat("c", 64),
+		})
+	if err != nil {
+		t.Fatalf("BuildMultipleTestingEvidence() error = %v", err)
+	}
+	if evidence.TrialsConsidered != 0 || evidence.SelectionMetric != "" {
+		t.Fatalf("missing base artifact must not fabricate trial counts: %+v", evidence)
+	}
+	if len(evidence.MissingSourceFamilies) != 2 ||
+		evidence.MissingSourceFamilies[0] != "base_experiment_trials" ||
+		evidence.MissingSourceFamilies[1] != "parameter_interactions" {
+		t.Fatalf("missing source families not explicit: %+v", evidence.MissingSourceFamilies)
+	}
+	check := checkMultipleTesting(backtest.BacktestRunManifest{}, evidence, DefaultBiasRobustnessPolicy())
+	if check.Status != "incomplete" {
+		t.Fatalf("checkMultipleTesting() status = %q, want incomplete", check.Status)
 	}
 }

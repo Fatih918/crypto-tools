@@ -146,9 +146,7 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		"walk_forward_inventory": walkDigest,
 	}
 	missing := []string{"parameter_interactions"}
-	if selectionPtr == nil {
-		missing = append(missing, "base_experiment_trials")
-	} else {
+	if selectionPtr != nil {
 		sourceFingerprints["base_experiment_trials"] = selectionPtr.Fingerprint
 	}
 	if len(sensitivitySources) > 0 {
