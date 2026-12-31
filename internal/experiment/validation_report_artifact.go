@@ -74,8 +74,9 @@ func (p ValidationPromotionPolicy) Validate() error {
 			return fmt.Errorf("%w: %s threshold must be a decimal", ErrInvalidExperiment, name)
 		}
 	}
-	if new(big.Rat).SetString(p.MaximumFinalTestDrawdownPct) == nil {
-		return fmt.Errorf("%w: maximum drawdown threshold is invalid", ErrInvalidExperiment)
+	maximumDrawdown, ok := new(big.Rat).SetString(p.MaximumFinalTestDrawdownPct)
+	if !ok || maximumDrawdown.Sign() < 0 {
+		return fmt.Errorf("%w: maximum drawdown threshold must be non-negative", ErrInvalidExperiment)
 	}
 	return nil
 }
@@ -196,10 +197,16 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 			return errors.New("succeeded evaluation requires run, result fingerprint, and metrics")
 		}
 		if err := e.Metrics.Policy.Validate(); err != nil { return err }
+		accepted := false
+		for _, attempt := range attempts {
+			if attempt.Outcome == ValidationAttemptAccepted && attempt.JobID != "" { accepted = true }
+		}
+		if !accepted { return errors.New("succeeded evaluation requires an accepted queue attempt") }
 	} else if e.RunID != "" || e.ResultFingerprint != "" || e.Metrics != nil {
 		return errors.New("non-succeeded evaluation cannot expose successful result metrics")
 	}
 	seen := make(map[string]struct{}, len(e.Sources))
+	runSource, resultSource := false, false
 	for _, source := range e.Sources {
 		if source.Kind == "" || source.ID == "" || !isValidationSHA256(source.Fingerprint) {
 			return errors.New("source references require kind, ID, and SHA-256 fingerprint")
@@ -207,6 +214,11 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 		key := source.Kind + "\x00" + source.ID
 		if _, ok := seen[key]; ok { return errors.New("duplicate source reference") }
 		seen[key] = struct{}{}
+		if source.Kind == "m13_run" && source.ID == e.RunID && source.Fingerprint == e.Manifest.InputFingerprint { runSource = true }
+		if source.Kind == "m13_result" && source.ID == e.RunID && source.Fingerprint == e.ResultFingerprint { resultSource = true }
+	}
+	if e.RunStatus == "succeeded" && (!runSource || !resultSource) {
+		return errors.New("succeeded evaluation requires matching persisted run and result source references")
 	}
 	return nil
 }

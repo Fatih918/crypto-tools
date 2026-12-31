@@ -1,0 +1,104 @@
+package experiment
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Fatih918/crypto-tools/internal/backtest"
+)
+
+func validationReportFixture(t *testing.T, succeeded bool) (ValidationProtocol, []ValidationReportEvaluation) {
+	t.Helper()
+	protocol := validValidationProtocol(t)
+	manifests, err := expectedValidationEvaluationManifests(protocol)
+	if err != nil { t.Fatal(err) }
+	evaluations := make([]ValidationReportEvaluation, 0, len(manifests))
+	for i, manifest := range manifests {
+		evaluation := ValidationReportEvaluation{Manifest: manifest, RunStatus: "not_started"}
+		if succeeded {
+			runID := "run-" + manifest.EvaluationID
+			resultFingerprint := strings.Repeat("b",64)
+			attempt, err := BuildValidationEvaluationAttemptWithJobID(manifest.EvaluationID,1,ValidationAttemptAccepted,time.Date(2026,2,1,0,0,0,0,time.UTC),"","00000000-0000-4000-8000-000000000001")
+			if err != nil { t.Fatal(err) }
+			metrics := &backtest.PerformanceMetrics{
+				Policy: backtest.DefaultPerformancePolicy(), TradeMetricsStatus: backtest.MetricAvailable,
+				TradeCount: 40, MaxDrawdownPercent: "5", BenchmarkStatus: backtest.MetricAvailable,
+				ExcessReturnPercent: "2",
+			}
+			evaluation.RunID=runID
+			evaluation.RunStatus="succeeded"
+			evaluation.ResultFingerprint=resultFingerprint
+			evaluation.Metrics=metrics
+			evaluation.Attempts=[]ValidationEvaluationAttempt{attempt}
+			evaluation.Sources=[]ValidationReportSourceReference{
+				{Kind:"m13_run",ID:runID,Fingerprint:manifest.InputFingerprint},
+				{Kind:"m13_result",ID:runID,Fingerprint:resultFingerprint},
+			}
+		} else if i==0 {
+			attempt, err := BuildValidationEvaluationAttempt(manifest.EvaluationID,1,ValidationAttemptFailed,time.Date(2026,2,1,0,0,0,0,time.UTC),"queue_unavailable")
+			if err != nil { t.Fatal(err) }
+			evaluation.Attempts=[]ValidationEvaluationAttempt{attempt}
+		}
+		evaluations=append(evaluations,evaluation)
+	}
+	return protocol,evaluations
+}
+
+func TestBuildValidationReportArtifactIsDeterministicAndEvidenceLinked(t *testing.T) {
+	protocol,evaluations:=validationReportFixture(t,true)
+	policy:=DefaultValidationPromotionPolicy()
+	policy.RequireRobustnessDiagnostics=false
+	policy.RequireUncertaintyAssessment=false
+	first,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},policy)
+	if err!=nil {t.Fatal(err)}
+	reversed:=append([]ValidationReportEvaluation(nil),evaluations...)
+	for i,j:=0,len(reversed)-1;i<j;i,j=i+1,j-1 {reversed[i],reversed[j]=reversed[j],reversed[i]}
+	second,err:=BuildValidationReportArtifact("experiment-1",protocol,reversed,nil,ValidationReportUncertainty{Status:"unavailable"},policy)
+	if err!=nil {t.Fatal(err)}
+	if first.Fingerprint!=second.Fingerprint {t.Fatal("evaluation input ordering changed report fingerprint")}
+	if !first.PromotionEligible {t.Fatalf("all passing criteria should be eligible: %+v",first.Checks)}
+	if err:=first.Validate();err!=nil {t.Fatalf("validate report: %v",err)}
+}
+
+func TestValidationReportFailsClosedForMissingRunsRobustnessAndUncertainty(t *testing.T) {
+	protocol,evaluations:=validationReportFixture(t,false)
+	report,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},DefaultValidationPromotionPolicy())
+	if err!=nil {t.Fatal(err)}
+	if report.PromotionEligible {t.Fatal("missing evaluations and evidence must block promotion")}
+	for _,check:=range report.Checks {
+		if check.Code=="all_evaluations_succeeded" && check.Status!="incomplete" {t.Fatalf("evaluation status: %+v",check)}
+		if check.Code=="bias_robustness" && check.Status!="incomplete" {t.Fatalf("robustness status: %+v",check)}
+		if check.Code=="uncertainty" && check.Status!="incomplete" {t.Fatalf("uncertainty status: %+v",check)}
+	}
+}
+
+func TestValidationReportRequiresPersistedRunAndResultReferences(t *testing.T) {
+	protocol,evaluations:=validationReportFixture(t,true)
+	evaluations[0].Sources=evaluations[0].Sources[:1]
+	_,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},ValidationPromotionPolicy{Version:1,MinimumFinalTestTrades:1,MaximumFinalTestDrawdownPct:"20",MinimumFinalTestExcessReturn:"0"})
+	if err==nil {t.Fatal("missing result reference must be rejected")}
+}
+
+func TestValidationReportPromotionThresholdsAreObjective(t *testing.T) {
+	protocol,evaluations:=validationReportFixture(t,true)
+	policy:=ValidationPromotionPolicy{Version:1,MinimumFinalTestTrades:100,MaximumFinalTestDrawdownPct:"4",MinimumFinalTestExcessReturn:"3"}
+	report,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},policy)
+	if err!=nil {t.Fatal(err)}
+	if report.PromotionEligible {t.Fatal("trade count, drawdown, and excess-return threshold failures must block promotion")}
+}
+
+func TestValidationReportRejectsManifestSetMismatchAndAttemptGaps(t *testing.T) {
+	protocol,evaluations:=validationReportFixture(t,false)
+	evaluations=evaluations[:len(evaluations)-1]
+	if _,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},DefaultValidationPromotionPolicy());err==nil {
+		t.Fatal("missing protocol-declared evaluation must be rejected")
+	}
+	protocol,evaluations=validationReportFixture(t,false)
+	evaluations[0].Attempts=[]ValidationEvaluationAttempt{
+		{EvaluationID:evaluations[0].Manifest.EvaluationID,AttemptNumber:2,Outcome:ValidationAttemptFailed,ErrorCode:"failed",OccurredAt:time.Date(2026,2,1,0,0,0,0,time.UTC)},
+	}
+	if _,err:=BuildValidationReportArtifact("experiment-1",protocol,evaluations,nil,ValidationReportUncertainty{Status:"unavailable"},DefaultValidationPromotionPolicy());err==nil {
+		t.Fatal("attempt history with a gap must be rejected")
+	}
+}
