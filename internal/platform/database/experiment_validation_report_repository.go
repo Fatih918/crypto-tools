@@ -241,10 +241,6 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 	if err != nil {
 		return fmt.Errorf("%w: resolve validation protocol for robustness: %v", ErrInvalidValidationReport, err)
 	}
-	multipleTesting, err := r.trialLineage.GetForProtocol(ctx, experimentID, protocol)
-	if err != nil {
-		return fmt.Errorf("%w: resolve research trial lineage: %v", ErrInvalidValidationReport, err)
-	}
 	finalTestRunID, finalTestInputFingerprint, err := r.validations.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
 	if err != nil {
 		return fmt.Errorf("%w: resolve protocol final-test binding: %v", ErrInvalidValidationReport, err)
@@ -308,6 +304,10 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 			expected.Fingerprint, err = experiment.FingerprintLegacyBiasRobustnessReportV2(expected)
 		}
 	} else if report.SchemaVersion == experiment.BiasRobustnessSchemaVersion {
+		multipleTesting, lineageErr := r.trialLineage.GetForProtocol(ctx, experimentID, protocol)
+		if lineageErr != nil {
+			return fmt.Errorf("%w: resolve research trial lineage: %v", ErrInvalidValidationReport, lineageErr)
+		}
 		expected, err = experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
 			Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
 			Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: multipleTesting,
