@@ -3,6 +3,7 @@ package workerprocess
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -49,6 +50,9 @@ func TestSingleResultFrameRequiresExactlyOneLine(t *testing.T) {
 
 func TestExecuteUsesBoundedSubprocessAndValidatesJobBinding(t *testing.T) {
 	if os.Getenv("CIP_WORKERPROCESS_HELPER") == "1" {
+		if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
+			os.Exit(2)
+		}
 		_, _ = os.Stdout.WriteString("{\"schema_version\":\"cip.result.v1\",\"job_id\":\"" + helperJobID + "\",\"status\":\"succeeded\",\"started_at\":\"2026-12-02T10:00:00Z\",\"completed_at\":\"2026-12-02T10:00:01Z\",\"worker_version\":\"test\"}\n")
 		os.Exit(0)
 	}
@@ -83,6 +87,7 @@ func TestExecuteUsesBoundedSubprocessAndValidatesJobBinding(t *testing.T) {
 
 func TestExecuteReturnsProcessDiagnosticsOnFailure(t *testing.T) {
 	if os.Getenv("CIP_WORKERPROCESS_FAILURE_HELPER") == "1" {
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		_, _ = os.Stderr.WriteString("expected helper failure\n")
 		os.Exit(7)
 	}
