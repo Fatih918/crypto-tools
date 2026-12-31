@@ -23,41 +23,41 @@ type ValidationReportSourceReference struct {
 }
 
 type ValidationReportEvaluation struct {
-	Manifest          ValidationEvaluationManifest       `json:"manifest"`
-	Attempts          []ValidationEvaluationAttempt      `json:"attempts"`
-	RunID             string                             `json:"run_id,omitempty"`
-	RunStatus         string                             `json:"run_status"`
-	ResultFingerprint string                             `json:"result_fingerprint,omitempty"`
-	Metrics           *backtest.PerformanceMetrics       `json:"metrics,omitempty"`
-	Sources           []ValidationReportSourceReference  `json:"sources"`
+	Manifest          ValidationEvaluationManifest      `json:"manifest"`
+	Attempts          []ValidationEvaluationAttempt     `json:"attempts"`
+	RunID             string                            `json:"run_id,omitempty"`
+	RunStatus         string                            `json:"run_status"`
+	ResultFingerprint string                            `json:"result_fingerprint,omitempty"`
+	Metrics           *backtest.PerformanceMetrics      `json:"metrics,omitempty"`
+	Sources           []ValidationReportSourceReference `json:"sources"`
 }
 
 type ValidationReportUncertainty struct {
-	Status            string  `json:"status"`
-	Method            string  `json:"method,omitempty"`
-	ConfidenceLevel   string  `json:"confidence_level,omitempty"`
-	LowerBound        string  `json:"lower_bound,omitempty"`
-	UpperBound        string  `json:"upper_bound,omitempty"`
-	SourceFingerprint string  `json:"source_fingerprint,omitempty"`
+	Status            string   `json:"status"`
+	Method            string   `json:"method,omitempty"`
+	ConfidenceLevel   string   `json:"confidence_level,omitempty"`
+	LowerBound        string   `json:"lower_bound,omitempty"`
+	UpperBound        string   `json:"upper_bound,omitempty"`
+	SourceFingerprint string   `json:"source_fingerprint,omitempty"`
 	Limitations       []string `json:"limitations"`
 }
 
 type ValidationPromotionPolicy struct {
-	Version                       int    `json:"version"`
-	MinimumFinalTestTrades        int    `json:"minimum_final_test_trades"`
-	MaximumFinalTestDrawdownPct   string `json:"maximum_final_test_drawdown_percent"`
-	MinimumFinalTestExcessReturn  string `json:"minimum_final_test_excess_return_percent"`
-	RequireBenchmark              bool   `json:"require_benchmark"`
-	RequireRobustnessDiagnostics  bool   `json:"require_robustness_diagnostics"`
-	RequireUncertaintyAssessment  bool   `json:"require_uncertainty_assessment"`
+	Version                      int    `json:"version"`
+	MinimumFinalTestTrades       int    `json:"minimum_final_test_trades"`
+	MaximumFinalTestDrawdownPct  string `json:"maximum_final_test_drawdown_percent"`
+	MinimumFinalTestExcessReturn string `json:"minimum_final_test_excess_return_percent"`
+	RequireBenchmark             bool   `json:"require_benchmark"`
+	RequireRobustnessDiagnostics bool   `json:"require_robustness_diagnostics"`
+	RequireUncertaintyAssessment bool   `json:"require_uncertainty_assessment"`
 }
 
 func DefaultValidationPromotionPolicy() ValidationPromotionPolicy {
 	return ValidationPromotionPolicy{
 		Version: 1, MinimumFinalTestTrades: 30,
-		MaximumFinalTestDrawdownPct: "20",
+		MaximumFinalTestDrawdownPct:  "20",
 		MinimumFinalTestExcessReturn: "0",
-		RequireBenchmark: true, RequireRobustnessDiagnostics: true,
+		RequireBenchmark:             true, RequireRobustnessDiagnostics: true,
 		RequireUncertaintyAssessment: true,
 	}
 }
@@ -67,7 +67,7 @@ func (p ValidationPromotionPolicy) Validate() error {
 		return fmt.Errorf("%w: invalid validation promotion policy bounds", ErrInvalidExperiment)
 	}
 	for name, value := range map[string]string{
-		"maximum drawdown": p.MaximumFinalTestDrawdownPct,
+		"maximum drawdown":      p.MaximumFinalTestDrawdownPct,
 		"minimum excess return": p.MinimumFinalTestExcessReturn,
 	} {
 		if _, ok := new(big.Rat).SetString(value); !ok {
@@ -88,16 +88,16 @@ type ValidationReportCheck struct {
 }
 
 type ValidationReportArtifact struct {
-	SchemaVersion int                           `json:"schema_version"`
-	ExperimentID  string                        `json:"experiment_id"`
-	Protocol      ValidationProtocol            `json:"protocol"`
-	Evaluations   []ValidationReportEvaluation  `json:"evaluations"`
-	Robustness    *BiasRobustnessReport         `json:"robustness,omitempty"`
-	Uncertainty   ValidationReportUncertainty   `json:"uncertainty"`
-	Policy        ValidationPromotionPolicy     `json:"policy"`
-	Checks        []ValidationReportCheck       `json:"checks"`
-	PromotionEligible bool                       `json:"promotion_eligible"`
-	Fingerprint   string                        `json:"fingerprint"`
+	SchemaVersion     int                          `json:"schema_version"`
+	ExperimentID      string                       `json:"experiment_id"`
+	Protocol          ValidationProtocol           `json:"protocol"`
+	Evaluations       []ValidationReportEvaluation `json:"evaluations"`
+	Robustness        *BiasRobustnessReport        `json:"robustness,omitempty"`
+	Uncertainty       ValidationReportUncertainty  `json:"uncertainty"`
+	Policy            ValidationPromotionPolicy    `json:"policy"`
+	Checks            []ValidationReportCheck      `json:"checks"`
+	PromotionEligible bool                         `json:"promotion_eligible"`
+	Fingerprint       string                       `json:"fingerprint"`
 }
 
 func BuildValidationReportArtifact(
@@ -160,7 +160,10 @@ func BuildValidationReportArtifact(
 }
 
 func expectedValidationEvaluationManifests(protocol ValidationProtocol) ([]ValidationEvaluationManifest, error) {
-	type declaration struct { role ValidationWindowRole; id string }
+	type declaration struct {
+		role ValidationWindowRole
+		id   string
+	}
 	declared := []declaration{{ValidationRoleDevelopment, protocol.Development.ID}, {ValidationRoleValidation, protocol.Validation.ID}}
 	for _, window := range protocol.WalkForward {
 		declared = append(declared,
@@ -172,11 +175,13 @@ func expectedValidationEvaluationManifests(protocol ValidationProtocol) ([]Valid
 	out := make([]ValidationEvaluationManifest, 0, len(declared))
 	for _, item := range declared {
 		manifest, err := BuildValidationEvaluationManifest(protocol, item.role, item.id)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, manifest)
 	}
-	sort.Slice(out, func(i,j int) bool { return out[i].EvaluationID < out[j].EvaluationID })
-	return out,nil
+	sort.Slice(out, func(i, j int) bool { return out[i].EvaluationID < out[j].EvaluationID })
+	return out, nil
 }
 
 func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
@@ -185,23 +190,37 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 		return errors.New("unsupported run status")
 	}
 	attempts := append([]ValidationEvaluationAttempt(nil), e.Attempts...)
-	sort.Slice(attempts, func(i,j int) bool { return attempts[i].AttemptNumber < attempts[j].AttemptNumber })
+	sort.Slice(attempts, func(i, j int) bool { return attempts[i].AttemptNumber < attempts[j].AttemptNumber })
 	for i, attempt := range attempts {
-		if err := attempt.Validate(); err != nil { return err }
-		if i > 0 && attempt.AttemptNumber != attempts[i-1].AttemptNumber+1 { return errors.New("attempt history contains a gap") }
-		if i == 0 && attempt.AttemptNumber != 1 { return errors.New("attempt history must start at one") }
-		if i > 0 && !attempt.OccurredAt.After(attempts[i-1].OccurredAt) { return errors.New("attempt timestamps must increase") }
+		if err := attempt.Validate(); err != nil {
+			return err
+		}
+		if i > 0 && attempt.AttemptNumber != attempts[i-1].AttemptNumber+1 {
+			return errors.New("attempt history contains a gap")
+		}
+		if i == 0 && attempt.AttemptNumber != 1 {
+			return errors.New("attempt history must start at one")
+		}
+		if i > 0 && !attempt.OccurredAt.After(attempts[i-1].OccurredAt) {
+			return errors.New("attempt timestamps must increase")
+		}
 	}
 	if e.RunStatus == "succeeded" {
 		if strings.TrimSpace(e.RunID) == "" || !isValidationSHA256(e.ResultFingerprint) || e.Metrics == nil {
 			return errors.New("succeeded evaluation requires run, result fingerprint, and metrics")
 		}
-		if err := e.Metrics.Policy.Validate(); err != nil { return err }
+		if err := e.Metrics.Policy.Validate(); err != nil {
+			return err
+		}
 		accepted := false
 		for _, attempt := range attempts {
-			if attempt.Outcome == ValidationAttemptAccepted && attempt.JobID != "" { accepted = true }
+			if attempt.Outcome == ValidationAttemptAccepted && attempt.JobID != "" {
+				accepted = true
+			}
 		}
-		if !accepted { return errors.New("succeeded evaluation requires an accepted queue attempt") }
+		if !accepted {
+			return errors.New("succeeded evaluation requires an accepted queue attempt")
+		}
 	} else if e.RunID != "" || e.ResultFingerprint != "" || e.Metrics != nil {
 		return errors.New("non-succeeded evaluation cannot expose successful result metrics")
 	}
@@ -212,10 +231,16 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 			return errors.New("source references require kind, ID, and SHA-256 fingerprint")
 		}
 		key := source.Kind + "\x00" + source.ID
-		if _, ok := seen[key]; ok { return errors.New("duplicate source reference") }
+		if _, ok := seen[key]; ok {
+			return errors.New("duplicate source reference")
+		}
 		seen[key] = struct{}{}
-		if source.Kind == "m13_run" && source.ID == e.RunID && source.Fingerprint == e.Manifest.InputFingerprint { runSource = true }
-		if source.Kind == "m13_result" && source.ID == e.RunID && source.Fingerprint == e.ResultFingerprint { resultSource = true }
+		if source.Kind == "m13_run" && source.ID == e.RunID && source.Fingerprint == e.Manifest.InputFingerprint {
+			runSource = true
+		}
+		if source.Kind == "m13_result" && source.ID == e.RunID && source.Fingerprint == e.ResultFingerprint {
+			resultSource = true
+		}
 	}
 	if e.RunStatus == "succeeded" && (!runSource || !resultSource) {
 		return errors.New("succeeded evaluation requires matching persisted run and result source references")
@@ -224,70 +249,126 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 }
 
 func evaluateValidationPromotion(report ValidationReportArtifact) []ValidationReportCheck {
-	checks := make([]ValidationReportCheck,0,6)
+	checks := make([]ValidationReportCheck, 0, 6)
 	allSucceeded := true
-	for _, evaluation := range report.Evaluations { if evaluation.RunStatus != "succeeded" { allSucceeded=false; break } }
-	if allSucceeded { checks=append(checks,ValidationReportCheck{"all_evaluations_succeeded","pass","every protocol-declared evaluation has a succeeded M13 run"}) } else { checks=append(checks,ValidationReportCheck{"all_evaluations_succeeded","incomplete","one or more protocol-declared evaluations are not succeeded"}) }
-	var final *ValidationReportEvaluation
-	for i := range report.Evaluations { if report.Evaluations[i].Manifest.Role==ValidationRoleFinalTest { final=&report.Evaluations[i]; break } }
-	if final==nil || final.Metrics==nil {
-		checks=append(checks,ValidationReportCheck{"final_test_thresholds","incomplete","final-test metrics are unavailable"})
-	} else {
-		metrics:=final.Metrics
-		reason:="final-test trade count, drawdown, and excess return meet policy"
-		status:="pass"
-		if metrics.TradeCount<report.Policy.MinimumFinalTestTrades {status="fail";reason="final-test trade count is below policy minimum"}
-		drawdown,ok:=new(big.Rat).SetString(metrics.MaxDrawdownPercent)
-		maxDrawdown,_:=new(big.Rat).SetString(report.Policy.MaximumFinalTestDrawdownPct)
-		if !ok || drawdown.Cmp(maxDrawdown)>0 {status="fail";reason="final-test drawdown exceeds policy or is unavailable"}
-		if report.Policy.RequireBenchmark && metrics.BenchmarkStatus!=backtest.MetricAvailable {status="incomplete";reason="benchmark return evidence is required but unavailable"}
-		if metrics.BenchmarkStatus==backtest.MetricAvailable {
-			excess,ok:=new(big.Rat).SetString(metrics.ExcessReturnPercent)
-			minimum,_:=new(big.Rat).SetString(report.Policy.MinimumFinalTestExcessReturn)
-			if !ok || excess.Cmp(minimum)<0 {status="fail";reason="final-test excess return is below policy"}
+	for _, evaluation := range report.Evaluations {
+		if evaluation.RunStatus != "succeeded" {
+			allSucceeded = false
+			break
 		}
-		checks=append(checks,ValidationReportCheck{"final_test_thresholds",status,reason})
+	}
+	if allSucceeded {
+		checks = append(checks, ValidationReportCheck{"all_evaluations_succeeded", "pass", "every protocol-declared evaluation has a succeeded M13 run"})
+	} else {
+		checks = append(checks, ValidationReportCheck{"all_evaluations_succeeded", "incomplete", "one or more protocol-declared evaluations are not succeeded"})
+	}
+	var final *ValidationReportEvaluation
+	for i := range report.Evaluations {
+		if report.Evaluations[i].Manifest.Role == ValidationRoleFinalTest {
+			final = &report.Evaluations[i]
+			break
+		}
+	}
+	if final == nil || final.Metrics == nil {
+		checks = append(checks, ValidationReportCheck{"final_test_thresholds", "incomplete", "final-test metrics are unavailable"})
+	} else {
+		metrics := final.Metrics
+		reason := "final-test trade count, drawdown, and excess return meet policy"
+		status := "pass"
+		if metrics.TradeCount < report.Policy.MinimumFinalTestTrades {
+			status = "fail"
+			reason = "final-test trade count is below policy minimum"
+		}
+		drawdown, ok := new(big.Rat).SetString(metrics.MaxDrawdownPercent)
+		maxDrawdown, _ := new(big.Rat).SetString(report.Policy.MaximumFinalTestDrawdownPct)
+		if !ok || drawdown.Cmp(maxDrawdown) > 0 {
+			status = "fail"
+			reason = "final-test drawdown exceeds policy or is unavailable"
+		}
+		if report.Policy.RequireBenchmark && metrics.BenchmarkStatus != backtest.MetricAvailable {
+			status = "incomplete"
+			reason = "benchmark return evidence is required but unavailable"
+		}
+		if metrics.BenchmarkStatus == backtest.MetricAvailable {
+			excess, ok := new(big.Rat).SetString(metrics.ExcessReturnPercent)
+			minimum, _ := new(big.Rat).SetString(report.Policy.MinimumFinalTestExcessReturn)
+			if !ok || excess.Cmp(minimum) < 0 {
+				status = "fail"
+				reason = "final-test excess return is below policy"
+			}
+		}
+		checks = append(checks, ValidationReportCheck{"final_test_thresholds", status, reason})
 	}
 	if report.Policy.RequireRobustnessDiagnostics {
-		if report.Robustness==nil { checks=append(checks,ValidationReportCheck{"bias_robustness","incomplete","persisted M15.4 robustness evidence is unavailable"}) } else if !report.Robustness.PromotionEligible || !biasRobustnessChecksEligible(report.Robustness.Checks) { checks=append(checks,ValidationReportCheck{"bias_robustness","fail","one or more bias/robustness diagnostics did not pass"}) } else { checks=append(checks,ValidationReportCheck{"bias_robustness","pass","all bias and robustness diagnostics passed"}) }
+		if report.Robustness == nil {
+			checks = append(checks, ValidationReportCheck{"bias_robustness", "incomplete", "persisted M15.4 robustness evidence is unavailable"})
+		} else if !report.Robustness.PromotionEligible || !biasRobustnessChecksEligible(report.Robustness.Checks) {
+			checks = append(checks, ValidationReportCheck{"bias_robustness", "fail", "one or more bias/robustness diagnostics did not pass"})
+		} else {
+			checks = append(checks, ValidationReportCheck{"bias_robustness", "pass", "all bias and robustness diagnostics passed"})
+		}
 	}
 	if report.Policy.RequireUncertaintyAssessment {
-		if report.Uncertainty.Status!="available" || report.Uncertainty.Method=="" || !isValidationSHA256(report.Uncertainty.SourceFingerprint) {
-			checks=append(checks,ValidationReportCheck{"uncertainty","incomplete","a persisted uncertainty assessment with method and source fingerprint is required"})
-		} else { checks=append(checks,ValidationReportCheck{"uncertainty","pass","uncertainty assessment is linked to persisted source evidence"}) }
+		if report.Uncertainty.Status != "available" || report.Uncertainty.Method == "" || !isValidationSHA256(report.Uncertainty.SourceFingerprint) {
+			checks = append(checks, ValidationReportCheck{"uncertainty", "incomplete", "a persisted uncertainty assessment with method and source fingerprint is required"})
+		} else {
+			checks = append(checks, ValidationReportCheck{"uncertainty", "pass", "uncertainty assessment is linked to persisted source evidence"})
+		}
 	}
 	return checks
 }
 
 func validationPromotionChecksPass(checks []ValidationReportCheck) bool {
-	if len(checks)==0{return false}
-	for _,check:=range checks {if check.Status!="pass"{return false}}
+	if len(checks) == 0 {
+		return false
+	}
+	for _, check := range checks {
+		if check.Status != "pass" {
+			return false
+		}
+	}
 	return true
 }
 
 func cloneValidationUncertainty(u ValidationReportUncertainty) ValidationReportUncertainty {
-	u.Limitations=append([]string(nil),u.Limitations...)
+	u.Limitations = append([]string(nil), u.Limitations...)
 	return u
 }
 func cloneBiasRobustnessReport(r *BiasRobustnessReport) *BiasRobustnessReport {
-	if r==nil{return nil}
-	encoded,_:=json.Marshal(r)
+	if r == nil {
+		return nil
+	}
+	encoded, _ := json.Marshal(r)
 	var cloned BiasRobustnessReport
-	_ = json.Unmarshal(encoded,&cloned)
+	_ = json.Unmarshal(encoded, &cloned)
 	return &cloned
 }
 func (r ValidationReportArtifact) Validate() error {
-	if r.SchemaVersion!=ValidationReportArtifactSchemaVersion{return errors.New("unsupported validation report schema")}
-	expected,err:=BuildValidationReportArtifact(r.ExperimentID,r.Protocol,r.Evaluations,r.Robustness,r.Uncertainty,r.Policy)
-	if err!=nil{return err}
-	if !reflect.DeepEqual(expected.Checks,r.Checks)||expected.PromotionEligible!=r.PromotionEligible{return errors.New("validation report promotion decision differs from source evidence")}
-	fp,err:=r.calculateFingerprint()
-	if err!=nil{return err}
-	if !isValidationSHA256(r.Fingerprint)||fp!=r.Fingerprint{return errors.New("validation report fingerprint mismatch")}
+	if r.SchemaVersion != ValidationReportArtifactSchemaVersion {
+		return errors.New("unsupported validation report schema")
+	}
+	expected, err := BuildValidationReportArtifact(r.ExperimentID, r.Protocol, r.Evaluations, r.Robustness, r.Uncertainty, r.Policy)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(expected.Checks, r.Checks) || expected.PromotionEligible != r.PromotionEligible {
+		return errors.New("validation report promotion decision differs from source evidence")
+	}
+	fp, err := r.calculateFingerprint()
+	if err != nil {
+		return err
+	}
+	if !isValidationSHA256(r.Fingerprint) || fp != r.Fingerprint {
+		return errors.New("validation report fingerprint mismatch")
+	}
 	return nil
 }
-func (r ValidationReportArtifact) calculateFingerprint()(string,error){
-	r.Fingerprint=""
-	payload,err:=json.Marshal(r);if err!=nil{return "",err}
-	sum:=sha256.Sum256(payload);return hex.EncodeToString(sum[:]),nil
+func (r ValidationReportArtifact) calculateFingerprint() (string, error) {
+	r.Fingerprint = ""
+	payload, err := json.Marshal(r)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:]), nil
 }

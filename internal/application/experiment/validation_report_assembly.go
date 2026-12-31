@@ -12,34 +12,34 @@ import (
 )
 
 type validationReportProtocolReader interface {
-	GetProtocol(context.Context,string,string)(domain.ValidationProtocol,error)
+	GetProtocol(context.Context, string, string) (domain.ValidationProtocol, error)
 }
 type validationReportEvaluationReader interface {
-	ListManifests(context.Context,string,string)([]domain.ValidationEvaluationManifest,error)
-	ListAttempts(context.Context,string,string)([]domain.ValidationEvaluationAttempt,error)
-	GetRunBinding(context.Context,string,string)(database.ValidationEvaluationRunBinding,error)
+	ListManifests(context.Context, string, string) ([]domain.ValidationEvaluationManifest, error)
+	ListAttempts(context.Context, string, string) ([]domain.ValidationEvaluationAttempt, error)
+	GetRunBinding(context.Context, string, string) (database.ValidationEvaluationRunBinding, error)
 }
 type validationReportRunReader interface {
-	Get(context.Context,string)(backtest.BacktestRunManifest,error)
+	Get(context.Context, string) (backtest.BacktestRunManifest, error)
 }
 type validationReportResultReader interface {
-	GetWithFingerprint(context.Context,string)(backtest.PortfolioSimulationResult,backtest.PerformanceMetrics,string,error)
+	GetWithFingerprint(context.Context, string) (backtest.PortfolioSimulationResult, backtest.PerformanceMetrics, string, error)
 }
 type validationReportWriter interface {
-	Store(context.Context,string,domain.ValidationReportArtifact,time.Time)(bool,error)
+	Store(context.Context, string, domain.ValidationReportArtifact, time.Time) (bool, error)
 }
 
 type ValidationReportAssembler struct {
-	protocols validationReportProtocolReader
+	protocols   validationReportProtocolReader
 	evaluations validationReportEvaluationReader
-	runs validationReportRunReader
-	results validationReportResultReader
-	reports validationReportWriter
+	runs        validationReportRunReader
+	results     validationReportResultReader
+	reports     validationReportWriter
 }
 
 type AssembleValidationReportResult struct {
 	Artifact domain.ValidationReportArtifact
-	Created bool
+	Created  bool
 }
 
 func NewValidationReportAssembler(
@@ -48,73 +48,100 @@ func NewValidationReportAssembler(
 	runs validationReportRunReader,
 	results validationReportResultReader,
 	reports validationReportWriter,
-)(*ValidationReportAssembler,error){
-	if protocols==nil||evaluations==nil||runs==nil||results==nil||reports==nil {
-		return nil,errors.New("validation protocol, evaluation, run, result, and report repositories are required")
+) (*ValidationReportAssembler, error) {
+	if protocols == nil || evaluations == nil || runs == nil || results == nil || reports == nil {
+		return nil, errors.New("validation protocol, evaluation, run, result, and report repositories are required")
 	}
-	return &ValidationReportAssembler{protocols:protocols,evaluations:evaluations,runs:runs,results:results,reports:reports},nil
+	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, reports: reports}, nil
 }
 
 // Assemble reconstructs the report exclusively from immutable protocol and
 // evaluation records plus integrity-verifying M13 run/result repositories.
 // Robustness and uncertainty remain explicitly incomplete until their
 // independently persisted evidence artifacts are available.
-func (a *ValidationReportAssembler) Assemble(ctx context.Context,experimentID,protocolFingerprint string)(AssembleValidationReportResult,error){
-	if a==nil||a.protocols==nil||a.evaluations==nil||a.runs==nil||a.results==nil||a.reports==nil {
-		return AssembleValidationReportResult{},errors.New("validation report assembler is not initialized")
+func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, protocolFingerprint string) (AssembleValidationReportResult, error) {
+	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.reports == nil {
+		return AssembleValidationReportResult{}, errors.New("validation report assembler is not initialized")
 	}
-	protocol,err:=a.protocols.GetProtocol(ctx,experimentID,protocolFingerprint)
-	if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("integrity-read validation protocol: %w",err)}
-	manifests,err:=a.evaluations.ListManifests(ctx,experimentID,protocolFingerprint)
-	if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("integrity-read validation manifests: %w",err)}
-	items:=make([]domain.ValidationReportEvaluation,0,len(manifests))
-	for _,manifest:=range manifests {
-		if err:=manifest.Validate(protocol);err!=nil{return AssembleValidationReportResult{},fmt.Errorf("validate evaluation manifest %s: %w",manifest.EvaluationID,err)}
-		attempts,err:=a.evaluations.ListAttempts(ctx,experimentID,manifest.EvaluationID)
-		if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("integrity-read attempts for %s: %w",manifest.EvaluationID,err)}
-		item:=domain.ValidationReportEvaluation{
-			Manifest:manifest,Attempts:attempts,RunStatus:"not_started",
-			Sources:[]domain.ValidationReportSourceReference{{Kind:"validation_manifest",ID:manifest.EvaluationID,Fingerprint:manifest.Fingerprint}},
+	protocol, err := a.protocols.GetProtocol(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return AssembleValidationReportResult{}, fmt.Errorf("integrity-read validation protocol: %w", err)
+	}
+	manifests, err := a.evaluations.ListManifests(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return AssembleValidationReportResult{}, fmt.Errorf("integrity-read validation manifests: %w", err)
+	}
+	items := make([]domain.ValidationReportEvaluation, 0, len(manifests))
+	for _, manifest := range manifests {
+		if err := manifest.Validate(protocol); err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("validate evaluation manifest %s: %w", manifest.EvaluationID, err)
 		}
-		for _,attempt:=range attempts {
-			item.Sources=append(item.Sources,domain.ValidationReportSourceReference{
-				Kind:"validation_attempt",ID:fmt.Sprintf("%s:%d",manifest.EvaluationID,attempt.AttemptNumber),Fingerprint:attempt.Fingerprint,
+		attempts, err := a.evaluations.ListAttempts(ctx, experimentID, manifest.EvaluationID)
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read attempts for %s: %w", manifest.EvaluationID, err)
+		}
+		item := domain.ValidationReportEvaluation{
+			Manifest: manifest, Attempts: attempts, RunStatus: "not_started",
+			Sources: []domain.ValidationReportSourceReference{{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint}},
+		}
+		for _, attempt := range attempts {
+			item.Sources = append(item.Sources, domain.ValidationReportSourceReference{
+				Kind: "validation_attempt", ID: fmt.Sprintf("%s:%d", manifest.EvaluationID, attempt.AttemptNumber), Fingerprint: attempt.Fingerprint,
 			})
-			if attempt.Outcome==domain.ValidationAttemptAccepted { item.RunStatus="queued" }
+			if attempt.Outcome == domain.ValidationAttemptAccepted {
+				item.RunStatus = "queued"
+			}
 		}
-		binding,err:=a.evaluations.GetRunBinding(ctx,experimentID,manifest.EvaluationID)
-		if err!=nil {
-			if !errors.Is(err,database.ErrValidationEvaluationRunNotFound){return AssembleValidationReportResult{},fmt.Errorf("resolve run binding for %s: %w",manifest.EvaluationID,err)}
-			items=append(items,item);continue
+		binding, err := a.evaluations.GetRunBinding(ctx, experimentID, manifest.EvaluationID)
+		if err != nil {
+			if !errors.Is(err, database.ErrValidationEvaluationRunNotFound) {
+				return AssembleValidationReportResult{}, fmt.Errorf("resolve run binding for %s: %w", manifest.EvaluationID, err)
+			}
+			items = append(items, item)
+			continue
 		}
-		if binding.InputFingerprint!=manifest.InputFingerprint{return AssembleValidationReportResult{},fmt.Errorf("%w: evaluation run input differs from manifest",database.ErrInvalidValidationRecord)}
-		run,err:=a.runs.Get(ctx,binding.RunID)
-		if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("integrity-read M13 run %s: %w",binding.RunID,err)}
-		if run.InputFingerprint!=manifest.InputFingerprint||run.RunID!=binding.RunID{return AssembleValidationReportResult{},fmt.Errorf("%w: M13 run differs from validation binding",database.ErrInvalidValidationRecord)}
-		item.RunStatus=string(run.Status)
-		item.RunID=run.RunID
-		item.Sources=append(item.Sources,domain.ValidationReportSourceReference{Kind:"m13_run",ID:run.RunID,Fingerprint:manifest.InputFingerprint})
-		if run.Status==backtest.BacktestRunSucceeded {
-			simulation,metrics,resultFingerprint,err:=a.results.GetWithFingerprint(ctx,run.RunID)
-			if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("integrity-read M13 result %s: %w",run.RunID,err)}
-			if simulation.RunID!=run.RunID||simulation.DatasetFingerprint!=manifest.Input.Dataset.Fingerprint{return AssembleValidationReportResult{},fmt.Errorf("%w: M13 result does not match validation manifest",database.ErrInvalidValidationRecord)}
-			item.ResultFingerprint=resultFingerprint
-			item.Metrics=&metrics
-			item.Sources=append(item.Sources,domain.ValidationReportSourceReference{Kind:"m13_result",ID:run.RunID,Fingerprint:resultFingerprint})
+		if binding.InputFingerprint != manifest.InputFingerprint {
+			return AssembleValidationReportResult{}, fmt.Errorf("%w: evaluation run input differs from manifest", database.ErrInvalidValidationRecord)
 		}
-		items=append(items,item)
+		run, err := a.runs.Get(ctx, binding.RunID)
+		if err != nil {
+			return AssembleValidationReportResult{}, fmt.Errorf("integrity-read M13 run %s: %w", binding.RunID, err)
+		}
+		if run.InputFingerprint != manifest.InputFingerprint || run.RunID != binding.RunID {
+			return AssembleValidationReportResult{}, fmt.Errorf("%w: M13 run differs from validation binding", database.ErrInvalidValidationRecord)
+		}
+		item.RunStatus = string(run.Status)
+		item.RunID = run.RunID
+		item.Sources = append(item.Sources, domain.ValidationReportSourceReference{Kind: "m13_run", ID: run.RunID, Fingerprint: manifest.InputFingerprint})
+		if run.Status == backtest.BacktestRunSucceeded {
+			simulation, metrics, resultFingerprint, err := a.results.GetWithFingerprint(ctx, run.RunID)
+			if err != nil {
+				return AssembleValidationReportResult{}, fmt.Errorf("integrity-read M13 result %s: %w", run.RunID, err)
+			}
+			if simulation.RunID != run.RunID || simulation.DatasetFingerprint != manifest.Input.Dataset.Fingerprint {
+				return AssembleValidationReportResult{}, fmt.Errorf("%w: M13 result does not match validation manifest", database.ErrInvalidValidationRecord)
+			}
+			item.ResultFingerprint = resultFingerprint
+			item.Metrics = &metrics
+			item.Sources = append(item.Sources, domain.ValidationReportSourceReference{Kind: "m13_result", ID: run.RunID, Fingerprint: resultFingerprint})
+		}
+		items = append(items, item)
 	}
-	uncertainty:=domain.ValidationReportUncertainty{
-		Status:"unavailable",
-		Limitations:[]string{
+	uncertainty := domain.ValidationReportUncertainty{
+		Status: "unavailable",
+		Limitations: []string{
 			"Statistical uncertainty intervals are not yet backed by a persisted, integrity-verifiable uncertainty artifact.",
 			"M15.4 bias and robustness diagnostics are not yet backed by a persisted report artifact.",
 			"Benchmark availability is reported from the verified M13 metric result; unavailable benchmark data is never imputed.",
 		},
 	}
-	artifact,err:=domain.BuildValidationReportArtifact(experimentID,protocol,items,nil,uncertainty,domain.DefaultValidationPromotionPolicy())
-	if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("build validation report: %w",err)}
-	created,err:=a.reports.Store(ctx,experimentID,artifact,time.Now().UTC())
-	if err!=nil{return AssembleValidationReportResult{},fmt.Errorf("persist immutable validation report: %w",err)}
-	return AssembleValidationReportResult{Artifact:artifact,Created:created},nil
+	artifact, err := domain.BuildValidationReportArtifact(experimentID, protocol, items, nil, uncertainty, domain.DefaultValidationPromotionPolicy())
+	if err != nil {
+		return AssembleValidationReportResult{}, fmt.Errorf("build validation report: %w", err)
+	}
+	created, err := a.reports.Store(ctx, experimentID, artifact, time.Now().UTC())
+	if err != nil {
+		return AssembleValidationReportResult{}, fmt.Errorf("persist immutable validation report: %w", err)
+	}
+	return AssembleValidationReportResult{Artifact: artifact, Created: created}, nil
 }
