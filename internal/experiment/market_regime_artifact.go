@@ -67,7 +67,7 @@ func (c MarketRegimeClassification) Validate() error {
 		if c.SampleCount < c.Policy.MinimumBars || c.Trend == MarketRegimeUnknown ||
 			c.Volatility == MarketVolatilityUnknown || c.Liquidity == MarketLiquidityUnknown ||
 			c.TrendReturnPercent == "" || c.AverageRangePercent == "" || c.AverageQuoteVolume == "" {
-			return fmt.Errorf("%w: sufficient classification is missing derived metrics: status=%q trend=%q volatility=%q liquidity=%q trend_return=%q average_range=%q average_quote_volume=%q sample_count=%d minimum_bars=%d", ErrInvalidExperiment, c.Status, c.Trend, c.Volatility, c.Liquidity, c.TrendReturnPercent, c.AverageRangePercent, c.AverageQuoteVolume, c.SampleCount, c.Policy.MinimumBars)
+			return fmt.Errorf("%w: sufficient classification is missing derived metrics", ErrInvalidExperiment)
 		}
 	} else if c.Status == MarketRegimeInsufficient {
 		if c.Trend != MarketRegimeUnknown || c.Volatility != MarketVolatilityUnknown ||
