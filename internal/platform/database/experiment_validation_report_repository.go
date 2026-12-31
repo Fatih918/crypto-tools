@@ -125,7 +125,7 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 // Get verifies the JSONB digest, normalized columns, embedded protocol and
 // every derived promotion decision before returning the report.
 func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experimentID, protocolFingerprint string) (experiment.ValidationReportArtifact, error) {
-	if r == nil || r.db == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || !validValidationRecordKey(experimentID, protocolFingerprint) {
+	if r == nil || r.db == nil || r.uncertainties == nil || strings.TrimSpace(experimentID) != experimentID || experimentID == "" || !validValidationRecordKey(experimentID, protocolFingerprint) {
 		return experiment.ValidationReportArtifact{}, ErrInvalidValidationReport
 	}
 	var payload, digest, fingerprint string
