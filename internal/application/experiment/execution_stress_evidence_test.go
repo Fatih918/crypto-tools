@@ -249,7 +249,7 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 
 	changed := stressManifest(t, "stress-run-a", "0.003", 30, 30)
 	runs[changed.RunID] = changed
-	if _, err := service.GetVerified(context.Background(), artifact.ExperimentID, artifact.Plan.Fingerprint); err == nil {
+	if _, err := service.GetVerified(context.Background(), artifact.ExperimentID, "protocol-fingerprint", artifact.Plan.Fingerprint); err == nil {
 		t.Fatal("source drift must invalidate persisted evidence")
 	}
 }
