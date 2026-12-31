@@ -29,7 +29,9 @@ func NewExperimentValidationReportRepository(db experimentDB) (*ExperimentValida
 		return nil, errors.New("PostgreSQL database is required")
 	}
 	uncertainties, err := NewExperimentValidationUncertaintyRepository(db)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return &ExperimentValidationReportRepository{db: db, uncertainties: uncertainties}, nil
 }
 
@@ -44,7 +46,9 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 	}
 	if artifact.Uncertainty.Status == "available" {
 		verified, err := r.uncertainties.Get(ctx, experimentID, artifact.Protocol.Fingerprint)
-		if err != nil { return false, fmt.Errorf("%w: resolve persisted uncertainty evidence: %v", ErrInvalidValidationReport, err) }
+		if err != nil {
+			return false, fmt.Errorf("%w: resolve persisted uncertainty evidence: %v", ErrInvalidValidationReport, err)
+		}
 		if artifact.Uncertainty.SourceID != verified.RunID || artifact.Uncertainty.SourceFingerprint != verified.SourceFingerprint ||
 			artifact.Uncertainty.Method != verified.Method || artifact.Uncertainty.LowerBound != verified.LowerBound ||
 			artifact.Uncertainty.UpperBound != verified.UpperBound {
@@ -157,7 +161,9 @@ func (r *ExperimentValidationReportRepository) Get(ctx context.Context, experime
 	}
 	if artifact.Uncertainty.Status == "available" {
 		verified, err := r.uncertainties.Get(ctx, experimentID, protocolFingerprint)
-		if err != nil { return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: integrity-read uncertainty source: %v", ErrInvalidValidationReport, err) }
+		if err != nil {
+			return experiment.ValidationReportArtifact{}, fmt.Errorf("%w: integrity-read uncertainty source: %v", ErrInvalidValidationReport, err)
+		}
 		if artifact.Uncertainty.SourceID != verified.RunID || artifact.Uncertainty.SourceFingerprint != verified.SourceFingerprint ||
 			artifact.Uncertainty.Method != verified.Method || artifact.Uncertainty.LowerBound != verified.LowerBound ||
 			artifact.Uncertainty.UpperBound != verified.UpperBound {
