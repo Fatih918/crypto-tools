@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
+	domainexperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 )
 
 type marketRegimeCandleReaderStub struct {
@@ -25,8 +26,8 @@ func marketRegimeResolutionFixture() (MarketRegimeResolutionRequest, []marketdat
 	request := MarketRegimeResolutionRequest{
 		ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h",
 		From: from, To: from.Add(3 * time.Hour), EvaluatedAt: from.Add(3 * time.Hour),
-		Policy: MarketRegimePolicy{
-			Version: MarketRegimePolicyVersion, LookbackBars: 3, MinimumBars: 3, BarIntervalSeconds: 3600,
+		Policy: domainexperiment.MarketRegimePolicy{
+			Version: domainexperiment.domainexperiment.MarketRegimePolicyVersion, LookbackBars: 3, MinimumBars: 3, BarIntervalSeconds: 3600,
 			TrendThresholdPercent: "1", LowVolatilityMaximumPct: "2", HighVolatilityMinimumPct: "3",
 			LowLiquidityMaximumQuote: "500", HighLiquidityMinimumQuote: "1000",
 		},
@@ -49,7 +50,7 @@ func TestResolveMarketRegimeUsesFinalProviderScopedCompleteWindow(t *testing.T) 
 		t.Fatalf("ResolveMarketRegime() error = %v", err)
 	}
 	if got.DatasetFingerprint == "" || got.Classification.DatasetFingerprint != got.DatasetFingerprint ||
-		got.Classification.Status != MarketRegimeSufficient || got.Classification.Trend != MarketRegimeUp {
+		got.Classification.Status != domainexperiment.MarketRegimeSufficient || got.Classification.Trend != domainexperiment.MarketRegimeUp {
 		t.Fatalf("unexpected resolution: %+v", got)
 	}
 	if reader.query.ProviderID != request.ProviderID || reader.query.InstrumentID != request.InstrumentID ||
