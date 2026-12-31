@@ -42,14 +42,14 @@ const (
 )
 
 type ResearchTrialAttempt struct {
-	Sequence           int                  `json:"sequence"`
-	AttemptNumber      int                  `json:"attempt_number"`
-	Outcome            ResearchTrialOutcome `json:"outcome"`
-	BacktestRunID      string               `json:"backtest_run_id,omitempty"`
-	InputFingerprint   string               `json:"input_fingerprint,omitempty"`
-	ResultFingerprint  string               `json:"result_fingerprint,omitempty"`
-	OccurredAt         time.Time            `json:"occurred_at"`
-	ErrorCode          string               `json:"error_code,omitempty"`
+	Sequence          int                  `json:"sequence"`
+	AttemptNumber     int                  `json:"attempt_number"`
+	Outcome           ResearchTrialOutcome `json:"outcome"`
+	BacktestRunID     string               `json:"backtest_run_id,omitempty"`
+	InputFingerprint  string               `json:"input_fingerprint,omitempty"`
+	ResultFingerprint string               `json:"result_fingerprint,omitempty"`
+	OccurredAt        time.Time            `json:"occurred_at"`
+	ErrorCode         string               `json:"error_code,omitempty"`
 }
 
 type ResearchTrialCandidate struct {
@@ -72,17 +72,17 @@ type ResearchTrialSourceCoverage struct {
 }
 
 type ResearchTrialLedger struct {
-	SchemaVersion         int                         `json:"schema_version"`
-	ExperimentID          string                      `json:"experiment_id"`
-	SourcePlanFingerprint string                    `json:"source_plan_fingerprint"`
-	Candidates            []ResearchTrialCandidate    `json:"candidates"`
+	SchemaVersion         int                           `json:"schema_version"`
+	ExperimentID          string                        `json:"experiment_id"`
+	SourcePlanFingerprint string                        `json:"source_plan_fingerprint"`
+	Candidates            []ResearchTrialCandidate      `json:"candidates"`
 	Coverage              []ResearchTrialSourceCoverage `json:"coverage"`
-	TrialsConsidered      int                         `json:"trials_considered"`
-	SuccessfulTrials      int                         `json:"successful_trials"`
-	FailedTrials          int                         `json:"failed_trials"`
-	UnresolvedTrials      int                         `json:"unresolved_trials"`
-	Complete              bool                        `json:"complete"`
-	Fingerprint           string                      `json:"fingerprint"`
+	TrialsConsidered      int                           `json:"trials_considered"`
+	SuccessfulTrials      int                           `json:"successful_trials"`
+	FailedTrials          int                           `json:"failed_trials"`
+	UnresolvedTrials      int                           `json:"unresolved_trials"`
+	Complete              bool                          `json:"complete"`
+	Fingerprint           string                        `json:"fingerprint"`
 }
 
 // BuildResearchTrialLedger canonicalizes trial candidates and every recorded
