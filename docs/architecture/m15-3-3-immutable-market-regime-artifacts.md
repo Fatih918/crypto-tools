@@ -6,7 +6,7 @@ Persist each provider-scoped market-regime classification as a versioned immutab
 
 ## Artifact identity
 
-The domain artifact binds provider ID, instrument ID, timeframe, evaluation timestamp, policy fingerprint, dataset fingerprint, the complete classification, and its own SHA-256 fingerprint. The classification fingerprint is independently verified before the enclosing artifact is accepted.
+The domain artifact binds provider ID, instrument ID, timeframe, evaluation timestamp, policy fingerprint, dataset fingerprint, the complete classification, and its own SHA-256 fingerprint. The classification fingerprint is independently verified before the enclosing artifact is accepted. Derived percentage and average-volume metrics use deterministic 18-place decimal rounding for serialization; regime thresholds are still evaluated with exact rational arithmetic.
 
 The logical uniqueness key is provider + instrument + timeframe + evaluation timestamp + policy fingerprint. A second dataset or different classification for that identity is a conflict; it cannot silently replace the first artifact. Exact replay is idempotent.
 
