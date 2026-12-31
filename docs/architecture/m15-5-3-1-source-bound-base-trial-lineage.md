@@ -9,8 +9,15 @@ This increment connects the M15.4 data-snooping diagnostic to the existing immut
 - Resolve the immutable experiment plan and require its base M13 input fingerprint to equal the persisted validation protocol's base input fingerprint.
 - Resolve exactly one M14 selection artifact by experiment ID and plan fingerprint.
 - The selection repository integrity-reads the artifact and reconstructs it against the immutable parent plan and referenced M13/sample evidence.
-- Candidate count, successful count, failed count, selection metric, and base-family fingerprint come from that artifact only. The experiment plan's declared candidate count is never substituted when the selection artifact is absent.
+- Candidate count, successful/failed outcomes, selection metric, and base-family fingerprint come from that artifact only. The experiment plan's declared candidate count is never substituted when the selection artifact is absent.
 - Multiple selection artifacts for one plan are ambiguous and fail closed.
+
+## Base trial attempt history
+
+- Read every append-only experiment_trial_events row for the experiment, ordered by immutable trial ordinal and event ID.
+- Include event ID, trial ID, attempt number, event type, UTC occurrence time, error code, M13 run binding, and result fingerprint in a deterministic SHA-256 source digest.
+- Require the event set to cover exactly the immutable experiment plan's candidate IDs, with at least one lifecycle event per candidate. Extra or missing trial histories fail closed.
+- This binds retries and failed/cancelled attempts rather than counting only the terminal candidate status.
 
 ## Additional family inventory
 
@@ -26,6 +33,11 @@ This increment connects the M15.4 data-snooping diagnostic to the existing immut
 - Missing families are never inferred to be empty based on absent application code.
 - M15.4 data_snooping remains incomplete whenever any source family is missing. This cannot be promoted as a pass.
 
+## Backward compatibility
+
+- New M15.4 reports use schema version 3 and include source-family lineage.
+- Existing immutable schema-version-2 reports remain readable only when their old universe/trial evidence fields are empty, as emitted by the M15.5.2 assembler. Their legacy fingerprint format is reconstructed without changing stored data.
+
 ## Remaining work
 
 - Integrity-verify all sensitivity candidate manifests, dispatch attempts, execution events, M13 run bindings and results; include every candidate, including unexecuted and failed candidates.
@@ -36,4 +48,4 @@ This increment connects the M15.4 data-snooping diagnostic to the existing immut
 
 ## Verification
 
-The PR adds deterministic domain tests and PostgreSQL acceptance for unique selection resolution, missing selection fail-closed behavior, and deterministic ledger reconstruction. CI is the acceptance gate.
+The PR adds deterministic domain tests and PostgreSQL acceptance for unique selection resolution, missing selection fail-closed behavior, base trial event coverage, deterministic ledger reconstruction, and legacy report fingerprint compatibility. CI is the acceptance gate.
