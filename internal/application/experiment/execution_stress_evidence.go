@@ -238,29 +238,39 @@ type executionStressArtifactRepository interface {
 	Get(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
 }
 
+type executionStressFinalTestBindingReader interface {
+	GetFinalTestRunBinding(context.Context, string, string) (string, string, error)
+}
+
 // ExecutionStressEvidenceService persists and re-resolves stress artifacts.
 // The repository's digest protects stored bytes; source re-resolution protects
 // the claim that those bytes still match immutable M13 records.
 type ExecutionStressEvidenceService struct {
-	resolver  *ExecutionStressEvidenceResolver
-	artifacts executionStressArtifactRepository
+	resolver   *ExecutionStressEvidenceResolver
+	artifacts  executionStressArtifactRepository
+	finalTests executionStressFinalTestBindingReader
 }
 
 func NewExecutionStressEvidenceService(
 	resolver *ExecutionStressEvidenceResolver,
 	artifacts executionStressArtifactRepository,
+	finalTests executionStressFinalTestBindingReader,
 ) (*ExecutionStressEvidenceService, error) {
-	if resolver == nil || artifacts == nil {
-		return nil, errors.New("execution stress resolver and artifact repository are required")
+	if resolver == nil || artifacts == nil || finalTests == nil {
+		return nil, errors.New("execution stress resolver, artifact repository, and final-test source reader are required")
 	}
-	return &ExecutionStressEvidenceService{resolver: resolver, artifacts: artifacts}, nil
+	return &ExecutionStressEvidenceService{resolver: resolver, artifacts: artifacts, finalTests: finalTests}, nil
 }
 
 func (s *ExecutionStressEvidenceService) Store(
-	ctx context.Context, experimentID, baselineRunID string, stressRunIDs []string, createdAt time.Time,
+	ctx context.Context, experimentID, protocolFingerprint string, stressRunIDs []string, createdAt time.Time,
 ) (domain.ExecutionStressEvidenceArtifact, bool, error) {
-	if s == nil || s.resolver == nil || s.artifacts == nil {
+	if s == nil || s.resolver == nil || s.artifacts == nil || s.finalTests == nil {
 		return domain.ExecutionStressEvidenceArtifact{}, false, ErrInvalidExecutionStressSources
+	}
+	baselineRunID, finalTestInputFingerprint, err := s.finalTests.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, false, fmt.Errorf("%w: resolve protocol final-test run: %v", ErrInvalidExecutionStressSources, err)
 	}
 	plan, err := domain.BuildExecutionStressPlan(baselineRunID, stressRunIDs)
 	if err != nil {
@@ -270,6 +280,9 @@ func (s *ExecutionStressEvidenceService) Store(
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, false, err
 	}
+	if artifact.BaselineInputFingerprint != finalTestInputFingerprint {
+		return domain.ExecutionStressEvidenceArtifact{}, false, fmt.Errorf("%w: baseline input differs from protocol final-test manifest", ErrInvalidExecutionStressSources)
+	}
 	created, err := s.artifacts.Store(ctx, artifact, createdAt)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, false, err
@@ -278,14 +291,18 @@ func (s *ExecutionStressEvidenceService) Store(
 }
 
 func (s *ExecutionStressEvidenceService) GetVerified(
-	ctx context.Context, experimentID, planFingerprint string,
+	ctx context.Context, experimentID, protocolFingerprint, planFingerprint string,
 ) (domain.ExecutionStressEvidenceArtifact, error) {
-	if s == nil || s.resolver == nil || s.artifacts == nil {
+	if s == nil || s.resolver == nil || s.artifacts == nil || s.finalTests == nil {
 		return domain.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressSources
 	}
 	stored, err := s.artifacts.Get(ctx, experimentID, planFingerprint)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, err
+	}
+	baselineRunID, finalTestInputFingerprint, err := s.finalTests.GetFinalTestRunBinding(ctx, experimentID, protocolFingerprint)
+	if err != nil || stored.Plan.BaselineRunID != baselineRunID || stored.BaselineInputFingerprint != finalTestInputFingerprint {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: stored baseline is not the protocol final-test run", ErrInvalidExecutionStressSources)
 	}
 	expected, err := s.resolver.ResolveArtifact(ctx, experimentID, stored.Plan)
 	if err != nil {

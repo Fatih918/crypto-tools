@@ -180,6 +180,16 @@ func TestExecutionStressEvidenceResolverRejectsDuplicateAndMissingRunIDs(t *test
 
 var _ = domain.ExecutionStressScenario{}
 
+type executionStressFinalTestBindingStub struct {
+	runID string
+	inputFingerprint string
+	err error
+}
+
+func (s executionStressFinalTestBindingStub) GetFinalTestRunBinding(_ context.Context, _, _ string) (string, string, error) {
+	return s.runID, s.inputFingerprint, s.err
+}
+
 type memoryExecutionStressArtifactRepository struct {
 	value  domain.ExecutionStressEvidenceArtifact
 	exists bool
@@ -218,16 +228,18 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 		t.Fatal(err)
 	}
 	repository := &memoryExecutionStressArtifactRepository{}
-	service, err := NewExecutionStressEvidenceService(resolver, repository)
+	service, err := NewExecutionStressEvidenceService(resolver, repository, executionStressFinalTestBindingStub{
+		runID: baseline.RunID, inputFingerprint: baseline.InputFingerprint,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	createdAt := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
-	artifact, created, err := service.Store(context.Background(), "00000000-0000-4000-8000-000000000001", baseline.RunID, []string{stressB.RunID, stressA.RunID}, createdAt)
+	artifact, created, err := service.Store(context.Background(), "00000000-0000-4000-8000-000000000001", "protocol-fingerprint", []string{stressB.RunID, stressA.RunID}, createdAt)
 	if err != nil || !created {
 		t.Fatalf("Store=(created %v, err %v)", created, err)
 	}
-	verified, err := service.GetVerified(context.Background(), artifact.ExperimentID, artifact.Plan.Fingerprint)
+	verified, err := service.GetVerified(context.Background(), artifact.ExperimentID, "protocol-fingerprint", artifact.Plan.Fingerprint)
 	if err != nil {
 		t.Fatalf("GetVerified: %v", err)
 	}
