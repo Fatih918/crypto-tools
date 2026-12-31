@@ -346,6 +346,16 @@ func checkAmbiguousOHLC(rule string) BiasRobustnessCheck {
 	return BiasRobustnessCheck{"ambiguous_ohlc", "pass", "ambiguous OHLC collisions use stop-first handling"}
 }
 
+// FingerprintNonCostBacktestInputs returns the canonical identity of every
+// reproducibility input except TradingCosts. It is used to prove stress runs
+// differ from baseline only in their trading-cost policy.
+func FingerprintNonCostBacktestInputs(input backtest.BacktestReproducibilityInput) (string, error) {
+	if err := input.Validate(); err != nil {
+		return "", fmt.Errorf("%w: validate backtest input: %v", ErrInvalidExperiment, err)
+	}
+	return fingerprintNonCostInputs(input)
+}
+
 func fingerprintNonCostInputs(input backtest.BacktestReproducibilityInput) (string, error) {
 	payload := struct {
 		Strategy       backtest.StrategyConfiguration `json:"strategy"`
