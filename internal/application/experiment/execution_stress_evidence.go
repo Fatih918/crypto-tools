@@ -203,12 +203,20 @@ func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
 		simulation.RunID != baseline.RunID || simulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint {
 		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: integrity-read baseline result", ErrInvalidExecutionStressSources)
 	}
+	nonCostFingerprint, err := domain.FingerprintNonCostBacktestInputs(baseline.Input)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: fingerprint baseline non-cost inputs: %v", ErrInvalidExecutionStressSources, err)
+	}
+	costFingerprint, err := domain.FingerprintTradingCostPolicy(baseline.Input.TradingCosts)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: fingerprint baseline cost policy: %v", ErrInvalidExecutionStressSources, err)
+	}
 	baselinePnL, scenarios, err := r.Resolve(ctx, plan.BaselineRunID, plan.StressRunIDs)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, err
 	}
 	artifact, err := domain.BuildExecutionStressEvidenceArtifact(
-		experimentID, plan, baseline.InputFingerprint, resultFingerprint, baselinePnL, scenarios,
+		experimentID, plan, baseline.InputFingerprint, resultFingerprint, nonCostFingerprint, costFingerprint, baselinePnL, scenarios,
 	)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: build verified stress evidence: %v", ErrInvalidExecutionStressSources, err)

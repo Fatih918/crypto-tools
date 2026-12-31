@@ -16,6 +16,8 @@ type ExecutionStressEvidenceArtifact struct {
 	Plan                      ExecutionStressPlan       `json:"plan"`
 	BaselineInputFingerprint  string                    `json:"baseline_input_fingerprint"`
 	BaselineResultFingerprint string                    `json:"baseline_result_fingerprint"`
+	BaselineNonCostInputFingerprint string               `json:"baseline_non_cost_input_fingerprint"`
+	BaselineCostPolicyFingerprint string                 `json:"baseline_cost_policy_fingerprint"`
 	BaselineNetPnL            string                    `json:"baseline_net_pnl"`
 	Scenarios                 []ExecutionStressScenario `json:"scenarios"`
 	Fingerprint               string                    `json:"fingerprint"`
@@ -24,15 +26,17 @@ type ExecutionStressEvidenceArtifact struct {
 func BuildExecutionStressEvidenceArtifact(
 	experimentID string,
 	plan ExecutionStressPlan,
-	baselineInputFingerprint, baselineResultFingerprint, baselineNetPnL string,
+	baselineInputFingerprint, baselineResultFingerprint, baselineNonCostInputFingerprint, baselineCostPolicyFingerprint, baselineNetPnL string,
 	scenarios []ExecutionStressScenario,
 ) (ExecutionStressEvidenceArtifact, error) {
 	artifact := ExecutionStressEvidenceArtifact{
 		SchemaVersion:             ExecutionStressEvidenceSchemaVersion,
-		ExperimentID:              strings.TrimSpace(experimentID),
+		ExperimentID:              experimentID,
 		Plan:                      plan,
 		BaselineInputFingerprint:  baselineInputFingerprint,
 		BaselineResultFingerprint: baselineResultFingerprint,
+		BaselineNonCostInputFingerprint: baselineNonCostInputFingerprint,
+		BaselineCostPolicyFingerprint: baselineCostPolicyFingerprint,
 		BaselineNetPnL:            baselineNetPnL,
 		Scenarios:                 append([]ExecutionStressScenario(nil), scenarios...),
 	}
@@ -67,10 +71,13 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 		a.Plan.Validate() != nil ||
 		!validSensitivityDigest(a.BaselineInputFingerprint) ||
 		!validSensitivityDigest(a.BaselineResultFingerprint) ||
+		!validSensitivityDigest(a.BaselineNonCostInputFingerprint) ||
+		!validSensitivityDigest(a.BaselineCostPolicyFingerprint) ||
 		len(a.Scenarios) != len(a.Plan.StressRunIDs) {
 		return fmt.Errorf("%w: invalid execution stress evidence identity or source count", ErrInvalidExperiment)
 	}
-	if _, ok := new(big.Rat).SetString(a.BaselineNetPnL); !ok {
+	baselinePnL, ok := new(big.Rat).SetString(a.BaselineNetPnL)
+	if !ok || canonicalSensitivityDecimal(baselinePnL) != a.BaselineNetPnL {
 		return fmt.Errorf("%w: invalid baseline net PnL", ErrInvalidExperiment)
 	}
 	for i, scenario := range a.Scenarios {
@@ -79,10 +86,12 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 			!validSensitivityDigest(scenario.ResultFingerprint) ||
 			!validSensitivityDigest(scenario.NonCostInputFingerprint) ||
 			!validSensitivityDigest(scenario.CostPolicyFingerprint) ||
+			scenario.NonCostInputFingerprint != a.BaselineNonCostInputFingerprint ||
 			!scenario.Adverse || scenario.AmbiguousOHLCRule != "stop_first" {
 			return fmt.Errorf("%w: invalid or unbound stress scenario at index %d", ErrInvalidExperiment, i)
 		}
-		if _, ok := new(big.Rat).SetString(scenario.NetPnL); !ok {
+		scenarioPnL, ok := new(big.Rat).SetString(scenario.NetPnL)
+		if !ok || canonicalSensitivityDecimal(scenarioPnL) != scenario.NetPnL {
 			return fmt.Errorf("%w: invalid stress scenario net PnL", ErrInvalidExperiment)
 		}
 	}
