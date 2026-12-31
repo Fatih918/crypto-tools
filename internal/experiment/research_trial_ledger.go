@@ -32,8 +32,8 @@ var requiredResearchTrialFamilies = []ResearchTrialFamily{
 type ResearchTrialOutcome string
 
 const (
-	ResearchTrialAccepted      ResearchTrialOutcome = "accepted"
-	ResearchTrialStarted       ResearchTrialOutcome = "started"
+	ResearchTrialAccepted       ResearchTrialOutcome = "accepted"
+	ResearchTrialStarted        ResearchTrialOutcome = "started"
 	ResearchTrialRetryScheduled ResearchTrialOutcome = "retry_scheduled"
 	ResearchTrialSucceeded     ResearchTrialOutcome = "succeeded"
 	ResearchTrialFailed        ResearchTrialOutcome = "failed"
@@ -53,36 +53,36 @@ type ResearchTrialAttempt struct {
 }
 
 type ResearchTrialCandidate struct {
-	Family                ResearchTrialFamily    `json:"family"`
-	CandidateID           string                 `json:"candidate_id"`
-	SourceFingerprint     string                 `json:"source_fingerprint"`
-	ParameterFingerprint  string                 `json:"parameter_fingerprint"`
-	InputFingerprint      string                 `json:"input_fingerprint"`
-	Attempts              []ResearchTrialAttempt `json:"attempts"`
+	Family               ResearchTrialFamily    `json:"family"`
+	CandidateID          string                 `json:"candidate_id"`
+	SourceFingerprint    string                 `json:"source_fingerprint"`
+	ParameterFingerprint string                 `json:"parameter_fingerprint"`
+	InputFingerprint     string                 `json:"input_fingerprint"`
+	Attempts             []ResearchTrialAttempt `json:"attempts"`
 }
 
 type ResearchTrialSourceCoverage struct {
-	Family                     ResearchTrialFamily `json:"family"`
-	SourceVerified             bool                `json:"source_verified"`
-	ExpectedCandidateCount     int                 `json:"expected_candidate_count"`
-	ObservedCandidateCount     int                 `json:"observed_candidate_count"`
-	ExcludedCandidateCount     int                 `json:"excluded_candidate_count"`
+	Family                       ResearchTrialFamily `json:"family"`
+	SourceVerified               bool                `json:"source_verified"`
+	ExpectedCandidateCount       int                 `json:"expected_candidate_count"`
+	ObservedCandidateCount       int                 `json:"observed_candidate_count"`
+	ExcludedCandidateCount       int                 `json:"excluded_candidate_count"`
 	ExclusionEvidenceFingerprint string              `json:"exclusion_evidence_fingerprint,omitempty"`
-	Reason                     string              `json:"reason,omitempty"`
+	Reason                       string              `json:"reason,omitempty"`
 }
 
 type ResearchTrialLedger struct {
-	SchemaVersion       int                         `json:"schema_version"`
-	ExperimentID        string                      `json:"experiment_id"`
+	SchemaVersion         int                         `json:"schema_version"`
+	ExperimentID          string                      `json:"experiment_id"`
 	SourcePlanFingerprint string                    `json:"source_plan_fingerprint"`
-	Candidates          []ResearchTrialCandidate    `json:"candidates"`
-	Coverage            []ResearchTrialSourceCoverage `json:"coverage"`
-	TrialsConsidered    int                         `json:"trials_considered"`
-	SuccessfulTrials    int                         `json:"successful_trials"`
-	FailedTrials        int                         `json:"failed_trials"`
-	UnresolvedTrials    int                         `json:"unresolved_trials"`
-	Complete            bool                        `json:"complete"`
-	Fingerprint         string                      `json:"fingerprint"`
+	Candidates            []ResearchTrialCandidate    `json:"candidates"`
+	Coverage              []ResearchTrialSourceCoverage `json:"coverage"`
+	TrialsConsidered      int                         `json:"trials_considered"`
+	SuccessfulTrials      int                         `json:"successful_trials"`
+	FailedTrials          int                         `json:"failed_trials"`
+	UnresolvedTrials      int                         `json:"unresolved_trials"`
+	Complete              bool                        `json:"complete"`
+	Fingerprint           string                      `json:"fingerprint"`
 }
 
 // BuildResearchTrialLedger canonicalizes trial candidates and every recorded
@@ -99,11 +99,11 @@ func BuildResearchTrialLedger(experimentID, sourcePlanFingerprint string, candid
 		return ResearchTrialLedger{}, fmt.Errorf("%w: explicit source coverage is required for every research trial family", ErrInvalidExperiment)
 	}
 	result := ResearchTrialLedger{
-		SchemaVersion: ResearchTrialLedgerSchemaVersion,
-		ExperimentID: experimentID,
+		SchemaVersion:         ResearchTrialLedgerSchemaVersion,
+		ExperimentID:          experimentID,
 		SourcePlanFingerprint: sourcePlanFingerprint,
-		Candidates: append([]ResearchTrialCandidate(nil), candidates...),
-		Coverage: append([]ResearchTrialSourceCoverage(nil), coverage...),
+		Candidates:            append([]ResearchTrialCandidate(nil), candidates...),
+		Coverage:              append([]ResearchTrialSourceCoverage(nil), coverage...),
 	}
 	sort.Slice(result.Candidates, func(i, j int) bool {
 		if result.Candidates[i].Family == result.Candidates[j].Family {
