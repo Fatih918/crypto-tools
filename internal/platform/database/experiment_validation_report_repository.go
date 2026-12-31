@@ -288,14 +288,37 @@ func (r *ExperimentValidationReportRepository) verifyRobustnessSource(
 		return fmt.Errorf("%w: robustness report has scenarios without persisted stress evidence", ErrInvalidValidationReport)
 	}
 
-	expected, err := experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
-		Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
-		Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: multipleTesting,
-		StressScenarios: scenarios, StressEvidenceFingerprint: report.StressEvidenceFingerprint,
-		Policy: report.Policy,
-	})
+	var expected experiment.BiasRobustnessReport
+	if report.SchemaVersion == 2 {
+		// M15.5.2 reports predate persisted research-trial lineage. Preserve
+		// their immutable read path, but accept only the empty legacy evidence
+		// payload that the old assembler could produce.
+		if !reflect.DeepEqual(report.UniverseEvidence, experiment.UniverseSelectionEvidence{}) ||
+			!reflect.DeepEqual(report.MultipleTestingEvidence, experiment.MultipleTestingEvidence{}) {
+			return fmt.Errorf("%w: legacy robustness report contains unverifiable universe or trial evidence", ErrInvalidValidationReport)
+		}
+		expected, err = experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
+			Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
+			Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: experiment.MultipleTestingEvidence{},
+			StressScenarios: scenarios, StressEvidenceFingerprint: report.StressEvidenceFingerprint,
+			Policy: report.Policy,
+		})
+		if err == nil {
+			expected.SchemaVersion = 2
+			expected.Fingerprint, err = experiment.FingerprintLegacyBiasRobustnessReportV2(expected)
+		}
+	} else if report.SchemaVersion == experiment.BiasRobustnessSchemaVersion {
+		expected, err = experiment.BuildBiasRobustnessReport(experiment.BiasRobustnessRequest{
+			Manifest: run, ResultFingerprint: resultFingerprint, Simulation: simulation,
+			Universe: experiment.UniverseSelectionEvidence{}, MultipleTesting: multipleTesting,
+			StressScenarios: scenarios, StressEvidenceFingerprint: report.StressEvidenceFingerprint,
+			Policy: report.Policy,
+		})
+	} else {
+		return fmt.Errorf("%w: unsupported robustness report schema version %d", ErrInvalidValidationReport, report.SchemaVersion)
+	}
 	if err != nil || !reflect.DeepEqual(expected, *report) {
-		return fmt.Errorf("%w: robustness report cannot be reconstructed from persisted final-test and stress sources", ErrInvalidValidationReport)
+		return fmt.Errorf("%w: robustness report cannot be reconstructed from persisted final-test and research sources", ErrInvalidValidationReport)
 	}
 	return nil
 }

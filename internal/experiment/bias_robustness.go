@@ -13,7 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
-const BiasRobustnessSchemaVersion = 2
+const BiasRobustnessSchemaVersion = 3
 
 type BiasRobustnessPolicy struct {
 	Version                    int  `json:"version"`
@@ -60,8 +60,8 @@ type MultipleTestingEvidence struct {
 	EvaluationWindow         backtest.EvaluationRange `json:"evaluation_window"`
 	FinalTestWindow          backtest.EvaluationRange `json:"final_test_window"`
 	FinalTestUntouched       bool                     `json:"final_test_untouched"`
-	SourceFamilies           []string                 `json:"source_families"`
-	SourceFamilyFingerprints map[string]string        `json:"source_family_fingerprints"`
+	SourceFamilies           []string                 `json:"source_families,omitempty"`
+	SourceFamilyFingerprints map[string]string        `json:"source_family_fingerprints,omitempty"`
 	MissingSourceFamilies    []string                 `json:"missing_source_families,omitempty"`
 }
 
