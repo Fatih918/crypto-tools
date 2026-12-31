@@ -16,9 +16,9 @@ func TestBiasRobustnessPolicyRejectsUnsafeBounds(t *testing.T) {
 }
 
 func TestLookAheadDiagnosticFailsClosedOnMissingAndFutureProvenance(t *testing.T) {
-	if got := checkLookAhead(0, 1); got.Status != "incomplete" { t.Fatalf("missing provenance: %+v", got) }
-	if got := checkLookAhead(1, 0); got.Status != "fail" { t.Fatalf("future feature: %+v", got) }
-	if got := checkLookAhead(0, 0); got.Status != "pass" { t.Fatalf("valid provenance: %+v", got) }
+	if got := checkLookAhead(0, 1, 1); got.Status != "incomplete" { t.Fatalf("missing provenance: %+v", got) }
+	if got := checkLookAhead(1, 0, 1); got.Status != "fail" { t.Fatalf("future feature: %+v", got) }
+	if got := checkLookAhead(0, 0, 1); got.Status != "pass" { t.Fatalf("valid provenance: %+v", got) }
 }
 
 func TestTradeOverlapCountsOnlySameInstrumentTimeframe(t *testing.T) {
@@ -83,6 +83,14 @@ func TestExecutionStressRequiresComparableAdverseResults(t *testing.T) {
 	if got:=checkExecutionStress(manifest,scenarios,"10",DefaultBiasRobustnessPolicy()); got.Status!="pass" { t.Fatalf("valid adverse scenarios: %+v",got) }
 	scenarios[1].NetPnL="11"
 	if got:=checkExecutionStress(manifest,scenarios,"10",DefaultBiasRobustnessPolicy()); got.Status!="fail" { t.Fatalf("optimistic adverse result: %+v",got) }
+}
+
+func TestIncompleteOrFailedDiagnosticsNeverPassPromotionGate(t *testing.T) {
+	if biasRobustnessChecksEligible(nil) { t.Fatal("empty diagnostics must not pass") }
+	if biasRobustnessChecksEligible([]BiasRobustnessCheck{{Code:"look_ahead",Status:"incomplete"}}) { t.Fatal("incomplete evidence must block promotion") }
+	if biasRobustnessChecksEligible([]BiasRobustnessCheck{{Code:"survivorship",Status:"fail"}}) { t.Fatal("failed evidence must block promotion") }
+	if !biasRobustnessChecksEligible([]BiasRobustnessCheck{{Code:"look_ahead",Status:"pass"},{Code:"survivorship",Status:"pass"}}) { t.Fatal("all passing checks should satisfy the gate") }
+	if got:=checkLookAhead(0,0,0); got.Status!="incomplete" { t.Fatalf("zero-trade evidence: %+v",got) }
 }
 
 func TestAmbiguousOHLCMustBeConservative(t *testing.T) {

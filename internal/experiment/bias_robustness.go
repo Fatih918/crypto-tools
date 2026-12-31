@@ -140,20 +140,14 @@ func BuildBiasRobustnessReport(req BiasRobustnessRequest) (BiasRobustnessReport,
 		}
 	}
 	report.Checks = []BiasRobustnessCheck{
-		checkLookAhead(report.LookAheadViolations, report.MissingFeatureProvenance),
+		checkLookAhead(report.LookAheadViolations, report.MissingFeatureProvenance, report.TradeCount),
 		checkUniverse(req.Manifest, req.Universe, req.Policy),
 		checkMultipleTesting(req.Manifest, req.MultipleTesting, req.Policy),
 		checkOverlap(report.OverlappingTradePairs, req.Policy),
 		checkExecutionStress(req.Manifest, req.StressScenarios, report.BaselineNetPnL, req.Policy),
 		checkAmbiguousOHLC(req.Manifest.Input.Execution.IntrabarCollisionRule),
 	}
-	report.PromotionEligible = true
-	for _, check := range report.Checks {
-		if check.Status != "pass" {
-			report.PromotionEligible = false
-			break
-		}
-	}
+	report.PromotionEligible = biasRobustnessChecksEligible(report.Checks)
 	fingerprint, err := fingerprintBiasRobustnessReport(report)
 	if err != nil {
 		return BiasRobustnessReport{}, err
@@ -200,10 +194,26 @@ func inspectTradeOverlap(trades []backtest.TradeRecord) (pairs, maximum int) {
 	return pairs, maximum
 }
 
-func checkLookAhead(violations, missing int) BiasRobustnessCheck {
-	if violations > 0 { return BiasRobustnessCheck{"look_ahead", "fail", "feature availability occurs after trade entry or feature interval is inconsistent"} }
-	if missing > 0 { return BiasRobustnessCheck{"look_ahead", "incomplete", "trade feature-availability provenance is missing"} }
+func checkLookAhead(violations, missing, tradeCount int) BiasRobustnessCheck {
+	if violations > 0 {
+		return BiasRobustnessCheck{"look_ahead", "fail", "feature availability occurs after trade entry or feature interval is inconsistent"}
+	}
+	if missing > 0 || tradeCount == 0 {
+		return BiasRobustnessCheck{"look_ahead", "incomplete", "trade feature-availability provenance is missing or no trades are available to inspect"}
+	}
 	return BiasRobustnessCheck{"look_ahead", "pass", "all trades have feature intervals available before entry"}
+}
+
+func biasRobustnessChecksEligible(checks []BiasRobustnessCheck) bool {
+	if len(checks) == 0 {
+		return false
+	}
+	for _, check := range checks {
+		if check.Status != "pass" {
+			return false
+		}
+	}
+	return true
 }
 
 func checkUniverse(manifest backtest.BacktestRunManifest, evidence UniverseSelectionEvidence, policy BiasRobustnessPolicy) BiasRobustnessCheck {
@@ -273,7 +283,7 @@ func checkExecutionStress(manifest backtest.BacktestRunManifest, scenarios []Exe
 			return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "stress scenario changes non-cost assumptions or reuses baseline costs"}
 		}
 		value, ok := new(big.Rat).SetString(scenario.NetPnL)
-		if !ok { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "stress scenario net PnL is not a valid exact decimal"} }
+		if !ok || canonicalSensitivityDecimal(value) != scenario.NetPnL { return BiasRobustnessCheck{"execution_cost_sensitivity", "incomplete", "stress scenario net PnL is not a canonical exact decimal"} }
 		if scenario.Adverse {
 			adverseCount++
 			if value.Cmp(baseline) > 0 { return BiasRobustnessCheck{"execution_cost_sensitivity", "fail", "adverse scenario net PnL is better than the baseline"} }
