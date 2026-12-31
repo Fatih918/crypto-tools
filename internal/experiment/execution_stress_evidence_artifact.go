@@ -92,6 +92,10 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 			!scenario.Adverse || scenario.AmbiguousOHLCRule != "stop_first" {
 			return fmt.Errorf("%w: invalid or unbound stress scenario at index %d", ErrInvalidExperiment, i)
 		}
+		if _, exists := seenCostPolicies[scenario.CostPolicyFingerprint]; exists {
+			return fmt.Errorf("%w: duplicate stress cost policy fingerprint", ErrInvalidExperiment)
+		}
+		seenCostPolicies[scenario.CostPolicyFingerprint] = struct{}{}
 		scenarioPnL, ok := new(big.Rat).SetString(scenario.NetPnL)
 		if !ok || canonicalSensitivityDecimal(scenarioPnL) != scenario.NetPnL {
 			return fmt.Errorf("%w: invalid stress scenario net PnL", ErrInvalidExperiment)
