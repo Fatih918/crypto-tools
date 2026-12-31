@@ -50,6 +50,13 @@ func (r *ExperimentExecutionStressEvidenceRepository) Store(
 		artifact.SchemaVersion, artifact.Fingerprint, canonical, digest, createdAt)
 	if err != nil { return false, fmt.Errorf("insert immutable execution stress evidence: %w", err) }
 	if tag.RowsAffected() == 1 {
+		for ordinal, scenario := range artifact.Scenarios {
+			if _, err := tx.Exec(ctx, `INSERT INTO cip.experiment_execution_stress_evidence_scenarios
+				(experiment_id,plan_fingerprint,ordinal,scenario_id,run_id) VALUES($1,$2,$3,$4,$5)`,
+				artifact.ExperimentID, artifact.Plan.Fingerprint, ordinal, scenario.ID, scenario.RunID); err != nil {
+				return false, fmt.Errorf("insert normalized stress scenario %s: %w", scenario.ID, err)
+			}
+		}
 		if err := tx.Commit(ctx); err != nil { return false, fmt.Errorf("commit execution stress evidence: %w", err) }
 		return true, nil
 	}
@@ -91,6 +98,27 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 	if artifact.ExperimentID != experimentID || artifact.Plan.Fingerprint != planFingerprint ||
 		artifact.Plan.BaselineRunID != baselineRunID || artifact.Fingerprint != fingerprint || artifact.SchemaVersion != schema {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized columns differ from payload", ErrInvalidExecutionStressEvidence)
+	}
+	rows, err := r.db.Query(ctx, `SELECT ordinal,scenario_id,run_id FROM cip.experiment_execution_stress_evidence_scenarios
+		WHERE experiment_id=$1 AND plan_fingerprint=$2 ORDER BY ordinal`, experimentID, planFingerprint)
+	if err != nil { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read normalized stress scenarios: %w", err) }
+	defer rows.Close()
+	ordinal := 0
+	for rows.Next() {
+		var storedOrdinal int
+		var scenarioID, runID string
+		if err := rows.Scan(&storedOrdinal, &scenarioID, &runID); err != nil {
+			return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("scan normalized stress scenario: %w", err)
+		}
+		if ordinal >= len(artifact.Scenarios) || storedOrdinal != ordinal ||
+			scenarioID != artifact.Scenarios[ordinal].ID || runID != artifact.Scenarios[ordinal].RunID {
+			return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized scenario rows differ from payload", ErrInvalidExecutionStressEvidence)
+		}
+		ordinal++
+	}
+	if err := rows.Err(); err != nil { return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("iterate normalized stress scenarios: %w", err) }
+	if ordinal != len(artifact.Scenarios) {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized scenario row count differs from payload", ErrInvalidExecutionStressEvidence)
 	}
 	return artifact, nil
 }

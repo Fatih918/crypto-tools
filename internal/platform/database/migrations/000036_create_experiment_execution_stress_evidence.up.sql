@@ -17,3 +17,19 @@ CREATE INDEX experiment_execution_stress_evidence_baseline_idx
 CREATE TRIGGER experiment_execution_stress_evidence_immutable
 BEFORE UPDATE OR DELETE ON cip.experiment_execution_stress_evidence
 FOR EACH ROW EXECUTE FUNCTION cip.reject_experiment_record_mutation();
+
+CREATE TABLE cip.experiment_execution_stress_evidence_scenarios (
+    experiment_id UUID NOT NULL,
+    plan_fingerprint CHAR(64) NOT NULL,
+    ordinal INTEGER NOT NULL CHECK (ordinal >= 0 AND ordinal < 16),
+    scenario_id TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES cip.backtest_runs(run_id) ON DELETE RESTRICT,
+    PRIMARY KEY (experiment_id, plan_fingerprint, ordinal),
+    UNIQUE (experiment_id, plan_fingerprint, scenario_id),
+    FOREIGN KEY (experiment_id, plan_fingerprint)
+        REFERENCES cip.experiment_execution_stress_evidence(experiment_id, plan_fingerprint) ON DELETE RESTRICT
+);
+
+CREATE TRIGGER experiment_execution_stress_evidence_scenarios_immutable
+BEFORE UPDATE OR DELETE ON cip.experiment_execution_stress_evidence_scenarios
+FOR EACH ROW EXECUTE FUNCTION cip.reject_experiment_record_mutation();
