@@ -24,7 +24,7 @@ type ValidationReportSourceReference struct {
 
 type ValidationReportEvaluation struct {
 	Manifest          ValidationEvaluationManifest      `json:"manifest"`
-	ManifestPersisted bool                             `json:"manifest_persisted"`
+	ManifestPersisted bool                              `json:"manifest_persisted"`
 	Attempts          []ValidationEvaluationAttempt     `json:"attempts"`
 	RunID             string                            `json:"run_id,omitempty"`
 	RunStatus         string                            `json:"run_status"`
@@ -284,7 +284,6 @@ func validateValidationReportEvaluation(e ValidationReportEvaluation) error {
 	}
 	return nil
 }
-
 
 func validateValidationReportUncertainty(u ValidationReportUncertainty) error {
 	switch u.Status {
