@@ -21,10 +21,15 @@ func validationReportFixture(t *testing.T, succeeded bool) (ValidationProtocol, 
 		if succeeded {
 			runID := "run-" + manifest.EvaluationID
 			resultFingerprint := strings.Repeat("b", 64)
-			attempt, err := BuildValidationEvaluationAttemptWithJobID(manifest.EvaluationID, 1, ValidationAttemptAccepted, time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC), "", "00000000-0000-4000-8000-000000000001")
+			failedAttempt, err := BuildValidationEvaluationAttempt(manifest.EvaluationID, 1, ValidationAttemptFailed, time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC), "worker_retryable")
 			if err != nil {
 				t.Fatal(err)
 			}
+			acceptedAttempt, err := BuildValidationEvaluationAttemptWithJobID(manifest.EvaluationID, 2, ValidationAttemptAccepted, time.Date(2026, 2, 1, 0, 0, 1, 0, time.UTC), "", "00000000-0000-4000-8000-000000000001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			attempts := []ValidationEvaluationAttempt{failedAttempt, acceptedAttempt}
 			metrics := &backtest.PerformanceMetrics{
 				Policy: backtest.DefaultPerformancePolicy(), TradeMetricsStatus: backtest.MetricAvailable,
 				TradeCount: 40, MaxDrawdownPercent: "5", BenchmarkStatus: backtest.MetricAvailable,
@@ -35,10 +40,11 @@ func validationReportFixture(t *testing.T, succeeded bool) (ValidationProtocol, 
 			evaluation.RunStatus = "succeeded"
 			evaluation.ResultFingerprint = resultFingerprint
 			evaluation.Metrics = metrics
-			evaluation.Attempts = []ValidationEvaluationAttempt{attempt}
+			evaluation.Attempts = attempts
 			evaluation.Sources = []ValidationReportSourceReference{
 				{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint},
-				{Kind: "validation_attempt", ID: manifest.EvaluationID + ":1", Fingerprint: attempt.Fingerprint},
+				{Kind: "validation_attempt", ID: manifest.EvaluationID + ":1", Fingerprint: failedAttempt.Fingerprint},
+				{Kind: "validation_attempt", ID: manifest.EvaluationID + ":2", Fingerprint: acceptedAttempt.Fingerprint},
 				{Kind: "m13_run", ID: runID, Fingerprint: manifest.InputFingerprint},
 				{Kind: "m13_result", ID: runID, Fingerprint: resultFingerprint},
 			}
@@ -71,6 +77,14 @@ func TestBuildValidationReportArtifactIsDeterministicAndEvidenceLinked(t *testin
 	reversed := append([]ValidationReportEvaluation(nil), evaluations...)
 	for i, j := 0, len(reversed)-1; i < j; i, j = i+1, j-1 {
 		reversed[i], reversed[j] = reversed[j], reversed[i]
+	}
+	for i := range reversed {
+		for left, right := 0, len(reversed[i].Attempts)-1; left < right; left, right = left+1, right-1 {
+			reversed[i].Attempts[left], reversed[i].Attempts[right] = reversed[i].Attempts[right], reversed[i].Attempts[left]
+		}
+		for left, right := 0, len(reversed[i].Sources)-1; left < right; left, right = left+1, right-1 {
+			reversed[i].Sources[left], reversed[i].Sources[right] = reversed[i].Sources[right], reversed[i].Sources[left]
+		}
 	}
 	second, err := BuildValidationReportArtifact("experiment-1", protocol, reversed, nil, ValidationReportUncertainty{Status: "unavailable", Limitations: []string{"uncertainty evidence unavailable"}}, policy)
 	if err != nil {

@@ -125,6 +125,26 @@ func BuildValidationReportArtifact(
 	}
 	ordered := append([]ValidationReportEvaluation(nil), evaluations...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].Manifest.EvaluationID < ordered[j].Manifest.EvaluationID })
+	for i := range ordered {
+		ordered[i].Attempts = append([]ValidationEvaluationAttempt(nil), ordered[i].Attempts...)
+		sort.Slice(ordered[i].Attempts, func(a, b int) bool {
+			return ordered[i].Attempts[a].AttemptNumber < ordered[i].Attempts[b].AttemptNumber
+		})
+		ordered[i].Sources = append([]ValidationReportSourceReference(nil), ordered[i].Sources...)
+		sort.Slice(ordered[i].Sources, func(a, b int) bool {
+			if ordered[i].Sources[a].Kind != ordered[i].Sources[b].Kind {
+				return ordered[i].Sources[a].Kind < ordered[i].Sources[b].Kind
+			}
+			if ordered[i].Sources[a].ID != ordered[i].Sources[b].ID {
+				return ordered[i].Sources[a].ID < ordered[i].Sources[b].ID
+			}
+			return ordered[i].Sources[a].Fingerprint < ordered[i].Sources[b].Fingerprint
+		})
+		if ordered[i].Metrics != nil {
+			metrics := *ordered[i].Metrics
+			ordered[i].Metrics = &metrics
+		}
+	}
 	if len(ordered) != len(expected) {
 		return ValidationReportArtifact{}, fmt.Errorf("%w: report has %d evaluations, protocol requires %d", ErrInvalidExperiment, len(ordered), len(expected))
 	}
@@ -400,6 +420,7 @@ func validationPromotionChecksPass(checks []ValidationReportCheck) bool {
 
 func cloneValidationUncertainty(u ValidationReportUncertainty) ValidationReportUncertainty {
 	u.Limitations = append([]string(nil), u.Limitations...)
+	sort.Strings(u.Limitations)
 	return u
 }
 func cloneBiasRobustnessReport(r *BiasRobustnessReport) *BiasRobustnessReport {
