@@ -181,13 +181,15 @@ func TestExecutionStressEvidenceResolverRejectsDuplicateAndMissingRunIDs(t *test
 var _ = domain.ExecutionStressScenario{}
 
 type memoryExecutionStressArtifactRepository struct {
-	value domain.ExecutionStressEvidenceArtifact
+	value  domain.ExecutionStressEvidenceArtifact
 	exists bool
 }
 
 func (m *memoryExecutionStressArtifactRepository) Store(_ context.Context, artifact domain.ExecutionStressEvidenceArtifact, _ time.Time) (bool, error) {
 	if m.exists {
-		if m.value.Fingerprint != artifact.Fingerprint { return false, errors.New("immutable conflict") }
+		if m.value.Fingerprint != artifact.Fingerprint {
+			return false, errors.New("immutable conflict")
+		}
 		return false, nil
 	}
 	m.value, m.exists = artifact, true
@@ -212,16 +214,26 @@ func TestExecutionStressEvidenceServicePersistsAndReresolvesM13Sources(t *testin
 		stressB.RunID: {simulation: stressSimulation(stressB), fingerprint: strings.Repeat("c", 64)},
 	}
 	resolver, err := NewExecutionStressEvidenceResolver(runs, results)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	repository := &memoryExecutionStressArtifactRepository{}
 	service, err := NewExecutionStressEvidenceService(resolver, repository)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	createdAt := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
 	artifact, created, err := service.Store(context.Background(), "00000000-0000-4000-8000-000000000001", baseline.RunID, []string{stressB.RunID, stressA.RunID}, createdAt)
-	if err != nil || !created { t.Fatalf("Store=(created %v, err %v)", created, err) }
+	if err != nil || !created {
+		t.Fatalf("Store=(created %v, err %v)", created, err)
+	}
 	verified, err := service.GetVerified(context.Background(), artifact.ExperimentID, artifact.Plan.Fingerprint)
-	if err != nil { t.Fatalf("GetVerified: %v", err) }
-	if verified.Fingerprint != artifact.Fingerprint { t.Fatal("verified artifact fingerprint changed") }
+	if err != nil {
+		t.Fatalf("GetVerified: %v", err)
+	}
+	if verified.Fingerprint != artifact.Fingerprint {
+		t.Fatal("verified artifact fingerprint changed")
+	}
 
 	changed := stressManifest(t, "stress-run-a", "0.003", 30, 30)
 	runs[changed.RunID] = changed
