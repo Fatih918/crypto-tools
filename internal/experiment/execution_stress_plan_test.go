@@ -36,7 +36,7 @@ func TestBuildExecutionStressPlanRejectsInvalidSelections(t *testing.T) {
 		{name: "duplicate", base: "base", ids: []string{"a", "a"}},
 		{name: "baseline repeated", base: "base", ids: []string{"base", "a"}},
 		{name: "whitespace", base: "base", ids: []string{"a", " b"}},
-		{name: "too many", base: "base", ids: []string{"01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17"}},
+		{name: "too many", base: "base", ids: []string{"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
