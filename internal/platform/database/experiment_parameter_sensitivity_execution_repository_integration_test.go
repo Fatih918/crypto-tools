@@ -129,6 +129,23 @@ func TestExperimentParameterSensitivityExecutionRepositoryPostgresIntegration(t 
 	if err != nil || created {
 		t.Fatalf("idempotent candidate manifest replay=(%v,%v), want (false,nil)", created, err)
 	}
+
+	// The lineage resolver must retain the complete immutable candidate family.
+	// A persisted manifest without dispatch attempts or lifecycle events is
+	// unresolved, not omitted and not classified as failed.
+	lineageRepository, err := NewExperimentResearchTrialLineageRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineage, err := lineageRepository.ResolveSensitivityTrialLineage(ctx, experimentID, definition)
+	if err != nil {
+		t.Fatalf("resolve never-dispatched sensitivity lineage: %v", err)
+	}
+	if lineage.TrialsConsidered != len(sensitivity.Candidates) ||
+		lineage.UnresolvedTrials != len(sensitivity.Candidates) || lineage.SuccessfulTrials != 0 ||
+		lineage.FailedTrials != 0 || lineage.Complete {
+		t.Fatalf("never-dispatched lineage=%+v, want all %d candidates unresolved and incomplete", lineage, len(sensitivity.Candidates))
+	}
 	if _, err := pool.Exec(ctx, `UPDATE cip.experiment_parameter_sensitivity_execution_manifests
 		SET created_at=$1 WHERE experiment_id=$2 AND sensitivity_fingerprint=$3 AND candidate_id=$4`,
 		now.Add(6*time.Minute), experimentID, sensitivity.Fingerprint, executionManifest.CandidateID); err == nil {
