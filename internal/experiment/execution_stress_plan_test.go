@@ -57,3 +57,14 @@ func TestExecutionStressPlanValidateRejectsTampering(t *testing.T) {
 		t.Fatal("expected tampered plan to fail validation")
 	}
 }
+
+func TestExecutionStressPlanValidateRejectsNonCanonicalOrdering(t *testing.T) {
+	plan, err := BuildExecutionStressPlan("baseline", []string{"stress-a", "stress-b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.StressRunIDs[0], plan.StressRunIDs[1] = plan.StressRunIDs[1], plan.StressRunIDs[0]
+	if err := plan.Validate(); err == nil {
+		t.Fatal("non-canonical stress run ordering should be rejected")
+	}
+}

@@ -54,8 +54,14 @@ func (p ExecutionStressPlan) Validate() error {
 	if err != nil {
 		return err
 	}
-	if p.SchemaVersion != expected.SchemaVersion || p.Fingerprint != expected.Fingerprint {
+	if p.SchemaVersion != expected.SchemaVersion || p.Fingerprint != expected.Fingerprint ||
+		len(p.StressRunIDs) != len(expected.StressRunIDs) {
 		return fmt.Errorf("%w: execution stress plan fingerprint or schema mismatch", ErrInvalidExperiment)
+	}
+	for i := range expected.StressRunIDs {
+		if p.StressRunIDs[i] != expected.StressRunIDs[i] {
+			return fmt.Errorf("%w: execution stress plan IDs are not in canonical order", ErrInvalidExperiment)
+		}
 	}
 	return nil
 }
