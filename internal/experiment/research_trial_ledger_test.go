@@ -37,7 +37,9 @@ func TestBuildResearchTrialLedgerDeterministicAndCountsTerminalCandidates(t *tes
 	reversed := append([]ResearchTrialCandidate(nil), candidates...)
 	reversed[0], reversed[1] = reversed[1], reversed[0]
 	second, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), reversed, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if first.Fingerprint != second.Fingerprint {
 		t.Fatal("candidate input order changed ledger fingerprint")
 	}
@@ -51,7 +53,9 @@ func TestBuildResearchTrialLedgerRequiresEveryFamilyAndVerifiedCoverage(t *testi
 	candidates, coverage := researchTrialFixture()
 	coverage[2].SourceVerified = false
 	ledger, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ledger.Complete {
 		t.Fatal("unverified interaction source was treated as complete")
 	}
@@ -71,7 +75,9 @@ func TestBuildResearchTrialLedgerKeepsUnattemptedAndCancelledCandidatesUnresolve
 	coverage[2].ExpectedCandidateCount, coverage[2].ObservedCandidateCount = 1, 1
 	coverage[3].ExpectedCandidateCount, coverage[3].ObservedCandidateCount = 1, 1
 	ledger, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ledger.Complete || ledger.UnresolvedTrials != 2 || ledger.TrialsConsidered != 4 {
 		t.Fatalf("unresolved candidates were hidden: %+v", ledger)
 	}
@@ -93,7 +99,9 @@ func TestBuildResearchTrialLedgerRejectsAttemptGapsAndSuccessfulAttemptWithoutEv
 func TestValidateResearchTrialLedgerRejectsTampering(t *testing.T) {
 	candidates, coverage := researchTrialFixture()
 	ledger, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	ledger.Candidates[0].CandidateID = "tampered"
 	if err := ValidateResearchTrialLedger(ledger); err == nil {
 		t.Fatal("tampered candidate was accepted")
@@ -109,7 +117,9 @@ func TestBuildResearchTrialLedgerPreservesMultipleEventsWithinOneAttempt(t *test
 		{Sequence: 3, AttemptNumber: 1, Outcome: ResearchTrialSucceeded, BacktestRunID: "run-base", InputFingerprint: researchTrialDigest('c'), ResultFingerprint: researchTrialDigest('d'), OccurredAt: now.Add(2 * time.Second)},
 	}
 	ledger, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ledger.SuccessfulTrials != 2 || ledger.UnresolvedTrials != 0 || !ledger.Complete {
 		t.Fatalf("same-attempt lifecycle events were not reconciled: %+v", ledger)
 	}
