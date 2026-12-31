@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"reflect"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 	domain "github.com/Fatih918/crypto-tools/internal/experiment"
@@ -180,4 +182,95 @@ func isStressSHA256(value string) bool {
 		}
 	}
 	return true
+}
+
+
+// ResolveArtifact reconstructs a complete stress artifact from the immutable
+// run selection and integrity-verifying M13 repositories.
+func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
+	ctx context.Context,
+	experimentID string,
+	plan domain.ExecutionStressPlan,
+) (domain.ExecutionStressEvidenceArtifact, error) {
+	if err := plan.Validate(); err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: invalid selection plan: %v", ErrInvalidExecutionStressSources, err)
+	}
+	baseline, err := r.runs.Get(ctx, plan.BaselineRunID)
+	if err != nil || baseline.RunID != plan.BaselineRunID || baseline.Validate() != nil || baseline.Status != backtest.BacktestRunSucceeded {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: resolve succeeded baseline run", ErrInvalidExecutionStressSources)
+	}
+	simulation, _, resultFingerprint, err := r.results.GetWithFingerprint(ctx, plan.BaselineRunID)
+	if err != nil || !isStressSHA256(resultFingerprint) || simulation.Validate() != nil ||
+		simulation.RunID != baseline.RunID || simulation.DatasetFingerprint != baseline.Input.Dataset.Fingerprint {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: integrity-read baseline result", ErrInvalidExecutionStressSources)
+	}
+	baselinePnL, scenarios, err := r.Resolve(ctx, plan.BaselineRunID, plan.StressRunIDs)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, err
+	}
+	artifact, err := domain.BuildExecutionStressEvidenceArtifact(
+		experimentID, plan, baseline.InputFingerprint, resultFingerprint, baselinePnL, scenarios,
+	)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: build verified stress evidence: %v", ErrInvalidExecutionStressSources, err)
+	}
+	return artifact, nil
+}
+
+type executionStressArtifactRepository interface {
+	Store(context.Context, domain.ExecutionStressEvidenceArtifact, time.Time) (bool, error)
+	Get(context.Context, string, string) (domain.ExecutionStressEvidenceArtifact, error)
+}
+
+// ExecutionStressEvidenceService persists and re-resolves stress artifacts.
+// The repository's digest protects stored bytes; source re-resolution protects
+// the claim that those bytes still match immutable M13 records.
+type ExecutionStressEvidenceService struct {
+	resolver *ExecutionStressEvidenceResolver
+	artifacts executionStressArtifactRepository
+}
+
+func NewExecutionStressEvidenceService(
+	resolver *ExecutionStressEvidenceResolver,
+	artifacts executionStressArtifactRepository,
+) (*ExecutionStressEvidenceService, error) {
+	if resolver == nil || artifacts == nil {
+		return nil, errors.New("execution stress resolver and artifact repository are required")
+	}
+	return &ExecutionStressEvidenceService{resolver: resolver, artifacts: artifacts}, nil
+}
+
+func (s *ExecutionStressEvidenceService) Store(
+	ctx context.Context, experimentID, baselineRunID string, stressRunIDs []string, createdAt time.Time,
+) (domain.ExecutionStressEvidenceArtifact, bool, error) {
+	plan, err := domain.BuildExecutionStressPlan(baselineRunID, stressRunIDs)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, false, err
+	}
+	artifact, err := s.resolver.ResolveArtifact(ctx, experimentID, plan)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, false, err
+	}
+	created, err := s.artifacts.Store(ctx, artifact, createdAt)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, false, err
+	}
+	return artifact, created, nil
+}
+
+func (s *ExecutionStressEvidenceService) GetVerified(
+	ctx context.Context, experimentID, planFingerprint string,
+) (domain.ExecutionStressEvidenceArtifact, error) {
+	stored, err := s.artifacts.Get(ctx, experimentID, planFingerprint)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, err
+	}
+	expected, err := s.resolver.ResolveArtifact(ctx, experimentID, stored.Plan)
+	if err != nil {
+		return domain.ExecutionStressEvidenceArtifact{}, err
+	}
+	if !reflect.DeepEqual(stored, expected) {
+		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: persisted stress evidence differs from M13 source reconstruction", ErrInvalidExecutionStressSources)
+	}
+	return stored, nil
 }

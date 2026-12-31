@@ -54,6 +54,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 33, name: "create_experiment_market_regime_artifacts", filename: "000033_create_experiment_market_regime_artifacts.up.sql"},
 		{version: 34, name: "create_experiment_validation_reports", filename: "000034_create_experiment_validation_reports.up.sql"},
 		{version: 35, name: "create_experiment_validation_uncertainty_artifacts", filename: "000035_create_experiment_validation_uncertainty_artifacts.up.sql"},
+		{version: 36, name: "create_experiment_execution_stress_evidence", filename: "000036_create_experiment_execution_stress_evidence.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]
