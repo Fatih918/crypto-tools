@@ -26,22 +26,22 @@ type ValidationUncertaintyPolicy struct {
 }
 
 type ValidationUncertaintyArtifact struct {
-	SchemaVersion     int      `json:"schema_version"`
-	RunID             string   `json:"run_id"`
-	ResultFingerprint string   `json:"result_fingerprint"`
+	SchemaVersion      int      `json:"schema_version"`
+	RunID              string   `json:"run_id"`
+	ResultFingerprint  string   `json:"result_fingerprint"`
 	DatasetFingerprint string   `json:"dataset_fingerprint"`
-	Method            string   `json:"method"`
-	Assumptions       []string `json:"assumptions"`
-	TradeCount        int      `json:"trade_count"`
-	BlockLength       int      `json:"block_length"`
-	Resamples         int      `json:"resamples"`
-	Seed              uint64   `json:"seed"`
-	ConfidenceLevel   string   `json:"confidence_level"`
-	EstimateMeanR     string   `json:"estimate_mean_r"`
-	LowerBound        string   `json:"lower_bound"`
-	UpperBound        string   `json:"upper_bound"`
-	SourceFingerprint string   `json:"source_fingerprint"`
-	Fingerprint       string   `json:"fingerprint"`
+	Method             string   `json:"method"`
+	Assumptions        []string `json:"assumptions"`
+	TradeCount         int      `json:"trade_count"`
+	BlockLength        int      `json:"block_length"`
+	Resamples          int      `json:"resamples"`
+	Seed               uint64   `json:"seed"`
+	ConfidenceLevel    string   `json:"confidence_level"`
+	EstimateMeanR      string   `json:"estimate_mean_r"`
+	LowerBound         string   `json:"lower_bound"`
+	UpperBound         string   `json:"upper_bound"`
+	SourceFingerprint  string   `json:"source_fingerprint"`
+	Fingerprint        string   `json:"fingerprint"`
 }
 
 // BuildValidationUncertaintyArtifact computes a deterministic moving-block
@@ -146,9 +146,9 @@ func BuildValidationUncertaintyArtifact(runID, resultFingerprint, datasetFingerp
 		},
 		TradeCount: len(ordered), BlockLength: policy.BlockLength, Resamples: policy.Resamples,
 		Seed: policy.Seed, ConfidenceLevel: policy.ConfidenceLevel,
-		EstimateMeanR: canonicalSensitivityDecimal(estimate),
-		LowerBound:    canonicalSensitivityDecimal(bootstrap[lowerIndex]),
-		UpperBound:    canonicalSensitivityDecimal(bootstrap[upperIndex]),
+		EstimateMeanR:     canonicalSensitivityDecimal(estimate),
+		LowerBound:        canonicalSensitivityDecimal(bootstrap[lowerIndex]),
+		UpperBound:        canonicalSensitivityDecimal(bootstrap[upperIndex]),
 		SourceFingerprint: sourceFingerprint,
 	}
 	fingerprintPayload := artifact
