@@ -56,8 +56,8 @@ func TestBuildMultipleTestingEvidenceRejectsUnknownOrDuplicateFamilies(t *testin
 	artifact := SelectionArtifact{
 		Fingerprint: strings.Repeat("a", 64), PlanFingerprint: strings.Repeat("d", 64),
 		DatasetFingerprint: protocol.BaseInput.Dataset.Fingerprint,
-		Policy:     SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
-		Candidates: []SelectionCandidateReference{{TrialID: "trial-1", Status: TrialSucceeded}},
+		Policy:             SelectionPolicy{PrimaryMetric: SelectionMetric("net_return")},
+		Candidates:         []SelectionCandidateReference{{TrialID: "trial-1", Status: TrialSucceeded}},
 	}
 	sources := map[string]string{"base_experiment_trials": strings.Repeat("a", 64)}
 	for _, missing := range [][]string{{"unknown-family"}, {"parameter_interactions", "parameter_interactions"}} {

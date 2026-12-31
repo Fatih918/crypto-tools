@@ -102,9 +102,9 @@ func BuildMultipleTestingEvidence(
 		SourceFamilyFingerprints     map[string]string `json:"source_family_fingerprints"`
 		MissingSourceFamilies        []string          `json:"missing_source_families"`
 	}{
-		SchemaVersion:                 ResearchTrialLedgerSchemaVersion,
-		ExperimentID:                  experimentID,
-		ProtocolFingerprint:           protocol.Fingerprint,
+		SchemaVersion:                ResearchTrialLedgerSchemaVersion,
+		ExperimentID:                 experimentID,
+		ProtocolFingerprint:          protocol.Fingerprint,
 		SelectionArtifactFingerprint: selectionFingerprint,
 		SelectionMetric:              metric,
 		CandidateCount:               candidateCount,
