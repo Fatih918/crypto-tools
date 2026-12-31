@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Fatih918/crypto-tools/internal/marketdata"
 	domainexperiment "github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/Fatih918/crypto-tools/internal/marketdata"
 )
 
 const MaxMarketRegimeResolutionBars = 500
