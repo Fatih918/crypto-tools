@@ -27,7 +27,7 @@ func marketRegimeResolutionFixture() (MarketRegimeResolutionRequest, []marketdat
 		ProviderID: "binance", InstrumentID: "instrument-1", Timeframe: "1h",
 		From: from, To: from.Add(3 * time.Hour), EvaluatedAt: from.Add(3 * time.Hour),
 		Policy: domainexperiment.MarketRegimePolicy{
-			Version: domainexperiment.domainexperiment.MarketRegimePolicyVersion, LookbackBars: 3, MinimumBars: 3, BarIntervalSeconds: 3600,
+			Version: domainexperiment.MarketRegimePolicyVersion, LookbackBars: 3, MinimumBars: 3, BarIntervalSeconds: 3600,
 			TrendThresholdPercent: "1", LowVolatilityMaximumPct: "2", HighVolatilityMinimumPct: "3",
 			LowLiquidityMaximumQuote: "500", HighLiquidityMinimumQuote: "1000",
 		},
