@@ -33,12 +33,12 @@ type validationReportUncertaintyReader interface {
 }
 
 type ValidationReportAssembler struct {
-	protocols   validationReportProtocolReader
-	evaluations validationReportEvaluationReader
-	runs        validationReportRunReader
-	results     validationReportResultReader
+	protocols     validationReportProtocolReader
+	evaluations   validationReportEvaluationReader
+	runs          validationReportRunReader
+	results       validationReportResultReader
 	uncertainties validationReportUncertaintyReader
-	reports     validationReportWriter
+	reports       validationReportWriter
 }
 
 type AssembleValidationReportResult struct {
