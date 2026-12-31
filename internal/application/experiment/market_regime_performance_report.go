@@ -12,7 +12,7 @@ import (
 
 const (
 	marketRegimeReportArtifactLookback = 365 * 24 * time.Hour
-	marketRegimeReportArtifactLimit = 10000
+	marketRegimeReportArtifactLimit    = 10000
 )
 
 type marketRegimeReportRunReader interface {

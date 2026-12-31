@@ -19,61 +19,61 @@ const MarketRegimePerformanceReportSchemaVersion = 1
 type MarketRegimeTradeAttributionStatus string
 
 const (
-	MarketRegimeTradeMatched     MarketRegimeTradeAttributionStatus = "matched"
+	MarketRegimeTradeMatched      MarketRegimeTradeAttributionStatus = "matched"
 	MarketRegimeTradeInsufficient MarketRegimeTradeAttributionStatus = "insufficient_evidence"
-	MarketRegimeTradeStale       MarketRegimeTradeAttributionStatus = "stale_artifact"
-	MarketRegimeTradeMissing     MarketRegimeTradeAttributionStatus = "missing_artifact"
+	MarketRegimeTradeStale        MarketRegimeTradeAttributionStatus = "stale_artifact"
+	MarketRegimeTradeMissing      MarketRegimeTradeAttributionStatus = "missing_artifact"
 )
 
 type MarketRegimeTradeAttribution struct {
-	TradeID                   string                            `json:"trade_id"`
-	InstrumentID              string                            `json:"instrument_id"`
-	Timeframe                 string                            `json:"timeframe"`
-	EntryAt                   time.Time                         `json:"entry_at"`
-	GrossPnL                  string                            `json:"gross_pnl"`
-	NetPnL                    string                            `json:"net_pnl"`
-	InitialRiskAmount         string                            `json:"initial_risk_amount"`
-	Status                    MarketRegimeTradeAttributionStatus `json:"status"`
-	Reason                    string                            `json:"reason,omitempty"`
-	ArtifactFingerprint       string                            `json:"artifact_fingerprint,omitempty"`
-	ArtifactDatasetFingerprint string                           `json:"artifact_dataset_fingerprint,omitempty"`
-	ArtifactEvaluatedAt       *time.Time                        `json:"artifact_evaluated_at,omitempty"`
-	ArtifactPolicyVersion     int                               `json:"artifact_policy_version,omitempty"`
-	ArtifactBarIntervalSeconds int64                            `json:"artifact_bar_interval_seconds,omitempty"`
-	Trend                     MarketRegimeLabel                 `json:"trend"`
-	Volatility                MarketVolatilityBand              `json:"volatility"`
-	Liquidity                 MarketLiquidityBand               `json:"liquidity"`
+	TradeID                    string                             `json:"trade_id"`
+	InstrumentID               string                             `json:"instrument_id"`
+	Timeframe                  string                             `json:"timeframe"`
+	EntryAt                    time.Time                          `json:"entry_at"`
+	GrossPnL                   string                             `json:"gross_pnl"`
+	NetPnL                     string                             `json:"net_pnl"`
+	InitialRiskAmount          string                             `json:"initial_risk_amount"`
+	Status                     MarketRegimeTradeAttributionStatus `json:"status"`
+	Reason                     string                             `json:"reason,omitempty"`
+	ArtifactFingerprint        string                             `json:"artifact_fingerprint,omitempty"`
+	ArtifactDatasetFingerprint string                             `json:"artifact_dataset_fingerprint,omitempty"`
+	ArtifactEvaluatedAt        *time.Time                         `json:"artifact_evaluated_at,omitempty"`
+	ArtifactPolicyVersion      int                                `json:"artifact_policy_version,omitempty"`
+	ArtifactBarIntervalSeconds int64                              `json:"artifact_bar_interval_seconds,omitempty"`
+	Trend                      MarketRegimeLabel                  `json:"trend"`
+	Volatility                 MarketVolatilityBand               `json:"volatility"`
+	Liquidity                  MarketLiquidityBand                `json:"liquidity"`
 }
 
 type MarketRegimePerformanceCoverage struct {
-	TradeCount                  int    `json:"trade_count"`
-	ClassifiedTradeCount        int    `json:"classified_trade_count"`
-	InsufficientEvidenceCount   int    `json:"insufficient_evidence_count"`
-	StaleArtifactCount          int    `json:"stale_artifact_count"`
-	MissingArtifactCount        int    `json:"missing_artifact_count"`
-	ArtifactCoveragePercent     string `json:"artifact_coverage_percent"`
-	ClassificationCoveragePercent string `json:"classification_coverage_percent"`
-	Status                      string `json:"status"`
-	DateCoverageStart           *time.Time `json:"date_coverage_start,omitempty"`
-	DateCoverageEnd             *time.Time `json:"date_coverage_end,omitempty"`
+	TradeCount                    int        `json:"trade_count"`
+	ClassifiedTradeCount          int        `json:"classified_trade_count"`
+	InsufficientEvidenceCount     int        `json:"insufficient_evidence_count"`
+	StaleArtifactCount            int        `json:"stale_artifact_count"`
+	MissingArtifactCount          int        `json:"missing_artifact_count"`
+	ArtifactCoveragePercent       string     `json:"artifact_coverage_percent"`
+	ClassificationCoveragePercent string     `json:"classification_coverage_percent"`
+	Status                        string     `json:"status"`
+	DateCoverageStart             *time.Time `json:"date_coverage_start,omitempty"`
+	DateCoverageEnd               *time.Time `json:"date_coverage_end,omitempty"`
 }
 
 type MarketRegimePerformanceSegment struct {
-	Dimension          string    `json:"dimension"`
-	Value              string    `json:"value"`
-	Definition         string    `json:"definition"`
-	SampleCount        int       `json:"sample_count"`
-	WinCount           int       `json:"win_count"`
-	LossCount          int       `json:"loss_count"`
-	BreakevenCount     int       `json:"breakeven_count"`
-	WinRatePercent     string    `json:"win_rate_percent"`
-	GrossPnL           string    `json:"gross_pnl"`
-	NetPnL             string    `json:"net_pnl"`
-	AverageNetPnL      string    `json:"average_net_pnl"`
-	AverageRealizedR   string    `json:"average_realized_r"`
-	DateCoverageStart  time.Time `json:"date_coverage_start"`
-	DateCoverageEnd    time.Time `json:"date_coverage_end"`
-	DataQualityStatus  string    `json:"data_quality_status"`
+	Dimension         string    `json:"dimension"`
+	Value             string    `json:"value"`
+	Definition        string    `json:"definition"`
+	SampleCount       int       `json:"sample_count"`
+	WinCount          int       `json:"win_count"`
+	LossCount         int       `json:"loss_count"`
+	BreakevenCount    int       `json:"breakeven_count"`
+	WinRatePercent    string    `json:"win_rate_percent"`
+	GrossPnL          string    `json:"gross_pnl"`
+	NetPnL            string    `json:"net_pnl"`
+	AverageNetPnL     string    `json:"average_net_pnl"`
+	AverageRealizedR  string    `json:"average_realized_r"`
+	DateCoverageStart time.Time `json:"date_coverage_start"`
+	DateCoverageEnd   time.Time `json:"date_coverage_end"`
+	DataQualityStatus string    `json:"data_quality_status"`
 }
 
 type MarketRegimePerformanceReport struct {
@@ -93,9 +93,9 @@ type MarketRegimePerformanceReport struct {
 }
 
 type marketRegimeSegmentAccumulator struct {
-	segment MarketRegimePerformanceSegment
-	gross   *big.Rat
-	net     *big.Rat
+	segment   MarketRegimePerformanceSegment
+	gross     *big.Rat
+	net       *big.Rat
 	realizedR *big.Rat
 }
 
@@ -134,7 +134,7 @@ func BuildMarketRegimePerformanceReport(
 			artifact.PolicyFingerprint != policyFingerprint {
 			return MarketRegimePerformanceReport{}, fmt.Errorf("%w: regime artifact provider or policy differs from report identity", ErrInvalidExperiment)
 		}
-		key := artifact.InstrumentID+"\x00"+artifact.Timeframe
+		key := artifact.InstrumentID + "\x00" + artifact.Timeframe
 		if _, ok := scopes[key]; !ok {
 			return MarketRegimePerformanceReport{}, fmt.Errorf("%w: regime artifact is outside the run's declared scopes", ErrInvalidExperiment)
 		}
@@ -148,7 +148,7 @@ func BuildMarketRegimePerformanceReport(
 
 	attributions := make([]MarketRegimeTradeAttribution, 0, len(simulation.Trades))
 	for _, trade := range simulation.Trades {
-		key := trade.InstrumentID+"\x00"+trade.Timeframe
+		key := trade.InstrumentID + "\x00" + trade.Timeframe
 		if _, ok := scopes[key]; !ok {
 			return MarketRegimePerformanceReport{}, fmt.Errorf("%w: trade %s is outside the immutable run scopes", ErrInvalidExperiment, trade.TradeID)
 		}
@@ -159,7 +159,7 @@ func BuildMarketRegimePerformanceReport(
 			TradeID: trade.TradeID, InstrumentID: trade.InstrumentID, Timeframe: trade.Timeframe,
 			EntryAt: trade.EntryAt, GrossPnL: trade.GrossPnL, NetPnL: trade.NetPnL,
 			InitialRiskAmount: trade.InitialRiskAmount,
-			Trend: MarketRegimeUnknown, Volatility: MarketVolatilityUnknown, Liquidity: MarketLiquidityUnknown,
+			Trend:             MarketRegimeUnknown, Volatility: MarketVolatilityUnknown, Liquidity: MarketLiquidityUnknown,
 			Status: MarketRegimeTradeMissing, Reason: "no regime artifact found in the bounded report lookback",
 		}
 		candidates := byScope[key]
@@ -197,7 +197,7 @@ func BuildMarketRegimePerformanceReport(
 
 	report := MarketRegimePerformanceReport{
 		SchemaVersion: MarketRegimePerformanceReportSchemaVersion,
-		RunID: manifest.RunID, InputFingerprint: manifest.InputFingerprint,
+		RunID:         manifest.RunID, InputFingerprint: manifest.InputFingerprint,
 		ResultFingerprint: resultFingerprint, DatasetFingerprint: manifest.Input.Dataset.Fingerprint,
 		ProviderID: manifest.Input.Dataset.ProviderID, PolicyFingerprint: policyFingerprint,
 		EvaluationRange: manifest.Input.Range, Attributions: attributions,
@@ -252,7 +252,7 @@ func summarizeMarketRegimeAttributions(attributions []MarketRegimeTradeAttributi
 			{"volatility", string(attribution.Volatility), "Average candle range percentage label from the versioned market-regime policy."},
 			{"liquidity", string(attribution.Liquidity), "Average quote-volume label from the versioned market-regime policy."},
 		} {
-			key := item.dimension+"\x00"+item.value
+			key := item.dimension + "\x00" + item.value
 			acc := accumulators[key]
 			if acc == nil {
 				acc = &marketRegimeSegmentAccumulator{

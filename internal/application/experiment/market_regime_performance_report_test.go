@@ -20,10 +20,10 @@ func (s marketRegimeReportRunStub) Get(context.Context, string) (backtest.Backte
 }
 
 type marketRegimeReportResultStub struct {
-	simulation backtest.PortfolioSimulationResult
+	simulation  backtest.PortfolioSimulationResult
 	fingerprint string
-	err error
-	calls int
+	err         error
+	calls       int
 }
 
 func (s *marketRegimeReportResultStub) GetWithFingerprint(context.Context, string) (backtest.PortfolioSimulationResult, backtest.PerformanceMetrics, string, error) {
@@ -33,7 +33,7 @@ func (s *marketRegimeReportResultStub) GetWithFingerprint(context.Context, strin
 
 type marketRegimeReportArtifactStub struct {
 	artifacts []domainexperiment.MarketRegimeArtifact
-	calls int
+	calls     int
 }
 
 func (s *marketRegimeReportArtifactStub) ListForScope(_ context.Context, providerID, instrumentID, timeframe, policyFingerprint string, from, to time.Time, limit int) ([]domainexperiment.MarketRegimeArtifact, error) {
@@ -50,12 +50,12 @@ func marketRegimeReportServiceFixture(t *testing.T) (backtest.BacktestRunManifes
 	start := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	input := backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
-			Identity: backtest.StrategyIdentity{ID: "fixture-strategy", Version: 1},
+			Identity:   backtest.StrategyIdentity{ID: "fixture-strategy", Version: 1},
 			Parameters: []byte(`{}`),
 		},
-		Dataset: backtest.DatasetIdentity{ID: "fixture-dataset", Fingerprint: strings.Repeat("a", 64), ProviderID: "binance_spot"},
-		Scopes: []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
-		Range: backtest.EvaluationRange{Start: start, End: start.Add(24 * time.Hour)},
+		Dataset:        backtest.DatasetIdentity{ID: "fixture-dataset", Fingerprint: strings.Repeat("a", 64), ProviderID: "binance_spot"},
+		Scopes:         []backtest.InstrumentScope{{InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h"}},
+		Range:          backtest.EvaluationRange{Start: start, End: start.Add(24 * time.Hour)},
 		UniversePolicy: "fixed-universe-v1", Execution: backtest.DefaultExecutionPolicy(),
 		Portfolio: backtest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,

@@ -13,7 +13,7 @@ func marketRegimeReportFixture(t *testing.T, entryAt time.Time) (backtest.Backte
 	start := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	input := backtest.BacktestReproducibilityInput{
 		Strategy: backtest.StrategyConfiguration{
-			Identity: backtest.StrategyIdentity{ID: "fixture-strategy", Version: 1},
+			Identity:   backtest.StrategyIdentity{ID: "fixture-strategy", Version: 1},
 			Parameters: []byte(`{}`),
 		},
 		Dataset: backtest.DatasetIdentity{
@@ -22,9 +22,9 @@ func marketRegimeReportFixture(t *testing.T, entryAt time.Time) (backtest.Backte
 		Scopes: []backtest.InstrumentScope{{
 			InstrumentID: "BTCUSDT", VenueID: "binance", MarketType: "spot", Timeframe: "1h",
 		}},
-		Range: backtest.EvaluationRange{Start: start, End: start.Add(24 * time.Hour)},
+		Range:          backtest.EvaluationRange{Start: start, End: start.Add(24 * time.Hour)},
 		UniversePolicy: "fixed-universe-v1",
-		Execution: backtest.DefaultExecutionPolicy(),
+		Execution:      backtest.DefaultExecutionPolicy(),
 		Portfolio: backtest.PortfolioConfig{
 			QuoteCurrency: "USDT", InitialCash: "10000", MaxOpenPositions: 1,
 			Sizing: backtest.PositionSizingPolicy{
@@ -32,10 +32,10 @@ func marketRegimeReportFixture(t *testing.T, entryAt time.Time) (backtest.Backte
 				QuantityStep: "0.001", MinimumQuantity: "0.001",
 			},
 		},
-		TradingCosts: backtest.DefaultTradingCostPolicy(),
-		CarryCosts: backtest.DefaultCarryCostPolicy(),
+		TradingCosts:  backtest.DefaultTradingCostPolicy(),
+		CarryCosts:    backtest.DefaultCarryCostPolicy(),
 		EngineVersion: backtest.BacktestEngineVersionV1,
-		Performance: backtest.DefaultPerformancePolicy(),
+		Performance:   backtest.DefaultPerformancePolicy(),
 	}
 	inputFingerprint, err := backtest.FingerprintBacktestInput(input)
 	if err != nil {
@@ -46,8 +46,8 @@ func marketRegimeReportFixture(t *testing.T, entryAt time.Time) (backtest.Backte
 	finishedAt := start.Add(25 * time.Hour)
 	manifest := backtest.BacktestRunManifest{
 		SchemaVersion: backtest.BacktestRunManifestSchemaVersion,
-		RunID: "00000000-0000-4000-8000-000000000001",
-		Input: input, InputFingerprint: inputFingerprint, Status: backtest.BacktestRunSucceeded,
+		RunID:         "00000000-0000-4000-8000-000000000001",
+		Input:         input, InputFingerprint: inputFingerprint, Status: backtest.BacktestRunSucceeded,
 		CreatedAt: createdAt, StartedAt: &startedAt, FinishedAt: &finishedAt,
 		Warnings: []string{}, MissingData: []backtest.BacktestMissingData{},
 	}
