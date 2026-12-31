@@ -360,3 +360,18 @@ func validationReportStressNetPnL(trades []backtest.TradeRecord) string {
 	}
 	return value
 }
+
+func validationReportStrictlyMoreAdverse(candidate, baseline backtest.TradingCostPolicy) bool {
+	if candidate.Validate() != nil || baseline.Validate() != nil {
+		return false
+	}
+	candidateFee, okCandidate := new(big.Rat).SetString(candidate.FeeRate)
+	baselineFee, okBaseline := new(big.Rat).SetString(baseline.FeeRate)
+	if !okCandidate || !okBaseline || candidateFee.Cmp(baselineFee) < 0 ||
+		candidate.SpreadBPS < baseline.SpreadBPS || candidate.SlippageBPS < baseline.SlippageBPS {
+		return false
+	}
+	return candidateFee.Cmp(baselineFee) > 0 ||
+		candidate.SpreadBPS > baseline.SpreadBPS ||
+		candidate.SlippageBPS > baseline.SlippageBPS
+}
