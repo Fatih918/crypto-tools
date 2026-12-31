@@ -28,12 +28,16 @@ type validationReportResultReader interface {
 type validationReportWriter interface {
 	Store(context.Context, string, domain.ValidationReportArtifact, time.Time) (bool, error)
 }
+type validationReportUncertaintyReader interface {
+	GetOrBuild(context.Context, string, string, domain.ValidationUncertaintyPolicy, time.Time) (domain.ValidationUncertaintyArtifact, bool, error)
+}
 
 type ValidationReportAssembler struct {
 	protocols   validationReportProtocolReader
 	evaluations validationReportEvaluationReader
 	runs        validationReportRunReader
 	results     validationReportResultReader
+	uncertainties validationReportUncertaintyReader
 	reports     validationReportWriter
 }
 
@@ -47,12 +51,13 @@ func NewValidationReportAssembler(
 	evaluations validationReportEvaluationReader,
 	runs validationReportRunReader,
 	results validationReportResultReader,
+	uncertainties validationReportUncertaintyReader,
 	reports validationReportWriter,
 ) (*ValidationReportAssembler, error) {
-	if protocols == nil || evaluations == nil || runs == nil || results == nil || reports == nil {
+	if protocols == nil || evaluations == nil || runs == nil || results == nil || uncertainties == nil || reports == nil {
 		return nil, errors.New("validation protocol, evaluation, run, result, and report repositories are required")
 	}
-	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, reports: reports}, nil
+	return &ValidationReportAssembler{protocols: protocols, evaluations: evaluations, runs: runs, results: results, uncertainties: uncertainties, reports: reports}, nil
 }
 
 // Assemble reconstructs the report exclusively from immutable protocol and
@@ -60,7 +65,7 @@ func NewValidationReportAssembler(
 // Robustness and uncertainty remain explicitly incomplete until their
 // independently persisted evidence artifacts are available.
 func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, protocolFingerprint string) (AssembleValidationReportResult, error) {
-	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.reports == nil {
+	if a == nil || a.protocols == nil || a.evaluations == nil || a.runs == nil || a.results == nil || a.uncertainties == nil || a.reports == nil {
 		return AssembleValidationReportResult{}, errors.New("validation report assembler is not initialized")
 	}
 	protocol, err := a.protocols.GetProtocol(ctx, experimentID, protocolFingerprint)
@@ -182,10 +187,27 @@ func (a *ValidationReportAssembler) Assemble(ctx context.Context, experimentID, 
 	uncertainty := domain.ValidationReportUncertainty{
 		Status: "unavailable",
 		Limitations: []string{
-			"Statistical uncertainty intervals are not yet backed by a persisted, integrity-verifiable uncertainty artifact.",
-			"M15.4 bias and robustness diagnostics are not yet backed by a persisted report artifact.",
+			"No succeeded protocol-declared final-test result with at least 30 verified trades is currently available.",
+			"M15.4 robustness evidence remains incomplete because point-in-time universe snapshots and independently persisted adverse execution scenarios are not yet available as authoritative sources.",
 			"Benchmark availability is reported from the verified M13 metric result; unavailable benchmark data is never imputed.",
 		},
+	}
+	uncertaintyArtifact, _, uncertaintyErr := a.uncertainties.GetOrBuild(
+		ctx, experimentID, protocolFingerprint,
+		domain.ValidationUncertaintyPolicy{ConfidenceLevel: "0.95", BlockLength: 4, Resamples: 2000, Seed: 20261231},
+		time.Now().UTC(),
+	)
+	if uncertaintyErr == nil {
+		confidence := map[string]string{"0.90": "90", "0.95": "95", "0.99": "99"}[uncertaintyArtifact.ConfidenceLevel]
+		uncertainty = domain.ValidationReportUncertainty{
+			Status: "available", Method: uncertaintyArtifact.Method, ConfidenceLevel: confidence,
+			LowerBound: uncertaintyArtifact.LowerBound, UpperBound: uncertaintyArtifact.UpperBound,
+			SourceID: uncertaintyArtifact.RunID, SourceFingerprint: uncertaintyArtifact.SourceFingerprint,
+			Limitations: append([]string(nil), uncertaintyArtifact.Assumptions...),
+		}
+	} else if !errors.Is(uncertaintyErr, database.ErrValidationUncertaintyUnavailable) &&
+		!errors.Is(uncertaintyErr, database.ErrValidationUncertaintyNotFound) {
+		return AssembleValidationReportResult{}, fmt.Errorf("resolve verified final-test uncertainty: %w", uncertaintyErr)
 	}
 	artifact, err := domain.BuildValidationReportArtifact(experimentID, protocol, items, nil, uncertainty, domain.DefaultValidationPromotionPolicy())
 	if err != nil {
