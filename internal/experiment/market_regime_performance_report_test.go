@@ -97,9 +97,23 @@ func TestBuildMarketRegimePerformanceReportUsesLatestNonFutureArtifact(t *testin
 }
 
 func TestBuildMarketRegimePerformanceReportDoesNotUseFutureArtifact(t *testing.T) {
-	entryAt := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	entryAt := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	manifest, simulation, artifact := marketRegimeReportFixture(t, entryAt)
-	report, err := BuildMarketRegimePerformanceReport(manifest, simulation, strings.Repeat("b", 64), artifact.PolicyFingerprint, []MarketRegimeArtifact{artifact})
+	futureAt := entryAt.Add(time.Hour)
+	observations := []MarketRegimeObservation{
+		{ClosedAt: entryAt.Add(-2 * time.Hour), High: "101", Low: "99", Close: "100", QuoteVolume: "1000"},
+		{ClosedAt: entryAt.Add(-time.Hour), High: "102", Low: "100", Close: "101", QuoteVolume: "1200"},
+		{ClosedAt: entryAt, High: "103", Low: "101", Close: "102", QuoteVolume: "1400"},
+	}
+	futureClassification, err := BuildMarketRegime(artifact.DatasetFingerprint, futureAt, observations, artifact.Classification.Policy)
+	if err != nil {
+		t.Fatalf("Build future classification: %v", err)
+	}
+	futureArtifact, err := BuildMarketRegimeArtifact(artifact.ProviderID, artifact.InstrumentID, artifact.Timeframe, futureClassification)
+	if err != nil {
+		t.Fatalf("Build future artifact: %v", err)
+	}
+	report, err := BuildMarketRegimePerformanceReport(manifest, simulation, strings.Repeat("b", 64), artifact.PolicyFingerprint, []MarketRegimeArtifact{futureArtifact})
 	if err != nil {
 		t.Fatalf("BuildMarketRegimePerformanceReport: %v", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/experiment"
+	"github.com/jackc/pgx/v5"
 )
 
 const MaxMarketRegimeArtifactsPerScopeReport = 10000
@@ -31,7 +32,11 @@ func (r *ExperimentMarketRegimeArtifactRepository) ListForScope(
 		!from.Before(to) || limit < 1 || limit > MaxMarketRegimeArtifactsPerScopeReport {
 		return nil, ErrInvalidMarketRegimeArtifact
 	}
-	rows, err := r.db.Query(ctx, "SELECT artifact_payload::text,artifact_sha256,policy_fingerprint,dataset_fingerprint,artifact_fingerprint,evaluated_at,artifact_schema_version,evidence_status,sample_count FROM cip.experiment_market_regime_artifacts WHERE provider_id=$1 AND instrument_id=$2 AND timeframe=$3 AND policy_fingerprint=$4 AND evaluated_at >= $5 AND evaluated_at <= $6 ORDER BY evaluated_at ASC LIMIT $7", providerID, instrumentID, timeframe, policyFingerprint, from, to, limit+1)
+	queryDB, ok := r.db.(interface { Query(context.Context, string, ...any) (pgx.Rows, error) })
+	if !ok {
+		return nil, errors.New("market-regime artifact repository database does not support row queries")
+	}
+	rows, err := queryDB.Query(ctx, "SELECT artifact_payload::text,artifact_sha256,policy_fingerprint,dataset_fingerprint,artifact_fingerprint,evaluated_at,artifact_schema_version,evidence_status,sample_count FROM cip.experiment_market_regime_artifacts WHERE provider_id=$1 AND instrument_id=$2 AND timeframe=$3 AND policy_fingerprint=$4 AND evaluated_at >= $5 AND evaluated_at <= $6 ORDER BY evaluated_at ASC LIMIT $7", providerID, instrumentID, timeframe, policyFingerprint, from, to, limit+1)
 	if err != nil {
 		return nil, fmt.Errorf("query market-regime artifacts for report: %w", err)
 	}
