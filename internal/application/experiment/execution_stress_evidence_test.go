@@ -58,7 +58,7 @@ func stressSimulation(manifest backtest.BacktestRunManifest) backtest.PortfolioS
 		EntryFee: "0", ExitFee: "0", EntrySpreadCost: "0", ExitSpreadCost: "0",
 		EntrySlippageCost: "0", ExitSlippageCost: "0", TotalTradingCost: "0",
 		TotalCarryCost: "0", InitialRiskAmount: "5", EntryAt: manifest.Input.Range.Start,
-		ExitAt: manifest.Input.Range.Start.Add(timeHour), ExitReason: "take_profit", GrossPnL: "10", NetPnL: "8",
+		ExitAt: manifest.Input.Range.Start.Add(timeHour), ExitReason: "take_profit", GrossPnL: "8", NetPnL: "8",
 	}
 	return backtest.PortfolioSimulationResult{
 		RunID: manifest.RunID, DatasetFingerprint: manifest.Input.Dataset.Fingerprint,
