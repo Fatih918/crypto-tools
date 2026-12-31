@@ -50,7 +50,9 @@ func TestExperimentResearchTrialLineageRepositoryPostgresIntegration(t *testing.
 		eventType, errorCode, resultFingerprint, runID := "", "", "", ""
 		if candidate.Validation != nil {
 			runID = candidate.Validation.RunID
-			resultFingerprint = candidate.Validation.ResultFingerprint
+			if candidate.Status == experiment.TrialSucceeded {
+				resultFingerprint = candidate.Validation.ResultFingerprint
+			}
 		}
 		switch candidate.Status {
 		case experiment.TrialSucceeded:
