@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Fatih918/crypto-tools/internal/marketdata"
+	domainexperiment "github.com/Fatih918/crypto-tools/internal/experiment"
 )
 
 const MaxMarketRegimeResolutionBars = 500
@@ -28,7 +29,7 @@ type MarketRegimeResolutionRequest struct {
 	From         time.Time
 	To           time.Time
 	EvaluatedAt  time.Time
-	Policy       MarketRegimePolicy
+	Policy       domainexperiment.MarketRegimePolicy
 }
 
 type MarketRegimeResolution struct {
@@ -36,7 +37,7 @@ type MarketRegimeResolution struct {
 	InstrumentID       string
 	Timeframe          string
 	DatasetFingerprint string
-	Classification     MarketRegimeClassification
+	Classification     domainexperiment.MarketRegimeClassification
 }
 
 type marketRegimeDatasetIdentity struct {
@@ -80,24 +81,24 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 		return MarketRegimeResolution{}, err
 	}
 	if request.Policy.LookbackBars > MaxMarketRegimeResolutionBars {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime resolution exceeds %d bars", ErrInvalidExperiment, MaxMarketRegimeResolutionBars)
+		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime resolution exceeds %d bars", domainexperiment.ErrInvalidExperiment, MaxMarketRegimeResolutionBars)
 	}
 	if request.From.IsZero() || request.To.IsZero() || request.EvaluatedAt.IsZero() ||
 		!isMarketRegimeUTCInstant(request.From) || !isMarketRegimeUTCInstant(request.To) || !isMarketRegimeUTCInstant(request.EvaluatedAt) ||
 		!request.To.After(request.From) {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution timestamps must be UTC and form a valid window", ErrInvalidExperiment)
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution timestamps must be UTC and form a valid window", domainexperiment.ErrInvalidExperiment)
 	}
 	maxIntervalSeconds := int64((time.Duration(1<<63-1) / time.Second) / time.Duration(request.Policy.LookbackBars))
 	if request.Policy.BarIntervalSeconds > maxIntervalSeconds ||
 		request.To.Sub(request.From) != time.Duration(request.Policy.LookbackBars)*time.Duration(request.Policy.BarIntervalSeconds)*time.Second {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must exactly match the policy lookback within duration bounds", ErrInvalidExperiment)
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must exactly match the policy lookback within duration bounds", domainexperiment.ErrInvalidExperiment)
 	}
 	interval := time.Duration(request.Policy.BarIntervalSeconds) * time.Second
 	if request.From.Unix()%request.Policy.BarIntervalSeconds != 0 || request.To.Unix()%request.Policy.BarIntervalSeconds != 0 {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must align to UTC bar boundaries", ErrInvalidExperiment)
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window must align to UTC bar boundaries", domainexperiment.ErrInvalidExperiment)
 	}
 	if request.To.After(request.EvaluatedAt) {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window extends beyond evaluation time", ErrInvalidExperiment)
+		return MarketRegimeResolution{}, fmt.Errorf("%w: resolution window extends beyond evaluation time", domainexperiment.ErrInvalidExperiment)
 	}
 	query := marketdata.CandleQuery{
 		ProviderID: request.ProviderID, InstrumentID: request.InstrumentID, Timeframe: request.Timeframe,
@@ -108,7 +109,7 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 		return MarketRegimeResolution{}, fmt.Errorf("resolve persisted market-regime candles: %w", err)
 	}
 	if len(candles) != request.Policy.LookbackBars {
-		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime window is incomplete: expected %d final candles, got %d", ErrInvalidExperiment, request.Policy.LookbackBars, len(candles))
+		return MarketRegimeResolution{}, fmt.Errorf("%w: market-regime window is incomplete: expected %d final candles, got %d", domainexperiment.ErrInvalidExperiment, request.Policy.LookbackBars, len(candles))
 	}
 	identity := marketRegimeDatasetIdentity{
 		SchemaVersion: 1, ProviderID: request.ProviderID, InstrumentID: request.InstrumentID,
@@ -116,27 +117,27 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 		From: request.From, To: request.To,
 		Candles: make([]marketRegimeDatasetCandle, 0, len(candles)),
 	}
-	observations := make([]MarketRegimeObservation, 0, len(candles))
+	observations := make([]domainexperiment.MarketRegimeObservation, 0, len(candles))
 	for i, candle := range candles {
 		expectedOpen := request.From.Add(time.Duration(i) * interval)
 		if candle.ProviderID != request.ProviderID || candle.InstrumentID != request.InstrumentID ||
 			candle.Timeframe != request.Timeframe || candle.IntervalSeconds != request.Policy.BarIntervalSeconds ||
 			!candle.OpenTime.Equal(expectedOpen) || !candle.IsFinal || candle.QualityStatus != "valid" ||
 			candle.QuoteVolume == nil {
-			return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d is mismatched, provisional, suspect, or missing quote volume", ErrInvalidExperiment, i)
+			return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d is mismatched, provisional, suspect, or missing quote volume", domainexperiment.ErrInvalidExperiment, i)
 		}
 		closedAt := candle.OpenTime.Add(interval)
 		if closedAt.After(request.EvaluatedAt) {
-			return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d was not closed at evaluation time", ErrInvalidExperiment, i)
+			return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d was not closed at evaluation time", domainexperiment.ErrInvalidExperiment, i)
 		}
-		observations = append(observations, MarketRegimeObservation{
+		observations = append(observations, domainexperiment.MarketRegimeObservation{
 			ClosedAt: closedAt.UTC(), High: candle.High, Low: candle.Low, Close: candle.Close,
 			QuoteVolume: *candle.QuoteVolume,
 		})
 		hash := ""
 		if len(candle.SourcePayloadHash) != 0 {
 			if len(candle.SourcePayloadHash) != sha256.Size {
-				return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d has invalid source payload digest", ErrInvalidExperiment, i)
+				return MarketRegimeResolution{}, fmt.Errorf("%w: candle %d has invalid source payload digest", domainexperiment.ErrInvalidExperiment, i)
 			}
 			hash = hex.EncodeToString(candle.SourcePayloadHash)
 		}
@@ -151,7 +152,7 @@ func ResolveMarketRegime(ctx context.Context, reader MarketRegimeCandleReader, r
 	}
 	digest := sha256.Sum256(payload)
 	datasetFingerprint := hex.EncodeToString(digest[:])
-	classification, err := BuildMarketRegime(datasetFingerprint, request.EvaluatedAt, observations, request.Policy)
+	classification, err := domainexperiment.BuildMarketRegime(datasetFingerprint, request.EvaluatedAt, observations, request.Policy)
 	if err != nil {
 		return MarketRegimeResolution{}, err
 	}
