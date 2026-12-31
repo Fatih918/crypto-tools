@@ -172,3 +172,27 @@ func TestAmbiguousOHLCMustBeConservative(t *testing.T) {
 		t.Fatalf("conservative collision policy: %+v", got)
 	}
 }
+
+ 
+func TestLegacyBiasRobustnessV2FingerprintRemainsStable(t *testing.T) {
+	report := BiasRobustnessReport{
+		SchemaVersion: 2, RunID: "run-legacy", InputFingerprint: strings.Repeat("a", 64),
+		ResultFingerprint: strings.Repeat("b", 64), DatasetFingerprint: strings.Repeat("c", 64),
+		Policy: DefaultBiasRobustnessPolicy(), Checks: []BiasRobustnessCheck{
+			{Code: "data_snooping", Status: "incomplete", Reason: "legacy report had no verified trial lineage"},
+		},
+		StressScenarios: []ExecutionStressScenario{}, BaselineNetPnL: "0",
+		MultipleTestingEvidence: MultipleTestingEvidence{},
+	}
+	currentFingerprint, err := fingerprintBiasRobustnessReport(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyFingerprint, err := FingerprintLegacyBiasRobustnessReportV2(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if currentFingerprint != legacyFingerprint {
+		t.Fatalf("legacy v2 fingerprint changed: current=%s legacy=%s", currentFingerprint, legacyFingerprint)
+	}
+}
