@@ -117,3 +117,11 @@ func (r *ExperimentMarketRegimeArtifactRepository) Get(ctx context.Context, prov
 	}
 	return artifact, nil
 }
+
+func validMarketRegimeDigest(value string) bool {
+	if len(value) != sha256.Size*2 || strings.ToLower(value) != value {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
