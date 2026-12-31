@@ -31,12 +31,16 @@ func researchTrialFixture() ([]ResearchTrialCandidate, []ResearchTrialSourceCove
 func TestBuildResearchTrialLedgerDeterministicAndCountsTerminalCandidates(t *testing.T) {
 	candidates, coverage := researchTrialFixture()
 	first, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	reversed := append([]ResearchTrialCandidate(nil), candidates...)
 	reversed[0], reversed[1] = reversed[1], reversed[0]
 	second, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), reversed, coverage)
 	if err != nil { t.Fatal(err) }
-	if first.Fingerprint != second.Fingerprint { t.Fatal("candidate input order changed ledger fingerprint") }
+	if first.Fingerprint != second.Fingerprint {
+		t.Fatal("candidate input order changed ledger fingerprint")
+	}
 	if !first.Complete || first.TrialsConsidered != 2 || first.SuccessfulTrials != 2 || first.FailedTrials != 0 || first.UnresolvedTrials != 0 {
 		t.Fatalf("unexpected ledger counts: %+v", first)
 	}
@@ -48,7 +52,9 @@ func TestBuildResearchTrialLedgerRequiresEveryFamilyAndVerifiedCoverage(t *testi
 	coverage[2].SourceVerified = false
 	ledger, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage)
 	if err != nil { t.Fatal(err) }
-	if ledger.Complete { t.Fatal("unverified interaction source was treated as complete") }
+	if ledger.Complete {
+		t.Fatal("unverified interaction source was treated as complete")
+	}
 	if _, err := BuildResearchTrialLedger("experiment-1", researchTrialDigest('a'), candidates, coverage[:3]); err == nil {
 		t.Fatal("missing walk-forward source coverage was accepted")
 	}
