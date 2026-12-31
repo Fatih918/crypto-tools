@@ -1,0 +1,32 @@
+# M15.4 — Bias and robustness diagnostics
+
+## Purpose and boundary
+
+This increment adds a deterministic domain gate over a succeeded M13 run and its integrity-resolved evidence. The application layer is responsible for loading the run, result, universe snapshot, trial ledger, and stress-run results through their authoritative integrity-verifying repositories before calling the domain builder. The domain never trusts client-submitted metrics as repository evidence and never executes M13.
+
+The output is a diagnostic report, not a statistical proof of future performance. A report is promotion-eligible only when every required diagnostic passes. Missing evidence is classified as incomplete and blocks promotion; contradictory evidence is classified as fail and blocks promotion.
+
+## Diagnostics
+
+- **Look-ahead:** every realized trade must carry feature-range start/end and availability timestamps. Availability must equal the feature-range end and precede entry. Missing provenance is incomplete; future or inconsistent provenance fails.
+- **Survivorship / universe selection:** the evidence must match the run's immutable universe policy, identify a fingerprinted point-in-time snapshot no later than the evaluation start, and declare precommitted exclusion rules. Delisted-history coverage must be explicitly verified; known delisted instruments cannot be silently excluded.
+- **Data snooping / multiple testing:** all successful and failed trials must be accounted for. The selection metric and selection/evaluation/final-test windows are explicit, chronological, contained in the source range, and non-overlapping. Final-test untouched status is mandatory.
+- **Overlapping samples:** trade holding intervals are compared within each instrument/timeframe series. Pair count and maximum concurrency are reported. The explicit policy limit defaults to zero; exceeding it blocks promotion rather than treating dependent samples as independent.
+- **Execution and costs:** at least two distinct adverse scenarios are required by default. Each scenario has run/input/result identities, a distinct cost-policy fingerprint, the same non-cost assumptions as the baseline, and a conservative ambiguous-OHLC rule. Adverse net PnL cannot exceed baseline net PnL.
+- **Ambiguous OHLC:** only the existing conservative `stop_first` collision rule passes this gate.
+
+## Determinism and trust
+
+The policy is versioned. The report fingerprint covers the policy, immutable run/dataset identity, diagnostic outcomes, counts, and baseline net PnL. Monetary aggregation uses exact rational arithmetic. Stress-run result fingerprints and universe/trial evidence must be verified by the application layer against persisted records before this domain API is called; the pure domain cannot independently prove a fingerprint's repository provenance.
+
+## Fail-closed behavior
+
+Negative fixtures cover missing feature provenance, future feature availability, future universe snapshots, missing delisted-history verification, incomplete trial accounting, overlapping selection/evaluation windows, overlapping trades beyond policy, missing stress scenarios, optimistic stress results, and non-conservative OHLC collision policy. Any incomplete or failed check makes `promotion_eligible=false`.
+
+## Explicit non-goals
+
+- No M13 reruns, adaptive optimization, or final-test inspection for parameter selection.
+- No persistence, queue, worker, HTTP API, or frontend in this increment.
+- No probability of overfitting, confidence interval, or statistical-significance claim.
+- No assertion that domain evidence fields are trustworthy without application-layer repository verification.
+- The M15.5 report/promotion workflow remains responsible for assembling all trial attempts, benchmarks, uncertainty, limitations, and durable claim-to-evidence links.
