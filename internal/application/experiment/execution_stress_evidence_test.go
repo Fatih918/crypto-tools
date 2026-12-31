@@ -181,9 +181,9 @@ func TestExecutionStressEvidenceResolverRejectsDuplicateAndMissingRunIDs(t *test
 var _ = domain.ExecutionStressScenario{}
 
 type executionStressFinalTestBindingStub struct {
-	runID string
+	runID            string
 	inputFingerprint string
-	err error
+	err              error
 }
 
 func (s executionStressFinalTestBindingStub) GetFinalTestRunBinding(_ context.Context, _, _ string) (string, string, error) {
