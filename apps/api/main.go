@@ -193,8 +193,13 @@ func run() error {
 		if validationReportRepositoryErr != nil {
 			return fmt.Errorf("initialize validation report repository: %w", validationReportRepositoryErr)
 		}
+		validationUncertaintyRepository, validationUncertaintyRepositoryErr := database.NewExperimentValidationUncertaintyRepository(pool)
+		if validationUncertaintyRepositoryErr != nil {
+			return fmt.Errorf("initialize validation uncertainty repository: %w", validationUncertaintyRepositoryErr)
+		}
 		validationReportAssembler, validationReportAssemblerErr := experimentapp.NewValidationReportAssembler(
-			validationRepository, validationRepository, backtestRunRepository, backtestResultRepository, validationReportRepository,
+			validationRepository, validationRepository, backtestRunRepository, backtestResultRepository,
+			validationUncertaintyRepository, validationReportRepository,
 		)
 		if validationReportAssemblerErr != nil {
 			return fmt.Errorf("initialize validation report assembler: %w", validationReportAssemblerErr)
