@@ -85,7 +85,7 @@ func (r *ExperimentValidationReportRepository) Store(ctx context.Context, experi
 		var schema int
 		var eligible bool
 		err := tx.QueryRow(ctx, `SELECT artifact_payload::text,artifact_sha256,artifact_fingerprint,artifact_schema_version,promotion_eligible
-			FROM cip.experiment_validation_reports WHERE experiment_id=$1 AND protocol_fingerprint=$2 FOR SHARE`, experimentID, artifact.Protocol.Fingerprint).
+			FROM cip.experiment_validation_reports WHERE experiment_id=$1 AND protocol_fingerprint=$2 AND artifact_fingerprint=$3 FOR SHARE`, experimentID, artifact.Protocol.Fingerprint).
 			Scan(&existing, &existingDigest, &existingFingerprint, &schema, &eligible)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, ErrValidationReportConflict
