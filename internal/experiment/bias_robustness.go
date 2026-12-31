@@ -13,7 +13,7 @@ import (
 	"github.com/Fatih918/crypto-tools/internal/backtest"
 )
 
-const BiasRobustnessSchemaVersion = 1
+const BiasRobustnessSchemaVersion = 2
 
 type BiasRobustnessPolicy struct {
 	Version                    int  `json:"version"`
