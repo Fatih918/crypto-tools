@@ -195,6 +195,9 @@ func (r *ExecutionStressEvidenceResolver) ResolveArtifact(
 	experimentID string,
 	plan domain.ExecutionStressPlan,
 ) (domain.ExecutionStressEvidenceArtifact, error) {
+	if r == nil || r.runs == nil || r.results == nil {
+		return domain.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressSources
+	}
 	if err := plan.Validate(); err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: invalid selection plan: %v", ErrInvalidExecutionStressSources, err)
 	}
@@ -256,6 +259,9 @@ func NewExecutionStressEvidenceService(
 func (s *ExecutionStressEvidenceService) Store(
 	ctx context.Context, experimentID, baselineRunID string, stressRunIDs []string, createdAt time.Time,
 ) (domain.ExecutionStressEvidenceArtifact, bool, error) {
+	if s == nil || s.resolver == nil || s.artifacts == nil {
+		return domain.ExecutionStressEvidenceArtifact{}, false, ErrInvalidExecutionStressSources
+	}
 	plan, err := domain.BuildExecutionStressPlan(baselineRunID, stressRunIDs)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, false, err
@@ -274,6 +280,9 @@ func (s *ExecutionStressEvidenceService) Store(
 func (s *ExecutionStressEvidenceService) GetVerified(
 	ctx context.Context, experimentID, planFingerprint string,
 ) (domain.ExecutionStressEvidenceArtifact, error) {
+	if s == nil || s.resolver == nil || s.artifacts == nil {
+		return domain.ExecutionStressEvidenceArtifact{}, ErrInvalidExecutionStressSources
+	}
 	stored, err := s.artifacts.Get(ctx, experimentID, planFingerprint)
 	if err != nil {
 		return domain.ExecutionStressEvidenceArtifact{}, err
