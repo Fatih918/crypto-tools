@@ -15,17 +15,17 @@ import (
 )
 
 var (
-	ErrValidationUncertaintyNotFound = errors.New("validation uncertainty artifact not found")
+	ErrValidationUncertaintyNotFound    = errors.New("validation uncertainty artifact not found")
 	ErrValidationUncertaintyUnavailable = errors.New("verified final-test uncertainty source is not available")
-	ErrValidationUncertaintyConflict = errors.New("validation uncertainty artifact conflicts with immutable persisted evidence")
-	ErrInvalidValidationUncertainty = errors.New("invalid validation uncertainty artifact")
+	ErrValidationUncertaintyConflict    = errors.New("validation uncertainty artifact conflicts with immutable persisted evidence")
+	ErrInvalidValidationUncertainty     = errors.New("invalid validation uncertainty artifact")
 )
 
 type ExperimentValidationUncertaintyRepository struct {
-	db backtestRunDB
+	db        backtestRunDB
 	protocols *ExperimentValidationRepository
-	runs *BacktestRunRepository
-	results *BacktestResultRepository
+	runs      *BacktestRunRepository
+	results   *BacktestResultRepository
 }
 
 func NewExperimentValidationUncertaintyRepository(db backtestRunDB) (*ExperimentValidationUncertaintyRepository, error) {
