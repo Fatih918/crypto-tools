@@ -84,7 +84,9 @@ func (a ExecutionStressEvidenceArtifact) validateContent() error {
 	for i, scenario := range a.Scenarios {
 		if scenario.ID != a.Plan.StressRunIDs[i] || scenario.RunID != scenario.ID ||
 			!validSensitivityDigest(scenario.InputFingerprint) ||
+			scenario.InputFingerprint == a.BaselineInputFingerprint ||
 			!validSensitivityDigest(scenario.ResultFingerprint) ||
+			scenario.ResultFingerprint == a.BaselineResultFingerprint ||
 			!validSensitivityDigest(scenario.NonCostInputFingerprint) ||
 			!validSensitivityDigest(scenario.CostPolicyFingerprint) ||
 			scenario.NonCostInputFingerprint != a.BaselineNonCostInputFingerprint ||
