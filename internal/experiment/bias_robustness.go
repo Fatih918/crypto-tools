@@ -177,7 +177,7 @@ func inspectTradeOverlap(trades []backtest.TradeRecord) (pairs, maximum int) {
 	}
 	items := make([]interval, 0, len(trades))
 	for _, trade := range trades {
-		items = append(items, interval{trade.EntryAt, trade.ExitAt, trade.InstrumentID + "\\x00" + trade.Timeframe})
+		items = append(items, interval{trade.EntryAt, trade.ExitAt, trade.InstrumentID + "\x00" + trade.Timeframe})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		if items[i].start.Equal(items[j].start) {
@@ -366,8 +366,6 @@ func sumTradeNetPnL(trades []backtest.TradeRecord) string {
 	}
 	return total.FloatString(18)
 }
-
-func sumTradeNetPnLFromManifestlessBaseline(_ []ExecutionStressScenario) string { return "0" }
 
 func fingerprintBiasRobustnessReport(report BiasRobustnessReport) (string, error) {
 	report.Fingerprint = ""
