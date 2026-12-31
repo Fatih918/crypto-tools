@@ -28,13 +28,13 @@ func BuildExecutionStressEvidenceArtifact(
 	scenarios []ExecutionStressScenario,
 ) (ExecutionStressEvidenceArtifact, error) {
 	artifact := ExecutionStressEvidenceArtifact{
-		SchemaVersion: ExecutionStressEvidenceSchemaVersion,
-		ExperimentID: strings.TrimSpace(experimentID),
-		Plan: plan,
-		BaselineInputFingerprint: baselineInputFingerprint,
+		SchemaVersion:             ExecutionStressEvidenceSchemaVersion,
+		ExperimentID:              strings.TrimSpace(experimentID),
+		Plan:                      plan,
+		BaselineInputFingerprint:  baselineInputFingerprint,
 		BaselineResultFingerprint: baselineResultFingerprint,
-		BaselineNetPnL: baselineNetPnL,
-		Scenarios: append([]ExecutionStressScenario(nil), scenarios...),
+		BaselineNetPnL:            baselineNetPnL,
+		Scenarios:                 append([]ExecutionStressScenario(nil), scenarios...),
 	}
 	if err := artifact.validateContent(); err != nil {
 		return ExecutionStressEvidenceArtifact{}, err
