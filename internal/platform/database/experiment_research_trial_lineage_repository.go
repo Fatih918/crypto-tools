@@ -94,6 +94,7 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	}
 	baseTrialEvents := make([]baseTrialEventSource, 0)
 	eventsByTrial := make(map[string]int)
+	lastEventTypeByTrial := make(map[string]string)
 	for eventRows.Next() {
 		var event baseTrialEventSource
 		if err := eventRows.Scan(&event.EventID, &event.TrialID, &event.AttemptNumber, &event.EventType, &event.OccurredAt,
@@ -111,6 +112,7 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		}
 		baseTrialEvents = append(baseTrialEvents, event)
 		eventsByTrial[event.TrialID]++
+		lastEventTypeByTrial[event.TrialID] = event.EventType
 	}
 	if err := eventRows.Err(); err != nil {
 		eventRows.Close()
@@ -123,6 +125,24 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 	for _, trial := range plan.Trials {
 		if eventsByTrial[trial.ID] == 0 {
 			return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no persisted lifecycle events", ErrInvalidExperimentRecord, trial.ID)
+		}
+	}
+	if selectionPtr != nil {
+		for _, candidate := range selectionPtr.Candidates {
+			var terminalStatus experiment.TrialTerminalStatus
+			switch lastEventTypeByTrial[candidate.TrialID] {
+			case "succeeded":
+				terminalStatus = experiment.TrialSucceeded
+			case "failed", "rejected":
+				terminalStatus = experiment.TrialFailed
+			case "cancelled":
+				terminalStatus = experiment.TrialCancelled
+			default:
+				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no terminal lifecycle event", ErrInvalidExperimentRecord, candidate.TrialID)
+			}
+			if terminalStatus != candidate.Status {
+				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s selection status differs from lifecycle terminal event", ErrInvalidExperimentRecord, candidate.TrialID)
+			}
 		}
 	}
 	baseEventDigest, err := researchLineageDigest(baseTrialEvents)
