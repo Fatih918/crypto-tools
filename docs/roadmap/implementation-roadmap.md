@@ -357,9 +357,10 @@ Implemented in PR #243:
 - **Exit:** every segment carries its classification definition, sample count, date coverage, and evidence quality. The report identifies missing/stale evidence and documents that descriptive segmentation does not establish causality or statistical significance.
 
 #### M15.4 — Bias and robustness diagnostics
-- Add explicit checks for look-ahead, survivorship/universe selection, data snooping/multiple testing, overlapping samples, and execution/cost sensitivity.
-- Include adverse execution scenarios and conservative handling of ambiguous OHLC outcomes.
-- Exit: negative fixtures demonstrate that invalid or incomplete evidence cannot be promoted as robust.
+**Status: implemented in this PR; complete only after final-head CI passes.**
+- **M15.4.1 — Fail-closed bias and robustness domain:** versioned policy and deterministic diagnostics for trade feature availability/look-ahead, point-in-time universe and delisted-history coverage, complete trial accounting and isolated evaluation windows, overlapping trade samples, adverse execution/cost scenarios, and conservative ambiguous-OHLC handling.
+- The report is promotion-eligible only when every required diagnostic passes. Missing evidence is incomplete; contradictory evidence fails. The application layer must resolve every evidence reference through authoritative integrity-verifying repositories before calling the domain.
+- **Exit:** negative fixtures prove invalid or incomplete evidence cannot be marked promotion-eligible. This domain increment does not add persistence/API; M15.5 owns the reproducible report and promotion workflow.
 
 #### M15.5 — Validation report and promotion gate
 - Produce a reproducible report that includes all trials, failed attempts, parameter choices, windows, costs, benchmarks, uncertainty, and limitations.
