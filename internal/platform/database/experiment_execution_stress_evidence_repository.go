@@ -130,7 +130,12 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 		artifact.Plan.BaselineRunID != baselineRunID || artifact.Fingerprint != fingerprint || artifact.SchemaVersion != schema {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized columns differ from payload", ErrInvalidExecutionStressEvidence)
 	}
-	rows, err := r.db.Query(ctx, `SELECT ordinal,scenario_id,run_id FROM cip.experiment_execution_stress_evidence_scenarios
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("begin normalized scenario read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	rows, err := tx.Query(ctx, `SELECT ordinal,scenario_id,run_id FROM cip.experiment_execution_stress_evidence_scenarios
 		WHERE experiment_id=$1 AND plan_fingerprint=$2 ORDER BY ordinal`, experimentID, planFingerprint)
 	if err != nil {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("read normalized stress scenarios: %w", err)
@@ -154,6 +159,9 @@ func (r *ExperimentExecutionStressEvidenceRepository) Get(
 	}
 	if ordinal != len(artifact.Scenarios) {
 		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("%w: normalized scenario row count differs from payload", ErrInvalidExecutionStressEvidence)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return experiment.ExecutionStressEvidenceArtifact{}, fmt.Errorf("commit normalized scenario read: %w", err)
 	}
 	return artifact, nil
 }
