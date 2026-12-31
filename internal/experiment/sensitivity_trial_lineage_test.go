@@ -40,8 +40,8 @@ func TestBuildSensitivityTrialLineageRequiresVerifiedSuccessfulEvidence(t *testi
 func TestBuildSensitivityTrialLineageRejectsInvalidAndDuplicateCandidates(t *testing.T) {
 	valid := SensitivityTrialCandidateEvidence{CandidateID: "candidate-a", Outcome: SensitivityTrialUnresolved}
 	for name, candidates := range map[string][]SensitivityTrialCandidateEvidence{
-		"duplicate": {valid, valid},
-		"invalid outcome": {{CandidateID: "candidate-a", Outcome: "pending"}},
+		"duplicate":          {valid, valid},
+		"invalid outcome":    {{CandidateID: "candidate-a", Outcome: "pending"}},
 		"failed with result": {{CandidateID: "candidate-a", Outcome: SensitivityTrialFailed, LifecycleFingerprint: strings.Repeat("b", 64), ResultFingerprint: strings.Repeat("c", 64)}},
 	} {
 		t.Run(name, func(t *testing.T) {
