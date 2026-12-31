@@ -117,11 +117,12 @@ func (r *ExperimentResearchTrialLineageRepository) GetForProtocol(
 		return experiment.MultipleTestingEvidence{}, fmt.Errorf("iterate base trial attempt history: %w", err)
 	}
 	eventRows.Close()
-	if selectionPtr != nil {
-		for _, candidate := range selectionPtr.Candidates {
-			if eventsByTrial[candidate.TrialID] == 0 {
-				return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no persisted lifecycle events", ErrInvalidExperimentRecord, candidate.TrialID)
-			}
+	if len(eventsByTrial) != len(plan.Trials) {
+		return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: persisted base trial event set does not cover exactly the immutable plan candidates", ErrInvalidExperimentRecord)
+	}
+	for _, trial := range plan.Trials {
+		if eventsByTrial[trial.ID] == 0 {
+			return experiment.MultipleTestingEvidence{}, fmt.Errorf("%w: base trial %s has no persisted lifecycle events", ErrInvalidExperimentRecord, trial.ID)
 		}
 	}
 	baseEventDigest, err := researchLineageDigest(baseTrialEvents)
