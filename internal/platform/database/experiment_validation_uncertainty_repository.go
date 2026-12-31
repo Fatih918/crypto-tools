@@ -129,16 +129,27 @@ func (r *ExperimentValidationUncertaintyRepository) rebuild(
 		return experiment.ValidationUncertaintyArtifact{}, "", fmt.Errorf("%w: persisted evaluation is not the declared final-test manifest", ErrInvalidValidationUncertainty)
 	}
 	attempts, err := r.protocols.ListAttempts(ctx, experimentID, manifest.EvaluationID)
-	if err != nil { return experiment.ValidationUncertaintyArtifact{}, "", err }
-	accepted := false
-	for _, attempt := range attempts {
-		if attempt.Outcome == experiment.ValidationAttemptAccepted && attempt.JobID != "" { accepted = true }
+	if err != nil {
+		return experiment.ValidationUncertaintyArtifact{}, "", err
 	}
-	if !accepted { return experiment.ValidationUncertaintyArtifact{}, "", ErrValidationUncertaintyUnavailable }
 	binding, err := r.protocols.GetRunBinding(ctx, experimentID, manifest.EvaluationID)
 	if err != nil {
-		if errors.Is(err, ErrValidationEvaluationRunNotFound) { return experiment.ValidationUncertaintyArtifact{}, "", ErrValidationUncertaintyUnavailable }
+		if errors.Is(err, ErrValidationEvaluationRunNotFound) {
+			return experiment.ValidationUncertaintyArtifact{}, "", ErrValidationUncertaintyUnavailable
+		}
 		return experiment.ValidationUncertaintyArtifact{}, "", err
+	}
+	if binding.EvaluationRole != string(experiment.ValidationRoleFinalTest) {
+		return experiment.ValidationUncertaintyArtifact{}, "", fmt.Errorf("%w: run binding is not final-test scoped", ErrInvalidValidationUncertainty)
+	}
+	accepted := false
+	for _, attempt := range attempts {
+		if attempt.Outcome == experiment.ValidationAttemptAccepted && attempt.JobID == binding.JobID {
+			accepted = true
+		}
+	}
+	if !accepted {
+		return experiment.ValidationUncertaintyArtifact{}, "", ErrValidationUncertaintyUnavailable
 	}
 	if binding.InputFingerprint != manifest.InputFingerprint {
 		return experiment.ValidationUncertaintyArtifact{}, "", fmt.Errorf("%w: final-test run binding input differs from manifest", ErrInvalidValidationUncertainty)
