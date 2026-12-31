@@ -30,12 +30,15 @@ func validationReportFixture(t *testing.T, succeeded bool) (ValidationProtocol, 
 				TradeCount: 40, MaxDrawdownPercent: "5", BenchmarkStatus: backtest.MetricAvailable,
 				ExcessReturnPercent: "2",
 			}
+			evaluation.ManifestPersisted = true
 			evaluation.RunID = runID
 			evaluation.RunStatus = "succeeded"
 			evaluation.ResultFingerprint = resultFingerprint
 			evaluation.Metrics = metrics
 			evaluation.Attempts = []ValidationEvaluationAttempt{attempt}
 			evaluation.Sources = []ValidationReportSourceReference{
+				{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint},
+				{Kind: "validation_attempt", ID: manifest.EvaluationID + ":1", Fingerprint: attempt.Fingerprint},
 				{Kind: "m13_run", ID: runID, Fingerprint: manifest.InputFingerprint},
 				{Kind: "m13_result", ID: runID, Fingerprint: resultFingerprint},
 			}
@@ -44,7 +47,12 @@ func validationReportFixture(t *testing.T, succeeded bool) (ValidationProtocol, 
 			if err != nil {
 				t.Fatal(err)
 			}
+			evaluation.ManifestPersisted = true
 			evaluation.Attempts = []ValidationEvaluationAttempt{attempt}
+			evaluation.Sources = []ValidationReportSourceReference{
+				{Kind: "validation_manifest", ID: manifest.EvaluationID, Fingerprint: manifest.Fingerprint},
+				{Kind: "validation_attempt", ID: manifest.EvaluationID + ":1", Fingerprint: attempt.Fingerprint},
+			}
 		}
 		evaluations = append(evaluations, evaluation)
 	}
