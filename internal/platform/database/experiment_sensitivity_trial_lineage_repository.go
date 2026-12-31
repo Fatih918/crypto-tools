@@ -80,11 +80,15 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 	if err != nil {
 		return experiment.SensitivityTrialLineage{}, err
 	}
-	results, err := NewBacktestResultRepository(r.db)
+	runDB, ok := r.db.(backtestRunDB)
+	if !ok {
+		return experiment.SensitivityTrialLineage{}, errors.New("sensitivity lineage database does not support backtest run operations")
+	}
+	results, err := NewBacktestResultRepository(runDB)
 	if err != nil {
 		return experiment.SensitivityTrialLineage{}, err
 	}
-	runs, err := NewBacktestRunRepository(r.db)
+	runs, err := NewBacktestRunRepository(runDB)
 	if err != nil {
 		return experiment.SensitivityTrialLineage{}, err
 	}
