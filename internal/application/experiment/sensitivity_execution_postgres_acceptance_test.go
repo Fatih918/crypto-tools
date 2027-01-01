@@ -249,6 +249,25 @@ func TestSensitivityCandidateDispatchAndWorkerLifecyclePostgresAcceptance(t *tes
 		t.Fatalf("lifecycle event counts success/retry/failure/cancel=(%d,%d,%d,%d), want (1,1,1,1)",
 			successEvents, retryEvents, failureEvents, cancellationEvents)
 	}
+
+	// Resolve the complete candidate family against persisted dispatch,
+	// lifecycle, immutable M13 run, and result evidence. This covers a retry
+	// followed by success, permanent failure, cancellation, and a candidate
+	// that was never dispatched.
+	lineageRepository, err := database.NewExperimentResearchTrialLineageRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineage, err := lineageRepository.ResolveSensitivityTrialLineage(ctx, experimentID, definition)
+	if err != nil {
+		t.Fatalf("resolve persisted sensitivity trial lineage: %v", err)
+	}
+	if lineage.TrialsConsidered != len(sensitivity.Candidates) ||
+		lineage.SuccessfulTrials != 1 || lineage.FailedTrials != 2 ||
+		lineage.UnresolvedTrials != len(sensitivity.Candidates)-3 || lineage.Complete {
+		t.Fatalf("resolved sensitivity lineage=%+v, want considered=%d successful=1 failed=2 unresolved=%d complete=false",
+			lineage, len(sensitivity.Candidates), len(sensitivity.Candidates)-3)
+	}
 }
 
 type sensitivityAcceptanceResolver struct{ definition strategy.Definition }
