@@ -55,19 +55,19 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 	rows.Close()
 
 	schedules, err := NewExperimentWalkForwardScheduleRepository(r.db)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 	selections, err := NewExperimentWalkForwardWindowSelectionRepository(r.db)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 	executions, err := NewExperimentWalkForwardWindowTestExecutionRepository(r.db)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 	evidence, err := NewExperimentWalkForwardWindowTestEvidenceRepository(r.db)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 	runDB, ok := r.db.(backtestRunDB)
-	if !ok { return experiment.WalkForwardTrialLineage{}, errors.New("walk-forward lineage database does not support M13 run operations") }
+	if !ok {\n\t\treturn experiment.WalkForwardTrialLineage{}, errors.New("walk-forward lineage database does not support M13 run operations")\n\t}
 	runs, err := NewBacktestRunRepository(runDB)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 	results, err := NewBacktestResultRepository(runDB)
-	if err != nil { return experiment.WalkForwardTrialLineage{}, err }
+	if err != nil {\n\t\treturn experiment.WalkForwardTrialLineage{}, err\n\t}
 
 	candidates := make([]experiment.WalkForwardTrialCandidate, 0)
 	for _, scheduleFingerprint := range scheduleFingerprints {
@@ -150,7 +150,7 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 				return experiment.WalkForwardTrialLineage{}, fmt.Errorf("verify lifecycle for execution %s: %w", executionID, eventErr)
 			}
 			for _, event := range events {
-				if event.Type == "queued" { continue }
+				if event.Type == "queued" {\n\t\t\t\t\tcontinue\n\t\t\t\t}
 				run, runErr := runs.Get(ctx, event.BacktestRunID)
 				if runErr != nil {
 					return experiment.WalkForwardTrialLineage{}, fmt.Errorf("verify M13 run for execution %s attempt %d: %w", executionID, event.AttemptNumber, runErr)
