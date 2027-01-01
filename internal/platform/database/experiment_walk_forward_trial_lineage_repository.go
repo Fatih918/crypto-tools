@@ -169,8 +169,12 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 				switch event.Type {
 				case "running":
 					// A run manifest exposes its current terminal state, not the
-					// historical state at this event timestamp. The append-only
-					// execution event chain is the authority for the started fact.
+					// historical state at this event timestamp. Its immutable
+					// started timestamp plus the append-only execution event chain
+					// establish that this run actually entered execution.
+					if run.StartedAt == nil {
+						return experiment.WalkForwardTrialLineage{}, fmt.Errorf("%w: running lifecycle event has no M13 started timestamp", ErrInvalidExperimentRecord)
+					}
 					attempt.Outcome = experiment.ResearchTrialStarted
 				case "succeeded":
 					if run.Status != backtest.BacktestRunSucceeded {
