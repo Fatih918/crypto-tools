@@ -104,6 +104,66 @@ func TestExperimentParameterSensitivityRepositoryPostgresIntegration(t *testing.
 		t.Fatalf("idempotent sensitivity replay=(%v,%v), want (false,nil)", created, err)
 	}
 
+	interaction, err := experiment.BuildParameterInteractionPlan(plan, artifact, sensitivity, definition,
+		[]experiment.ParameterInteractionPair{{First: "threshold", Second: "window"}})
+	if err != nil {
+		t.Fatalf("build interaction plan: %v", err)
+	}
+	interactions, err := NewExperimentParameterInteractionRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err = interactions.Store(ctx, experimentID, interaction, definition, now.Add(3*time.Minute))
+	if err != nil || !created {
+		t.Fatalf("first interaction store=(%v,%v), want (true,nil)", created, err)
+	}
+	loadedInteraction, err := interactions.Get(ctx, experimentID, interaction.Fingerprint, definition)
+	if err != nil {
+		t.Fatalf("integrity-read interaction plan: %v", err)
+	}
+	if loadedInteraction.Fingerprint != interaction.Fingerprint ||
+		len(loadedInteraction.Pairs) != len(interaction.Pairs) ||
+		len(loadedInteraction.Candidates) != len(interaction.Candidates) {
+		t.Fatal("loaded interaction plan differs from canonical domain artifact")
+	}
+	created, err = interactions.Store(ctx, experimentID, interaction, definition, now.Add(4*time.Minute))
+	if err != nil || created {
+		t.Fatalf("idempotent interaction replay=(%v,%v), want (false,nil)", created, err)
+	}
+
+	// Privileged out-of-band child corruption must be caught by both Get and
+	// idempotent Store even though the immutable parent envelope is unchanged.
+	interactionCorruptionTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin interaction candidate corruption fixture: %v", err)
+	}
+	if _, err := interactionCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_parameter_interaction_candidates
+		DISABLE TRIGGER experiment_parameter_interaction_candidates_immutable`); err != nil {
+		_ = interactionCorruptionTx.Rollback(context.Background())
+		t.Fatalf("disable interaction candidate trigger: %v", err)
+	}
+	if _, err := interactionCorruptionTx.Exec(ctx, `UPDATE cip.experiment_parameter_interaction_candidates
+		SET candidate_payload=jsonb_set(candidate_payload,'{first_parameter}','"tampered"')
+		WHERE experiment_id=$1 AND interaction_fingerprint=$2 AND ordinal=0`,
+		experimentID, interaction.Fingerprint); err != nil {
+		_ = interactionCorruptionTx.Rollback(context.Background())
+		t.Fatalf("tamper interaction candidate payload: %v", err)
+	}
+	if _, err := interactionCorruptionTx.Exec(ctx, `ALTER TABLE cip.experiment_parameter_interaction_candidates
+		ENABLE TRIGGER experiment_parameter_interaction_candidates_immutable`); err != nil {
+		_ = interactionCorruptionTx.Rollback(context.Background())
+		t.Fatalf("restore interaction candidate trigger: %v", err)
+	}
+	if err := interactionCorruptionTx.Commit(ctx); err != nil {
+		t.Fatalf("commit interaction candidate corruption: %v", err)
+	}
+	if _, err := interactions.Get(ctx, experimentID, interaction.Fingerprint, definition); !errors.Is(err, ErrInvalidParameterInteractionRecord) {
+		t.Fatalf("tampered interaction read error=%v, want ErrInvalidParameterInteractionRecord", err)
+	}
+	if _, err := interactions.Store(ctx, experimentID, interaction, definition, now.Add(5*time.Minute)); !errors.Is(err, ErrInvalidParameterInteractionRecord) {
+		t.Fatalf("tampered interaction replay error=%v, want ErrInvalidParameterInteractionRecord", err)
+	}
+
 	// Simulate privileged out-of-band child corruption while retaining the
 	// parent digest. Both Get and idempotent Store must detect it.
 	corruptionTx, err := pool.Begin(ctx)
