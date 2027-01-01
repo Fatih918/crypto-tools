@@ -212,10 +212,10 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveSensitivityTrialLineag
 }
 
 type sensitivityDispatchAttemptEvidence struct {
-	Number     int    `json:"number"`
-	Outcome    string `json:"outcome"`
-	JobID      string `json:"job_id,omitempty"`
-	ErrorCode  string `json:"error_code,omitempty"`
+	Number     int       `json:"number"`
+	Outcome    string    `json:"outcome"`
+	JobID      string    `json:"job_id,omitempty"`
+	ErrorCode  string    `json:"error_code,omitempty"`
 	OccurredAt time.Time `json:"occurred_at"`
 	jobID      string
 	outcome    string
@@ -265,13 +265,13 @@ func readSensitivityDispatchAttempts(ctx context.Context, db interface {
 }
 
 type sensitivityExecutionEventEvidence struct {
-	EventID      int64  `json:"event_id"`
-	ExecutionID  string `json:"execution_id"`
-	JobID        string `json:"job_id"`
-	RunID        string `json:"run_id"`
-	QueueAttempt int    `json:"queue_attempt"`
-	EventType    string `json:"event_type"`
-	ErrorCode    string `json:"error_code,omitempty"`
+	EventID      int64     `json:"event_id"`
+	ExecutionID  string    `json:"execution_id"`
+	JobID        string    `json:"job_id"`
+	RunID        string    `json:"run_id"`
+	QueueAttempt int       `json:"queue_attempt"`
+	EventType    string    `json:"event_type"`
+	ErrorCode    string    `json:"error_code,omitempty"`
 	OccurredAt   time.Time `json:"occurred_at"`
 }
 
