@@ -130,9 +130,9 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 
 		for _, window := range schedule.Windows {
 			candidate := experiment.WalkForwardTrialCandidate{
-				CandidateID: scheduleFingerprint + ":" + window.ID,
+				CandidateID:         scheduleFingerprint + ":" + window.ID,
 				ScheduleFingerprint: scheduleFingerprint,
-				WindowID: window.ID,
+				WindowID:            window.ID,
 			}
 			selection, selectionErr := selections.Get(ctx, experimentID, scheduleFingerprint, window.ID)
 			if selectionErr != nil && !errors.Is(selectionErr, ErrWalkForwardWindowSelectionNotFound) {
@@ -175,12 +175,12 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 					return experiment.WalkForwardTrialLineage{}, fmt.Errorf("%w: walk-forward lifecycle run input differs from immutable execution", ErrInvalidExperimentRecord)
 				}
 				attempt := experiment.ResearchTrialAttempt{
-					Sequence: len(candidate.Attempts)+1,
-					AttemptNumber: event.AttemptNumber,
-					BacktestRunID: event.BacktestRunID,
+					Sequence:         len(candidate.Attempts) + 1,
+					AttemptNumber:    event.AttemptNumber,
+					BacktestRunID:    event.BacktestRunID,
 					InputFingerprint: execution.InputFingerprint,
-					OccurredAt: event.OccurredAt.UTC(),
-					ErrorCode: event.ErrorCode,
+					OccurredAt:       event.OccurredAt.UTC(),
+					ErrorCode:        event.ErrorCode,
 				}
 				switch event.Type {
 				case "running":
