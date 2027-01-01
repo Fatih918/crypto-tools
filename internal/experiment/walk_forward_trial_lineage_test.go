@@ -40,8 +40,8 @@ func TestBuildWalkForwardTrialLineageAccountsForRetriesAndTerminalOutcomes(t *te
 			Attempts: []ResearchTrialAttempt{
 				{Sequence: 1, AttemptNumber: 1, Outcome: ResearchTrialStarted, BacktestRunID: "run-1", InputFingerprint: runInput, OccurredAt: at},
 				{Sequence: 2, AttemptNumber: 1, Outcome: ResearchTrialFailed, BacktestRunID: "run-1", InputFingerprint: runInput, OccurredAt: at.Add(time.Minute), ErrorCode: "TEMPORARY"},
-				{Sequence: 3, AttemptNumber: 2, Outcome: ResearchTrialStarted, BacktestRunID: "run-2", InputFingerprint: runInput, OccurredAt: at.Add(2*time.Minute)},
-				{Sequence: 4, AttemptNumber: 2, Outcome: ResearchTrialSucceeded, BacktestRunID: "run-2", InputFingerprint: runInput, ResultFingerprint: result, OccurredAt: at.Add(3*time.Minute)},
+				{Sequence: 3, AttemptNumber: 2, Outcome: ResearchTrialStarted, BacktestRunID: "run-2", InputFingerprint: runInput, OccurredAt: at.Add(2 * time.Minute)},
+				{Sequence: 4, AttemptNumber: 2, Outcome: ResearchTrialSucceeded, BacktestRunID: "run-2", InputFingerprint: runInput, ResultFingerprint: result, OccurredAt: at.Add(3 * time.Minute)},
 			},
 		},
 		{
