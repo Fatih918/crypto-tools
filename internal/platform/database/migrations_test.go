@@ -10,8 +10,8 @@ func TestLoadMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
-	if len(migrations) != 36 {
-		t.Fatalf("got %d migrations, want 36", len(migrations))
+	if len(migrations) != 37 {
+		t.Fatalf("got %d migrations, want 37", len(migrations))
 	}
 
 	want := []struct {
@@ -55,6 +55,7 @@ func TestLoadMigrations(t *testing.T) {
 		{version: 34, name: "create_experiment_validation_reports", filename: "000034_create_experiment_validation_reports.up.sql"},
 		{version: 35, name: "create_experiment_validation_uncertainty_artifacts", filename: "000035_create_experiment_validation_uncertainty_artifacts.up.sql"},
 		{version: 36, name: "create_experiment_execution_stress_evidence", filename: "000036_create_experiment_execution_stress_evidence.up.sql"},
+		{version: 37, name: "create_experiment_parameter_interaction_plans", filename: "000037_create_experiment_parameter_interaction_plans.up.sql"},
 	}
 	for i, expected := range want {
 		got := migrations[i]
