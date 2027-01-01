@@ -67,7 +67,7 @@ func TestExperimentParameterSensitivityRepositoryPostgresIntegration(t *testing.
 	}
 
 	sensitivity, err := experiment.BuildParameterSensitivityPlan(plan, artifact, definition,
-		[]experiment.ParameterSensitivityDimension{{Name: "window", Step: "1"}})
+		[]experiment.ParameterSensitivityDimension{{Name: "window", Step: "1"}, {Name: "threshold", Step: "1"}})
 	if err != nil {
 		t.Fatalf("build sensitivity plan: %v", err)
 	}
@@ -214,6 +214,7 @@ func sensitivityRepositoryDefinition() strategy.Definition {
 		MarketTypes: []string{"spot"}, Directions: []string{"long"}, Timeframes: []string{"1h"},
 		Parameters: []strategy.ParameterDefinition{
 			{Name: "window", Type: strategy.ParameterInteger, Required: true, Minimum: &minimum, Maximum: &maximum},
+			{Name: "threshold", Type: strategy.ParameterNumber, Default: json.RawMessage("5"), Minimum: &minimum, Maximum: &maximum},
 			{Name: "enabled", Type: strategy.ParameterBoolean, Default: json.RawMessage("true")},
 		},
 		RequiredData:       []strategy.DataRequirement{{ID: "ohlcv", Description: "Finalized OHLCV", Finality: "finalized", Quality: "trusted"}},
