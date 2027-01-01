@@ -196,9 +196,12 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 					if run.Status != backtest.BacktestRunSucceeded {
 						return experiment.WalkForwardTrialLineage{}, fmt.Errorf("%w: succeeded lifecycle event differs from M13 run status", ErrInvalidExperimentRecord)
 					}
-					_, _, resultFingerprint, resultErr := results.GetWithFingerprint(ctx, event.BacktestRunID)
+					simulation, _, resultFingerprint, resultErr := results.GetWithFingerprint(ctx, event.BacktestRunID)
 					if resultErr != nil {
 						return experiment.WalkForwardTrialLineage{}, fmt.Errorf("integrity-verify M13 result for execution %s: %w", executionID, resultErr)
+					}
+					if simulation.RunID != event.BacktestRunID || simulation.DatasetFingerprint != execution.DatasetFingerprint {
+						return experiment.WalkForwardTrialLineage{}, fmt.Errorf("%w: successful walk-forward M13 result identity mismatch", ErrInvalidExperimentRecord)
 					}
 					manifest, manifestErr := evidence.Get(ctx, executionID)
 					if manifestErr != nil {
