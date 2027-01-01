@@ -56,31 +56,31 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 
 	schedules, err := NewExperimentWalkForwardScheduleRepository(r.db)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 	selections, err := NewExperimentWalkForwardWindowSelectionRepository(r.db)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 	executions, err := NewExperimentWalkForwardWindowTestExecutionRepository(r.db)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 	evidence, err := NewExperimentWalkForwardWindowTestEvidenceRepository(r.db)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 	runDB, ok := r.db.(backtestRunDB)
 	if !ok {
-	\treturn experiment.WalkForwardTrialLineage{}, errors.New("walk-forward lineage database does not support M13 run operations")
+		return experiment.WalkForwardTrialLineage{}, errors.New("walk-forward lineage database does not support M13 run operations")
 	}
 	runs, err := NewBacktestRunRepository(runDB)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 	results, err := NewBacktestResultRepository(runDB)
 	if err != nil {
-	\treturn experiment.WalkForwardTrialLineage{}, err
+		return experiment.WalkForwardTrialLineage{}, err
 	}
 
 	candidates := make([]experiment.WalkForwardTrialCandidate, 0)
@@ -165,8 +165,8 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 			}
 			for _, event := range events {
 				if event.Type == "queued" {
-	\t\t\t\tcontinue
-	\t\t\t}
+					continue
+				}
 				run, runErr := runs.Get(ctx, event.BacktestRunID)
 				if runErr != nil {
 					return experiment.WalkForwardTrialLineage{}, fmt.Errorf("verify M13 run for execution %s attempt %d: %w", executionID, event.AttemptNumber, runErr)
