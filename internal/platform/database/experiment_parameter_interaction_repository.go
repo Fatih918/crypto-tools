@@ -153,25 +153,22 @@ func (r *ExperimentParameterInteractionRepository) Get(
     if err != nil { return experiment.ParameterInteractionPlan{},fmt.Errorf("read interaction candidates: %w",err) }
     candidates:=make([]experiment.ParameterInteractionCandidate,0,candidateCount)
     for rows.Next() {
+        var rowID,rowFirst,rowFirstDirection,rowSecond,rowSecondDirection,rowParameterFP,rowInputFP,params,candidateJSON string
+        var ordinal int
+        if err:=rows.Scan(&rowID,&ordinal,&rowFirst,&rowFirstDirection,&rowSecond,&rowSecondDirection,
+            &rowParameterFP,&rowInputFP,&params,&candidateJSON); err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
         var candidate experiment.ParameterInteractionCandidate
-        var ordinal int; var firstDirection,secondDirection,params,candidateJSON string
-        if err:=rows.Scan(&candidate.ID,&ordinal,&candidate.FirstParameter,&firstDirection,&candidate.SecondParameter,&secondDirection,
-            &candidate.ParameterFingerprint,&candidate.InputFingerprint,&params,&candidateJSON); err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
-        candidate.Ordinal=ordinal; candidate.FirstDirection=experiment.SensitivityDirection(firstDirection); candidate.SecondDirection=experiment.SensitivityDirection(secondDirection)
         if err:=json.Unmarshal([]byte(candidateJSON),&candidate); err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},fmt.Errorf("%w: decode candidate: %v",ErrInvalidParameterInteractionRecord,err) }
-        // Decode the candidate JSON independently, then compare every normalized column.
-        var normalized experiment.ParameterInteractionCandidate
-        if err:=json.Unmarshal([]byte(candidateJSON),&normalized); err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
         rowParams,err:=canonicalSensitivityRawJSON(json.RawMessage(params)); if err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
-        candidateParams,err:=canonicalSensitivityRawJSON(normalized.Parameters); if err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
-        if normalized.ID != candidate.ID || normalized.Ordinal != ordinal || normalized.FirstParameter != candidate.FirstParameter ||
-            string(normalized.FirstDirection) != firstDirection || normalized.SecondParameter != candidate.SecondParameter ||
-            string(normalized.SecondDirection) != secondDirection || normalized.ParameterFingerprint != candidate.ParameterFingerprint ||
-            normalized.InputFingerprint != candidate.InputFingerprint || string(rowParams) != string(candidateParams) {
+        candidateParams,err:=canonicalSensitivityRawJSON(candidate.Parameters); if err!=nil { rows.Close(); return experiment.ParameterInteractionPlan{},err }
+        if candidate.ID != rowID || candidate.Ordinal != ordinal || candidate.FirstParameter != rowFirst ||
+            string(candidate.FirstDirection) != rowFirstDirection || candidate.SecondParameter != rowSecond ||
+            string(candidate.SecondDirection) != rowSecondDirection || candidate.ParameterFingerprint != rowParameterFP ||
+            candidate.InputFingerprint != rowInputFP || string(rowParams) != string(candidateParams) {
             rows.Close(); return experiment.ParameterInteractionPlan{},fmt.Errorf("%w: candidate normalized columns differ from payload",ErrInvalidParameterInteractionRecord)
         }
-        normalized.Parameters=rowParams
-        candidates=append(candidates,normalized)
+        candidate.Parameters=rowParams
+        candidates=append(candidates,candidate)
     }
     rowsErr=rows.Err(); rows.Close(); if rowsErr!=nil{return experiment.ParameterInteractionPlan{},rowsErr}
     if len(candidates)!=candidateCount { return experiment.ParameterInteractionPlan{},fmt.Errorf("%w: candidate row count mismatch",ErrInvalidParameterInteractionRecord) }
