@@ -129,6 +129,7 @@ func ValidateWalkForwardTrialLineage(lineage WalkForwardTrialLineage) error {
 		return err
 	}
 	if rebuilt.Fingerprint != lineage.Fingerprint || rebuilt.ExpectedCount != lineage.ExpectedCount ||
+		rebuilt.ObservedCount != lineage.ObservedCount ||
 		rebuilt.SuccessfulCount != lineage.SuccessfulCount || rebuilt.FailedCount != lineage.FailedCount ||
 		rebuilt.UnresolvedCount != lineage.UnresolvedCount || rebuilt.Complete != lineage.Complete {
 		return fmt.Errorf("%w: walk-forward lineage differs from canonical reconstruction", ErrInvalidExperiment)
