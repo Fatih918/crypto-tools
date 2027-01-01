@@ -94,6 +94,22 @@ func TestExperimentWalkForwardScheduleRepositoryPostgresIntegration(t *testing.T
 		}
 	}
 
+	lineageRepository, err := NewExperimentResearchTrialLineageRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineage, err := lineageRepository.ResolveWalkForwardTrialLineage(ctx, experimentID)
+	if err != nil {
+		t.Fatalf("resolve persisted walk-forward lineage: %v", err)
+	}
+	if lineage.ExpectedCount != len(schedule.Windows) || lineage.ObservedCount != len(schedule.Windows) ||
+		lineage.UnresolvedCount != len(schedule.Windows) || lineage.Complete {
+		t.Fatalf("unselected windows were not retained as unresolved lineage candidates: %+v", lineage)
+	}
+	if err := experiment.ValidateWalkForwardTrialLineage(lineage); err != nil {
+		t.Fatalf("validate persisted walk-forward lineage: %v", err)
+	}
+
 	tampered := schedule
 	tampered.Windows = append([]experiment.WalkForwardWindow(nil), schedule.Windows...)
 	tampered.Windows[0].Range.End = tampered.Windows[0].Range.End.Add(time.Hour)
