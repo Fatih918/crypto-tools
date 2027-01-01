@@ -168,9 +168,9 @@ func (r *ExperimentResearchTrialLineageRepository) ResolveWalkForwardTrialLineag
 				}
 				switch event.Type {
 				case "running":
-					if run.Status != backtest.BacktestRunRunning {
-						return experiment.WalkForwardTrialLineage{}, fmt.Errorf("%w: running lifecycle event differs from M13 run status", ErrInvalidExperimentRecord)
-					}
+					// A run manifest exposes its current terminal state, not the
+					// historical state at this event timestamp. The append-only
+					// execution event chain is the authority for the started fact.
 					attempt.Outcome = experiment.ResearchTrialStarted
 				case "succeeded":
 					if run.Status != backtest.BacktestRunSucceeded {
