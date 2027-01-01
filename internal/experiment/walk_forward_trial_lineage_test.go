@@ -26,6 +26,11 @@ func TestBuildWalkForwardTrialLineageRetainsUnattemptedWindows(t *testing.T) {
 	if err := ValidateWalkForwardTrialLineage(lineage); err != nil {
 		t.Fatalf("validate rebuilt walk-forward lineage: %v", err)
 	}
+	tampered := lineage
+	tampered.ObservedCount = 0
+	if err := ValidateWalkForwardTrialLineage(tampered); err == nil {
+		t.Fatal("tampered observed candidate count was accepted")
+	}
 }
 
 func TestBuildWalkForwardTrialLineageAccountsForRetriesAndTerminalOutcomes(t *testing.T) {
