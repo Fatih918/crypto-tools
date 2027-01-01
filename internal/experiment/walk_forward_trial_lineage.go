@@ -23,17 +23,17 @@ type WalkForwardTrialCandidate struct {
 }
 
 type WalkForwardTrialLineage struct {
-	SchemaVersion       int                       `json:"schema_version"`
-	ExperimentID        string                    `json:"experiment_id"`
-	SourcePlanFingerprint string                  `json:"source_plan_fingerprint"`
-	Candidates          []WalkForwardTrialCandidate `json:"candidates"`
-	ExpectedCount       int                       `json:"expected_count"`
-	ObservedCount       int                       `json:"observed_count"`
-	SuccessfulCount     int                       `json:"successful_count"`
-	FailedCount         int                       `json:"failed_count"`
-	UnresolvedCount     int                       `json:"unresolved_count"`
-	Complete            bool                      `json:"complete"`
-	Fingerprint         string                    `json:"fingerprint"`
+	SchemaVersion         int                         `json:"schema_version"`
+	ExperimentID          string                      `json:"experiment_id"`
+	SourcePlanFingerprint string                      `json:"source_plan_fingerprint"`
+	Candidates            []WalkForwardTrialCandidate `json:"candidates"`
+	ExpectedCount         int                         `json:"expected_count"`
+	ObservedCount         int                         `json:"observed_count"`
+	SuccessfulCount       int                         `json:"successful_count"`
+	FailedCount           int                         `json:"failed_count"`
+	UnresolvedCount       int                         `json:"unresolved_count"`
+	Complete              bool                        `json:"complete"`
+	Fingerprint           string                      `json:"fingerprint"`
 }
 
 // BuildWalkForwardTrialLineage canonicalizes every scheduled window. A window
@@ -46,12 +46,12 @@ func BuildWalkForwardTrialLineage(experimentID, sourcePlanFingerprint string, ca
 		return WalkForwardTrialLineage{}, fmt.Errorf("%w: walk-forward lineage exceeds candidate bound", ErrInvalidExperiment)
 	}
 	result := WalkForwardTrialLineage{
-		SchemaVersion: WalkForwardTrialLineageSchemaVersion,
-		ExperimentID: experimentID,
+		SchemaVersion:         WalkForwardTrialLineageSchemaVersion,
+		ExperimentID:          experimentID,
 		SourcePlanFingerprint: sourcePlanFingerprint,
-		Candidates: append([]WalkForwardTrialCandidate(nil), candidates...),
-		ExpectedCount: len(candidates),
-		ObservedCount: len(candidates),
+		Candidates:            append([]WalkForwardTrialCandidate(nil), candidates...),
+		ExpectedCount:         len(candidates),
+		ObservedCount:         len(candidates),
 	}
 	sort.Slice(result.Candidates, func(i, j int) bool { return result.Candidates[i].CandidateID < result.Candidates[j].CandidateID })
 	seen := make(map[string]struct{}, len(result.Candidates))
